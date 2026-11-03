@@ -34,6 +34,76 @@ export async function getDocumentTextByKey(key: string): Promise<DocumentTextMod
   }
 }
 
+/**
+ * Busca todas as notas pré-determinadas da categoria 'proposta' cadastradas em Dizeres.
+ * Retorna o conteúdo combinado para ser incluído no corpo de envio da proposta (WhatsApp e E-mail).
+ */
+export async function getProposalPredeterminedNotes(): Promise<string> {
+  try {
+    const list = await pb.collection('document_texts').getFullList<DocumentTextModel>({
+      filter: "category = 'proposta'",
+      sort: 'title',
+    })
+    // Concatena apenas notas que possuem conteúdo preenchido
+    const parts = list.map((item) => (item.content || '').trim()).filter((c) => c.length > 0)
+
+    if (parts.length === 0) {
+      // Fallback para chave canônica dizeres_gerais_proposta se existir
+      const single = await getDocumentTextByKey('dizeres_gerais_proposta')
+      return (single?.content || '').trim()
+    }
+
+    return parts.join('\n\n')
+  } catch (err) {
+    console.warn('Erro ao carregar notas pré-determinadas de dizeres:', err)
+    return ''
+  }
+}
+
+/**
+ * Monta a assinatura do colaborador logado com nome e cargo (ex.: "Lucas Marcio - Vendedor Interno").
+ * Busca os dados na coleção de colaboradores (sellers) pelo e-mail ou user_account do usuário autenticado.
+ */
+export async function getLoggedCollaboratorSignature(user: any): Promise<string> {
+  if (!user) return 'Equipe Comercial MRT Busmar'
+
+  const userEmail = (user.email || '').trim().toLowerCase()
+  const fallbackName =
+    user.name || userEmail.split('@')[0]?.replace(/[._]/g, ' ') || 'Equipe Comercial'
+
+  try {
+    const list = await pb.collection('sellers').getFullList({
+      filter: `email = '${userEmail}' || user_account = '${user.id}'`,
+      limit: 1,
+    })
+
+    if (list.length > 0) {
+      const s = list[0]
+      const name = (s.name || fallbackName).trim()
+      const role = (s.role || '').trim()
+      if (role) {
+        return `${name} · ${role}`
+      }
+      return name
+    }
+  } catch (err) {
+    console.warn('Erro ao buscar dados do colaborador para assinatura:', err)
+  }
+
+  // Se for admin direto pelo e-mail
+  if (
+    user.role === 'admin' ||
+    user.role === 'administrador' ||
+    userEmail === 'marcos@mrtbusmar.com.br' ||
+    userEmail === 'admin@busmar.com.br' ||
+    userEmail === 'marcostraca@icloud.com'
+  ) {
+    return `${fallbackName} · Administrador`
+  }
+
+  return fallbackName
+}
+
 export async function updateDocumentText(
   id: string,
   data: Partial<DocumentTextModel>,

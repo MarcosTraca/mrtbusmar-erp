@@ -90,7 +90,11 @@ import {
   type CommercialStatusModel,
 } from '@/services/commercialStatuses'
 import { recordProposalSentOrPrinted } from '@/services/serviceProposals'
-import { getDocumentTextByKey } from '@/services/documentTexts'
+import {
+  getDocumentTextByKey,
+  getProposalPredeterminedNotes,
+  getLoggedCollaboratorSignature,
+} from '@/services/documentTexts'
 import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { exportProposalToPdf } from '@/lib/pdfExport'
 import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
@@ -320,7 +324,9 @@ export default function PropostasServico() {
     overridePhone?: string,
   ) => {
     const client = clients.find((c) => c.id === proposal.client)
-    const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
+    const collaboratorSignature = await getLoggedCollaboratorSignature(user)
+    const predeterminedNotes = await getProposalPredeterminedNotes()
+
     let customTemplate: string | undefined
     try {
       const docText = await getDocumentTextByKey('envio_proposta')
@@ -330,11 +336,12 @@ export default function PropostasServico() {
     }
 
     const waUrl = buildProposalWhatsAppUrl(proposal, client, {
-      customCollaborator: collaboratorName,
+      customCollaborator: collaboratorSignature,
       customTemplate,
       attachedFiles,
       overridePhone,
       hidePrices,
+      predeterminedNotes,
     })
 
     if (!waUrl) {
@@ -661,14 +668,16 @@ export default function PropostasServico() {
 
   const [pendingEmailHidePrices, setPendingEmailHidePrices] = useState(false)
 
-  const dispatchEmailWithClient = (
+  const dispatchEmailWithClient = async (
     clientOption: EmailClientOption,
     proposal: ServiceProposalModel,
     attachedFiles?: ProposalAttachmentItem[],
     hidePrices: boolean = false,
   ) => {
     const client = clients.find((c) => c.id === proposal.client)
-    const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
+    const collaboratorSignature = await getLoggedCollaboratorSignature(user)
+    const predeterminedNotes = await getProposalPredeterminedNotes()
+
     let customTemplate: string | undefined
     try {
       const docText = (window as any).__mrt_list_doc_template
@@ -678,11 +687,12 @@ export default function PropostasServico() {
     }
 
     const { subject, body } = buildProposalMessageBody(proposal, client, {
-      customCollaborator: collaboratorName,
+      customCollaborator: collaboratorSignature,
       customTemplate,
       channel: 'email',
       attachedFiles,
       hidePrices,
+      predeterminedNotes,
     })
 
     const targetEmail =
@@ -729,7 +739,7 @@ export default function PropostasServico() {
 
     const preferred = getPreferredEmailClient()
     if (preferred) {
-      dispatchEmailWithClient(preferred, proposal, attachedFiles, hidePrices)
+      await dispatchEmailWithClient(preferred, proposal, attachedFiles, hidePrices)
     } else {
       setPendingEmailProposal(proposal)
       setPendingEmailHidePrices(hidePrices)
@@ -1811,7 +1821,7 @@ export default function PropostasServico() {
             setPreferredEmailClient(clientOption)
           }
           if (pendingEmailProposal) {
-            dispatchEmailWithClient(
+            void dispatchEmailWithClient(
               clientOption,
               pendingEmailProposal,
               pendingEmailAttachments,

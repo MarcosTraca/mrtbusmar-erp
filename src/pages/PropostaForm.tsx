@@ -115,7 +115,11 @@ import {
   createMirrorServiceOrder,
   sanitizeProposalItemsServiceTypes,
 } from '@/services/serviceProposals'
-import { getDocumentTextByKey } from '@/services/documentTexts'
+import {
+  getDocumentTextByKey,
+  getProposalPredeterminedNotes,
+  getLoggedCollaboratorSignature,
+} from '@/services/documentTexts'
 import { createNotification } from '@/services/notifications'
 import {
   getClients,
@@ -4023,8 +4027,8 @@ export default function PropostaForm() {
       share_token: proposalRecord?.share_token || id,
       id: id,
     }
-    const collaboratorName =
-      user?.name || user?.email?.split('@')[0] || orderResponsible || 'MRT Busmar'
+    const collaboratorSignature = await getLoggedCollaboratorSignature(user)
+    const predeterminedNotes = await getProposalPredeterminedNotes()
 
     let customTemplate: string | undefined
     try {
@@ -4035,11 +4039,12 @@ export default function PropostaForm() {
     }
 
     const waUrl = buildProposalWhatsAppUrl(currentProp, selectedClient, {
-      customCollaborator: collaboratorName,
+      customCollaborator: collaboratorSignature,
       customTemplate,
       attachedFiles,
       overridePhone,
       hidePrices,
+      predeterminedNotes,
     })
 
     if (!waUrl) {
@@ -4092,7 +4097,7 @@ export default function PropostaForm() {
   }
 
   // Executa abertura do compositor de e-mail de acordo com o cliente escolhido
-  const dispatchEmailWithClient = (
+  const dispatchEmailWithClient = async (
     clientOption: EmailClientOption,
     attachedFiles?: ProposalAttachmentItem[],
     hidePrices: boolean = false,
@@ -4119,8 +4124,8 @@ export default function PropostaForm() {
       share_token: proposalRecord?.share_token || id,
       id: id,
     }
-    const collaboratorName =
-      user?.name || user?.email?.split('@')[0] || orderResponsible || 'MRT Busmar'
+    const collaboratorSignature = await getLoggedCollaboratorSignature(user)
+    const predeterminedNotes = await getProposalPredeterminedNotes()
 
     let customTemplate: string | undefined
     try {
@@ -4131,11 +4136,12 @@ export default function PropostaForm() {
     }
 
     const { subject, body } = buildProposalMessageBody(currentProp, selectedClient, {
-      customCollaborator: collaboratorName,
+      customCollaborator: collaboratorSignature,
       customTemplate,
       channel: 'email',
       attachedFiles,
       hidePrices,
+      predeterminedNotes,
     })
 
     const targetEmail =
@@ -4216,7 +4222,7 @@ export default function PropostaForm() {
 
     const preferred = getPreferredEmailClient()
     if (preferred) {
-      dispatchEmailWithClient(preferred, attachedFiles, hidePrices)
+      await dispatchEmailWithClient(preferred, attachedFiles, hidePrices)
     } else {
       setPendingEmailHidePrices(hidePrices)
       setPendingEmailAttachments(attachedFiles || [])
@@ -9872,7 +9878,11 @@ export default function PropostaForm() {
           if (remember) {
             setPreferredEmailClient(clientOption)
           }
-          dispatchEmailWithClient(clientOption, pendingEmailAttachments, pendingEmailHidePrices)
+          void dispatchEmailWithClient(
+            clientOption,
+            pendingEmailAttachments,
+            pendingEmailHidePrices,
+          )
         }}
       />
 

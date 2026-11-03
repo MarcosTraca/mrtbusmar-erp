@@ -2534,6 +2534,7 @@ export interface BuildProposalMessageOptions {
   channel?: 'whatsapp' | 'email'
   attachedFiles?: ProposalAttachmentItem[]
   hidePrices?: boolean
+  predeterminedNotes?: string
 }
 
 export function buildProposalMessageBody(
@@ -2547,12 +2548,14 @@ export function buildProposalMessageBody(
   // Trata compatibilidade de assinatura se options for passado no 3º argumento
   let customCollaborator: string | undefined
   let hidePrices = false
+  let predeterminedNotes: string | undefined
   if (customCollaboratorOrOptions && typeof customCollaboratorOrOptions === 'object') {
     customCollaborator = customCollaboratorOrOptions.customCollaborator
     customTemplate = customCollaboratorOrOptions.customTemplate ?? customTemplate
     channel = customCollaboratorOrOptions.channel ?? channel
     attachedFiles = customCollaboratorOrOptions.attachedFiles ?? attachedFiles
     hidePrices = Boolean(customCollaboratorOrOptions.hidePrices)
+    predeterminedNotes = customCollaboratorOrOptions.predeterminedNotes
   } else {
     customCollaborator = customCollaboratorOrOptions as string | undefined
   }
@@ -2694,6 +2697,11 @@ export function buildProposalMessageBody(
       tpl = tpl.replace(/\[\s*\]\s*\*?Não Aprovado\*?/gi, '')
     }
 
+    // Se houver notas pré-determinadas de dizeres e o template tiver placeholder ou for injetado
+    const formattedPredeterminedNotes = predeterminedNotes?.trim()
+      ? `\n📌 *Notas e Condições Gerais:*\n${predeterminedNotes.trim()}\n`
+      : ''
+
     // Interpolação atômica de marcadores unificados
     const replacements: Record<string, string> = {
       '{colaborador}': collaboratorName,
@@ -2706,6 +2714,7 @@ export function buildProposalMessageBody(
       '{total}': formattedTotal,
       '{tipo_producao}': proposal.service_type || 'Corte e Dobra',
       '{observacoes}': proposal.notes ? `📝 *Observações:* ${proposal.notes}\n` : '',
+      '{notas_dizeres}': formattedPredeterminedNotes,
       '{link_proposta}': shareUrl,
       '{link_avaliacao}': reviewUrl,
       '{link_aprovado}': approveUrl,
@@ -2725,6 +2734,11 @@ export function buildProposalMessageBody(
       body = body.replace(new RegExp(escaped, 'gi'), () => value)
     })
 
+    // Se o customTemplate não contiver o marcador {notas_dizeres} e houver notas pré-determinadas, acrescenta antes dos links de aprovação
+    if (formattedPredeterminedNotes && !tpl.includes('{notas_dizeres}')) {
+      body += `\n${formattedPredeterminedNotes}`
+    }
+
     // Se o customTemplate não contiver os links de aprovação, acrescenta no final
     if (!body.includes(approveUrl)) {
       body +=
@@ -2733,6 +2747,10 @@ export function buildProposalMessageBody(
         `❌ *Não Aprovado:* ${rejectUrl}`
     }
   } else {
+    const formattedPredeterminedNotes = predeterminedNotes?.trim()
+      ? `\n📌 *Notas e Condições Gerais:*\n${predeterminedNotes.trim()}\n\n`
+      : ''
+
     body =
       `Olá, *${clientName}*!\n\n` +
       `Segue a sua Proposta de Serviço da *MRT Busmar*:\n\n` +
@@ -2761,6 +2779,7 @@ export function buildProposalMessageBody(
       (installmentsFormattedText ? `${installmentsFormattedText}\n` : '') +
       `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
+      formattedPredeterminedNotes +
       `⭐ *Avalie nosso atendimento:*\n${reviewUrl}\n\n` +
       `Para confirmar seu pedido, clique em uma das opções abaixo:\n` +
       `✅ *Aprovado:* ${approveUrl}\n` +
@@ -2811,6 +2830,7 @@ export interface BuildProposalWhatsAppOptions {
   attachedFiles?: ProposalAttachmentItem[]
   overridePhone?: string
   hidePrices?: boolean
+  predeterminedNotes?: string
 }
 
 export function buildProposalWhatsAppUrl(
@@ -2825,6 +2845,7 @@ export function buildProposalWhatsAppUrl(
   let customCollaborator: string | undefined
   let overridePhone: string | undefined
   let hidePrices = false
+  let predeterminedNotes: string | undefined
 
   if (customCollaboratorOrOptions && typeof customCollaboratorOrOptions === 'object') {
     customCollaborator = customCollaboratorOrOptions.customCollaborator
@@ -2832,6 +2853,7 @@ export function buildProposalWhatsAppUrl(
     attachedFiles = customCollaboratorOrOptions.attachedFiles ?? attachedFiles
     overridePhone = customCollaboratorOrOptions.overridePhone
     hidePrices = Boolean(customCollaboratorOrOptions.hidePrices)
+    predeterminedNotes = customCollaboratorOrOptions.predeterminedNotes
   } else {
     customCollaborator = customCollaboratorOrOptions as string | undefined
   }
@@ -2854,6 +2876,7 @@ export function buildProposalWhatsAppUrl(
     channel: 'whatsapp',
     attachedFiles,
     hidePrices,
+    predeterminedNotes,
   })
 
   return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
@@ -2868,6 +2891,7 @@ export interface BuildProposalMailtoOptions {
   attachedFiles?: ProposalAttachmentItem[]
   overrideEmail?: string
   hidePrices?: boolean
+  predeterminedNotes?: string
 }
 
 export function buildProposalMailtoUrl(
@@ -2882,6 +2906,7 @@ export function buildProposalMailtoUrl(
   let customCollaborator: string | undefined
   let overrideEmail: string | undefined
   let hidePrices = false
+  let predeterminedNotes: string | undefined
 
   if (customCollaboratorOrOptions && typeof customCollaboratorOrOptions === 'object') {
     customCollaborator = customCollaboratorOrOptions.customCollaborator
@@ -2889,6 +2914,7 @@ export function buildProposalMailtoUrl(
     attachedFiles = customCollaboratorOrOptions.attachedFiles ?? attachedFiles
     overrideEmail = customCollaboratorOrOptions.overrideEmail
     hidePrices = Boolean(customCollaboratorOrOptions.hidePrices)
+    predeterminedNotes = customCollaboratorOrOptions.predeterminedNotes
   } else {
     customCollaborator = customCollaboratorOrOptions as string | undefined
   }
@@ -2902,6 +2928,7 @@ export function buildProposalMailtoUrl(
     channel: 'email',
     attachedFiles,
     hidePrices,
+    predeterminedNotes,
   })
 
   // Para email, limpa asteriscos do WhatsApp se desejar ou mantém legível
