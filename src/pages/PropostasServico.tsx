@@ -99,7 +99,7 @@ import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { exportProposalToPdf } from '@/lib/pdfExport'
 import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
 import { WhatsAppSendChoiceModal } from '@/components/WhatsAppSendChoiceModal'
-import { getRegisteredWhatsAppNumber } from '@/lib/whatsappTarget'
+import { getRegisteredWhatsAppNumber, openWhatsAppWebWithCopiedMessage } from '@/lib/whatsappTarget'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -379,6 +379,40 @@ export default function PropostasServico() {
     window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
+  const executeSendWhatsAppToOtherNumber = async (
+    proposal: ServiceProposalModel,
+    attachedFiles?: ProposalAttachmentItem[],
+    hidePrices: boolean = false,
+  ) => {
+    const client = clients.find((c) => c.id === proposal.client) || proposal.expand?.client
+    const collaboratorSignature = await getLoggedCollaboratorSignature(user)
+    const predeterminedNotes = await getProposalPredeterminedNotes()
+
+    let customTemplate: string | undefined
+    try {
+      const docText = await getDocumentTextByKey('envio_proposta')
+      if (docText?.content) customTemplate = docText.content
+    } catch {
+      /* intentionally ignored */
+    }
+
+    const { body } = buildProposalMessageBody(proposal, client, {
+      customCollaborator: collaboratorSignature,
+      customTemplate,
+      channel: 'whatsapp',
+      attachedFiles,
+      hidePrices,
+      predeterminedNotes,
+    })
+
+    await openWhatsAppWebWithCopiedMessage(body)
+    toast({
+      title: 'WHATSAPP WEB ABERTO',
+      description:
+        'MENSAGEM COPIADA! ESCOLHA O CONTATO DESEJADO NO WHATSAPP WEB E COLE A MENSAGEM NO CHAT (CTRL+V).',
+    })
+  }
+
   const executeSendWhatsApp = async (
     proposal: ServiceProposalModel,
     attachedFiles?: ProposalAttachmentItem[],
@@ -395,8 +429,8 @@ export default function PropostasServico() {
       return
     }
 
-    // Cliente sem número cadastrado: abre o seletor ESCOLHER DESTINATÁRIO direto
-    openWhatsAppRecipientSelectorForProposal(proposal, attachedFiles, hidePrices)
+    // Cliente sem número cadastrado: abre WhatsApp Web com mensagem copiada
+    await executeSendWhatsAppToOtherNumber(proposal, attachedFiles, hidePrices)
   }
 
   const promptResendWithAttachments = (
@@ -1853,7 +1887,7 @@ export default function PropostasServico() {
               setPendingChoiceAttachments([])
               setPendingChoiceHidePrices(false)
               if (prop) {
-                openWhatsAppRecipientSelectorForProposal(prop, files, hide)
+                void executeSendWhatsAppToOtherNumber(prop, files, hide)
               }
             }}
           />

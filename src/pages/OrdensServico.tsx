@@ -64,6 +64,7 @@ import {
   formatOrderOfficialNumber,
   buildOrderFinishedWhatsAppUrl,
   buildOrderFinishedMailtoUrl,
+  buildOrderFinishedMessageBody,
   uploadOrderAttachment,
   recordOrderSentOrPrinted,
   type ServiceOrderModel,
@@ -93,7 +94,7 @@ import { getClients, type ClientModel } from '@/services/clients'
 import { getCommercialSellers, type SellerModel } from '@/services/sellers'
 import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
 import { WhatsAppSendChoiceModal } from '@/components/WhatsAppSendChoiceModal'
-import { getRegisteredWhatsAppNumber } from '@/lib/whatsappTarget'
+import { getRegisteredWhatsAppNumber, openWhatsAppWebWithCopiedMessage } from '@/lib/whatsappTarget'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import {
   getAllocations,
@@ -507,6 +508,36 @@ export default function OrdensServico() {
     window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
+  const executeSendWhatsAppToOtherNumber = async (
+    order: ServiceOrderModel,
+    attachedFiles?: ProposalAttachmentItem[],
+  ) => {
+    const client = clients.find((c) => c.id === order.client) || order.expand?.client
+    const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
+    let customTemplate: string | undefined
+    try {
+      const docText = await getDocumentTextByKey('conclusao_os')
+      if (docText?.content) customTemplate = docText.content
+    } catch {
+      /* intentionally ignored */
+    }
+
+    const { body } = buildOrderFinishedMessageBody(
+      order,
+      client,
+      collaboratorName,
+      customTemplate,
+      attachedFiles,
+    )
+
+    await openWhatsAppWebWithCopiedMessage(body)
+    toast({
+      title: 'WHATSAPP WEB ABERTO',
+      description:
+        'MENSAGEM COPIADA! ESCOLHA O CONTATO DESEJADO NO WHATSAPP WEB E COLE A MENSAGEM NO CHAT (CTRL+V).',
+    })
+  }
+
   const executeSendWhatsApp = async (
     order: ServiceOrderModel,
     attachedFiles?: ProposalAttachmentItem[],
@@ -521,8 +552,8 @@ export default function OrdensServico() {
       return
     }
 
-    // Cliente sem número cadastrado: abre o seletor ESCOLHER DESTINATÁRIO direto
-    openWhatsAppRecipientSelectorForOrder(order, attachedFiles)
+    // Cliente sem número cadastrado: abre WhatsApp Web com mensagem copiada
+    await executeSendWhatsAppToOtherNumber(order, attachedFiles)
   }
 
   const promptResendWithAttachments = (order: ServiceOrderModel, channel: 'whatsapp' | 'email') => {
@@ -2086,7 +2117,7 @@ export default function OrdensServico() {
               setPendingChoiceOrder(null)
               setPendingChoiceAttachments([])
               if (ord) {
-                openWhatsAppRecipientSelectorForOrder(ord, files)
+                void executeSendWhatsAppToOtherNumber(ord, files)
               }
             }}
           />

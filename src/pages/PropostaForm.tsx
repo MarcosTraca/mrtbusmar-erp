@@ -207,7 +207,7 @@ import {
 import { exportProposalToPdf } from '@/lib/pdfExport'
 import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
 import { WhatsAppSendChoiceModal } from '@/components/WhatsAppSendChoiceModal'
-import { getRegisteredWhatsAppNumber } from '@/lib/whatsappTarget'
+import { getRegisteredWhatsAppNumber, openWhatsAppWebWithCopiedMessage } from '@/lib/whatsappTarget'
 import {
   getCompanyProfile,
   getCompanyLogoUrl,
@@ -4142,6 +4142,82 @@ export default function PropostaForm() {
     window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
+  // Executa envio para OUTRO NÚMERO copiando a mensagem e abrindo WhatsApp Web
+  const executeSendWhatsAppToOtherNumber = async (
+    attachedFiles?: ProposalAttachmentItem[],
+    hidePrices: boolean = false,
+  ) => {
+    const currentProp: ServiceProposalModel = {
+      ...(proposalRecord || ({} as any)),
+      number: officialNumber,
+      proposal_seq: proposalSeq,
+      proposal_year: proposalYear,
+      client: clientId,
+      total: totalAmount,
+      valid_until: validUntil,
+      execution_deadline: executionDeadline,
+      payment_term: paymentTerm,
+      payment_modality: paymentModality,
+      card_brand: cardBrand,
+      service_type: serviceType,
+      order_responsible: orderResponsible,
+      purchase_order_number: purchaseOrderNumber,
+      frete,
+      notes,
+      items,
+      installments_data: installments,
+      share_token: proposalRecord?.share_token || id,
+      id: id,
+    }
+    const collaboratorSignature = await getLoggedCollaboratorSignature(user)
+    const predeterminedNotes = await getProposalPredeterminedNotes()
+
+    let customTemplate: string | undefined
+    try {
+      const docText = await getDocumentTextByKey('envio_proposta')
+      if (docText?.content) customTemplate = docText.content
+    } catch {
+      /* intentionally ignored */
+    }
+
+    const { body } = buildProposalMessageBody(currentProp, selectedClient, {
+      customCollaborator: collaboratorSignature,
+      customTemplate,
+      channel: 'whatsapp',
+      attachedFiles,
+      hidePrices,
+      predeterminedNotes,
+    })
+
+    // Registra envio/impressão com atualização para "Enviada aguardando aprovação" (se não for final)
+    if (id && id !== 'nova' && id !== 'novo') {
+      recordProposalSentOrPrinted(id, 'whatsapp', {
+        currentStatus: status,
+        currentCommercialStatus: commercialStatus,
+        currentNotes: notes,
+      })
+        .then((updated) => {
+          if (updated) {
+            setProposalRecord(updated)
+            if (updated.commercial_status) {
+              setCommercialStatus(updated.commercial_status)
+            }
+            if (updated.notes) {
+              setNotes(updated.notes)
+            }
+          }
+        })
+        .catch(() => null)
+    }
+
+    await openWhatsAppWebWithCopiedMessage(body)
+    toast({
+      title: 'WHATSAPP WEB ABERTO',
+      description:
+        'MENSAGEM COPIADA! ESCOLHA O CONTATO DESEJADO NO WHATSAPP WEB E COLE A MENSAGEM NO CHAT (CTRL+V).',
+    })
+  }
+
   // Executa envio via WhatsApp: pergunta se vai pro nº de cadastro ou outro número
   const executeSendWhatsApp = async (
     attachedFiles?: ProposalAttachmentItem[],
@@ -4156,8 +4232,8 @@ export default function PropostaForm() {
       return
     }
 
-    // Cliente sem número cadastrado: abre o seletor ESCOLHER DESTINATÁRIO direto
-    openWhatsAppRecipientSelector(attachedFiles, hidePrices)
+    // Cliente sem número cadastrado: abre WhatsApp Web com mensagem copiada
+    await executeSendWhatsAppToOtherNumber(attachedFiles, hidePrices)
   }
 
   // Executa abertura do compositor de e-mail de acordo com o cliente escolhido
@@ -9996,7 +10072,7 @@ export default function PropostaForm() {
           setWhatsAppChoiceModalOpen(false)
           setPendingChoiceAttachedFiles([])
           setPendingChoiceHidePrices(false)
-          openWhatsAppRecipientSelector(files, hide)
+          void executeSendWhatsAppToOtherNumber(files, hide)
         }}
       />
 

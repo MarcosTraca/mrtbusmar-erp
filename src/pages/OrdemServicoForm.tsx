@@ -78,6 +78,7 @@ import {
   formatOrderOfficialNumber,
   downloadOrderAttachment,
   getNextServiceOrderNumber,
+  buildOrderFinishedMessageBody,
 } from '@/services/serviceOrders'
 import {
   syncReceivablesFromServiceOrder,
@@ -119,7 +120,7 @@ import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
 import { QuickLabelPrintModal } from '@/components/QuickLabelPrintModal'
 import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
 import { WhatsAppSendChoiceModal } from '@/components/WhatsAppSendChoiceModal'
-import { getRegisteredWhatsAppNumber } from '@/lib/whatsappTarget'
+import { getRegisteredWhatsAppNumber, openWhatsAppWebWithCopiedMessage } from '@/lib/whatsappTarget'
 import { TransporteVolumeSection, VolumeItemRow } from '@/components/TransporteVolumeSection'
 import { getTransportadoras, TransportadoraModel } from '@/services/transportadoras'
 import {
@@ -2016,29 +2017,52 @@ export function OrdemServicoForm() {
     return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
   }
 
+  // Executa envio para OUTRO NÚMERO copiando a mensagem e abrindo WhatsApp Web
+  const executeOrderWhatsAppToOtherNumber = async (
+    order: ServiceOrderModel,
+    targetClient: ClientModel | undefined,
+    attachedFiles?: OrderAttachmentItem[],
+  ) => {
+    const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
+    const { body } = buildOrderFinishedMessageBody(
+      order,
+      targetClient,
+      collaboratorName,
+      customNotificationTemplate,
+      attachedFiles,
+    )
+
+    await openWhatsAppWebWithCopiedMessage(body)
+    toast({
+      title: 'WHATSAPP WEB ABERTO',
+      description:
+        'MENSAGEM COPIADA! ESCOLHA O CONTATO DESEJADO NO WHATSAPP WEB E COLE A MENSAGEM NO CHAT (CTRL+V).',
+    })
+  }
+
   // Interceptador canônico para envio de WhatsApp na OS:
-  // - Com número cadastrado: abre WhatsAppSendChoiceModal (Nº cadastro direto vs Outro número via seletor)
-  // - Sem número cadastrado: abre WhatsAppRecipientModal direto
+  // - Com número cadastrado: abre WhatsAppSendChoiceModal (Nº cadastro direto vs Outro número via WhatsApp Web)
+  // - Sem número cadastrado: abre WhatsApp Web com mensagem copiada direto
   const triggerOrderWhatsAppWithChoice = (
     targetClient: ClientModel | undefined,
+    currentOrder: ServiceOrderModel,
     onSendDirect: () => void,
-    onSendOverride: (chosenPhone: string, chosenName: string) => void,
+    attachedFiles?: OrderAttachmentItem[],
   ) => {
     const regPhone = getRegisteredWhatsAppNumber(targetClient)
     if (regPhone) {
       setPendingChoiceAction({
         client: targetClient,
         onSendDirect,
-        onSendOverride,
+        onSendOverride: () => {
+          void executeOrderWhatsAppToOtherNumber(currentOrder, targetClient, attachedFiles)
+        },
       })
       setWhatsAppChoiceModalOpen(true)
       return
     }
 
-    setPendingWhatsAppOverride(() => (chosenPhone: string, chosenName: string) => {
-      onSendOverride(chosenPhone, chosenName)
-    })
-    setWhatsAppRecipientModalOpen(true)
+    void executeOrderWhatsAppToOtherNumber(currentOrder, targetClient, attachedFiles)
   }
 
   const buildOrderFinishedMailtoUrl = (
@@ -3037,45 +3061,21 @@ export function OrdemServicoForm() {
                         expand: { client },
                       } as any
 
-                      triggerOrderWhatsAppWithChoice(
-                        client,
-                        () => {
-                          const url = buildOrderFinishedWhatsAppUrl(
-                            currentOrder,
-                            client,
-                            user?.name || 'Equipe MRT Busmar',
-                            customNotificationTemplate,
-                          )
-                          if (url) {
-                            window.open(url, '_blank')
-                            toast({
-                              title: 'WHATSAPP ABERTO',
-                              description: 'ABRINDO CONVERSA PARA REENVIO DA OS...',
-                            })
-                          }
-                        },
-                        (chosenPhone: string, chosenName: string) => {
-                          const digits = chosenPhone.replace(/\D/g, '')
-                          const finalPhone = digits.startsWith('55') ? digits : `55${digits}`
-                          const orderNum = formatOrderOfficialNumber(
-                            currentOrder.number,
-                            currentOrder.order_seq,
-                            currentOrder.order_year,
-                          )
-                          const clientName =
-                            chosenName || client?.trade_name || client?.name || 'Prezado(a) Cliente'
-                          const totalFormatted = formatCurrencyBRL(Number(currentOrder.total) || 0)
-                          const msg = `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${user?.name || 'Equipe MRT Busmar'}* · MRT Busmar Corte e Dobra`
-                          window.open(
-                            `https://wa.me/${finalPhone}?text=${encodeURIComponent(msg)}`,
-                            '_blank',
-                          )
+                      triggerOrderWhatsAppWithChoice(client, currentOrder, () => {
+                        const url = buildOrderFinishedWhatsAppUrl(
+                          currentOrder,
+                          client,
+                          user?.name || 'Equipe MRT Busmar',
+                          customNotificationTemplate,
+                        )
+                        if (url) {
+                          window.open(url, '_blank')
                           toast({
                             title: 'WHATSAPP ABERTO',
-                            description: `MENSAGEM ENVIADA PARA ${chosenName.toUpperCase()} (${chosenPhone}).`,
+                            description: 'ABRINDO CONVERSA PARA REENVIO DA OS...',
                           })
-                        },
-                      )
+                        }
+                      })
                     }}
                     className="text-xs flex items-center gap-2 cursor-pointer font-medium py-2"
                   >
@@ -6542,57 +6542,38 @@ export function OrdemServicoForm() {
                     <Button
                       type="button"
                       onClick={() => {
-                        triggerOrderWhatsAppWithChoice(
-                          client,
-                          () => {
-                            const targetClientName = client?.name || 'Cliente'
-                            createNotification({
-                              title: `OS ${officialNumber} enviada por WhatsApp`,
-                              message: `Notificação de OS ${officialNumber} enviada via WhatsApp para ${targetClientName}.`,
-                              type: 'order_sent_whatsapp',
-                              service_order: id && id !== 'novo' ? id : undefined,
-                              link: id && id !== 'novo' ? `/ordens-servico/${id}` : undefined,
-                              metadata: {
-                                orderNumber: officialNumber,
-                                clientName: targetClientName,
-                              },
-                            }).catch(() => null)
+                        const orderForNotify = (notificationOrderRecord || {
+                          number: officialNumber,
+                          order_seq: orderSeq,
+                          order_year: orderYear,
+                          client: clientId,
+                          total: totalAmount,
+                          status,
+                          items,
+                          notes,
+                        }) as ServiceOrderModel
 
-                            window.open(whatsappUrl, '_blank')
-                            setFinishNotificationModalOpen(false)
-                            toast({
-                              title: 'WHATSAPP ABERTO',
-                              description: 'MENSAGEM PRONTA PARA ENVIO COM DADOS DA OS.',
-                            })
-                          },
-                          (chosenPhone: string, chosenName: string) => {
-                            const digits = chosenPhone.replace(/\D/g, '')
-                            const finalPhone = digits.startsWith('55') ? digits : `55${digits}`
-                            const orderNum = formatOrderOfficialNumber(
-                              notificationOrderRecord?.number || officialNumber,
-                              notificationOrderRecord?.order_seq || orderSeq,
-                              notificationOrderRecord?.order_year || orderYear,
-                            )
-                            const targetClientName =
-                              chosenName ||
-                              client?.trade_name ||
-                              client?.name ||
-                              'Prezado(a) Cliente'
-                            const totalFormatted = formatCurrencyBRL(
-                              Number(notificationOrderRecord?.total ?? totalAmount) || 0,
-                            )
-                            const msg = `Olá, *${targetClientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${user?.name || 'Equipe MRT Busmar'}* · MRT Busmar Corte e Dobra`
-                            window.open(
-                              `https://wa.me/${finalPhone}?text=${encodeURIComponent(msg)}`,
-                              '_blank',
-                            )
-                            setFinishNotificationModalOpen(false)
-                            toast({
-                              title: 'WHATSAPP ABERTO',
-                              description: `MENSAGEM ENVIADA PARA ${chosenName.toUpperCase()} (${chosenPhone}).`,
-                            })
-                          },
-                        )
+                        triggerOrderWhatsAppWithChoice(client, orderForNotify, () => {
+                          const targetClientName = client?.name || 'Cliente'
+                          createNotification({
+                            title: `OS ${officialNumber} enviada por WhatsApp`,
+                            message: `Notificação de OS ${officialNumber} enviada via WhatsApp para ${targetClientName}.`,
+                            type: 'order_sent_whatsapp',
+                            service_order: id && id !== 'novo' ? id : undefined,
+                            link: id && id !== 'novo' ? `/ordens-servico/${id}` : undefined,
+                            metadata: {
+                              orderNumber: officialNumber,
+                              clientName: targetClientName,
+                            },
+                          }).catch(() => null)
+
+                          window.open(whatsappUrl, '_blank')
+                          setFinishNotificationModalOpen(false)
+                          toast({
+                            title: 'WHATSAPP ABERTO',
+                            description: 'MENSAGEM PRONTA PARA ENVIO COM DADOS DA OS.',
+                          })
+                        })
                       }}
                       className="flex-1 h-10 rounded-xl bg-[#25D366] hover:bg-[#20BA5A] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm uppercase"
                     >
@@ -6824,41 +6805,16 @@ export function OrdemServicoForm() {
                   <Button
                     type="button"
                     onClick={() => {
-                      triggerOrderWhatsAppWithChoice(
-                        client,
-                        () => {
-                          if (whatsappUrl) {
-                            window.open(whatsappUrl, '_blank')
-                            setPostSaveSendModalOpen(false)
-                            toast({
-                              title: 'WHATSAPP ABERTO',
-                              description: 'MENSAGEM PRONTA PARA ENVIO COM DADOS DA OS.',
-                            })
-                          }
-                        },
-                        (chosenPhone: string, chosenName: string) => {
-                          const digits = chosenPhone.replace(/\D/g, '')
-                          const finalPhone = digits.startsWith('55') ? digits : `55${digits}`
-                          const orderNum = formatOrderOfficialNumber(
-                            currentOrder.number,
-                            currentOrder.order_seq,
-                            currentOrder.order_year,
-                          )
-                          const clientName =
-                            chosenName || client?.trade_name || client?.name || 'Prezado(a) Cliente'
-                          const totalFormatted = formatCurrencyBRL(Number(currentOrder.total) || 0)
-                          const msg = `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${user?.name || 'Equipe MRT Busmar'}* · MRT Busmar Corte e Dobra`
-                          window.open(
-                            `https://wa.me/${finalPhone}?text=${encodeURIComponent(msg)}`,
-                            '_blank',
-                          )
+                      triggerOrderWhatsAppWithChoice(client, currentOrder, () => {
+                        if (whatsappUrl) {
+                          window.open(whatsappUrl, '_blank')
                           setPostSaveSendModalOpen(false)
                           toast({
                             title: 'WHATSAPP ABERTO',
-                            description: `MENSAGEM ENVIADA PARA ${chosenName.toUpperCase()} (${chosenPhone}).`,
+                            description: 'MENSAGEM PRONTA PARA ENVIO COM DADOS DA OS.',
                           })
-                        },
-                      )
+                        }
+                      })
                     }}
                     className="h-10 rounded-xl bg-[#25D366] hover:bg-[#20BA5A] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm uppercase"
                   >
@@ -7032,10 +6988,7 @@ export function OrdemServicoForm() {
               setWhatsAppChoiceModalOpen(false)
               setPendingChoiceAction(null)
               if (act) {
-                setPendingWhatsAppOverride(() => (phone: string, name: string) => {
-                  act.onSendOverride(phone, name)
-                })
-                setWhatsAppRecipientModalOpen(true)
+                act.onSendOverride('', '')
               }
             }}
           />

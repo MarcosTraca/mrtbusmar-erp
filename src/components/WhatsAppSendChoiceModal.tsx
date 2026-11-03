@@ -94,7 +94,7 @@ export function WhatsAppSendChoiceModal({
             <span className="text-left">
               ENVIAR PARA OUTRO NÚMERO
               <span className="block text-[10px] opacity-70">
-                ESCOLHER CONTATO NO SELETOR DE DESTINATÁRIOS
+                ABRIR WHATSAPP WEB E COLAR NO CONTATO DESEJADO
               </span>
             </span>
           </Button>
