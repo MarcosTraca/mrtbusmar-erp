@@ -8040,7 +8040,7 @@ export default function PropostaForm() {
                 <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                   <div>
                     <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
-                      7. OBSERVAÇÕES GERAIS E AVALIAÇÃO
+                      7. OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES)
                     </h2>
                     <p className="text-xs text-[#6E7A68] uppercase">
                       INSTRUÇÕES COMPLEMENTARES IMPRESSAS E ANOTAÇÕES INTERNAS DA EQUIPE
@@ -8066,8 +8066,11 @@ export default function PropostaForm() {
                 {!collapsedSections[7] && (
                   <>
                     <div className="space-y-1.5">
-                      <Label htmlFor="prop_notes" className="text-xs font-semibold text-[#22301E]">
-                        Observações Gerais da Proposta
+                      <Label
+                        htmlFor="prop_notes"
+                        className="text-xs font-semibold text-[#22301E] uppercase"
+                      >
+                        OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES)
                       </Label>
                       <Textarea
                         id="prop_notes"

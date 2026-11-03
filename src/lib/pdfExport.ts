@@ -423,23 +423,15 @@ export async function exportProposalToPdf(
 
   // Colunas da tabela: VALOR UNITÁRIO e SUBTOTAL permanecem em ambas as variantes (COM e SEM VALORES).
   // Apenas os itens de serviço ficam sem R$ na variante SEM VALORES.
+  // SEM COLUNA DE ITEM (Número do item removido conforme aceitação e regras)
   const colX = {
-    item: marginX + 4,
-    codigo: marginX + 32,
-    desc: marginX + 85,
-    qtd: marginX + 315,
-    unit: marginX + 375,
-    total: marginX + 445,
+    codigo: marginX + 8,
+    desc: marginX + 68,
+    qtd: marginX + 320,
+    unit: marginX + 380,
+    total: marginX + 450,
   }
 
-  doc.drawText({
-    text: 'ITEM',
-    x: colX.item,
-    y: tableY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
   doc.drawText({
     text: 'CÓDIGO',
     x: colX.codigo,
@@ -581,15 +573,6 @@ export async function exportProposalToPdf(
         lineWidth: 0.5,
       })
 
-      // Número
-      doc.drawText({
-        text: formatZeroPad(i + 1, 2),
-        x: colX.item,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F2',
-        color: COLOR_DARK,
-      })
       // Código
       doc.drawText({
         text: (it.code || '-').toUpperCase().slice(0, 10),
@@ -600,7 +583,7 @@ export async function exportProposalToPdf(
         color: COLOR_MUTED,
       })
       // Nome do item
-      const maxDescChars = 46
+      const maxDescChars = 50
       doc.drawText({
         text: (it.name || 'ITEM').toUpperCase().slice(0, maxDescChars),
         x: colX.desc,
@@ -771,9 +754,26 @@ export async function exportProposalToPdf(
 
   currentY += payBoxH + 10
 
-  // 5. OBSERVAÇÕES
+  // 5. OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES)
   if (proposal.notes && proposal.notes.trim()) {
-    if (currentY + 45 > doc.pageHeight - 60) {
+    const rawNotes = proposal.notes.trim().toUpperCase()
+    // Quebra o texto em linhas de até ~85 caracteres para exibir observações completas
+    const noteLines: string[] = []
+    const words = rawNotes.split(/\s+/)
+    let currentLine = ''
+    for (const w of words) {
+      if ((currentLine + ' ' + w).trim().length <= 85) {
+        currentLine = (currentLine + ' ' + w).trim()
+      } else {
+        if (currentLine) noteLines.push(currentLine)
+        currentLine = w
+      }
+    }
+    if (currentLine) noteLines.push(currentLine)
+
+    const boxH = Math.max(38, 22 + noteLines.length * 11)
+
+    if (currentY + boxH > doc.pageHeight - 60) {
       doc.addPage()
       currentY = 36
     }
@@ -781,28 +781,32 @@ export async function exportProposalToPdf(
       x: marginX,
       y: currentY,
       width: contentWidth,
-      height: 38,
+      height: boxH,
       fillColor: [1, 1, 1],
       strokeColor: COLOR_BORDER,
       lineWidth: 0.5,
     })
     doc.drawText({
-      text: 'OBSERVAÇÕES',
+      text: 'OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES)',
       x: marginX + 8,
       y: currentY + 12,
       fontSize: 8,
       font: 'F2',
       color: COLOR_BLUE,
     })
-    doc.drawText({
-      text: proposal.notes.trim().toUpperCase().slice(0, 100),
-      x: marginX + 8,
-      y: currentY + 25,
-      fontSize: 7,
-      font: 'F1',
-      color: COLOR_DARK,
-    })
-    currentY += 46
+    let lineY = currentY + 24
+    for (const nLine of noteLines) {
+      doc.drawText({
+        text: nLine,
+        x: marginX + 8,
+        y: lineY,
+        fontSize: 7,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      lineY += 11
+    }
+    currentY += boxH + 8
   }
 
   // 6. CAMPO DE ASSINATURA
