@@ -755,9 +755,14 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
     }
 
     // No sistema interno, renderiza diretamente em document.body via Portal para isolamento
-    // total contra qualquer elemento do Layout do app (header, sidebar, footer, topbar)
+    // total contra qualquer elemento do Layout do app (header, sidebar, footer, topbar).
+    // O wrapper .proposal-print-portal mantém o impresso INVISÍVEL EM TELA (regra em main.css),
+    // aparecendo apenas durante a impressão (@media print) — nunca no fim do formulário.
     if (typeof document !== 'undefined') {
-      return createPortal(printContent, document.body)
+      return createPortal(
+        <div className="proposal-print-portal">{printContent}</div>,
+        document.body,
+      )
     }
 
     return printContent

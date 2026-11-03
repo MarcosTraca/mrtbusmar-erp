@@ -1004,3 +1004,21 @@ button:not(.normal-case):not(.lowercase),
     background: #ffffff !important;
   }
 }
+
+/* ==========================================================================
+   PORTAL DO IMPRESSO DA PROPOSTA (ProposalPrintView via createPortal em document.body)
+   FORA DA IMPRESSÃO (tela): completamente oculto — o impresso/PDF nunca aparece
+   no fim do formulário de cadastro da proposta, nem rolando até o fim da página.
+   DURANTE A IMPRESSÃO (@media print): o wrapper volta ao fluxo normal da folha,
+   preservando a correção da 0.0.482 (documento direto no corpo da folha,
+   da logo para baixo, sem cabeçalho do sistema).
+   ========================================================================== */
+.proposal-print-portal {
+  display: none;
+}
+
+@media print {
+  .proposal-print-portal {
+    display: block !important;
+  }
+}

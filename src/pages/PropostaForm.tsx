@@ -8101,7 +8101,7 @@ export default function PropostaForm() {
                         htmlFor="prop_notes"
                         className="text-xs font-semibold text-[#22301E] uppercase"
                       >
-                        OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES)
+                        OBSERVAÇÃO (SAI NA IMPRESSÃO / PDF DA PROPOSTA)
                       </Label>
                       <Textarea
                         id="prop_notes"
