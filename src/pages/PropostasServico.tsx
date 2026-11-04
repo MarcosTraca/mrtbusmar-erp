@@ -1475,7 +1475,7 @@ export default function PropostasServico() {
 
       {/* DIÁLOGO PÓS-IMPRESSÃO: "Deseja imprimir sem valor em seguida?" */}
       <Dialog open={postPrintDialogOpen} onOpenChange={setPostPrintDialogOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6">
+        <DialogContent className="w-[95vw] sm:max-w-2xl rounded-3xl border-[#DCE8D6] p-4 sm:p-6 max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
               <Printer className="h-5 w-5 text-[#5B8C51]" />
@@ -1641,7 +1641,7 @@ export default function PropostasServico() {
 
       {/* DIÁLOGO: PERGUNTAR SE QUER ANEXAR ARQUIVOS ANTES DO REENVIO (WhatsApp / E-mail) */}
       <Dialog open={resendAttachDialogOpen} onOpenChange={setResendAttachDialogOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6 bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[95vw] sm:max-w-2xl rounded-3xl border-[#DCE8D6] p-4 sm:p-6 bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader className="space-y-2 text-left">
             <div className="flex items-center gap-2.5 text-[#3F6B37]">
               <div className="p-2.5 rounded-2xl bg-[#EBF3E8] border border-[#C5DDC0] shrink-0">
@@ -1758,7 +1758,7 @@ export default function PropostasServico() {
 
       {/* Modal Confirmação de Reenvio para Proposta Cancelada */}
       <Dialog open={resendCancelledModalOpen} onOpenChange={setResendCancelledModalOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6">
+        <DialogContent className="w-[95vw] sm:max-w-2xl rounded-3xl border-[#DCE8D6] p-4 sm:p-6 max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-[#C76A5A]" />
@@ -1825,7 +1825,7 @@ export default function PropostasServico() {
 
       {/* Modal Excluir Proposta */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6">
+        <DialogContent className="w-[95vw] sm:max-w-2xl rounded-3xl border-[#DCE8D6] p-4 sm:p-6 max-h-[85vh] overflow-y-auto">
           <DialogHeader className="space-y-2">
             <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2 uppercase">
               <Trash2 className="h-5 w-5" />

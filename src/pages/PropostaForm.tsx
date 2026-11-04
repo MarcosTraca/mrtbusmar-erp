@@ -9053,7 +9053,7 @@ export default function PropostaForm() {
 
       {/* DIÁLOGO PÓS-IMPRESSÃO: "Deseja imprimir sem valor em seguida?" */}
       <Dialog open={postPrintDialogOpen} onOpenChange={setPostPrintDialogOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+        <DialogContent className="w-[95vw] rounded-3xl border-[#DCE8D6] sm:max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
               <Printer className="h-5 w-5 text-[#5B8C51]" />
@@ -9235,7 +9235,7 @@ export default function PropostaForm() {
 
       {/* MODAL DE CONFIRMAÇÃO DE REENVIO DE PROPOSTA CANCELADA */}
       <Dialog open={resendConfirmDialogOpen} onOpenChange={setResendConfirmDialogOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+        <DialogContent className="w-[95vw] rounded-3xl border-[#DCE8D6] sm:max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-lg text-[#B85D19] flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-[#B85D19]" />
@@ -9281,7 +9281,7 @@ export default function PropostaForm() {
 
       {/* ITEM 2: MODAL PÓS-SALVAMENTO: "Enviar a proposta?" com 4 opções */}
       <Dialog open={postSaveModalOpen} onOpenChange={setPostSaveModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-6 bg-white shadow-2xl">
+        <DialogContent className="w-[95vw] rounded-3xl border-[#DCE8D6] sm:max-w-2xl max-h-[85vh] overflow-y-auto p-6 bg-white shadow-2xl">
           <DialogHeader className="space-y-2 text-left">
             <div className="flex items-center gap-2.5 text-[#2E7D32]">
               <div className="p-2.5 rounded-2xl bg-[#E8F5E9] border border-[#A5D6A7] shrink-0">
@@ -9350,7 +9350,7 @@ export default function PropostaForm() {
 
       {/* DIÁLOGO: PERGUNTAR SE QUER ANEXAR ARQUIVOS ANTES DO ENVIO (WhatsApp / E-mail) */}
       <Dialog open={attachPromptDialogOpen} onOpenChange={setAttachPromptDialogOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-6 bg-white shadow-2xl">
+        <DialogContent className="w-[95vw] rounded-3xl border-[#DCE8D6] sm:max-w-2xl max-h-[85vh] overflow-y-auto p-6 bg-white shadow-2xl">
           <DialogHeader className="space-y-2.5 text-left">
             {/* IDENTIFICAÇÃO DA EMPRESA COM LOGO EM CORES ORIGINAIS */}
             {(() => {
@@ -9508,7 +9508,7 @@ export default function PropostaForm() {
 
       {/* ITEM 4: MODAL DE CONFIRMAÇÃO DE EXCLUSÃO DE COMENTÁRIO */}
       <Dialog open={deleteCommentModalOpen} onOpenChange={setDeleteCommentModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-6 bg-white shadow-2xl">
+        <DialogContent className="w-[95vw] rounded-3xl border-[#DCE8D6] sm:max-w-2xl max-h-[85vh] overflow-y-auto p-6 bg-white shadow-2xl">
           <DialogHeader className="space-y-2 text-left">
             <div className="flex items-center gap-2.5 text-[#C76A5A]">
               <div className="p-2.5 rounded-2xl bg-[#FFF8F7] border border-[#F6C6C0] shrink-0">
@@ -9561,7 +9561,7 @@ export default function PropostaForm() {
 
       {/* ITEM 4: MODAL DE CONFIRMAÇÃO DE REMOÇÃO DE ANEXO DO COMENTÁRIO */}
       <Dialog open={deleteCommentAttModalOpen} onOpenChange={setDeleteCommentAttModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-6 bg-white shadow-2xl">
+        <DialogContent className="w-[95vw] rounded-3xl border-[#DCE8D6] sm:max-w-2xl max-h-[85vh] overflow-y-auto p-6 bg-white shadow-2xl">
           <DialogHeader className="space-y-2 text-left">
             <div className="flex items-center gap-2.5 text-[#C76A5A]">
               <div className="p-2.5 rounded-2xl bg-[#FFF8F7] border border-[#F6C6C0] shrink-0">
@@ -9622,7 +9622,7 @@ export default function PropostaForm() {
 
       {/* ITEM 5: MODAL DE CONFIRMAÇÃO DE EXCLUSÃO DA PROPOSTA COM VERIFICAÇÃO DE OS VINCULADA */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+        <DialogContent className="w-[95vw] rounded-3xl border-[#DCE8D6] sm:max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader className="space-y-2">
             <DialogTitle className="font-serif italic text-xl text-[#C76A5A] flex items-center gap-2">
               <Trash2 className="h-5 w-5 text-[#C76A5A]" />
