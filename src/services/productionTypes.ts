@@ -142,19 +142,16 @@ export const DEFAULT_PRODUCTION_TYPES = [
 ] as const
 
 /**
- * Sanitiza uma lista de nomes de tipos de serviço contra uma lista canônica de tipos cadastrados.
- * Mantém apenas valores que correspondem a um tipo cadastrado (comparação case-insensitive e com trim).
- * Retorna o nome no formato canônico cadastrado, descartando frases descritivas longas.
+ * Normaliza uma lista de nomes de tipos de serviço contra uma lista canônica de tipos cadastrados.
+ * Valores que casam com um tipo cadastrado (case-insensitive, trim) voltam no formato canônico.
+ * Valores NÃO canônicos SÃO PRESERVADOS (trim): o usuário selecionou o tipo na tela a partir da
+ * lista cadastrada — descartá-lo perde dados na gravação/recarga (bug: 4 marcados, 2 persistidos).
+ * Apenas strings vazias e duplicatas são removidas.
  */
 export function sanitizeServiceTypeNames(types: unknown, canonicalList: string[]): string[] {
   if (!Array.isArray(types)) return []
-  if (!Array.isArray(canonicalList) || canonicalList.length === 0) {
-    // Se a lista canônica vier vazia, filtra contra DEFAULT_PRODUCTION_TYPES
-    canonicalList = [...DEFAULT_PRODUCTION_TYPES]
-  }
-
   const canonicalMap = new Map<string, string>()
-  for (const c of canonicalList) {
+  for (const c of Array.isArray(canonicalList) ? canonicalList : []) {
     if (typeof c === 'string') {
       const trimmed = c.trim()
       if (trimmed) {
@@ -171,11 +168,10 @@ export function sanitizeServiceTypeNames(types: unknown, canonicalList: string[]
     const clean = raw.trim()
     if (!clean) continue
     const lower = clean.toLowerCase()
+    if (seen.has(lower)) continue
+    seen.add(lower)
     const canonicalName = canonicalMap.get(lower)
-    if (canonicalName && !seen.has(lower)) {
-      seen.add(lower)
-      result.push(canonicalName)
-    }
+    result.push(canonicalName || clean)
   }
 
   return result
