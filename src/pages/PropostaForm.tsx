@@ -1005,7 +1005,12 @@ export default function PropostaForm() {
             setCardBrand(prop.card_brand || '')
 
             // Se ao carregar já for Aprovada + À Vista, garante autoReleasedRef marcado se já vier liberado
-            const initialAuth = prop.authorization_status || 'Autorizado à Vista'
+            const rawAuth = prop.authorization_status || 'Autorizado à Vista'
+            // Normaliza legado 'CONTA DÉBITO' / 'Bloqueado por Débito' para 'CONSTA DÉBITO'
+            const initialAuth =
+              rawAuth === 'CONTA DÉBITO' || rawAuth === 'Bloqueado por Débito'
+                ? 'CONSTA DÉBITO'
+                : rawAuth
             const isApprovedLoaded = loadedCommercial.trim().toUpperCase() === 'APROVADA'
             const isCashLoaded =
               loadedPayment.trim().toUpperCase() === 'À VISTA' ||
@@ -1301,11 +1306,16 @@ export default function PropostaForm() {
         if (!active) return
         setClientDebtSummary(debt)
 
-        // Se tiver recebimentos vencidos em aberto no módulo Financeiro, define "CONTA DÉBITO" apenas se não houver condição selecionada
+        // Se tiver recebimentos vencidos em aberto no módulo Financeiro, define "CONSTA DÉBITO" apenas se não houver condição selecionada
         if (debt.hasDebts) {
           setAuthorizationStatus((prev) => {
-            if (!prev || prev === 'Bloqueado por Débito' || prev === 'CONTA DÉBITO') {
-              return 'CONTA DÉBITO'
+            if (
+              !prev ||
+              prev === 'Bloqueado por Débito' ||
+              prev === 'CONTA DÉBITO' ||
+              prev === 'CONSTA DÉBITO'
+            ) {
+              return 'CONSTA DÉBITO'
             }
             return prev
           })
@@ -1318,7 +1328,12 @@ export default function PropostaForm() {
               if (sel.billing_released) {
                 return 'Faturamento Liberado'
               }
-              if (prev === 'Bloqueado por Débito' || prev === 'CONTA DÉBITO' || !prev) {
+              if (
+                prev === 'Bloqueado por Débito' ||
+                prev === 'CONTA DÉBITO' ||
+                prev === 'CONSTA DÉBITO' ||
+                !prev
+              ) {
                 return 'Autorizado à Vista'
               }
               return prev
@@ -2867,7 +2882,8 @@ export default function PropostaForm() {
             title: 'Liberação de faturamento necessária',
             description:
               authorizationStatus === 'Bloqueado por Débito' ||
-              authorizationStatus === 'CONTA DÉBITO'
+              authorizationStatus === 'CONTA DÉBITO' ||
+              authorizationStatus === 'CONSTA DÉBITO'
                 ? 'Cliente possui débitos em atraso no Financeiro. A Ordem de Serviço não pode ser gerada até a regularização e liberação pelo Financeiro ou Administrador.'
                 : 'A geração de Ordem de Serviço requer liberação de faturamento pelo Financeiro ou Administrador. Solicite a liberação ou envie para Análise de Crédito.',
             variant: 'destructive',
@@ -5047,112 +5063,31 @@ export default function PropostaForm() {
                             )}
                           </Label>
 
-                          {/* Dot colorido + rótulo (Semáforo da Condição de Faturamento) */}
-                          {(() => {
-                            const isGreen =
-                              authorizationStatus === 'Faturamento Liberado' ||
-                              authorizationStatus === 'Liberado'
-                            const isAmber =
-                              authorizationStatus === 'Enviado para Análise de Crédito' ||
-                              authorizationStatus === 'Autorizado à Vista' ||
-                              authorizationStatus === 'Aguardando Financeiro'
-                            const isRed =
-                              authorizationStatus === 'CONTA DÉBITO' ||
-                              authorizationStatus === 'Bloqueado por Débito' ||
-                              authorizationStatus === 'Bloqueado'
-
-                            const dotColor = isRed
-                              ? 'bg-red-500'
-                              : isAmber
-                                ? 'bg-amber-500'
-                                : isGreen
-                                  ? 'bg-emerald-500'
-                                  : 'bg-gray-400'
-
-                            const badgeClass = isRed
-                              ? 'bg-red-50 text-red-700 border-red-300'
-                              : isAmber
-                                ? 'bg-amber-50 text-amber-800 border-amber-300'
-                                : isGreen
-                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold'
-                                  : 'bg-gray-50 text-gray-700 border-gray-200'
-
-                            const labelText =
-                              authorizationStatus === 'CONTA DÉBITO' ||
-                              authorizationStatus === 'Bloqueado por Débito'
-                                ? 'CONTA DÉBITO'
-                                : authorizationStatus === 'Enviado para Análise de Crédito'
-                                  ? 'Enviado para Análise de Crédito'
-                                  : isGreen
-                                    ? 'Faturamento Liberado'
-                                    : authorizationStatus || 'Aguardando Financeiro'
-
-                            const overdueOsList = Array.from(
-                              new Set(
-                                (clientDebtSummary.entries || [])
-                                  .map((e) => e.order_number || e.expand?.service_order?.number)
-                                  .filter(Boolean),
-                              ),
-                            )
-                            const overdueOsText =
-                              overdueOsList.length > 0
-                                ? ` (${overdueOsList.map((os) => `OS ${os}`).join(', ')})`
-                                : ''
-
-                            return (
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClass}`}
-                                  title={
-                                    clientDebtSummary.hasDebts
-                                      ? `Cliente com ${clientDebtSummary.overdueCount} débito(s) vencido(s) totalizando ${formatCurrencyBRL(clientDebtSummary.overdueTotal)}${overdueOsText}.`
-                                      : 'Condição da proposta comercial.'
-                                  }
-                                >
-                                  <span
-                                    className={`h-2.5 w-2.5 rounded-full shrink-0 ${dotColor} shadow-xs animate-pulse`}
-                                  />
-                                  <span className="uppercase">{labelText}</span>
+                          {/* Badges de Status da Solicitação de Aumento de Limite de Crédito (mantidos) */}
+                          {(limitIncreaseSuccessStatus === 'pending' ||
+                            limitIncreaseSuccessStatus === 'approved' ||
+                            limitIncreaseSuccessStatus === 'rejected') && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {limitIncreaseSuccessStatus === 'pending' && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]">
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                  Aguardando avaliação do financeiro
                                 </span>
-
-                                {clientDebtSummary.hasDebts && (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 border border-red-300 uppercase">
-                                    {clientDebtSummary.overdueCount} DÉBITO(S) VENCIDO(S)
-                                    {overdueOsText}
-                                  </span>
-                                )}
-
-                                {((autoReleasedRef.current &&
-                                  authorizationStatus === 'Faturamento Liberado') ||
-                                  (isApprovedCommercialStatus(commercialStatus) &&
-                                    isPaymentTermCash(paymentTerm))) && (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 uppercase">
-                                    OS LIBERADA AUTOMATICAMENTE — APROVADA + À VISTA
-                                  </span>
-                                )}
-
-                                {/* Badges de Status da Solicitação de Aumento de Limite de Crédito */}
-                                {limitIncreaseSuccessStatus === 'pending' && (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]">
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                    Aguardando avaliação do financeiro
-                                  </span>
-                                )}
-                                {limitIncreaseSuccessStatus === 'approved' && (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#DCFCE7] text-[#166534] border border-[#86EFAC]">
-                                    <Check className="h-3 w-3 stroke-[3]" />
-                                    Limite Aprovado pelo Financeiro
-                                  </span>
-                                )}
-                                {limitIncreaseSuccessStatus === 'rejected' && (
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5]">
-                                    <X className="h-3 w-3" />
-                                    Recusado pelo Financeiro
-                                  </span>
-                                )}
-                              </div>
-                            )
-                          })()}
+                              )}
+                              {limitIncreaseSuccessStatus === 'approved' && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#DCFCE7] text-[#166534] border border-[#86EFAC]">
+                                  <Check className="h-3 w-3 stroke-[3]" />
+                                  Limite Aprovado pelo Financeiro
+                                </span>
+                              )}
+                              {limitIncreaseSuccessStatus === 'rejected' && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5]">
+                                  <X className="h-3 w-3" />
+                                  Recusado pelo Financeiro
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         {/* Caixa/Campo com preenchimento colorido para se destacar */}
@@ -5165,6 +5100,7 @@ export default function PropostaForm() {
                             authorizationStatus === 'Autorizado à Vista' ||
                             authorizationStatus === 'Aguardando Financeiro'
                           const isRed =
+                            authorizationStatus === 'CONSTA DÉBITO' ||
                             authorizationStatus === 'CONTA DÉBITO' ||
                             authorizationStatus === 'Bloqueado por Débito' ||
                             authorizationStatus === 'Bloqueado'
@@ -5214,10 +5150,10 @@ export default function PropostaForm() {
                                         Aguardando Financeiro
                                       </span>
                                     </SelectItem>
-                                    <SelectItem value="CONTA DÉBITO">
+                                    <SelectItem value="CONSTA DÉBITO">
                                       <span className="flex items-center gap-2 font-bold text-red-600">
                                         <span className="h-2.5 w-2.5 rounded-full bg-red-500 inline-block" />
-                                        CONTA DÉBITO
+                                        CONSTA DÉBITO
                                       </span>
                                     </SelectItem>
 
