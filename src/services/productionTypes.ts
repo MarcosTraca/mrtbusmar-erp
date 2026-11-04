@@ -142,11 +142,24 @@ export const DEFAULT_PRODUCTION_TYPES = [
 ] as const
 
 /**
+ * Normaliza um nome de tipo de serviço para comparação canônica:
+ * trim + caixa + acentos normalizados (NFD).
+ */
+export function canonicalServiceTypeKey(value: string): string {
+  return value
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}
+
+/**
  * Normaliza uma lista de nomes de tipos de serviço contra uma lista canônica de tipos cadastrados.
- * Valores que casam com um tipo cadastrado (case-insensitive, trim) voltam no formato canônico.
+ * Valores que casam com um tipo cadastrado (trim + caixa + acentos) voltam no formato canônico.
  * Valores NÃO canônicos SÃO PRESERVADOS (trim): o usuário selecionou o tipo na tela a partir da
  * lista cadastrada — descartá-lo perde dados na gravação/recarga (bug: 4 marcados, 2 persistidos).
- * Apenas strings vazias e duplicatas são removidas.
+ * Apenas strings vazias e duplicatas são removidas. A operação é idempotente: aplicar duas vezes
+ * produz exatamente a mesma lista.
  */
 export function sanitizeServiceTypeNames(types: unknown, canonicalList: string[]): string[] {
   if (!Array.isArray(types)) return []
@@ -155,7 +168,7 @@ export function sanitizeServiceTypeNames(types: unknown, canonicalList: string[]
     if (typeof c === 'string') {
       const trimmed = c.trim()
       if (trimmed) {
-        canonicalMap.set(trimmed.toLowerCase(), trimmed)
+        canonicalMap.set(canonicalServiceTypeKey(trimmed), trimmed)
       }
     }
   }
@@ -167,10 +180,10 @@ export function sanitizeServiceTypeNames(types: unknown, canonicalList: string[]
     if (typeof raw !== 'string') continue
     const clean = raw.trim()
     if (!clean) continue
-    const lower = clean.toLowerCase()
-    if (seen.has(lower)) continue
-    seen.add(lower)
-    const canonicalName = canonicalMap.get(lower)
+    const key = canonicalServiceTypeKey(clean)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    const canonicalName = canonicalMap.get(key)
     result.push(canonicalName || clean)
   }
 

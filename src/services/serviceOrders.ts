@@ -169,7 +169,9 @@ export function parseLegacyServices(_desc?: string): string[] {
 
 /**
  * Sanitiza a lista de itens da Ordem de Serviço garantindo que serviceTypes contenha
- * exclusivamente tipos de serviço oficialmente cadastrados (descartando trechos de descrição).
+ * tipos de serviço cadastrados normalizados canonicamente (trim + caixa + acentos).
+ * Nomes marcados na tela que não casam com a lista canônica são PRESERVADOS (não-destrutivo,
+ * idempotente) — descartá-los perde serviços na gravação/recarga.
  * A descrição do item (description) permanece estritamente intacta como campo livre.
  */
 export function sanitizeOrderItemsServiceTypes<T = any>(
@@ -192,7 +194,7 @@ export function sanitizeOrderItemsServiceTypes<T = any>(
             .filter(Boolean)
         : []
 
-    // NUNCA faz fallback para it.description ou it.name — apenas tipos cadastrados oficiais
+    // NUNCA faz fallback para it.description ou it.name — preserva o que foi marcado na tela
     const cleanSvcs = sanitizeServiceTypeNames(svcs, canonical)
 
     return {
