@@ -746,9 +746,13 @@ export async function getServiceProposalById(id: string): Promise<ServiceProposa
   const r = await pb.collection('service_proposals').getOne<ServiceProposalModel>(id, {
     expand: 'client',
   })
+  // Carrega a lista canônica de tipos de serviço CADASTRADOS no banco antes de parsear os itens:
+  // sem isso o parse caía no fallback DEFAULT_PRODUCTION_TYPES e descartava serviceTypes
+  // personalizados na carga da proposta (serviços marcados "sumiam" do cadastro).
+  const canonicalTypes = await getCanonicalProductionTypeNames()
   return {
     ...r,
-    items: parseProposalItems(r.items),
+    items: parseProposalItems(r.items, canonicalTypes),
     installments_data: parseProposalInstallments(r.installments_data),
     attachments_data: parseProposalAttachments(r.attachments_data),
     internal_comments: parseProposalInternalComments(r.internal_comments),
@@ -909,9 +913,12 @@ export async function updateServiceProposal(
       expand: 'client',
     })
 
+  // Mesma regra da carga: parseia com os tipos cadastrados no banco para não descartar
+  // serviceTypes personalizados salvos (fallback DEFAULT faria os serviços sumirem ao recarregar).
+  const canonicalTypes = await getCanonicalProductionTypeNames()
   return {
     ...updated,
-    items: parseProposalItems(updated.items),
+    items: parseProposalItems(updated.items, canonicalTypes),
     installments_data: parseProposalInstallments(updated.installments_data),
     attachments_data: parseProposalAttachments(updated.attachments_data),
     internal_comments: parseProposalInternalComments(updated.internal_comments),

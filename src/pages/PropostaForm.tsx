@@ -3407,15 +3407,13 @@ export default function PropostaForm() {
       return
     }
 
-    // Blindagem de estado local: preserva items e composição antes da geração da OS
-    // Sanitiza estritamente os serviceTypes conforme tipos cadastrados
-    const preservedItems = sanitizeProposalItemsServiceTypes(
-      items.map((it) => ({
-        ...it,
-        serviceTypes: Array.isArray(it.serviceTypes) ? [...it.serviceTypes] : [],
-      })),
-      availableServiceTypeNames,
-    )
+    // Blindagem de estado local: preserva items e composição antes da geração da OS.
+    // NÃO sanitiza os serviceTypes contra a lista canônica aqui: manter exatamente o
+    // que está marcado na tela (a sanitização canônica fica no salvamento/persistência).
+    const preservedItems = items.map((it) => ({
+      ...it,
+      serviceTypes: Array.isArray(it.serviceTypes) ? [...it.serviceTypes] : [],
+    }))
     const preservedComposition = itemsCostComposition.map((c) => ({
       ...c,
       serviceValues: { ...(c.serviceValues || {}) },
@@ -3463,6 +3461,7 @@ export default function PropostaForm() {
       }
 
       // Garante que o payload espelho leve os itens locais correntes com todos os atributos
+      // Regra: gerar OS pelo sistema (botão GERAR OS) aprova a proposta — status comercial APROVADA
       const proposalWithCurrentPayment: ServiceProposalModel = {
         ...targetProposal,
         items: preservedItems.length > 0 ? preservedItems : targetProposal.items,
@@ -3470,6 +3469,8 @@ export default function PropostaForm() {
         payment_term: paymentTerm || targetProposal.payment_term,
         payment_modality: paymentModality || targetProposal.payment_modality,
         card_brand: cardBrand || targetProposal.card_brand,
+        status: 'aceita',
+        commercial_status: 'Aprovada',
       }
 
       const responsibleName = (user?.name || user?.email || orderResponsible || 'COMERCIAL')
@@ -3481,6 +3482,23 @@ export default function PropostaForm() {
       )
 
       setRefOrderNumber(orderNumber)
+
+      // Regra: gerar a OS pelo botão GERAR OS aprova a proposta no sistema.
+      // Persiste status 'aceita' + comercial 'Aprovada' diretamente (sem passar pelo
+      // handleSaveProposal para não gerar OS dupla) e reflete no formulário.
+      try {
+        if (targetProposal.id) {
+          await updateServiceProposal(targetProposal.id, {
+            status: 'aceita',
+            commercial_status: 'Aprovada',
+            ref_order_number: orderNumber,
+          })
+        }
+        setCommercialStatus('Aprovada')
+        setStatus('aceita')
+      } catch (updErr) {
+        console.warn('Erro ao atualizar status da proposta para Aprovada:', updErr)
+      }
 
       // Garante que o estado local continue íntegro após createMirrorServiceOrder
       if (preservedItems.length > 0) {
