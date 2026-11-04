@@ -661,7 +661,7 @@ export function Dizeres() {
 
       {/* MODAL DE TESTE DE DIZER (Requisito 1.c) */}
       <Dialog open={Boolean(testingItem)} onOpenChange={(open) => !open && setTestingItem(null)}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-4xl max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] flex items-center gap-2">
               <Play className="h-5 w-5 text-[#5B8C51] fill-[#5B8C51]" />
