@@ -35,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { TablePagination } from '@/components/TablePagination'
 
 export function Fornecedores() {
   const navigate = useNavigate()
@@ -42,6 +43,8 @@ export function Fornecedores() {
   const canModify = canUpdate || canEdit || isAdmin
 
   const [suppliers, setSuppliers] = useState<SupplierModel[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const pageSize = 20
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'TODOS' | 'ATIVO' | 'INATIVO'>('TODOS')
@@ -65,6 +68,10 @@ export function Fornecedores() {
   useEffect(() => {
     loadData()
   }, [])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [search, statusFilter, classificationFilter, materialFilter])
 
   // Filtragem tolerante com matchesSearch
   const filteredSuppliers = useMemo(() => {
@@ -414,257 +421,268 @@ export function Fornecedores() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0F5EE] dark:divide-[#242E20]">
-                  {filteredSuppliers.map((sup) => {
-                    const isAtivo = (sup.status || 'ATIVO') === 'ATIVO'
-                    return (
-                      <tr
-                        key={sup.id}
-                        onClick={() => navigate(`/fornecedores/${sup.id}`)}
-                        className="hover:bg-[#F9FCF8] dark:hover:bg-[#222B20] transition-colors cursor-pointer group"
-                      >
-                        {/* Nome / Razão Social */}
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-xl bg-[#2070A0]/10 text-[#2070A0] flex items-center justify-center shrink-0 border border-[#2070A0]/20">
-                              <Building2 className="h-4 w-4" />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="font-bold text-slate-800 dark:text-slate-100 uppercase truncate group-hover:text-[#2070A0] transition-colors">
-                                {sup.name}
-                              </p>
-                              {sup.trade_name && (
-                                <p className="text-[11px] text-slate-500 uppercase truncate">
-                                  {sup.trade_name}
+                  {filteredSuppliers
+                    .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+                    .map((sup) => {
+                      const isAtivo = (sup.status || 'ATIVO') === 'ATIVO'
+                      return (
+                        <tr
+                          key={sup.id}
+                          onClick={() => navigate(`/fornecedores/${sup.id}`)}
+                          className="hover:bg-[#F9FCF8] dark:hover:bg-[#222B20] transition-colors cursor-pointer group"
+                        >
+                          {/* Nome / Razão Social */}
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="h-9 w-9 rounded-xl bg-[#2070A0]/10 text-[#2070A0] flex items-center justify-center shrink-0 border border-[#2070A0]/20">
+                                <Building2 className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-bold text-slate-800 dark:text-slate-100 uppercase truncate group-hover:text-[#2070A0] transition-colors">
+                                  {sup.name}
                                 </p>
-                              )}
+                                {sup.trade_name && (
+                                  <p className="text-[11px] text-slate-500 uppercase truncate">
+                                    {sup.trade_name}
+                                  </p>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        </td>
+                          </td>
 
-                        {/* Classificação (Badge) */}
-                        <td className="py-3.5 px-4">
-                          {sup.classification ? (
-                            <span
-                              className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase shadow-2xs ${
-                                sup.classification === 'FABRICANTE'
-                                  ? 'bg-[#2070A0] text-white'
-                                  : sup.classification === 'DISTRIBUIDOR'
-                                    ? 'bg-[#2E7D32] text-white'
-                                    : 'bg-[#E65100] text-white'
-                              }`}
-                            >
-                              {sup.classification}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 text-[11px]">-</span>
-                          )}
-                        </td>
-
-                        {/* Tipo de Material que Fornece */}
-                        <td className="py-3.5 px-4 max-w-[240px]">
-                          {sup.material_types ? (
-                            <div
-                              className="text-xs font-semibold text-slate-700 dark:text-slate-200 uppercase line-clamp-2"
-                              title={sup.material_types}
-                            >
-                              {sup.material_types}
-                            </div>
-                          ) : (
-                            <span className="text-slate-400 text-[11px]">-</span>
-                          )}
-                        </td>
-
-                        {/* CNPJ / CPF */}
-                        <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300">
-                          {sup.cnpj || '-'}
-                        </td>
-
-                        {/* Inscrição Estadual / CEP */}
-                        <td className="py-3.5 px-4">
-                          <div className="space-y-0.5 text-[11px]">
-                            {sup.state_registration && (
-                              <p className="font-mono font-semibold text-slate-700 dark:text-slate-300 uppercase">
-                                INSCR. EST.: {sup.state_registration}
-                              </p>
-                            )}
-                            {sup.postal_code && (
-                              <p className="font-mono text-slate-600 dark:text-slate-400">
-                                CEP: {sup.postal_code}
-                              </p>
-                            )}
-                            {!sup.state_registration && !sup.postal_code && (
+                          {/* Classificação (Badge) */}
+                          <td className="py-3.5 px-4">
+                            {sup.classification ? (
+                              <span
+                                className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase shadow-2xs ${
+                                  sup.classification === 'FABRICANTE'
+                                    ? 'bg-[#2070A0] text-white'
+                                    : sup.classification === 'DISTRIBUIDOR'
+                                      ? 'bg-[#2E7D32] text-white'
+                                      : 'bg-[#E65100] text-white'
+                                }`}
+                              >
+                                {sup.classification}
+                              </span>
+                            ) : (
                               <span className="text-slate-400 text-[11px]">-</span>
                             )}
-                          </div>
-                        </td>
+                          </td>
 
-                        {/* Telefone / Contato */}
-                        <td className="py-3.5 px-4">
-                          <div className="space-y-0.5 text-[11px]">
-                            {sup.phone && (
-                              <p className="text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                                <Phone className="h-3 w-3 text-[#2070A0]" /> {sup.phone}
-                              </p>
+                          {/* Tipo de Material que Fornece */}
+                          <td className="py-3.5 px-4 max-w-[240px]">
+                            {sup.material_types ? (
+                              <div
+                                className="text-xs font-semibold text-slate-700 dark:text-slate-200 uppercase line-clamp-2"
+                                title={sup.material_types}
+                              >
+                                {sup.material_types}
+                              </div>
+                            ) : (
+                              <span className="text-slate-400 text-[11px]">-</span>
                             )}
-                            {sup.whatsapp && sup.whatsapp !== sup.phone && (
-                              <p className="text-emerald-700 dark:text-emerald-400 text-[10px]">
-                                WPP: {sup.whatsapp}
-                              </p>
-                            )}
-                            {sup.contact_person && (
-                              <p className="text-slate-500 uppercase text-[10px]">
-                                CONTATO: {sup.contact_person}
-                              </p>
-                            )}
-                            {!sup.phone && !sup.whatsapp && !sup.contact_person && (
+                          </td>
+
+                          {/* CNPJ / CPF */}
+                          <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300">
+                            {sup.cnpj || '-'}
+                          </td>
+
+                          {/* Inscrição Estadual / CEP */}
+                          <td className="py-3.5 px-4">
+                            <div className="space-y-0.5 text-[11px]">
+                              {sup.state_registration && (
+                                <p className="font-mono font-semibold text-slate-700 dark:text-slate-300 uppercase">
+                                  INSCR. EST.: {sup.state_registration}
+                                </p>
+                              )}
+                              {sup.postal_code && (
+                                <p className="font-mono text-slate-600 dark:text-slate-400">
+                                  CEP: {sup.postal_code}
+                                </p>
+                              )}
+                              {!sup.state_registration && !sup.postal_code && (
+                                <span className="text-slate-400 text-[11px]">-</span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Telefone / Contato */}
+                          <td className="py-3.5 px-4">
+                            <div className="space-y-0.5 text-[11px]">
+                              {sup.phone && (
+                                <p className="text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                                  <Phone className="h-3 w-3 text-[#2070A0]" /> {sup.phone}
+                                </p>
+                              )}
+                              {sup.whatsapp && sup.whatsapp !== sup.phone && (
+                                <p className="text-emerald-700 dark:text-emerald-400 text-[10px]">
+                                  WPP: {sup.whatsapp}
+                                </p>
+                              )}
+                              {sup.contact_person && (
+                                <p className="text-slate-500 uppercase text-[10px]">
+                                  CONTATO: {sup.contact_person}
+                                </p>
+                              )}
+                              {!sup.phone && !sup.whatsapp && !sup.contact_person && (
+                                <span className="text-slate-400">-</span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Cidade / UF */}
+                          <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300 uppercase">
+                            {sup.city || sup.state ? (
+                              <div className="flex items-center gap-1">
+                                <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
+                                <span>
+                                  {sup.city || ''}
+                                  {sup.state ? `/${sup.state}` : ''}
+                                </span>
+                              </div>
+                            ) : (
                               <span className="text-slate-400">-</span>
                             )}
-                          </div>
-                        </td>
+                          </td>
 
-                        {/* Cidade / UF */}
-                        <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300 uppercase">
-                          {sup.city || sup.state ? (
-                            <div className="flex items-center gap-1">
-                              <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
-                              <span>
-                                {sup.city || ''}
-                                {sup.state ? `/${sup.state}` : ''}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </td>
+                          {/* Status (Badge sólido) */}
+                          <td className="py-3.5 px-4 text-center">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                                isAtivo
+                                  ? 'bg-[#2E7D32] text-white shadow-2xs'
+                                  : 'bg-[#C62828] text-white shadow-2xs'
+                              }`}
+                            >
+                              {isAtivo ? (
+                                <CheckCircle2 className="h-3 w-3" />
+                              ) : (
+                                <XCircle className="h-3 w-3" />
+                              )}
+                              {sup.status || 'ATIVO'}
+                            </span>
+                          </td>
 
-                        {/* Status (Badge sólido) */}
-                        <td className="py-3.5 px-4 text-center">
-                          <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
-                              isAtivo
-                                ? 'bg-[#2E7D32] text-white shadow-2xs'
-                                : 'bg-[#C62828] text-white shadow-2xs'
-                            }`}
-                          >
-                            {isAtivo ? (
-                              <CheckCircle2 className="h-3 w-3" />
-                            ) : (
-                              <XCircle className="h-3 w-3" />
-                            )}
-                            {sup.status || 'ATIVO'}
-                          </span>
-                        </td>
-
-                        {/* Ações */}
-                        <td className="py-3.5 px-6 text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              navigate(`/fornecedores/${sup.id}`)
-                            }}
-                            className="h-8 px-3 rounded-xl text-[#2070A0] hover:bg-[#2070A0]/10 font-bold uppercase text-xs"
-                          >
-                            <Edit2 className="h-3.5 w-3.5 mr-1" />
-                            {canModify ? 'EDITAR' : 'VISUALIZAR'}
-                          </Button>
-                        </td>
-                      </tr>
-                    )
-                  })}
+                          {/* Ações */}
+                          <td className="py-3.5 px-6 text-right">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                navigate(`/fornecedores/${sup.id}`)
+                              }}
+                              className="h-8 px-3 rounded-xl text-[#2070A0] hover:bg-[#2070A0]/10 font-bold uppercase text-xs"
+                            >
+                              <Edit2 className="h-3.5 w-3.5 mr-1" />
+                              {canModify ? 'EDITAR' : 'VISUALIZAR'}
+                            </Button>
+                          </td>
+                        </tr>
+                      )
+                    })}
                 </tbody>
               </table>
             </div>
 
             {/* Versão Cards Mobile */}
             <div className="md:hidden divide-y divide-[#F0F5EE] dark:divide-[#242E20]">
-              {filteredSuppliers.map((sup) => {
-                const isAtivo = (sup.status || 'ATIVO') === 'ATIVO'
-                return (
-                  <div
-                    key={sup.id}
-                    onClick={() => navigate(`/fornecedores/${sup.id}`)}
-                    className="p-4 hover:bg-[#F9FCF8] dark:hover:bg-[#20271E] transition-colors cursor-pointer space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <h3 className="font-bold text-sm text-[#22301E] dark:text-[#E2ECE0] uppercase truncate">
-                            {sup.name}
-                          </h3>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                              isAtivo ? 'bg-[#2E7D32] text-white' : 'bg-[#C62828] text-white'
-                            }`}
-                          >
-                            {sup.status || 'ATIVO'}
-                          </span>
-                          {sup.classification && (
+              {filteredSuppliers
+                .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+                .map((sup) => {
+                  const isAtivo = (sup.status || 'ATIVO') === 'ATIVO'
+                  return (
+                    <div
+                      key={sup.id}
+                      onClick={() => navigate(`/fornecedores/${sup.id}`)}
+                      className="p-4 hover:bg-[#F9FCF8] dark:hover:bg-[#20271E] transition-colors cursor-pointer space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <h3 className="font-bold text-sm text-[#22301E] dark:text-[#E2ECE0] uppercase truncate">
+                              {sup.name}
+                            </h3>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                                sup.classification === 'FABRICANTE'
-                                  ? 'bg-[#2070A0] text-white'
-                                  : sup.classification === 'DISTRIBUIDOR'
-                                    ? 'bg-[#2E7D32] text-white'
-                                    : 'bg-[#E65100] text-white'
+                                isAtivo ? 'bg-[#2E7D32] text-white' : 'bg-[#C62828] text-white'
                               }`}
                             >
-                              {sup.classification}
+                              {sup.status || 'ATIVO'}
                             </span>
-                          )}
-                        </div>
-                        {sup.trade_name && (
-                          <p className="text-xs text-slate-500 uppercase mt-0.5">
-                            {sup.trade_name}
-                          </p>
-                        )}
-                        <p className="text-xs font-mono text-slate-500 mt-0.5">
-                          {sup.cnpj ? `CNPJ: ${sup.cnpj}` : 'SEM DOCUMENTO'}
-                        </p>
-                        <div className="text-[11px] text-slate-500 space-y-0.5 mt-0.5">
-                          {sup.state_registration && (
-                            <p className="font-mono uppercase">
-                              INSCR. EST.: {sup.state_registration}
+                            {sup.classification && (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                                  sup.classification === 'FABRICANTE'
+                                    ? 'bg-[#2070A0] text-white'
+                                    : sup.classification === 'DISTRIBUIDOR'
+                                      ? 'bg-[#2E7D32] text-white'
+                                      : 'bg-[#E65100] text-white'
+                                }`}
+                              >
+                                {sup.classification}
+                              </span>
+                            )}
+                          </div>
+                          {sup.trade_name && (
+                            <p className="text-xs text-slate-500 uppercase mt-0.5">
+                              {sup.trade_name}
                             </p>
                           )}
-                          {sup.postal_code && <p className="font-mono">CEP: {sup.postal_code}</p>}
+                          <p className="text-xs font-mono text-slate-500 mt-0.5">
+                            {sup.cnpj ? `CNPJ: ${sup.cnpj}` : 'SEM DOCUMENTO'}
+                          </p>
+                          <div className="text-[11px] text-slate-500 space-y-0.5 mt-0.5">
+                            {sup.state_registration && (
+                              <p className="font-mono uppercase">
+                                INSCR. EST.: {sup.state_registration}
+                              </p>
+                            )}
+                            {sup.postal_code && <p className="font-mono">CEP: {sup.postal_code}</p>}
+                          </div>
                         </div>
+                        <ChevronRight className="h-4 w-4 text-slate-400 shrink-0 mt-1" />
                       </div>
-                      <ChevronRight className="h-4 w-4 text-slate-400 shrink-0 mt-1" />
-                    </div>
 
-                    <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-                      {sup.material_types && (
-                        <p className="text-[11px] font-bold text-[#2070A0] uppercase">
-                          MATERIAIS: {sup.material_types}
-                        </p>
-                      )}
-                      {(sup.city || sup.state) && (
-                        <p className="flex items-center gap-1.5 uppercase">
-                          <MapPin className="h-3 w-3 text-[#2070A0]" />
-                          <span>
-                            {sup.city || ''}
-                            {sup.state ? `/${sup.state}` : ''}
-                          </span>
-                        </p>
-                      )}
-                      {sup.phone && (
-                        <p className="flex items-center gap-1.5">
-                          <Phone className="h-3 w-3 text-[#2070A0]" /> {sup.phone}
-                        </p>
-                      )}
-                      {sup.email && (
-                        <p className="flex items-center gap-1.5 truncate">
-                          <Mail className="h-3 w-3 text-[#2070A0]" /> {sup.email}
-                        </p>
-                      )}
+                      <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                        {sup.material_types && (
+                          <p className="text-[11px] font-bold text-[#2070A0] uppercase">
+                            MATERIAIS: {sup.material_types}
+                          </p>
+                        )}
+                        {(sup.city || sup.state) && (
+                          <p className="flex items-center gap-1.5 uppercase">
+                            <MapPin className="h-3 w-3 text-[#2070A0]" />
+                            <span>
+                              {sup.city || ''}
+                              {sup.state ? `/${sup.state}` : ''}
+                            </span>
+                          </p>
+                        )}
+                        {sup.phone && (
+                          <p className="flex items-center gap-1.5">
+                            <Phone className="h-3 w-3 text-[#2070A0]" /> {sup.phone}
+                          </p>
+                        )}
+                        {sup.email && (
+                          <p className="flex items-center gap-1.5 truncate">
+                            <Mail className="h-3 w-3 text-[#2070A0]" /> {sup.email}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )
-              })}
+                  )
+                })}
             </div>
+            <TablePagination
+              currentPage={currentPage}
+              totalPages={Math.max(1, Math.ceil(filteredSuppliers.length / pageSize))}
+              totalItems={filteredSuppliers.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+            />
           </>
         )}
       </div>

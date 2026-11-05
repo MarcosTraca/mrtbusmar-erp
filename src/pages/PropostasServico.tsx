@@ -25,6 +25,7 @@ import {
   RotateCw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { TablePagination } from '@/components/TablePagination'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -128,6 +129,8 @@ export default function PropostasServico() {
   } = useModulePermission('propostas')
 
   const [proposals, setProposals] = useState<ServiceProposalModel[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const pageSize = 20
   const [clients, setClients] = useState<ClientModel[]>([])
   const [catalogItems, setCatalogItems] = useState<ItemModel[]>([])
   const [commercialStatuses, setCommercialStatuses] = useState<CommercialStatusModel[]>([])
@@ -296,6 +299,10 @@ export default function PropostasServico() {
   }
 
   useEffect(() => {
+    setCurrentPage(1)
+  }, [search, statusFilter, commercialFilter, sellerFilter, startDateFilter, endDateFilter])
+
+  useEffect(() => {
     loadData()
     getManagersAndAdminsList().then((list) => {
       setManagersAndAdminsList(list)
@@ -314,6 +321,9 @@ export default function PropostasServico() {
 
   useRealtime('service_proposals', () => loadData())
   useRealtime('service_orders', () => loadData())
+
+  const totalPages = Math.max(1, Math.ceil(proposals.length / pageSize))
+  const paginatedProposals = proposals.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
   const executeSendWhatsApp = async (
     proposal: ServiceProposalModel,
@@ -1073,7 +1083,7 @@ export default function PropostasServico() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
-                {proposals.map((prop) => {
+                {paginatedProposals.map((prop) => {
                   const resolvedStatus = resolveCommercialStatus(prop)
                   const offPropNum = formatProposalOfficialNumber(
                     prop.number,
@@ -1465,6 +1475,13 @@ export default function PropostasServico() {
                 })}
               </tbody>
             </table>
+            <TablePagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={proposals.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+            />
           </div>
         )}
       </div>

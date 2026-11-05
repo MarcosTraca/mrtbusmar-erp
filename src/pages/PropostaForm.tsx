@@ -144,6 +144,7 @@ import {
   getPaymentMethods,
   type PaymentMethodModel,
   calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
   calculateDividedCashAmounts,
 } from '@/services/paymentMethods'
 import {
@@ -1691,7 +1692,7 @@ export default function PropostaForm() {
 
     // Se a forma selecionada tiver parcelas pré-configuradas (múltiplas parcelas ou divisão sinal+retirada),
     // NÃO sobrescrever com parcela única
-    const matchingPm = paymentMethods.find(
+    const matchingPm = paymentMethodsList.find(
       (p) => (p.name || '').trim().toUpperCase() === (paymentTerm || '').trim().toUpperCase(),
     )
     if (

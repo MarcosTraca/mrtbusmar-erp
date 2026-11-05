@@ -17,9 +17,12 @@ import { useModulePermission } from '@/hooks/use-module-permission'
 import { ExportDataButton } from '@/components/ExportDataButton'
 import { ImportDataModal } from '@/components/ImportDataModal'
 import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
+import { TablePagination } from '@/components/TablePagination'
 
 export default function Itens() {
   const [items, setItems] = useState<ItemModel[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const pageSize = 20
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('Todos')
   const [loading, setLoading] = useState(true)
@@ -49,6 +52,7 @@ export default function Itens() {
   }
 
   useEffect(() => {
+    setCurrentPage(1)
     const timer = setTimeout(() => {
       fetchItems()
     }, 250)
@@ -271,7 +275,7 @@ export default function Itens() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0F5EE]">
-                  {items.map((item) => {
+                  {items.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((item) => {
                     const isOutOfStock = (item.quantity ?? 0) <= 0 && item.category !== 'Serviço'
 
                     return (
@@ -350,7 +354,7 @@ export default function Itens() {
 
             {/* Cards Mobile */}
             <div className="md:hidden divide-y divide-[#F0F5EE]">
-              {items.map((item) => {
+              {items.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((item) => {
                 const isOutOfStock = (item.quantity ?? 0) <= 0 && item.category !== 'Serviço'
 
                 return (
@@ -392,6 +396,13 @@ export default function Itens() {
                 )
               })}
             </div>
+            <TablePagination
+              currentPage={currentPage}
+              totalPages={Math.max(1, Math.ceil(items.length / pageSize))}
+              totalItems={items.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+            />
           </>
         )}
       </div>

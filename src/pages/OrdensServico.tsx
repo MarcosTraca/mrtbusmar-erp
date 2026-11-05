@@ -35,6 +35,7 @@ import {
   ChevronUp,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { TablePagination } from '@/components/TablePagination'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -128,6 +129,8 @@ export default function OrdensServico() {
   } = useModulePermission('ordens_servico')
 
   const [orders, setOrders] = useState<ServiceOrderModel[]>([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const pageSize = 20
   const [clients, setClients] = useState<ClientModel[]>([])
   const [sellers, setSellers] = useState<SellerModel[]>([])
   const [proposalsList, setProposalsList] = useState<ServiceProposalModel[]>([])
@@ -435,6 +438,10 @@ export default function OrdensServico() {
   }
 
   useEffect(() => {
+    setCurrentPage(1)
+  }, [search, statusFilter, sellerFilter, startDateFilter, endDateFilter])
+
+  useEffect(() => {
     loadData()
     getManagersAndAdminsList().then((list) => {
       setManagersAndAdminsList(list)
@@ -454,6 +461,9 @@ export default function OrdensServico() {
   useRealtime('service_orders', () => loadData())
   useRealtime('service_proposals', () => loadData())
   useRealtime('production_allocations', () => loadData())
+
+  const totalPages = Math.max(1, Math.ceil(orders.length / pageSize))
+  const paginatedOrders = orders.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
   const executeSendWhatsApp = async (
     order: ServiceOrderModel,
@@ -1391,7 +1401,7 @@ export default function OrdensServico() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
-                {orders.map((ord) => {
+                {paginatedOrders.map((ord) => {
                   const offOrdFormatted = formatOrderOfficialNumber(
                     ord.number,
                     ord.order_seq,
@@ -1650,6 +1660,13 @@ export default function OrdensServico() {
                 })}
               </tbody>
             </table>
+            <TablePagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={orders.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+            />
           </div>
         )}
       </div>
