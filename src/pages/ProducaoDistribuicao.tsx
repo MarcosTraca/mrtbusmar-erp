@@ -60,7 +60,9 @@ import {
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { formatDate2Digits } from '@/lib/formatters'
 import {
+  EXECUTION_READY_LABEL,
   FINALIZED_TAG_STATUSES,
+  isExecutionUnitReady,
   summarizeExecutionEntries,
   toTagMap,
   type ExecutionUnitEntry,
@@ -1378,9 +1380,15 @@ export default function ProducaoDistribuicao() {
 
                       {/* STATUS */}
                       <td className="py-2.5 px-4 whitespace-nowrap">
-                        <Badge className="font-bold text-[10px] uppercase bg-[#EDF4E9] text-[#2D5A27] border-[#8FB887] border px-2.5 py-0.5">
-                          {ord.status?.toUpperCase() || 'ABERTA'}
-                        </Badge>
+                        {isExecutionUnitReady(execSummary) ? (
+                          <Badge className="font-bold text-[10px] uppercase bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] border px-2.5 py-0.5">
+                            {EXECUTION_READY_LABEL}
+                          </Badge>
+                        ) : (
+                          <Badge className="font-bold text-[10px] uppercase bg-[#EDF4E9] text-[#2D5A27] border-[#8FB887] border px-2.5 py-0.5">
+                            {ord.status?.toUpperCase() || 'ABERTA'}
+                          </Badge>
+                        )}
                       </td>
 
                       {/* UND. EXECUÇÃO DO SERVIÇO */}

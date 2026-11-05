@@ -7073,7 +7073,7 @@ export default function PropostaForm() {
                             placeholder="DIGITE OU BUSQUE A CONDIÇÃO DE PAGAMENTO..."
                             autoComplete="off"
                             spellCheck={false}
-                            className="h-11 pr-16 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E] uppercase shadow-xs focus:ring-2 focus:ring-[#5B8C51]"
+                            className="h-11 pr-16 rounded-xl border-[#2070A0] bg-[#EFF6FA] text-xs font-semibold text-[#22301E] uppercase shadow-xs focus:ring-2 focus:ring-[#5B8C51]"
                           />
                           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[#6E7A68]">
                             {paymentTerm && !effectiveReadOnly && (
@@ -7372,7 +7372,7 @@ export default function PropostaForm() {
                                 value={paymentModality}
                                 onValueChange={(val) => setPaymentModality(val)}
                               >
-                                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E] uppercase shadow-xs focus:ring-2 focus:ring-[#2070A0]">
+                                <SelectTrigger className="h-11 rounded-xl border-[#2070A0] bg-[#EFF6FA] text-xs font-semibold text-[#22301E] uppercase shadow-xs focus:ring-2 focus:ring-[#2070A0]">
                                   <SelectValue placeholder="SELECIONE A FORMA DE QUITAÇÃO" />
                                 </SelectTrigger>
                                 <SelectContent>

@@ -98,7 +98,11 @@ import { getDocumentTextByKey } from '@/services/documentTexts'
 import { getAllocations, type ProductionAllocationModel } from '@/services/production'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { ExecutionUnitStatusBadges } from '@/components/ExecutionUnitStatusBadges'
-import { summarizeAllocationRows } from '@/lib/executionUnitStatus'
+import {
+  EXECUTION_READY_LABEL,
+  isExecutionUnitReady,
+  summarizeAllocationRows,
+} from '@/lib/executionUnitStatus'
 import { exportOrderToPdf } from '@/lib/pdfExport'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
@@ -106,6 +110,10 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { ExportDataButton } from '@/components/ExportDataButton'
 import type { ExportColumn } from '@/lib/exportUtils'
+
+// Badge verde PRONTA / FINALIZADO — mesmo padrão visual dos chips da unidade de execução
+const CHIP_READY_CLASS =
+  'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border uppercase whitespace-nowrap bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]'
 
 export default function OrdensServico() {
   const { user } = useAuth()
@@ -1550,10 +1558,17 @@ export default function OrdensServico() {
                           if (orderAllocs.length === 0) {
                             return <span className="text-[#A7B6A4] font-mono text-xs">—</span>
                           }
-                          return (
-                            <ExecutionUnitStatusBadges
-                              summary={summarizeAllocationRows(orderAllocs)}
-                            />
+                          const allocSummary = summarizeAllocationRows(orderAllocs)
+                          return isExecutionUnitReady(allocSummary) ? (
+                            <span
+                              className={`${CHIP_READY_CLASS} whitespace-nowrap`}
+                              title="TODAS AS UNIDADES DE EXECUÇÃO FINALIZADAS"
+                            >
+                              <CheckCircle2 className="h-3 w-3 shrink-0" />
+                              <span>{EXECUTION_READY_LABEL}</span>
+                            </span>
+                          ) : (
+                            <ExecutionUnitStatusBadges summary={allocSummary} />
                           )
                         })()}
                       </td>

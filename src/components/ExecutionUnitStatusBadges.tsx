@@ -1,5 +1,9 @@
-import { Factory, Truck } from 'lucide-react'
-import type { ExecutionUnitSummary } from '@/lib/executionUnitStatus'
+import { CheckCircle2, Factory, Truck } from 'lucide-react'
+import {
+  EXECUTION_READY_LABEL,
+  isExecutionUnitReady,
+  type ExecutionUnitSummary,
+} from '@/lib/executionUnitStatus'
 
 interface ExecutionUnitStatusBadgesProps {
   summary: ExecutionUnitSummary
@@ -15,6 +19,7 @@ const CHIP_BASE =
 // Unidade de execução: MATRIZ / FILIAL / MATRIZ E FILIAL, com verde (finalizada) e marrom (pendente) por unidade.
 // Mantém leitura em uma linha compacta com tooltip nativo e visual organizado sem estourar tabelas.
 export function ExecutionUnitStatusBadges({ summary }: ExecutionUnitStatusBadgesProps) {
+  const ready = isExecutionUnitReady(summary)
   const units: Array<{ label: string; done: boolean }> = []
   if (summary.hasMatriz) units.push({ label: 'MATRIZ', done: summary.matrizDone })
   if (summary.hasFilial) units.push({ label: 'FILIAL', done: summary.filialDone })
@@ -27,7 +32,16 @@ export function ExecutionUnitStatusBadges({ summary }: ExecutionUnitStatusBadges
 
   return (
     <div className="inline-flex items-center gap-1 max-w-full">
-      {bothUnits && allDone ? (
+      {ready && (
+        <span
+          className={`${CHIP_BASE} ${DONE_CLASS}`}
+          title="TODAS AS UNIDADES DE EXECUÇÃO FINALIZADAS"
+        >
+          <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />
+          <span>{EXECUTION_READY_LABEL}</span>
+        </span>
+      )}
+      {!ready && bothUnits && allDone ? (
         <span
           className={`${CHIP_BASE} ${DONE_CLASS}`}
           title="MATRIZ E FILIAL · PRODUÇÃO FINALIZADA"
