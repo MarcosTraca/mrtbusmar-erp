@@ -28,10 +28,14 @@ export type ProductionAllocationStatus =
   | 'PRONTA'
   | 'ENTREGUE'
   | 'RETIRADO'
+  | 'RETRABALHO'
 
 export type TagScopeMap = Record<string, ProductionExecScope>
 export type TagStatusMap = Record<string, ProductionAllocationStatus>
 export type TagDeliveryMap = Record<string, string> // tag -> delivery_unit ID ou nome ('MATRIZ' | 'FILIAL' ou id da unidade)
+
+export type RetiradaModo = 'NOSSO CARRO' | 'CLIENTE'
+export type RetiradaTipo = 'TOTAL' | 'PARCIAL'
 
 export interface ProductionAllocationModel {
   id: string
@@ -49,6 +53,15 @@ export interface ProductionAllocationModel {
   observacoes?: string
   responsavel?: string
   touched?: boolean
+  motivo_retrabalho?: string
+  retirada?: RetiradaModo | string
+  data_finalizacao?: string
+  portador_nome?: string
+  portador_cpf?: string
+  portador_placa?: string
+  portador_qtd_pecas?: string
+  retirada_tipo?: RetiradaTipo | string
+  retirada_parcial_info?: string
   tag_scopes?: TagScopeMap | string
   tag_statuses?: TagStatusMap | string
   tag_deliveries?: TagDeliveryMap | string
@@ -70,14 +83,16 @@ export const PRODUCTION_ALLOCATION_STATUSES: ProductionAllocationStatus[] = [
   'EM PRODUÇÃO',
   'PRONTA',
   'RETIRADO',
+  'RETRABALHO',
 ]
 
-// Opções canônicas de status para a MATRIZ (generalizado para RETIRADO a pedido do usuário)
+// Opções canônicas de status para a MATRIZ
 export const PRODUCTION_ALLOCATION_STATUSES_MATRIZ: ProductionAllocationStatus[] = [
   'PENDENTE',
   'EM PRODUÇÃO',
   'PRONTA',
   'RETIRADO',
+  'RETRABALHO',
 ]
 
 // Opções canônicas de status para a FILIAL
@@ -86,6 +101,7 @@ export const PRODUCTION_ALLOCATION_STATUSES_FILIAL: ProductionAllocationStatus[]
   'EM PRODUÇÃO',
   'PRONTA',
   'RETIRADO',
+  'RETRABALHO',
 ]
 
 // Paleta de badges com tema orgânico e contraste nítido
@@ -104,6 +120,8 @@ export function getAllocationStatusBadgeStyle(status: ProductionAllocationStatus
     case 'RETIRADO':
     case 'ENTREGUE':
       return { bg: 'bg-[#EBF3E8]', text: 'text-[#2D5A27]', border: 'border-[#B8D7B0]' }
+    case 'RETRABALHO':
+      return { bg: 'bg-[#FFEDD5]', text: 'text-[#C2410C]', border: 'border-[#FDBA74]' }
     default:
       return { bg: 'bg-gray-100', text: 'text-gray-700', border: 'border-gray-300' }
   }
@@ -350,14 +368,50 @@ export async function saveAllocationsForOrder(
     const payload: any = {
       service_order: orderId,
       service_order_item_id: item.service_order_item_id || '',
-      service_type: item.service_type ? item.service_type.toUpperCase().trim() : '',
+      service_type: item.service_type ? String(item.service_type).toUpperCase().trim() : '',
       exec_scope: item.exec_scope || 'MATRIZ',
       exec_unit: item.exec_unit || undefined,
       delivery_unit: item.delivery_unit || undefined,
       status: item.status || 'PENDENTE',
-      observacoes: item.observacoes ? item.observacoes.toUpperCase().trim() : '',
-      responsavel: item.responsavel ? item.responsavel.toUpperCase().trim() : '',
+      observacoes: item.observacoes ? String(item.observacoes).toUpperCase().trim() : '',
+      responsavel: item.responsavel ? String(item.responsavel).toUpperCase().trim() : '',
       touched: Boolean(item.touched),
+    }
+
+    if ((item as any).motivo_retrabalho !== undefined) {
+      payload.motivo_retrabalho = String((item as any).motivo_retrabalho || '')
+        .toUpperCase()
+        .trim()
+    }
+    if ((item as any).retirada !== undefined) {
+      payload.retirada = (item as any).retirada || 'NOSSO CARRO'
+    }
+    if ((item as any).data_finalizacao !== undefined) {
+      payload.data_finalizacao = (item as any).data_finalizacao || ''
+    }
+    if ((item as any).portador_nome !== undefined) {
+      payload.portador_nome = String((item as any).portador_nome || '')
+        .toUpperCase()
+        .trim()
+    }
+    if ((item as any).portador_cpf !== undefined) {
+      payload.portador_cpf = String((item as any).portador_cpf || '').trim()
+    }
+    if ((item as any).portador_placa !== undefined) {
+      payload.portador_placa = String((item as any).portador_placa || '')
+        .toUpperCase()
+        .trim()
+    }
+    if ((item as any).portador_qtd_pecas !== undefined) {
+      payload.portador_qtd_pecas = String((item as any).portador_qtd_pecas || '').trim()
+    }
+    if ((item as any).retirada_tipo !== undefined) {
+      payload.retirada_tipo = (item as any).retirada_tipo || 'TOTAL'
+    }
+    if ((item as any).retirada_parcial_info !== undefined) {
+      payload.retirada_parcial_info = String((item as any).retirada_parcial_info || '')
+        .toUpperCase()
+        .trim()
     }
 
     if (item.tag_scopes !== undefined) {
@@ -537,9 +591,12 @@ export function consolidateProductionStatusFromAllocations(
 
   const isFinal = (s: string) => s === 'RETIRADO' || s === 'ENTREGUE'
   const isReady = (s: string) => s === 'PRONTA' || isFinal(s)
+  // RETRABALHO não conta como finalizado para consolidar PRONTA nem eleva a OS.
+  // Se alguma tag está EM PRODUÇÃO ou PRONTA (mas nem todas prontas), fica em produção.
   const isStarted = (s: string) => s === 'EM PRODUÇÃO' || isReady(s)
 
   if (all.every(isFinal)) return 'entregue'
+  // Se houver tags RETRABALHO ou PENDENTE, all.every(isReady) é falso
   if (all.every(isReady)) return 'pronta'
   if (all.some(isStarted)) return 'em producao'
   return 'aberta'

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T19:15:34.877Z",
+  "generatedAt": "2026-11-05T21:38:27.440Z",
   "collections": [
     {
       "name": "users",
@@ -6117,7 +6117,14 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["PENDENTE", "EM PRODUÇÃO", "PRONTA", "ENTREGUE", "RETIRADO"]
+          "selectValues": [
+            "PENDENTE",
+            "EM PRODUÇÃO",
+            "PRONTA",
+            "ENTREGUE",
+            "RETIRADO",
+            "RETRABALHO"
+          ]
         },
         {
           "name": "observacoes",
@@ -6166,6 +6173,62 @@
         {
           "name": "touched",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "motivo_retrabalho",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "retirada",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["NOSSO CARRO", "CLIENTE"]
+        },
+        {
+          "name": "data_finalizacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "portador_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "portador_cpf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "portador_placa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "portador_qtd_pecas",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "retirada_tipo",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["TOTAL", "PARCIAL"]
+        },
+        {
+          "name": "retirada_parcial_info",
+          "type": "text",
           "required": false,
           "system": false
         }
