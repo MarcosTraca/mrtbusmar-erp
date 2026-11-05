@@ -104,6 +104,79 @@ export function ReciboPagamentoModal({
     return Number(entry.amount) || 0
   }, [entry, installmentsList])
 
+  // Referência e número de OS brutos
+  const referenciaOS =
+    activeInstallment?.order_number ||
+    entry?.order_number ||
+    (entry?.expand?.service_order as any)?.number ||
+    ''
+
+  const osRawNumber =
+    referenciaOS ||
+    activeInstallment?.order_number ||
+    entry?.order_number ||
+    (entry?.expand?.service_order as any)?.number ||
+    ''
+
+  const numeroReciboFormatado = useMemo(() => {
+    if (!entry) return ''
+    if (!osRawNumber) {
+      return `REC-${formatZeroPad(entry.id.slice(-6).toUpperCase(), 6)}`
+    }
+    const cleanOs = String(osRawNumber)
+      .replace(/^OS\s*(?:n[ºo°]?\s*)?/i, '')
+      .trim()
+    const slashIdx = cleanOs.indexOf('/')
+    let seq = cleanOs
+    let year = '2026'
+    if (slashIdx !== -1) {
+      seq = cleanOs.slice(0, slashIdx).trim()
+      const yPart = cleanOs.slice(slashIdx + 1).trim()
+      if (yPart.length === 2) year = `20${yPart}`
+      else if (yPart.length === 4) year = yPart
+    }
+    return `REC. OS nº ${seq}/${year}`
+  }, [osRawNumber, entry])
+
+  // Descrição do recibo limpa: "Recebimento OS nº X/26 · Ref. PS nº Y/26" (sem OS duplicada nem "· OS: ...")
+  const descricaoReciboLimpa = useMemo(() => {
+    if (!entry) return ''
+    const rawDesc = entry.description || ''
+    // Extrai número da proposta (ex.: "Ref. PS nº 5/26" ou "Ref. 5/26" ou "Ref. Proposta 5")
+    let psBadge = ''
+    const matchPs =
+      rawDesc.match(/Ref\.\s*(PS\s*n[ºo°]?\s*[0-9]+(?:\/[0-9]+)?|[0-9]+(?:\/[0-9]+)?)/i) ||
+      (entry.notes || '').match(/Proposta\s*([0-9]+(?:\/[0-9]+)?)/i)
+
+    if (matchPs && matchPs[1]) {
+      const rawPs = matchPs[1].replace(/^PS\s*n[ºo°]?\s*/i, '').trim()
+      const parts = rawPs.split('/')
+      const psSeq = parts[0]
+      const psYear = parts[1] ? (parts[1].length === 4 ? parts[1].slice(-2) : parts[1]) : '26'
+      psBadge = `PS nº ${psSeq}/${psYear}`
+    }
+
+    if (osRawNumber) {
+      const cleanOs = String(osRawNumber)
+        .replace(/^OS\s*(?:n[ºo°]?\s*)?/i, '')
+        .trim()
+      const parts = cleanOs.split('/')
+      const osSeq = parts[0]
+      const osYear = parts[1] ? (parts[1].length === 4 ? parts[1].slice(-2) : parts[1]) : '26'
+      const osBadge = `OS nº ${osSeq}/${osYear}`
+
+      if (psBadge) {
+        return `Recebimento ${osBadge} · Ref. ${psBadge}`
+      }
+      return `Recebimento ${osBadge}`
+    }
+
+    // Se não tiver OS identificada, limpa duplicações comuns de "OS OS nº"
+    return rawDesc
+      .replace(/OS\s+OS\s+n[ºo°]?/gi, 'OS nº')
+      .replace(/Recebimento\s+OS\s+OS\s+n[ºo°]?/gi, 'Recebimento OS nº')
+  }, [entry, osRawNumber])
+
   if (!entry) return null
 
   // Identificação do favorecido / cliente / pagador
@@ -149,13 +222,6 @@ export function ReciboPagamentoModal({
       ? formatDate2Digits(activeInstallment.due_date)
       : formatDate2Digits(new Date())
 
-  // Referência do recibo
-  const referenciaOS =
-    activeInstallment?.order_number ||
-    entry.order_number ||
-    (entry.expand?.service_order as any)?.number ||
-    ''
-
   const numeroNF = activeInstallment?.invoice_number || entry.invoice_number || ''
 
   const formaPgto =
@@ -172,71 +238,6 @@ export function ReciboPagamentoModal({
         : 'EM ABERTO (A VENCER)'
 
   const isQuitado = Boolean(activeInstallment?.paid_at || activeInstallment?.status === 'pago')
-
-  // Resolução do número da OS para o recibo ("REC. OS nº {nº da OS}/2026")
-  const osRawNumber =
-    referenciaOS ||
-    activeInstallment?.order_number ||
-    entry.order_number ||
-    (entry.expand?.service_order as any)?.number ||
-    ''
-
-  const numeroReciboFormatado = useMemo(() => {
-    if (!osRawNumber) {
-      return `REC-${formatZeroPad(entry.id.slice(-6).toUpperCase(), 6)}`
-    }
-    const cleanOs = String(osRawNumber)
-      .replace(/^OS\s*(?:n[ºo°]?\s*)?/i, '')
-      .trim()
-    const slashIdx = cleanOs.indexOf('/')
-    let seq = cleanOs
-    let year = '2026'
-    if (slashIdx !== -1) {
-      seq = cleanOs.slice(0, slashIdx).trim()
-      const yPart = cleanOs.slice(slashIdx + 1).trim()
-      if (yPart.length === 2) year = `20${yPart}`
-      else if (yPart.length === 4) year = yPart
-    }
-    return `REC. OS nº ${seq}/${year}`
-  }, [osRawNumber, entry.id])
-
-  // Descrição do recibo limpa: "Recebimento OS nº X/26 · Ref. PS nº Y/26" (sem OS duplicada nem "· OS: ...")
-  const descricaoReciboLimpa = useMemo(() => {
-    const rawDesc = entry.description || ''
-    // Extrai número da proposta (ex.: "Ref. PS nº 5/26" ou "Ref. 5/26" ou "Ref. Proposta 5")
-    let psBadge = ''
-    const matchPs =
-      rawDesc.match(/Ref\.\s*(PS\s*n[ºo°]?\s*[0-9]+(?:\/[0-9]+)?|[0-9]+(?:\/[0-9]+)?)/i) ||
-      (entry.notes || '').match(/Proposta\s*([0-9]+(?:\/[0-9]+)?)/i)
-
-    if (matchPs && matchPs[1]) {
-      const rawPs = matchPs[1].replace(/^PS\s*n[ºo°]?\s*/i, '').trim()
-      const parts = rawPs.split('/')
-      const psSeq = parts[0]
-      const psYear = parts[1] ? (parts[1].length === 4 ? parts[1].slice(-2) : parts[1]) : '26'
-      psBadge = `PS nº ${psSeq}/${psYear}`
-    }
-
-    if (osRawNumber) {
-      const cleanOs = String(osRawNumber)
-        .replace(/^OS\s*(?:n[ºo°]?\s*)?/i, '')
-        .trim()
-      const parts = cleanOs.split('/')
-      const osSeq = parts[0]
-      const osYear = parts[1] ? (parts[1].length === 4 ? parts[1].slice(-2) : parts[1]) : '26'
-      const osBadge = `OS nº ${osSeq}/${osYear}`
-
-      if (psBadge) {
-        return `Recebimento ${osBadge} · Ref. ${psBadge}`
-      }
-      return `Recebimento ${osBadge}`
-    }
-
-    // Se não tiver OS identificada, limpa duplicações comuns de "OS OS nº"
-    return rawDesc
-      .replace(/OS\s+OS\s+n[ºo°]?/gi, 'OS nº')
-      .replace(/Recebimento\s+OS\s+OS\s+n[ºo°]?/gi, 'Recebimento OS nº')
-  }, [entry.description, entry.notes, osRawNumber])
 
   // Dados formatados do perfil da empresa (apenas valores reais da coleção)
   const companyTradeName = (companyProfile?.trade_name || '').trim().toUpperCase()
