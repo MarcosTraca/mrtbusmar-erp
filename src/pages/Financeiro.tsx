@@ -1604,7 +1604,7 @@ export default function Financeiro() {
               <thead>
                 <tr className="bg-[#F8FAF7] dark:bg-[#161B14] border-b border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] dark:text-[#9AAB96] uppercase text-[11px]">
                   <th className="py-4 px-6 font-bold whitespace-nowrap">TIPO</th>
-                  <th className="py-4 px-4 font-bold">FAVORECIDO / CLIENTE</th>
+                  <th className="py-4 px-4 font-bold">CLIENTE</th>
                   <th className="py-4 px-4 font-bold whitespace-nowrap">VENCIMENTO</th>
                   <th className="py-4 px-4 font-bold text-right whitespace-nowrap">VALOR</th>
                   <th className="py-4 px-4 font-bold text-center whitespace-nowrap">RESPONSÁVEL</th>
@@ -1651,10 +1651,9 @@ export default function Financeiro() {
                       </td>
 
                       {/* Favorecido / Cliente */}
-                      <td className="py-4 px-4 text-[#22301E] dark:text-[#E2ECE0]">
+                      <td className="py-4 px-4 text-[#22301E] dark:text-[#E2ECE0] max-w-[280px]">
                         {isReceivable ? (
                           <div className="space-y-0.5">
-                            {/* Título único do Recebimento com OS e PS formatados — sem texto secundário abaixo */}
                             {(() => {
                               const soExpand = entry.expand?.service_order
                               const matchedSo =
@@ -1699,25 +1698,53 @@ export default function Financeiro() {
                                 ? formatProposalOfficialNumber(fallbackRefProp)
                                 : ''
 
-                              let titleText = ''
+                              // Linha 1: Nome do cliente em destaque (peso maior)
+                              const clientObj =
+                                entry.expand?.client ||
+                                (entry.client
+                                  ? clients.find((c) => c.id === entry.client)
+                                  : undefined)
+                              const clientDisplayName = (
+                                clientObj?.name ||
+                                clientObj?.trade_name ||
+                                entry.provider_name ||
+                                'CLIENTE NÃO INFORMADO'
+                              ).toUpperCase()
+
+                              // Linha 2: "Recebimento OS nº {nº da OS}/26 (PS nº {nº da proposta}/26)" ou apenas OS
+                              let line2Text = ''
                               if (officialOrder && officialProposal) {
-                                titleText = `RECEBIMENTO ${officialOrder} / ${officialProposal}`
+                                line2Text = `Recebimento ${officialOrder} (${officialProposal})`
                               } else if (officialOrder) {
-                                titleText = `RECEBIMENTO ${officialOrder}`
+                                line2Text = `Recebimento ${officialOrder}`
                               } else if (officialProposal) {
-                                titleText = `RECEBIMENTO ${officialProposal}`
+                                line2Text = `Recebimento (${officialProposal})`
                               } else if (entry.description) {
-                                titleText = entry.description.toUpperCase()
+                                line2Text = entry.description.toUpperCase()
                               } else {
-                                titleText = 'RECEBIMENTO'
+                                line2Text = 'Recebimento'
                               }
 
+                              const fullTooltip = `${clientDisplayName} — ${line2Text}`
+
                               return (
-                                <div
-                                  className="font-bold text-[11px] text-[#2070A0] dark:text-[#64B5F6] truncate uppercase tracking-tight"
-                                  title={titleText}
-                                >
-                                  {titleText}
+                                <div className="flex flex-col min-w-0" title={fullTooltip}>
+                                  {clientObj ? (
+                                    <Link
+                                      to={`/clientes/${clientObj.id}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="font-bold text-xs text-[#22301E] dark:text-[#E2ECE0] hover:text-[#2070A0] dark:hover:text-[#64B5F6] truncate tracking-tight uppercase transition-colors"
+                                    >
+                                      {clientDisplayName}
+                                    </Link>
+                                  ) : (
+                                    <span className="font-bold text-xs text-[#22301E] dark:text-[#E2ECE0] truncate tracking-tight uppercase">
+                                      {clientDisplayName}
+                                    </span>
+                                  )}
+                                  <span className="font-medium text-[11px] text-[#2070A0] dark:text-[#64B5F6] truncate tracking-tight">
+                                    {line2Text}
+                                  </span>
                                 </div>
                               )
                             })()}
