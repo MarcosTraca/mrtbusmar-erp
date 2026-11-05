@@ -25,6 +25,7 @@ export interface PaymentMethodModel extends RecordModel {
   permite_dividir?: boolean
   tipo_sinal?: 'percentual' | 'valor'
   valor_sinal?: number
+  sort_order?: number
 }
 
 export interface PaymentMethodInput {
@@ -37,6 +38,7 @@ export interface PaymentMethodInput {
   permite_dividir?: boolean
   tipo_sinal?: 'percentual' | 'valor'
   valor_sinal?: number
+  sort_order?: number
 }
 
 /**
@@ -121,7 +123,7 @@ export function calculateDueDatePreviews(baseDate: Date | string, offsets: numbe
 
 export async function getPaymentMethods(search?: string): Promise<PaymentMethodModel[]> {
   const options: { sort: string; filter?: string } = {
-    sort: 'name',
+    sort: 'sort_order,name',
   }
 
   if (search && search.trim()) {
@@ -130,6 +132,18 @@ export async function getPaymentMethods(search?: string): Promise<PaymentMethodM
   }
 
   return await pb.collection('payment_methods').getFullList<PaymentMethodModel>(options)
+}
+
+/**
+ * Atualiza a ordem de exibição de múltiplas formas de pagamento
+ */
+export async function updatePaymentMethodsOrder(orderedIds: string[]): Promise<void> {
+  for (let i = 0; i < orderedIds.length; i++) {
+    const id = orderedIds[i]
+    await pb.collection('payment_methods').update(id, {
+      sort_order: (i + 1) * 10,
+    })
+  }
 }
 
 export async function getPaymentMethodById(id: string): Promise<PaymentMethodModel> {

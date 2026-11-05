@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T06:36:46.940Z",
+  "generatedAt": "2026-11-05T10:49:12.293Z",
   "collections": [
     {
       "name": "users",
@@ -1056,6 +1056,12 @@
         },
         {
           "name": "valor_sinal",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sort_order",
           "type": "number",
           "required": false,
           "system": false
