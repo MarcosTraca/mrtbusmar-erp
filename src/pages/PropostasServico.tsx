@@ -64,7 +64,11 @@ import {
   type ServiceProposalStatus,
   type ProposalAttachmentItem,
 } from '@/services/serviceProposals'
-import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
+import {
+  getServiceOrders,
+  formatOrderOfficialNumber,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
 import {
   getManagersAndAdminsList,
   verifyManagerOrAdminPassword,
@@ -1109,54 +1113,57 @@ export default function PropostasServico() {
                           : 'hover:bg-[#F9FCF8]'
                       }`}
                     >
-                      {/* 1. Nº da Proposta */}
-                      <td className="py-4 px-6">
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6]">
-                              {formatProposalOfficialNumber(
-                                prop.number,
-                                prop.proposal_seq,
-                                prop.proposal_year,
-                              )}
+                      {/* 1. Nº da Proposta (padronizado com rótulo + número) */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="flex flex-col gap-0.5">
+                          <div>
+                            <span
+                              className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6] inline-block uppercase"
+                              title={`PROPOSTA COMERCIAL: ${offPropNum}`}
+                            >
+                              {offPropNum}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2 pt-0.5">
-                            {prop.local_execucao && (
-                              <span className="text-[10px] text-[#6E7A68] uppercase">
-                                • {prop.local_execucao.toUpperCase()}
-                              </span>
-                            )}
-                          </div>
+                          {prop.local_execucao && (
+                            <span className="text-[10px] text-[#6E7A68] uppercase truncate max-w-[140px]">
+                              • {prop.local_execucao.toUpperCase()}
+                            </span>
+                          )}
                         </div>
                       </td>
 
-                      {/* 1.1 Coluna N.º OS (imediatamente ao lado de Proposta) */}
+                      {/* 1.1 Coluna N.º OS (imediatamente ao lado de Proposta, no mesmo padrão de badge do PS nº) */}
                       <td
-                        className="py-4 px-4 whitespace-nowrap"
+                        className="py-3 px-3 whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {(() => {
                           if (matchedOrder) {
+                            const formattedMatchedOrder = formatOrderOfficialNumber(
+                              matchedOrder.number,
+                              matchedOrder.order_seq,
+                              matchedOrder.order_year,
+                            )
                             return (
                               <Link
                                 to={`/ordens-servico/${matchedOrder.id}`}
-                                className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] hover:bg-[#DCE9F8] px-2 py-1 rounded-md border border-[#BFD9F5] transition-colors inline-flex items-center gap-1 uppercase"
-                                title={`Abrir Ordem de Serviço ${matchedOrder.number}`}
+                                className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] hover:bg-[#DCE9F8] px-2 py-0.5 rounded-md border border-[#BFD9F5] transition-colors inline-flex items-center gap-1 uppercase"
+                                title={`Abrir Ordem de Serviço ${formattedMatchedOrder}`}
                               >
-                                <span>{matchedOrder.number.toUpperCase()}</span>
+                                <span>{formattedMatchedOrder.toUpperCase()}</span>
                               </Link>
                             )
                           }
 
                           // Se a proposta apenas guarda a string do ref_order_number
                           if (refOrd) {
+                            const formattedRefOrd = formatOrderOfficialNumber(refOrd)
                             return (
                               <span
                                 className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] px-2 py-0.5 rounded-md border border-[#BFD9F5] uppercase"
                                 title="Número da OS vinculada"
                               >
-                                {refOrd.toUpperCase()}
+                                {formattedRefOrd.toUpperCase()}
                               </span>
                             )
                           }

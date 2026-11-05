@@ -1357,274 +1357,297 @@ export default function OrdensServico() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div className="overflow-x-auto w-full">
+            <table className="w-full text-left text-xs table-auto">
               <thead>
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                  <th className="py-4 px-6 font-semibold uppercase">N.º DA OS</th>
-                  <th className="py-4 px-4 font-semibold uppercase">N.º DA PROPOSTA</th>
-                  <th className="py-4 px-4 font-semibold uppercase">CLIENTE</th>
-                  <th className="py-4 px-4 font-semibold uppercase">DATA</th>
+                  <th className="py-3 px-3 font-semibold uppercase whitespace-nowrap w-[110px]">
+                    N.º DA OS
+                  </th>
+                  <th className="py-3 px-2 font-semibold uppercase whitespace-nowrap w-[110px]">
+                    N.º DA PROPOSTA
+                  </th>
+                  <th className="py-3 px-3 font-semibold uppercase min-w-[160px]">CLIENTE</th>
+                  <th className="py-3 px-2 font-semibold uppercase whitespace-nowrap w-[90px]">
+                    DATA
+                  </th>
                   <th
-                    className="py-4 px-4 font-semibold uppercase"
+                    className="py-3 px-2 font-semibold uppercase whitespace-nowrap w-[140px]"
                     title="STATUS OPERACIONAL E CONDIÇÃO DE FATURAMENTO"
                   >
                     STATUS / FATURAMENTO
                   </th>
-                  <th className="py-4 px-4 font-semibold uppercase">UNIDADE DE EXECUÇÃO</th>
+                  <th className="py-3 px-2 font-semibold uppercase whitespace-nowrap w-[160px]">
+                    UNIDADE DE EXECUÇÃO
+                  </th>
                   {canViewValues && (
-                    <th className="py-4 px-4 font-semibold text-right uppercase">VALOR</th>
+                    <th className="py-3 px-2 font-semibold text-right uppercase whitespace-nowrap w-[95px]">
+                      VALOR
+                    </th>
                   )}
-                  <th className="py-4 px-6 font-semibold text-right uppercase">AÇÕES</th>
+                  <th className="py-3 px-3 font-semibold text-right uppercase whitespace-nowrap w-[115px]">
+                    AÇÕES
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
-                {orders.map((ord) => (
-                  <tr
-                    key={ord.id}
-                    onClick={() => navigate(`/ordens-servico/${ord.id}`)}
-                    className="hover:bg-[#F9FCF8] transition-colors cursor-pointer"
-                  >
-                    {/* 1. Nº da OS */}
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6]">
-                          {formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year)}
-                        </span>
-                      </div>
-                    </td>
+                {orders.map((ord) => {
+                  const offOrdFormatted = formatOrderOfficialNumber(
+                    ord.number,
+                    ord.order_seq,
+                    ord.order_year,
+                  )
 
-                    {/* 1.1 Coluna N.º DA PROPOSTA de origem (referência cruzada) */}
-                    <td
-                      className="py-4 px-4 whitespace-nowrap"
-                      onClick={(e) => e.stopPropagation()}
+                  return (
+                    <tr
+                      key={ord.id}
+                      onClick={() => navigate(`/ordens-servico/${ord.id}`)}
+                      className="hover:bg-[#F9FCF8] transition-colors cursor-pointer"
                     >
-                      {(() => {
-                        const offOrdNum = formatOrderOfficialNumber(
-                          ord.number,
-                          ord.order_seq,
-                          ord.order_year,
-                        )
-                        const rawOrdNum = (ord.number || '').trim()
-                        const refProp = (ord.ref_proposal_number || '').trim()
-
-                        // Localiza a proposta correspondente
-                        const matchedProp = proposalsList.find((p) => {
-                          const offPNum = formatProposalOfficialNumber(
-                            p.number,
-                            p.proposal_seq,
-                            p.proposal_year,
-                          )
-                          const rawPNum = (p.number || '').trim()
-                          const refO = (p.ref_order_number || '').trim()
-
-                          if (refProp && (refProp === offPNum || refProp === rawPNum)) {
-                            return true
-                          }
-                          if (
-                            refO &&
-                            (refO === offOrdNum || refO === rawOrdNum || refO === ord.id)
-                          ) {
-                            return true
-                          }
-                          return false
-                        })
-
-                        if (matchedProp) {
-                          return (
-                            <Link
-                              to={`/propostas/${matchedProp.id}`}
-                              className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] hover:bg-[#DCE9F8] px-2 py-1 rounded-md border border-[#BFD9F5] transition-colors inline-flex items-center gap-1 uppercase"
-                              title={`Abrir Proposta Comercial ${formatProposalOfficialNumber(matchedProp.number, matchedProp.proposal_seq, matchedProp.proposal_year)}`}
-                            >
-                              <span>
-                                {formatProposalOfficialNumber(
-                                  matchedProp.number,
-                                  matchedProp.proposal_seq,
-                                  matchedProp.proposal_year,
-                                ).toUpperCase()}
-                              </span>
-                            </Link>
-                          )
-                        }
-
-                        // Se a OS apenas guarda a string ref_proposal_number
-                        if (refProp) {
-                          return (
-                            <span
-                              className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] px-2 py-0.5 rounded-md border border-[#BFD9F5] uppercase"
-                              title="Número da Proposta vinculada"
-                            >
-                              {refProp.toUpperCase()}
-                            </span>
-                          )
-                        }
-
-                        return <span className="text-[#6E7A68] font-mono text-xs">—</span>
-                      })()}
-                    </td>
-
-                    {/* 2. Cliente */}
-                    <td className="py-4 px-4">
-                      {ord.expand?.client ? (
-                        <div className="flex items-center gap-1.5">
-                          <Link
-                            to={`/clientes/${ord.expand.client.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="p-1 rounded-md text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors shrink-0"
-                            title={`ABRIR FICHA DO CLIENTE ${ord.expand.client.name.toUpperCase()}`}
-                            aria-label={`Abrir ficha do cliente ${ord.expand.client.name}`}
-                          >
-                            <Building className="h-3.5 w-3.5" />
-                          </Link>
-                          <span className="font-bold text-sm text-[#22301E] truncate max-w-[240px] uppercase">
-                            {ord.expand.client.name.toUpperCase()}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="font-medium text-xs text-[#6E7A68] uppercase">
-                          CLIENTE NÃO INFORMADO
-                        </span>
-                      )}
-                    </td>
-
-                    {/* 3. Data (issue_date ou created, pt-BR) */}
-                    <td className="py-4 px-4 text-[#22301E] whitespace-nowrap font-mono text-[11px]">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5 text-[#8FB887]" />
-                        <span>{formatDate(ord.issue_date || (ord as any).created)}</span>
-                      </div>
-                    </td>
-
-                    {/* 4. Status Operacional / Faturamento */}
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      <div className="flex flex-col gap-1 items-start">
-                        {getStatusBadge(ord.status)}
-                        {ord.authorization_status && (
-                          <span
-                            className="text-[10px] text-[#6E7A68] font-medium uppercase"
-                            title={`CONDIÇÃO DE FATURAMENTO: ${ord.authorization_status.toUpperCase()}`}
-                          >
-                            {ord.authorization_status.toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* 4.1. Unidade de Execução (Produção) */}
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      {(() => {
-                        const orderAllocs = allocations.filter((a) => a.service_order === ord.id)
-                        if (orderAllocs.length === 0) {
-                          return <span className="text-[#A7B6A4] font-mono text-xs">—</span>
-                        }
-                        return (
-                          <ExecutionUnitStatusBadges
-                            summary={summarizeAllocationRows(orderAllocs)}
-                          />
-                        )
-                      })()}
-                    </td>
-
-                    {/* 4.1. Valor Total da OS (R$ alinhado à direita) */}
-                    {canViewValues && (
-                      <td className="py-4 px-4 text-right whitespace-nowrap font-mono text-xs font-bold text-[#22301E]">
-                        {formatBRL(ord.total ?? 0)}
-                      </td>
-                    )}
-
-                    {/* 5. Ações (apenas ícones com tooltip nativo em CAIXA ALTA) */}
-                    <td
-                      className="py-4 px-6 text-right whitespace-nowrap"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex items-center justify-end gap-1.5">
-                        {/* Botão EXPORTAR PDF */}
-                        {(isAdmin || canPrint || canPrintWithValue) && canViewValues && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={exportingPdfId === ord.id}
-                            onClick={() => handleExportOrderPdfFromList(ord)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
-                            title="EXPORTAR PDF"
-                            aria-label="EXPORTAR PDF"
-                          >
-                            {exportingPdfId === ord.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
-                            ) : (
-                              <FileDown className="h-4 w-4" />
-                            )}
-                          </Button>
-                        )}
-
-                        {/* Botão VER ORDEM DE SERVIÇO */}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => navigate(`/ordens-servico/${ord.id}?view=1`)}
-                          className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
-                          title="VER ORDEM DE SERVIÇO"
-                          aria-label="VER ORDEM DE SERVIÇO"
+                      {/* 1. Nº da OS (padronizado no formato do PS nº: rótulo + número) */}
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span
+                          className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6] inline-block uppercase"
+                          title={`ORDEM DE SERVIÇO: ${offOrdFormatted}`}
                         >
-                          <Eye className="h-4 w-4" />
-                        </Button>
+                          {offOrdFormatted}
+                        </span>
+                      </td>
 
-                        {/* Botão REENVIAR (Dropdown com WhatsApp e E-mail) */}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
+                      {/* 1.1 Coluna N.º DA PROPOSTA de origem (referência cruzada) */}
+                      <td
+                        className="py-2.5 px-2 whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {(() => {
+                          const offOrdNum = offOrdFormatted
+                          const rawOrdNum = (ord.number || '').trim()
+                          const refProp = (ord.ref_proposal_number || '').trim()
+
+                          // Localiza a proposta correspondente
+                          const matchedProp = proposalsList.find((p) => {
+                            const offPNum = formatProposalOfficialNumber(
+                              p.number,
+                              p.proposal_seq,
+                              p.proposal_year,
+                            )
+                            const rawPNum = (p.number || '').trim()
+                            const refO = (p.ref_order_number || '').trim()
+
+                            if (refProp && (refProp === offPNum || refProp === rawPNum)) {
+                              return true
+                            }
+                            if (
+                              refO &&
+                              (refO === offOrdNum || refO === rawOrdNum || refO === ord.id)
+                            ) {
+                              return true
+                            }
+                            return false
+                          })
+
+                          if (matchedProp) {
+                            const offPNum = formatProposalOfficialNumber(
+                              matchedProp.number,
+                              matchedProp.proposal_seq,
+                              matchedProp.proposal_year,
+                            )
+                            return (
+                              <Link
+                                to={`/propostas/${matchedProp.id}`}
+                                className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] hover:bg-[#DCE9F8] px-2 py-0.5 rounded-md border border-[#BFD9F5] transition-colors inline-flex items-center gap-1 uppercase"
+                                title={`Abrir Proposta Comercial ${offPNum}`}
+                              >
+                                <span>{offPNum.toUpperCase()}</span>
+                              </Link>
+                            )
+                          }
+
+                          // Se a OS apenas guarda a string ref_proposal_number
+                          if (refProp) {
+                            const formattedRefProp = formatProposalOfficialNumber(refProp)
+                            return (
+                              <span
+                                className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] px-2 py-0.5 rounded-md border border-[#BFD9F5] uppercase"
+                                title="Número da Proposta vinculada"
+                              >
+                                {formattedRefProp.toUpperCase()}
+                              </span>
+                            )
+                          }
+
+                          return <span className="text-[#6E7A68] font-mono text-xs">—</span>
+                        })()}
+                      </td>
+
+                      {/* 2. Cliente com truncate e tooltip */}
+                      <td className="py-2.5 px-3 max-w-[220px]">
+                        {ord.expand?.client ? (
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Link
+                              to={`/clientes/${ord.expand.client.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="p-1 rounded-md text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors shrink-0"
+                              title={`ABRIR FICHA DO CLIENTE ${ord.expand.client.name.toUpperCase()}`}
+                              aria-label={`Abrir ficha do cliente ${ord.expand.client.name}`}
+                            >
+                              <Building className="h-3.5 w-3.5" />
+                            </Link>
+                            <span
+                              className="font-bold text-xs text-[#22301E] truncate uppercase block"
+                              title={ord.expand.client.name.toUpperCase()}
+                            >
+                              {ord.expand.client.name.toUpperCase()}
+                            </span>
+                          </div>
+                        ) : (
+                          <span
+                            className="font-medium text-xs text-[#6E7A68] uppercase truncate block"
+                            title={ord.client_name || 'CLIENTE NÃO INFORMADO'}
+                          >
+                            {(ord.client_name || 'CLIENTE NÃO INFORMADO').toUpperCase()}
+                          </span>
+                        )}
+                      </td>
+
+                      {/* 3. Data (issue_date ou created, pt-BR) */}
+                      <td className="py-2.5 px-2 text-[#22301E] whitespace-nowrap font-mono text-[11px]">
+                        <div className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3 text-[#8FB887] shrink-0" />
+                          <span>{formatDate(ord.issue_date || (ord as any).created)}</span>
+                        </div>
+                      </td>
+
+                      {/* 4. Status Operacional / Faturamento */}
+                      <td className="py-2.5 px-2 whitespace-nowrap">
+                        <div className="flex flex-col gap-0.5 items-start">
+                          {getStatusBadge(ord.status)}
+                          {ord.authorization_status && (
+                            <span
+                              className="text-[9px] text-[#6E7A68] font-medium uppercase truncate max-w-[130px]"
+                              title={`CONDIÇÃO DE FATURAMENTO: ${ord.authorization_status.toUpperCase()}`}
+                            >
+                              {ord.authorization_status.toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* 4.1. Unidade de Execução (Produção) */}
+                      <td className="py-2.5 px-2 whitespace-nowrap">
+                        {(() => {
+                          const orderAllocs = allocations.filter((a) => a.service_order === ord.id)
+                          if (orderAllocs.length === 0) {
+                            return <span className="text-[#A7B6A4] font-mono text-xs">—</span>
+                          }
+                          return (
+                            <ExecutionUnitStatusBadges
+                              summary={summarizeAllocationRows(orderAllocs)}
+                            />
+                          )
+                        })()}
+                      </td>
+
+                      {/* 4.2. Valor Total da OS (R$ alinhado à direita) */}
+                      {canViewValues && (
+                        <td className="py-2.5 px-2 text-right whitespace-nowrap font-mono text-xs font-bold text-[#22301E]">
+                          {formatBRL(ord.total ?? 0)}
+                        </td>
+                      )}
+
+                      {/* 5. Ações (apenas ícones com tooltip nativo em CAIXA ALTA) */}
+                      <td
+                        className="py-2.5 px-3 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Botão EXPORTAR PDF */}
+                          {(isAdmin || canPrint || canPrintWithValue) && canViewValues && (
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
+                              disabled={exportingPdfId === ord.id}
+                              onClick={() => handleExportOrderPdfFromList(ord)}
                               className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
-                              title="REENVIAR ORDEM DE SERVIÇO"
-                              aria-label="REENVIAR ORDEM DE SERVIÇO"
+                              title="EXPORTAR PDF"
+                              aria-label="EXPORTAR PDF"
                             >
-                              <RotateCw className="h-4 w-4" />
+                              {exportingPdfId === ord.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                              ) : (
+                                <FileDown className="h-4 w-4" />
+                              )}
                             </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent
-                            align="end"
-                            className="rounded-xl border-[#DCE8D6] min-w-[150px]"
-                          >
-                            <DropdownMenuItem
-                              onClick={() => handleSendWhatsApp(ord)}
-                              className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
-                            >
-                              <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
-                              WHATSAPP
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => handleSendEmail(ord)}
-                              className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
-                            >
-                              <Mail className="h-3.5 w-3.5 text-[#2070A0]" />
-                              E-MAIL
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                          )}
 
-                        {/* Botão EXCLUIR ORDEM DE SERVIÇO (Último ícone das ações) */}
-                        {(canDelete || isAdmin) && (
+                          {/* Botão VER ORDEM DE SERVIÇO */}
                           <Button
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => confirmDelete(ord)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] transition-colors flex items-center justify-center"
-                            title="EXCLUIR ORDEM DE SERVIÇO"
-                            aria-label="EXCLUIR ORDEM DE SERVIÇO"
+                            onClick={() => navigate(`/ordens-servico/${ord.id}?view=1`)}
+                            className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                            title="VER ORDEM DE SERVIÇO"
+                            aria-label="VER ORDEM DE SERVIÇO"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Eye className="h-4 w-4" />
                           </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+
+                          {/* Botão REENVIAR (Dropdown com WhatsApp e E-mail) */}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                                title="REENVIAR ORDEM DE SERVIÇO"
+                                aria-label="REENVIAR ORDEM DE SERVIÇO"
+                              >
+                                <RotateCw className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
+                              className="rounded-xl border-[#DCE8D6] min-w-[150px]"
+                            >
+                              <DropdownMenuItem
+                                onClick={() => handleSendWhatsApp(ord)}
+                                className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                                WHATSAPP
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => handleSendEmail(ord)}
+                                className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
+                              >
+                                <Mail className="h-3.5 w-3.5 text-[#2070A0]" />
+                                E-MAIL
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+
+                          {/* Botão EXCLUIR ORDEM DE SERVIÇO (Último ícone das ações) */}
+                          {(canDelete || isAdmin) && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => confirmDelete(ord)}
+                              className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] transition-colors flex items-center justify-center"
+                              title="EXCLUIR ORDEM DE SERVIÇO"
+                              aria-label="EXCLUIR ORDEM DE SERVIÇO"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

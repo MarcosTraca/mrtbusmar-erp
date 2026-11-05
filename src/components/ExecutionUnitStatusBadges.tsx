@@ -10,10 +10,10 @@ const PENDING_CLASS = 'bg-[#F3E9DD] text-[#7A4A1F] border-[#B98A5E]'
 const LABEL_CLASS = 'bg-[#EFF6FA] text-[#2070A0] border-[#A5CBE3]'
 const TERC_CLASS = 'bg-[#EFF6FA] text-[#2070A0] border-[#A5CBE3]'
 const CHIP_BASE =
-  'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold border uppercase whitespace-nowrap'
+  'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border uppercase whitespace-nowrap'
 
 // Unidade de execução: MATRIZ / FILIAL / MATRIZ E FILIAL, com verde (finalizada) e marrom (pendente) por unidade.
-// Quando as duas unidades estão finalizadas, a indicação inteira fica verde.
+// Mantém leitura em uma linha compacta com tooltip nativo e visual organizado sem estourar tabelas.
 export function ExecutionUnitStatusBadges({ summary }: ExecutionUnitStatusBadgesProps) {
   const units: Array<{ label: string; done: boolean }> = []
   if (summary.hasMatriz) units.push({ label: 'MATRIZ', done: summary.matrizDone })
@@ -26,36 +26,35 @@ export function ExecutionUnitStatusBadges({ summary }: ExecutionUnitStatusBadges
   const allDone = units.length > 0 && units.every((u) => u.done)
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="inline-flex items-center gap-1 max-w-full">
       {bothUnits && allDone ? (
-        <span className={`${CHIP_BASE} ${DONE_CLASS}`}>
-          <Factory className="h-3 w-3" />
-          MATRIZ E FILIAL · FINALIZADA
+        <span
+          className={`${CHIP_BASE} ${DONE_CLASS}`}
+          title="MATRIZ E FILIAL · PRODUÇÃO FINALIZADA"
+        >
+          <Factory className="h-2.5 w-2.5 shrink-0" />
+          <span>MATRIZ E FILIAL · OK</span>
         </span>
       ) : (
         <>
-          {bothUnits && (
-            <span className={`${CHIP_BASE} ${LABEL_CLASS}`}>
-              <Factory className="h-3 w-3" />
-              MATRIZ E FILIAL
-            </span>
-          )}
           {units.map((u) => (
             <span
               key={u.label}
               className={`${CHIP_BASE} ${u.done ? DONE_CLASS : PENDING_CLASS}`}
-              title={`${u.label} ${u.done ? 'FINALIZADA' : 'PENDENTE'}`}
+              title={`${u.label}: ${u.done ? 'PRODUÇÃO FINALIZADA' : 'PRODUÇÃO PENDENTE'}`}
             >
-              <Factory className="h-3 w-3" />
-              {u.label} · {u.done ? 'FINALIZADA' : 'PENDENTE'}
+              <Factory className="h-2.5 w-2.5 shrink-0" />
+              <span>
+                {u.label} · {u.done ? 'OK' : 'PEND'}
+              </span>
             </span>
           ))}
         </>
       )}
       {summary.hasTerc && (
-        <span className={`${CHIP_BASE} ${TERC_CLASS}`}>
-          <Truck className="h-3 w-3" />
-          TERCEIRIZADO
+        <span className={`${CHIP_BASE} ${TERC_CLASS}`} title="SERVIÇO TERCEIRIZADO VINCULADO">
+          <Truck className="h-2.5 w-2.5 shrink-0" />
+          <span>TERC</span>
         </span>
       )}
     </div>

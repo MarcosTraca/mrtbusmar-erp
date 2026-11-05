@@ -922,6 +922,29 @@ textarea:not(.normal-case):not(.lowercase)::placeholder {
   text-transform: uppercase;
 }
 
+/* ==========================================================================
+   PADRONIZAÇÃO GLOBAL: CAMPOS DE ESCRITA ALARGADOS EM TODO O SISTEMA
+   Inputs e textareas ocupam 100% da largura útil dentro de containers,
+   expandindo-se ao lado de listas suspensas (flex-1) até a lateral direita.
+   ========================================================================== */
+input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not(
+    [type='reset']
+  ):not([type='image']),
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Em linhas flexíveis com listas suspensas / selects / botões anexos */
+.flex
+  > input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not(
+    [type='reset']
+  ):not(.shrink-0):not([class*='w-']),
+.flex > textarea:not(.shrink-0):not([class*='w-']) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 input[type='email'],
 input[id*='email'],
 input[id*='Email'],
