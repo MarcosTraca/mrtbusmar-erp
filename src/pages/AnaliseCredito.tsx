@@ -16,6 +16,10 @@ import {
   RefreshCw,
   FileCheck,
   XCircle,
+  ThumbsUp,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,6 +32,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -42,6 +47,9 @@ import {
 import {
   CREDIT_STATUS_LABELS,
   CREDIT_STATUS_BADGE_CLASSES,
+  formatCreditReleasedStatus,
+  isCreditReleaseExpired,
+  clearCreditAnalysisQueue,
   getCreditAnalysisHistory,
   type CreditAnalysisHistoryModel,
 } from '@/services/creditAnalysis'
@@ -68,6 +76,8 @@ export default function AnaliseCredito() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTab, setActiveTab] = useState<FilterTab>('todos')
+  const [currentPage, setCurrentPage] = useState(1)
+  const PAGE_SIZE = 20
 
   // Permissões de liberação (Admin ou Financeiro)
   const [permission, setPermission] = useState<BillingPermissionResult>({
@@ -101,6 +111,11 @@ export default function AnaliseCredito() {
     isOverLimit: false,
   })
 
+  // Modal de Exclusão de Análise de Crédito da Lista
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [clientToDelete, setClientToDelete] = useState<ClientModel | null>(null)
+  const [deletingAnalysis, setDeletingAnalysis] = useState(false)
+
   // Histórico do cliente selecionado no modal
   const [clientHistory, setClientHistory] = useState<CreditAnalysisHistoryModel[]>([])
   const [loadingHistory, setLoadingHistory] = useState(false)
@@ -110,17 +125,48 @@ export default function AnaliseCredito() {
     checkBillingPermission(user).then(setPermission)
   }, [user])
 
+  // Limpeza da fila inicial ao carregar a tela (remove entradas da tabela credit_analysis_history sem tocar nos clientes)
+  useEffect(() => {
+    const runInitialQueueCleanup = async () => {
+      try {
+        const res = await clearCreditAnalysisQueue()
+        if (res.deletedCount > 0) {
+          console.info(
+            `Fila de análise de crédito limpa: ${res.deletedCount} registro(s) removido(s).`,
+          )
+        }
+      } catch (err) {
+        console.warn('Rotina de limpeza de fila de análise:', err)
+      }
+    }
+    runInitialQueueCleanup()
+  }, [])
+
   // Busca dados de clientes
   const fetchClients = useCallback(async () => {
     setLoading(true)
     try {
       const allClients = await getClients()
-      setClients(allClients)
+
+      // Filtra e programa remoção de clientes liberados há mais de 15 dias úteis
+      // Apenas filtra da listagem de análise de crédito ativa
+      const activeClients = allClients.filter((c) => {
+        const isReleased = c.credit_status === 'liberado_limite' || Boolean(c.billing_released)
+        if (isReleased && c.credit_analyzed_at) {
+          // Se liberado há mais de 15 dias úteis, expira da lista de análise
+          if (isCreditReleaseExpired(c.credit_analyzed_at, 15)) {
+            return false
+          }
+        }
+        return true
+      })
+
+      setClients(activeClients)
 
       // Se houver parâmetro `client` na URL, abre automaticamente o modal para análise
       const clientIdParam = searchParams.get('client')
       if (clientIdParam) {
-        const found = allClients.find((c) => c.id === clientIdParam)
+        const found = activeClients.find((c) => c.id === clientIdParam)
         if (found) {
           if (permission.canRelease) {
             openActionModal(found, 'aprovar')
@@ -139,7 +185,7 @@ export default function AnaliseCredito() {
     } finally {
       setLoading(false)
     }
-  }, [searchParams, toast])
+  }, [searchParams, toast, permission.canRelease])
 
   useEffect(() => {
     fetchClients()
@@ -192,6 +238,18 @@ export default function AnaliseCredito() {
       return true
     })
   }, [clients, activeTab, searchQuery])
+
+  // Reseta para a primeira página quando os filtros mudam
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchQuery, activeTab])
+
+  // Paginação canônica de 20 registros por página
+  const totalPages = Math.max(1, Math.ceil(filteredClients.length / PAGE_SIZE))
+  const paginatedClients = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE
+    return filteredClients.slice(start, start + PAGE_SIZE)
+  }, [filteredClients, currentPage, PAGE_SIZE])
 
   // Abrir modal de liberação/ação financeira
   const openActionModal = async (client: ClientModel, type: 'aprovar' | 'nao_liberar') => {
@@ -279,7 +337,8 @@ export default function AnaliseCredito() {
     const newCreditStatus: CreditStatus = isApprove ? 'liberado_limite' : 'somente_a_vista'
 
     try {
-      // 1. Atualiza o cadastro do cliente via clients.ts
+      // 1. Salva os dados completos da análise no cadastro do cliente (limite, status, data da liberação)
+      const approvedLimit = isApprove ? (releaseMode === 'com_limite' ? newCreditLimitNum : 0) : 0
       const clientUpdatePayload: Partial<ClientModel> = {
         billing_released: newBillingReleased,
         billing_condition: newCondition,
@@ -289,8 +348,8 @@ export default function AnaliseCredito() {
         credit_analyzed_at: nowIso,
         credit_analyzed_by_name: operatorName,
         credit_analyzed_by_user: user?.id,
-        credit_limit: isApprove ? (releaseMode === 'com_limite' ? newCreditLimitNum : 0) : 0,
-        approved_credit: isApprove ? (releaseMode === 'com_limite' ? newCreditLimitNum : 0) : 0,
+        credit_limit: approvedLimit,
+        approved_credit: approvedLimit,
       }
       await updateClient(actionClient.id, clientUpdatePayload)
 
@@ -298,7 +357,11 @@ export default function AnaliseCredito() {
       await createBillingReleaseHistory({
         client: actionClient.id,
         billing_released: newBillingReleased,
-        status_label: isApprove ? `FATURAMENTO LIBERADO (${modalidadeLabel})` : 'À VISTA',
+        status_label: isApprove
+          ? approvedLimit > 0
+            ? `CRÉDITO LIBERADO C/LIMITE ${formatCurrencyBRL(approvedLimit)}`
+            : 'CRÉDITO LIBERADO'
+          : 'NÃO LIBERADO (À VISTA)',
         responsible_name: operatorName,
         responsible_user: user?.id,
         notes: historyNotes,
@@ -346,6 +409,51 @@ export default function AnaliseCredito() {
       setClientHistory([])
     } finally {
       setLoadingHistory(false)
+    }
+  }
+
+  // Confirmar exclusão de entrada da lista de análise de crédito
+  const confirmDeleteAnalysis = (client: ClientModel) => {
+    setClientToDelete(client)
+    setDeleteConfirmOpen(true)
+  }
+
+  // Executar exclusão da entrada de análise de crédito da lista
+  const handleDeleteAnalysis = async () => {
+    if (!clientToDelete) return
+    setDeletingAnalysis(true)
+    try {
+      // Limpa os campos da solicitação de análise de crédito no cliente sem apagar o cadastro
+      await updateClient(clientToDelete.id, {
+        credit_status: 'somente_a_vista',
+        credit_requested: false,
+        credit_requested_at: '',
+        credit_requested_by_name: '',
+        credit_requested_by_user: '',
+        credit_proposal_number: '',
+      })
+
+      // Remove da lista local
+      setClients((prev) => prev.filter((c) => c.id !== clientToDelete.id))
+
+      toast({
+        title: 'ENTRADA REMOVIDA',
+        description: `A ANÁLISE DE CRÉDITO DO CLIENTE ${clientToDelete.name.toUpperCase()} FOI EXCLUÍDA DA LISTA COM SUCESSO.`,
+      })
+
+      setDeleteConfirmOpen(false)
+      setClientToDelete(null)
+    } catch (err: any) {
+      console.error('Erro ao excluir análise da lista:', err)
+      toast({
+        title: 'ERRO AO EXCLUIR',
+        description: (
+          err?.message || 'NÃO FOI POSSÍVEL REMOVER A ENTRADA DE ANÁLISE.'
+        ).toUpperCase(),
+        variant: 'destructive',
+      })
+    } finally {
+      setDeletingAnalysis(false)
     }
   }
 
@@ -564,7 +672,7 @@ export default function AnaliseCredito() {
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-semibold">
                   <th className="py-3 px-4">CLIENTE / DOCUMENTO</th>
                   <th className="py-3 px-4">STATUS DE CRÉDITO</th>
-                  <th className="py-3 px-4">PROPOSTA</th>
+                  <th className="py-3 px-4">REFERÊNCIA</th>
                   <th className="py-3 px-4 text-right">LIMITE DE CRÉDITO</th>
                   <th className="py-3 px-4">CONDIÇÃO LIBERADA</th>
                   <th className="py-3 px-4">ÚLTIMA ANÁLISE</th>
@@ -572,7 +680,7 @@ export default function AnaliseCredito() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
-                {filteredClients.map((client) => {
+                {paginatedClients.map((client) => {
                   const effectiveStatus: CreditStatus =
                     (client.credit_status as CreditStatus) ||
                     (client.billing_released ? 'liberado_limite' : 'somente_a_vista')
@@ -583,6 +691,19 @@ export default function AnaliseCredito() {
 
                   const currentLimit = client.credit_limit ?? client.approved_credit ?? 0
 
+                  // Referência da OS vinculada (solicitação de crédito vem da OS)
+                  const osRefRaw = client.credit_proposal_number || ''
+                  let osRefDisplay = ''
+                  if (osRefRaw) {
+                    const cleanNum = osRefRaw
+                      .replace(/^PS\s*N?[ºo]?\s*/i, '')
+                      .replace(/^OS\s*N?[ºo]?\s*/i, '')
+                      .trim()
+                    osRefDisplay = cleanNum.includes('/26')
+                      ? `OS nº ${cleanNum}`
+                      : `OS nº ${cleanNum}/26`
+                  }
+
                   return (
                     <tr key={client.id} className="hover:bg-[#FAFCF9] transition-colors">
                       {/* Cliente */}
@@ -590,9 +711,9 @@ export default function AnaliseCredito() {
                         <div className="space-y-0.5">
                           <Link
                             to={`/clientes/${client.id}`}
-                            className="font-bold text-xs text-[#22301E] hover:text-[#2E7D32] hover:underline flex items-center gap-1.5"
+                            className="font-bold text-xs text-[#22301E] hover:text-[#2070A0] hover:underline flex items-center gap-1.5"
                           >
-                            <Building2 className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                            <Building2 className="h-3.5 w-3.5 text-[#2070A0] shrink-0" />
                             <span>{client.name}</span>
                           </Link>
                           <div className="flex items-center gap-2 text-[11px] text-[#6E7A68] font-mono">
@@ -621,21 +742,21 @@ export default function AnaliseCredito() {
                           )}
                           {effectiveStatus === 'bloqueado' && <Ban className="h-3 w-3" />}
                           <span>
-                            {(
-                              CREDIT_STATUS_LABELS[effectiveStatus] || effectiveStatus
-                            ).toUpperCase()}
+                            {effectiveStatus === 'liberado_limite'
+                              ? formatCreditReleasedStatus(currentLimit)
+                              : (
+                                  CREDIT_STATUS_LABELS[effectiveStatus] || effectiveStatus
+                                ).toUpperCase()}
                           </span>
                         </span>
                       </td>
 
-                      {/* Proposta Vinculada */}
+                      {/* Referência da OS */}
                       <td className="py-3.5 px-4 text-xs">
-                        {client.credit_proposal_number ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F0F5EE] border border-[#DCE8D6] font-mono font-bold text-[11px] text-[#2E7D32]">
-                            <FileText className="h-3 w-3 text-[#5B8C51]" />
-                            {client.credit_proposal_number.startsWith('PS')
-                              ? client.credit_proposal_number
-                              : `PS Nº ${client.credit_proposal_number}`}
+                        {osRefDisplay ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F0F7FB] border border-[#2070A0]/20 font-mono font-bold text-[11px] text-[#2070A0]">
+                            <FileText className="h-3 w-3 text-[#2070A0]" />
+                            {osRefDisplay}
                           </span>
                         ) : (
                           <span className="text-gray-400 font-mono text-[11px]">—</span>
@@ -645,7 +766,9 @@ export default function AnaliseCredito() {
                       {/* Limite */}
                       <td className="py-3.5 px-4 text-right font-mono font-bold text-xs text-[#22301E]">
                         {effectiveStatus === 'liberado_limite' && currentLimit > 0 ? (
-                          <span className="text-[#2E7D32]">{formatCurrencyBRL(currentLimit)}</span>
+                          <span className="text-[#2070A0] font-bold">
+                            {formatCurrencyBRL(currentLimit)}
+                          </span>
                         ) : (
                           <span className="text-[#6E7A68] font-normal">—</span>
                         )}
@@ -688,60 +811,110 @@ export default function AnaliseCredito() {
                         )}
                       </td>
 
-                      {/* Ações */}
+                      {/* Ações: apenas ícones com tooltip */}
                       <td className="py-3.5 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          {permission.canRelease ? (
-                            <>
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => openActionModal(client, 'aprovar')}
-                                className="h-8 px-2.5 rounded-xl bg-[#2E7D32] hover:bg-[#1E5D22] text-white text-[11px] font-bold uppercase flex items-center gap-1 shadow-2xs"
-                                title="LIBERAR CLIENTE PARA FATURAMENTO COM OU SEM LIMITE"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                <span>APROVAR</span>
-                              </Button>
+                        <TooltipProvider delayDuration={150}>
+                          <div className="flex items-center justify-center gap-1.5">
+                            {permission.canRelease ? (
+                              <>
+                                {/* APROVAR: apenas ícone joinha */}
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      onClick={() => openActionModal(client, 'aprovar')}
+                                      className="h-8 w-8 p-0 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white shadow-2xs"
+                                      aria-label="APROVAR CRÉDITO"
+                                    >
+                                      <ThumbsUp className="h-4 w-4" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="bg-[#2070A0] text-white text-[10px] font-bold uppercase">
+                                    APROVAR CRÉDITO
+                                  </TooltipContent>
+                                </Tooltip>
 
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => openActionModal(client, 'nao_liberar')}
-                                className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-[11px] font-bold uppercase flex items-center gap-1"
-                                title="RETORNAR CLIENTE PARA A CONDIÇÃO À VISTA"
-                              >
-                                <XCircle className="h-3.5 w-3.5" />
-                                <span>NÃO LIBERADO</span>
-                              </Button>
-                            </>
-                          ) : null}
+                                {/* NÃO LIBERADO: apenas ícone */}
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => openActionModal(client, 'nao_liberar')}
+                                      className="h-8 w-8 p-0 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0]"
+                                      aria-label="NÃO LIBERADO (À VISTA)"
+                                    >
+                                      <XCircle className="h-4 w-4" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="bg-[#C76A5A] text-white text-[10px] font-bold uppercase">
+                                    NÃO LIBERADO (RETORNAR PARA À VISTA)
+                                  </TooltipContent>
+                                </Tooltip>
+                              </>
+                            ) : null}
 
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openAnalysisModal(client)}
-                            className="h-8 px-2.5 rounded-xl bg-[#F4F8F2] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-bold uppercase flex items-center gap-1 border border-[#DCE8D6]"
-                            title="VISUALIZAR DETALHES E DOCUMENTAÇÃO DO CLIENTE"
-                          >
-                            <ShieldCheck className="h-3.5 w-3.5" />
-                            <span>VER DETALHES</span>
-                          </Button>
+                            {/* VER DETALHES: apenas ícone */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => openAnalysisModal(client)}
+                                  className="h-8 w-8 p-0 rounded-xl bg-[#F0F7FB] text-[#2070A0] hover:bg-[#E2F0F8] border border-[#2070A0]/20"
+                                  aria-label="VER DETALHES DA ANÁLISE"
+                                >
+                                  <ShieldCheck className="h-4 w-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent className="bg-[#2070A0] text-white text-[10px] font-bold uppercase">
+                                VER DETALHES
+                              </TooltipContent>
+                            </Tooltip>
 
-                          <Link to={`/clientes/${client.id}`}>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2 rounded-xl text-[#6E7A68] hover:text-[#22301E] hover:bg-[#F4F8F2]"
-                              title="ABRIR FICHA DO CLIENTE"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </Button>
-                          </Link>
-                        </div>
+                            {/* FICHA DO CLIENTE */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Link to={`/clientes/${client.id}`}>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 p-0 rounded-xl text-[#6E7A68] hover:text-[#2070A0] hover:bg-[#F0F7FB]"
+                                    aria-label="ABRIR FICHA DO CLIENTE"
+                                  >
+                                    <ExternalLink className="h-4 w-4" />
+                                  </Button>
+                                </Link>
+                              </TooltipTrigger>
+                              <TooltipContent className="bg-gray-800 text-white text-[10px] font-bold uppercase">
+                                ABRIR FICHA DO CLIENTE
+                              </TooltipContent>
+                            </Tooltip>
+
+                            {/* EXCLUIR: lixeira após ficha do cliente com confirmação */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => confirmDeleteAnalysis(client)}
+                                  className="h-8 w-8 p-0 rounded-xl text-[#C76A5A] hover:text-red-700 hover:bg-[#FDF2F0]"
+                                  aria-label="EXCLUIR ANÁLISE DE CRÉDITO"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent className="bg-red-700 text-white text-[10px] font-bold uppercase">
+                                EXCLUIR DA LISTA DE ANÁLISE
+                              </TooltipContent>
+                            </Tooltip>
+                          </div>
+                        </TooltipProvider>
                       </td>
                     </tr>
                   )
@@ -749,6 +922,79 @@ export default function AnaliseCredito() {
               </tbody>
             </table>
           </div>
+
+          {/* Paginação da Listagem (20 registros por página) */}
+          {filteredClients.length > PAGE_SIZE && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-[#F8FAF7] border-t border-[#DCE8D6] text-xs">
+              <span className="text-[#6E7A68] uppercase">
+                EXIBINDO PÁGINA <strong className="text-[#2070A0]">{currentPage}</strong> DE{' '}
+                <strong className="text-[#22301E]">{totalPages}</strong> ({filteredClients.length}{' '}
+                TOTAL)
+              </span>
+
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={currentPage <= 1}
+                  className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] text-xs font-bold uppercase disabled:opacity-40"
+                  aria-label="PÁGINA ANTERIOR"
+                >
+                  <ChevronLeft className="h-4 w-4 mr-1 text-[#2070A0]" />
+                  <span>ANTERIOR</span>
+                </Button>
+
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((pg) => {
+                    // Limita exibição de números de páginas se houver muitas
+                    if (
+                      pg === 1 ||
+                      pg === totalPages ||
+                      (pg >= currentPage - 2 && pg <= currentPage + 2)
+                    ) {
+                      return (
+                        <button
+                          key={pg}
+                          type="button"
+                          onClick={() => setCurrentPage(pg)}
+                          className={`h-8 w-8 rounded-xl font-mono text-xs font-bold transition-all uppercase ${
+                            pg === currentPage
+                              ? 'bg-[#2070A0] text-white shadow-2xs'
+                              : 'bg-white border border-[#DCE8D6] text-[#556350] hover:bg-[#F0F7FB]'
+                          }`}
+                        >
+                          {pg}
+                        </button>
+                      )
+                    }
+                    if (pg === currentPage - 3 || pg === currentPage + 3) {
+                      return (
+                        <span key={pg} className="px-1 text-gray-400 font-mono">
+                          ...
+                        </span>
+                      )
+                    }
+                    return null
+                  })}
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={currentPage >= totalPages}
+                  className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] text-xs font-bold uppercase disabled:opacity-40"
+                  aria-label="PRÓXIMA PÁGINA"
+                >
+                  <span>PRÓXIMA</span>
+                  <ChevronRight className="h-4 w-4 ml-1 text-[#2070A0]" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1051,11 +1297,18 @@ export default function AnaliseCredito() {
                   </div>
                   {selectedClient.credit_proposal_number && (
                     <div className="col-span-1 sm:col-span-2 pt-1 border-t border-[#E3EDE0]">
-                      <span className="text-[11px] text-[#6E7A68]">PROPOSTA VINCULADA:</span>
-                      <p className="font-mono font-bold text-xs text-[#2E7D32]">
-                        {selectedClient.credit_proposal_number.startsWith('PS')
-                          ? selectedClient.credit_proposal_number
-                          : `PS Nº ${selectedClient.credit_proposal_number}`}
+                      <span className="text-[11px] text-[#6E7A68]">
+                        ORDEM DE SERVIÇO (OS) VINCULADA:
+                      </span>
+                      <p className="font-mono font-bold text-xs text-[#2070A0]">
+                        {(() => {
+                          const raw = selectedClient.credit_proposal_number
+                          const clean = raw
+                            .replace(/^PS\s*N?[ºo]?\s*/i, '')
+                            .replace(/^OS\s*N?[ºo]?\s*/i, '')
+                            .trim()
+                          return clean.includes('/26') ? `OS nº ${clean}` : `OS nº ${clean}/26`
+                        })()}
                       </p>
                     </div>
                   )}
@@ -1131,10 +1384,16 @@ export default function AnaliseCredito() {
                               ).toUpperCase()}
                             </span>
                             {item.proposal_number && (
-                              <span className="px-1.5 py-0.2 rounded bg-[#EDF4E9] border border-[#DCE8D6] text-[10px] font-mono font-bold text-[#2E7D32]">
-                                {item.proposal_number.startsWith('PS')
-                                  ? item.proposal_number
-                                  : `PS Nº ${item.proposal_number}`}
+                              <span className="px-1.5 py-0.2 rounded bg-[#F0F7FB] border border-[#2070A0]/20 text-[10px] font-mono font-bold text-[#2070A0]">
+                                {(() => {
+                                  const clean = item.proposal_number
+                                    .replace(/^PS\s*N?[ºo]?\s*/i, '')
+                                    .replace(/^OS\s*N?[ºo]?\s*/i, '')
+                                    .trim()
+                                  return clean.includes('/26')
+                                    ? `OS nº ${clean}`
+                                    : `OS nº ${clean}/26`
+                                })()}
                               </span>
                             )}
                           </div>

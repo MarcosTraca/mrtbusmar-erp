@@ -28,9 +28,68 @@ export interface CreditAnalysisHistoryModel extends RecordModel {
 export const CREDIT_STATUS_LABELS: Record<CreditStatus, string> = {
   enviado_analise: 'Enviado para análise',
   em_analise: 'Em análise',
-  liberado_limite: 'Liberado com limite de crédito',
+  liberado_limite: 'Crédito liberado',
   somente_a_vista: 'Somente à vista',
   bloqueado: 'Bloqueado',
+}
+
+/**
+ * Retorna o rótulo canônico de crédito conforme limite:
+ * - Liberação sem limite (ou <= 0): "CRÉDITO LIBERADO"
+ * - Liberação com limite (> 0): "CRÉDITO LIBERADO C/LIMITE R$ X.XXX,XX"
+ */
+export function formatCreditReleasedStatus(limit?: number | null): string {
+  const num = Number(limit || 0)
+  if (num > 0) {
+    const formatted = num.toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+    return `CRÉDITO LIBERADO C/LIMITE R$ ${formatted}`
+  }
+  return 'CRÉDITO LIBERADO'
+}
+
+/**
+ * Calcula a quantidade de dias úteis (segunda a sexta-feira) transcorridos entre
+ * uma data base e a data atual (ou entre duas datas).
+ */
+export function getElapsedBusinessDays(startDateIso: string, endDate: Date = new Date()): number {
+  if (!startDateIso) return 0
+  const start = new Date(startDateIso)
+  if (isNaN(start.getTime())) return 0
+
+  // Se a data de início for no futuro, dias transcorridos = 0
+  if (start.getTime() > endDate.getTime()) return 0
+
+  let current = new Date(start)
+  // Zera horas para contar dias inteiros de calendário
+  current.setHours(0, 0, 0, 0)
+  const target = new Date(endDate)
+  target.setHours(0, 0, 0, 0)
+
+  let businessDays = 0
+  while (current.getTime() < target.getTime()) {
+    current.setDate(current.getDate() + 1)
+    const dayOfWeek = current.getDay() // 0 = Domingo, 6 = Sábado
+    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+      businessDays++
+    }
+  }
+
+  return businessDays
+}
+
+/**
+ * Checa se uma liberação já ultrapassou o prazo de 15 dias úteis.
+ */
+export function isCreditReleaseExpired(
+  analyzedAtIso?: string | null,
+  maxBusinessDays = 15,
+): boolean {
+  if (!analyzedAtIso) return false
+  const elapsed = getElapsedBusinessDays(analyzedAtIso)
+  return elapsed > maxBusinessDays
 }
 
 export const CREDIT_STATUS_BADGE_CLASSES: Record<
@@ -159,6 +218,51 @@ export async function requestCreditAnalysis(params: {
   })
 
   return updatedClient
+}
+
+/**
+ * Remove um registro de histórico de análise de crédito.
+ */
+export async function deleteCreditAnalysisHistory(id: string): Promise<boolean> {
+  try {
+    await pb.collection('credit_analysis_history').delete(id)
+    return true
+  } catch (err) {
+    console.error('Erro ao excluir histórico de análise de crédito:', err)
+    throw err
+  }
+}
+
+/**
+ * Limpa toda a fila existente de análises de crédito da coleção credit_analysis_history
+ * (idempotente: se não houver registros, não faz nada e NUNCA toca na coleção de clientes).
+ */
+export async function clearCreditAnalysisQueue(): Promise<{ deletedCount: number }> {
+  try {
+    const records = await pb.collection('credit_analysis_history').getFullList<{ id: string }>({
+      fields: 'id',
+      requestKey: null,
+    })
+
+    if (!records || records.length === 0) {
+      return { deletedCount: 0 }
+    }
+
+    let deletedCount = 0
+    for (const rec of records) {
+      try {
+        await pb.collection('credit_analysis_history').delete(rec.id)
+        deletedCount++
+      } catch (err) {
+        console.warn(`Falha ao excluir item ${rec.id} do histórico de crédito:`, err)
+      }
+    }
+
+    return { deletedCount }
+  } catch (err) {
+    console.error('Erro ao executar limpeza da fila de análise de crédito:', err)
+    return { deletedCount: 0 }
+  }
 }
 
 /**
