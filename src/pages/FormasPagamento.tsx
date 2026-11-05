@@ -999,9 +999,11 @@ export default function FormasPagamento() {
                       <div className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono">
                         <span className="font-bold text-[#22301E]">Restante:</span>
                         <div className="text-right">
-                          <span className="font-bold text-[#2E7D32] block">Na entrega</span>
+                          <span className="font-bold text-[#2E7D32] block">
+                            {formatDate2Digits(baseDateStr)}
+                          </span>
                           <span className="text-[10px] text-[#6E7A68] font-normal block">
-                            Retirada do serviço
+                            Na entrega / retirada do serviço
                           </span>
                         </div>
                       </div>

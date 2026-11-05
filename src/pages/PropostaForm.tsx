@@ -817,7 +817,7 @@ export default function PropostaForm() {
   void totalServicesCost
 
   // 4. Condição de Pagamento (alimentada pelo módulo Formas de Pagamento)
-  const [paymentTerm, setPaymentTerm] = useState('')
+  const [paymentTerm, setPaymentTerm] = useState('À VISTA')
   const [paymentModality, setPaymentModality] = useState('')
   const [cardBrand, setCardBrand] = useState('')
   const [paymentTermDropdownOpen, setPaymentTermDropdownOpen] = useState(false)
@@ -1235,11 +1235,12 @@ export default function PropostaForm() {
         setMaterialCost(0)
         setServiceCosts({})
 
-        if (deps?.pms && deps.pms.length > 0) {
-          setPaymentTerm(deps.pms[0].name)
-        } else {
-          setPaymentTerm('À vista')
-        }
+        // Nova proposta sempre começa com a condição canônica "À VISTA"
+        const foundCashPm = deps?.pms?.find((pm) => {
+          const nm = (pm.name || '').trim().toUpperCase()
+          return nm === 'À VISTA' || nm === 'A VISTA'
+        })
+        setPaymentTerm(foundCashPm?.name || 'À VISTA')
 
         // Se a rota trouxe ?client=ID via URL (ex.: gerado a partir de Lead do CRM), pré-seleciona
         const queryClientId = searchParams.get('client') || searchParams.get('clientId')
@@ -1688,6 +1689,27 @@ export default function PropostaForm() {
 
     const { isCash, days, count } = paymentDaysInfo
 
+    // Se a forma selecionada tiver parcelas pré-configuradas (múltiplas parcelas ou divisão sinal+retirada),
+    // NÃO sobrescrever com parcela única
+    const matchingPm = paymentMethods.find(
+      (p) => (p.name || '').trim().toUpperCase() === (paymentTerm || '').trim().toUpperCase(),
+    )
+    if (
+      matchingPm &&
+      (matchingPm.permite_dividir || (matchingPm.installments && matchingPm.installments > 1))
+    ) {
+      lastPaymentTermRef.current = paymentTerm
+      lastTotalAmountRef.current = totalAmount
+      return
+    }
+
+    // Se a lista de parcelas já tem mais de uma parcela válida e bate o total, não sobrescreve
+    if (installments.length > 1 && Math.abs(installmentsSum - totalAmount) < 0.05) {
+      lastPaymentTermRef.current = paymentTerm
+      lastTotalAmountRef.current = totalAmount
+      return
+    }
+
     // Quando o termo NÃO for à vista (!isCash || count === 0), retorna sem mexer nas parcelas manuais
     if (!isCash || count === 0) {
       lastPaymentTermRef.current = paymentTerm
@@ -1986,10 +2008,139 @@ export default function PropostaForm() {
     }
   }, [paymentTermHighlightedIndex, paymentTermDropdownOpen])
 
+  // Gera a lista de parcelas/vencimentos a partir de uma forma de pagamento cadastrada
+  const applyPaymentMethodInstallments = (
+    pm: PaymentMethodModel,
+    targetTotal: number = totalAmount,
+  ) => {
+    const baseDate = issueDate ? new Date(`${issueDate}T12:00:00`) : new Date()
+    const instCount = Math.max(1, pm.installments || 1)
+
+    // Caso 1: À VISTA COM DIVISÃO (SINAL + RETIRADA)
+    if (pm.permite_dividir) {
+      const divided = calculateDividedCashAmounts(targetTotal, pm)
+      const sinalAmt = divided.sinalAmount
+      const restanteAmt = divided.restanteAmount
+
+      const offsets = calculateInstallmentDayOffsets({
+        installments: 2,
+        intervalo_dias: pm.intervalo_dias,
+        tipo_intervalo: pm.tipo_intervalo,
+        intervalos_custom: pm.intervalos_custom,
+      })
+      const dueDates = calculateDueDatePreviews(baseDate, offsets)
+      const due1 = dueDates[0]
+        ? dueDates[0].toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10)
+      const due2 = dueDates[1] ? dueDates[1].toISOString().slice(0, 10) : due1
+
+      const newInsts: ProposalInstallment[] = [
+        {
+          number: 1,
+          parcela: 1,
+          label: `Sinal (${divided.percent}%)`,
+          discount: 0,
+          amount: sinalAmt,
+          valor: sinalAmt,
+          dueDate: due1,
+          vencimento: due1,
+          status: 'Pendente',
+          receipt_type: 'parcelado',
+          receipt_amount: sinalAmt,
+          observacao: 'SINAL',
+        },
+        {
+          number: 2,
+          parcela: 2,
+          label: 'Restante (Na Retirada)',
+          discount: 0,
+          amount: restanteAmt,
+          valor: restanteAmt,
+          dueDate: due2,
+          vencimento: due2,
+          status: 'Pendente',
+          receipt_type: 'parcelado',
+          receipt_amount: restanteAmt,
+          observacao: 'RETIRADA',
+        },
+      ]
+
+      isInstallmentsManuallyEditedRef.current = false
+      setInstallments(newInsts)
+      return
+    }
+
+    // Caso 2: FORMA COM MÚLTIPLAS PARCELAS (N parcelas com intervalo fixo ou alternado)
+    if (instCount > 1) {
+      const offsets = calculateInstallmentDayOffsets({
+        installments: instCount,
+        intervalo_dias: pm.intervalo_dias,
+        tipo_intervalo: pm.tipo_intervalo,
+        intervalos_custom: pm.intervalos_custom,
+      })
+      const dueDates = calculateDueDatePreviews(baseDate, offsets)
+
+      const baseVal = Math.floor((targetTotal / instCount) * 100) / 100
+      const remainder = Math.round((targetTotal - baseVal * instCount) * 100) / 100
+
+      const newInsts: ProposalInstallment[] = dueDates.map((due, idx) => {
+        const val = idx === instCount - 1 ? Math.round((baseVal + remainder) * 100) / 100 : baseVal
+        const dueStr = due.toISOString().slice(0, 10)
+        return {
+          number: idx + 1,
+          parcela: idx + 1,
+          label: `Parcela ${idx + 1}/${instCount}`,
+          discount: 0,
+          amount: val,
+          valor: val,
+          dueDate: dueStr,
+          vencimento: dueStr,
+          status: 'Pendente',
+          receipt_type: 'parcelado',
+          receipt_amount: val,
+        }
+      })
+
+      isInstallmentsManuallyEditedRef.current = false
+      setInstallments(newInsts)
+      return
+    }
+
+    // Caso 3: PARCELA ÚNICA / À VISTA PADRÃO
+    const offsets = calculateInstallmentDayOffsets({
+      installments: 1,
+      intervalo_dias: pm.intervalo_dias,
+      tipo_intervalo: pm.tipo_intervalo,
+      intervalos_custom: pm.intervalos_custom,
+    })
+    const dueDates = calculateDueDatePreviews(baseDate, offsets)
+    const dueStr = dueDates[0]
+      ? dueDates[0].toISOString().slice(0, 10)
+      : new Date().toISOString().slice(0, 10)
+
+    isInstallmentsManuallyEditedRef.current = false
+    setInstallments([
+      {
+        number: 1,
+        parcela: 1,
+        label: 'Parcela única',
+        discount: 0,
+        amount: targetTotal,
+        valor: targetTotal,
+        dueDate: dueStr,
+        vencimento: dueStr,
+        status: 'Pendente',
+        receipt_type: 'total',
+        receipt_amount: targetTotal,
+      },
+    ])
+  }
+
   // Seleciona uma forma de pagamento vinda do cadastro de SISTEMA
   const handleSelectPaymentMethod = (pm: PaymentMethodModel) => {
     const chosenName = (pm.name || '').trim().toUpperCase()
     handlePaymentTermChange(chosenName)
+    applyPaymentMethodInstallments(pm, totalAmount)
     setPaymentTermDropdownOpen(false)
     paymentTermInputRef.current?.blur()
   }
