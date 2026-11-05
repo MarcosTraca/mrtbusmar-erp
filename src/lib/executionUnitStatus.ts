@@ -62,6 +62,17 @@ export function summarizeAllocationRows(
   return summarizeExecutionEntries(entries)
 }
 
+// Item da OS fica PRONTA / FINALIZADO apenas quando TODAS as unidades de execução
+// exigidas pelo item estiverem finalizadas (MATRIZ E FILIAL exige as duas; unidade
+// única fica pronta quando essa unidade finaliza).
+export function isExecutionUnitReady(summary: ExecutionUnitSummary): boolean {
+  if (summary.hasMatriz && !summary.matrizDone) return false
+  if (summary.hasFilial && !summary.filialDone) return false
+  return summary.hasMatriz || summary.hasFilial
+}
+
+export const EXECUTION_READY_LABEL = 'PRONTA / FINALIZADO'
+
 export function summarizeExecutionEntries(entries: ExecutionUnitEntry[]): ExecutionUnitSummary {
   const matriz = entries.filter((e) => e.scope === 'MATRIZ' || e.scope === 'AMBOS')
   const filial = entries.filter((e) => e.scope === 'FILIAL' || e.scope === 'AMBOS')

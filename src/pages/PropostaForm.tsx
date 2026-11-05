@@ -339,14 +339,15 @@ export default function PropostaForm() {
   }, [])
 
   // Controle de recolhimento/expansão das 7 seções do formulário
+  // Estado inicial: seções 2, 4, 6 e 7 iniciam RECOLHIDAS (1, 3 e 5 abertas)
   const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
     1: false,
-    2: false,
+    2: true,
     3: false,
-    4: false,
+    4: true,
     5: false,
-    6: false,
-    7: false,
+    6: true,
+    7: true,
   })
 
   const toggleSection = (sectionNum: number) => {
