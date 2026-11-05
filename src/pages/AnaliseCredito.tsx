@@ -664,13 +664,13 @@ export default function AnaliseCredito() {
         </button>
       </div>
 
-      {/* Barra de Pesquisa e Resumo */}
+      {/* Barra de Pesquisa e Resumo (BUSCA COMPLETA primeiro à esquerda) */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-[#DCE8D6]">
         <div className="relative flex-1">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8FB887]" />
           <Input
             type="text"
-            placeholder="BUSCAR CLIENTE POR RAZÃO SOCIAL, CNPJ, CPF, CIDADE OU TELEFONE..."
+            placeholder="BUSCA COMPLETA: RAZÃO SOCIAL, CNPJ, CPF, CIDADE OU TELEFONE..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value.toUpperCase())}
             className="pl-10 h-10 rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white uppercase"

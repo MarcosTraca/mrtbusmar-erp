@@ -197,23 +197,23 @@ export default function Itens() {
         </div>
       </div>
 
-      {/* Barra de Filtro e Busca */}
+      {/* Barra de Filtro e Busca (BUSCA COMPLETA primeiro à esquerda) */}
       <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col md:flex-row gap-4 justify-between items-center">
         <div className="flex items-center gap-2 w-full md:max-w-md">
           <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
           <Input
             type="text"
-            placeholder="Buscar por nome do produto/serviço ou observações..."
+            placeholder="BUSCA COMPLETA: NOME DO PRODUTO/SERVIÇO OU OBSERVAÇÕES..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-[#6E7A68]"
+            className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-[#6E7A68] uppercase"
           />
           {search && (
             <button
               onClick={() => setSearch('')}
-              className="text-xs font-medium text-[#6E7A68] hover:text-[#22301E]"
+              className="text-xs font-bold text-[#6E7A68] hover:text-[#22301E] uppercase"
             >
-              Limpar
+              LIMPAR
             </button>
           )}
         </div>
@@ -224,13 +224,13 @@ export default function Itens() {
             <button
               key={cat}
               onClick={() => setCategoryFilter(cat)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase transition-all whitespace-nowrap ${
                 categoryFilter === cat
                   ? 'bg-[#5B8C51] text-white shadow-[0_2px_8px_rgba(91,140,81,0.25)]'
                   : 'bg-[#F4F8F2] text-[#6E7A68] hover:bg-[#EDF4E9] hover:text-[#22301E]'
               }`}
             >
-              {cat}
+              {cat.toUpperCase()}
             </button>
           ))}
         </div>

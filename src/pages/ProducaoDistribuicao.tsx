@@ -1292,7 +1292,7 @@ export default function ProducaoDistribuicao() {
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#2070A0]" />
           <Input
             type="text"
-            placeholder="BUSCAR POR N.º DA OS, STATUS OU UND. EXECUÇÃO..."
+            placeholder="BUSCA COMPLETA: N.º DA OS, STATUS OU UND. EXECUÇÃO..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value.toUpperCase())}
             className="h-8 pl-8 pr-3 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase"

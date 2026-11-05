@@ -276,7 +276,7 @@ export function Fornecedores() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value.toUpperCase())}
-              placeholder="BUSCAR POR NOME, RAZÃO SOCIAL, CNPJ, TIPO DE MATERIAL, CIDADE..."
+              placeholder="BUSCA COMPLETA: NOME, RAZÃO SOCIAL, CNPJ, TIPO DE MATERIAL, CIDADE..."
               className="pl-10 h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
             />
           </div>

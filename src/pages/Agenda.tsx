@@ -382,7 +382,7 @@ export default function Agenda() {
               <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="BUSCAR POR TÍTULO, PAUTA OU PARTICIPANTE..."
+                placeholder="BUSCA COMPLETA: TÍTULO, PAUTA OU PARTICIPANTE..."
                 className="pl-8 text-xs uppercase border-slate-300 h-8"
               />
             </div>

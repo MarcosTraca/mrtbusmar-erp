@@ -743,8 +743,8 @@ export default function Patrimonio() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="BUSCAR POR NOME, PLACA, MODELO, SÉRIE, NF, FABRICANTE..."
-              className="pl-10 h-11 rounded-2xl border-slate-200 uppercase text-xs font-medium placeholder:normal-case"
+              placeholder="BUSCA COMPLETA: NOME, PLACA, MODELO, SÉRIE, NF, FABRICANTE..."
+              className="pl-10 h-11 rounded-2xl border-slate-200 uppercase text-xs font-medium"
             />
           </div>
 

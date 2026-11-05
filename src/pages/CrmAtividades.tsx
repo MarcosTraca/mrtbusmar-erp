@@ -304,7 +304,7 @@ export default function CrmAtividades() {
           <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
           <Input
             type="text"
-            placeholder="BUSCAR POR ASSUNTO OU DESCRIÇÃO DA ATIVIDADE..."
+            placeholder="BUSCA COMPLETA: ASSUNTO OU DESCRIÇÃO DA ATIVIDADE..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm placeholder:text-[#6E7A68] font-medium uppercase"

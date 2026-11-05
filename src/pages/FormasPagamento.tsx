@@ -915,10 +915,10 @@ export default function FormasPagamento() {
           <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
           <Input
             type="text"
-            placeholder="BUSCAR FORMA DE PAGAMENTO..."
+            placeholder="BUSCA COMPLETA: FORMA DE PAGAMENTO..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent uppercase placeholder:normal-case"
+            className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent uppercase"
           />
           {search && (
             <Button

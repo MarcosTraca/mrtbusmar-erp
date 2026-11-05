@@ -502,22 +502,22 @@ export default function Clientes() {
         </div>
       </div>
 
-      {/* Barra de Busca Rápida */}
+      {/* Barra de Busca Rápida (BUSCA COMPLETA à esquerda) */}
       <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex items-center gap-3">
         <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
         <Input
           type="text"
-          placeholder="Buscar por razão social, nome fantasia, CNPJ, e-mail ou telefone..."
+          placeholder="BUSCA COMPLETA: RAZÃO SOCIAL, NOME FANTASIA, CNPJ, E-MAIL OU TELEFONE..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-[#6E7A68]"
+          className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-[#6E7A68] uppercase"
         />
         {search && (
           <button
             onClick={() => setSearch('')}
-            className="text-xs font-medium text-[#6E7A68] hover:text-[#22301E] px-2 py-1 rounded-md"
+            className="text-xs font-bold text-[#6E7A68] hover:text-[#22301E] px-2 py-1 rounded-md uppercase"
           >
-            Limpar
+            LIMPAR
           </button>
         )}
       </div>

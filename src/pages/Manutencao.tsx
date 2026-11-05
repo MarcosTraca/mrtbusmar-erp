@@ -1020,6 +1020,17 @@ export default function Manutencao() {
       {/* ABAS E FILTROS */}
       <Card className="rounded-3xl border-slate-200 shadow-xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          {/* Busca textual (Primeiro elemento à esquerda) */}
+          <div className="relative w-full md:flex-1 min-w-[240px]">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="BUSCA COMPLETA: EQUIPAMENTO, DEFEITO..."
+              className="pl-10 h-11 rounded-2xl border-slate-200 uppercase text-xs font-medium bg-white"
+            />
+          </div>
+
           {/* Abas */}
           <Tabs
             value={activeTab}
@@ -1046,17 +1057,6 @@ export default function Manutencao() {
               </TabsTrigger>
             </TabsList>
           </Tabs>
-
-          {/* Busca textual */}
-          <div className="relative w-full md:w-72">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="BUSCAR EQUIPAMENTO, DEFEITO..."
-              className="pl-10 h-11 rounded-2xl border-slate-200 uppercase text-xs font-medium bg-white"
-            />
-          </div>
         </div>
 
         {/* Barra de Filtros */}

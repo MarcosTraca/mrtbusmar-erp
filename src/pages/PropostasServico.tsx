@@ -882,7 +882,28 @@ export default function PropostasServico() {
       {/* Barra de Filtros: STATUS COMERCIAIS, VENDEDOR, PERÍODO (DATA INICIAL E FINAL) E BUSCA */}
       <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col gap-3">
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
-          {/* 1. STATUS COMERCIAIS (Canônico: EM DIGITAÇÃO, ENVIADA, LIDA, APROVADA, NÃO APROVADA, VENCIDA, CANCELADA) */}
+          {/* 1. BUSCA COMPLETA E MULTI-TERMO (Lado esquerdo - primeiro elemento) */}
+          <div className="flex-1 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6] min-w-[240px]">
+            <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+            <Input
+              type="text"
+              placeholder="BUSCA COMPLETA: CLIENTE, PRODUTO, TEL, VALOR, SOLICITANTE, OC, NF..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent uppercase"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="text-xs font-bold text-[#6E7A68] hover:text-[#22301E] uppercase"
+              >
+                LIMPAR
+              </button>
+            )}
+          </div>
+
+          {/* 2. STATUS COMERCIAIS (Canônico: EM DIGITAÇÃO, ENVIADA, LIDA, APROVADA, NÃO APROVADA, VENCIDA, CANCELADA) */}
           <div className="w-full lg:w-56 shrink-0">
             <Select value={commercialFilter} onValueChange={(v: any) => setCommercialFilter(v)}>
               <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase">
@@ -917,7 +938,7 @@ export default function PropostasServico() {
             </Select>
           </div>
 
-          {/* 2. VENDEDOR */}
+          {/* 3. VENDEDOR */}
           <div className="w-full lg:w-56 shrink-0">
             <Select value={sellerFilter} onValueChange={setSellerFilter}>
               <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase truncate">
@@ -936,7 +957,7 @@ export default function PropostasServico() {
             </Select>
           </div>
 
-          {/* 3. FILTRO POR DATA E PERÍODO */}
+          {/* 4. FILTRO POR DATA E PERÍODO */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-[#F8FAF7] p-1.5 rounded-xl border border-[#DCE8D6]">
             <div className="flex items-center gap-1 px-1.5 text-[#3F6B37] shrink-0">
               <Calendar className="h-4 w-4" />
@@ -978,27 +999,6 @@ export default function PropostasServico() {
                 title="LIMPAR PERÍODO DE DATAS"
               >
                 <X className="h-3 w-3" />
-                LIMPAR
-              </button>
-            )}
-          </div>
-
-          {/* 4. BUSCA COMPLETA E MULTI-TERMO (Lado direito) */}
-          <div className="flex-1 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6] min-w-[240px]">
-            <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
-            <Input
-              type="text"
-              placeholder="BUSCA COMPLETA: CLIENTE, PRODUTO, TEL, VALOR, SOLICITANTE, OC, NF..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent uppercase"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="text-xs font-bold text-[#6E7A68] hover:text-[#22301E] uppercase"
-              >
                 LIMPAR
               </button>
             )}

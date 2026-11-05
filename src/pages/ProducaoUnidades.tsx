@@ -286,7 +286,7 @@ export default function ProducaoUnidades() {
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8FB887]" />
           <Input
             type="text"
-            placeholder="BUSCAR POR NOME, CNPJ, CIDADE OU RESPONSÁVEL..."
+            placeholder="BUSCA COMPLETA: NOME, CNPJ, CIDADE OU RESPONSÁVEL..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="h-10 pl-9 pr-3 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
