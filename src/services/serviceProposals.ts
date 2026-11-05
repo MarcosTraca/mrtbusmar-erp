@@ -1299,7 +1299,16 @@ export async function createMirrorServiceOrder(
       itemId: it.itemId || undefined,
       code: it.code || undefined,
       name: it.name || '',
-      description: it.description !== undefined ? it.description : it.name || '',
+      // Tags de serviço da OS = serviceTypes marcados no item da proposta (0.0.362 desacoplou
+      // serviceTypes da description na proposta). Join com '; ' — mesmo separador usado pelo
+      // handleToggleItemServiceType do OrdemServicoForm, que lê as tags de volta da description.
+      // Fallback: description antiga da proposta, depois o nome do item.
+      description:
+        Array.isArray(it.serviceTypes) && it.serviceTypes.length > 0
+          ? it.serviceTypes.join('; ')
+          : it.description !== undefined
+            ? it.description
+            : it.name || '',
       quantity: Number(it.quantity) || 1,
       unit: it.unit || 'UN',
       unitPrice: Number(it.unitPrice) || 0,
