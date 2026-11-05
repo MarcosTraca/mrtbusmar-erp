@@ -706,13 +706,13 @@ export default function AnaliseCredito() {
             <table className="w-full text-left text-xs uppercase">
               <thead>
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-semibold">
-                  <th className="py-3 px-4">CLIENTE / DOCUMENTO</th>
-                  <th className="py-3 px-4">STATUS DE CRÉDITO</th>
-                  <th className="py-3 px-4">REFERÊNCIA</th>
-                  <th className="py-3 px-4 text-right">LIMITE DE CRÉDITO</th>
-                  <th className="py-3 px-4">CONDIÇÃO LIBERADA</th>
-                  <th className="py-3 px-4">ÚLTIMA ANÁLISE</th>
-                  <th className="py-3 px-4 text-center">AÇÕES</th>
+                  <th className="py-2 px-3 sm:px-4">CLIENTE / DOCUMENTO</th>
+                  <th className="py-2 px-3 sm:px-4">STATUS DE CRÉDITO</th>
+                  <th className="py-2 px-3 sm:px-4">REFERÊNCIA</th>
+                  <th className="py-2 px-3 sm:px-4 text-right">LIMITE DE CRÉDITO</th>
+                  <th className="py-2 px-3 sm:px-4">CONDIÇÃO LIBERADA</th>
+                  <th className="py-2 px-3 sm:px-4">ÚLTIMA ANÁLISE</th>
+                  <th className="py-2 px-3 sm:px-4 text-center">AÇÕES</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
@@ -743,7 +743,7 @@ export default function AnaliseCredito() {
                   return (
                     <tr key={client.id} className="hover:bg-[#FAFCF9] transition-colors">
                       {/* Cliente */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-2 px-3 sm:px-4">
                         <div className="space-y-0.5">
                           <Link
                             to={`/clientes/${client.id}`}
@@ -752,7 +752,7 @@ export default function AnaliseCredito() {
                             <Building2 className="h-3.5 w-3.5 text-[#2070A0] shrink-0" />
                             <span>{client.name}</span>
                           </Link>
-                          <div className="flex items-center gap-2 text-[11px] text-[#6E7A68] font-mono">
+                          <div className="flex items-center gap-2 text-[11px] text-[#6E7A68] font-mono leading-tight">
                             <span>{client.cnpj || client.cpf || 'SEM DOCUMENTO'}</span>
                             {client.city && (
                               <span>
@@ -764,9 +764,9 @@ export default function AnaliseCredito() {
                       </td>
 
                       {/* Status de Crédito */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-2 px-3 sm:px-4">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${badgeClass.bg} ${badgeClass.text} ${badgeClass.border}`}
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${badgeClass.bg} ${badgeClass.text} ${badgeClass.border}`}
                         >
                           {effectiveStatus === 'liberado_limite' && (
                             <CheckCircle2 className="h-3 w-3" />
@@ -788,9 +788,9 @@ export default function AnaliseCredito() {
                       </td>
 
                       {/* Referência da OS */}
-                      <td className="py-3.5 px-4 text-xs">
+                      <td className="py-2 px-3 sm:px-4 text-xs">
                         {osRefDisplay ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F0F7FB] border border-[#2070A0]/20 font-mono font-bold text-[11px] text-[#2070A0]">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-[#F0F7FB] border border-[#2070A0]/20 font-mono font-bold text-[10.5px] text-[#2070A0]">
                             <FileText className="h-3 w-3 text-[#2070A0]" />
                             {osRefDisplay}
                           </span>
@@ -800,7 +800,7 @@ export default function AnaliseCredito() {
                       </td>
 
                       {/* Limite */}
-                      <td className="py-3.5 px-4 text-right font-mono font-bold text-xs text-[#22301E]">
+                      <td className="py-2 px-3 sm:px-4 text-right font-mono font-bold text-xs text-[#22301E]">
                         {effectiveStatus === 'liberado_limite' && currentLimit > 0 ? (
                           <span className="text-[#2070A0] font-bold">
                             {formatCurrencyBRL(currentLimit)}
@@ -811,7 +811,7 @@ export default function AnaliseCredito() {
                       </td>
 
                       {/* Condição */}
-                      <td className="py-3.5 px-4 text-xs text-[#22301E]">
+                      <td className="py-2 px-3 sm:px-4 text-xs text-[#22301E]">
                         {(
                           client.payment_term ||
                           (client.billing_released ? 'FATURAMENTO LIBERADO' : 'SOMENTE À VISTA')
@@ -819,10 +819,10 @@ export default function AnaliseCredito() {
                       </td>
 
                       {/* Última Análise */}
-                      <td className="py-3.5 px-4 text-xs text-[#6E7A68]">
+                      <td className="py-2 px-3 sm:px-4 text-xs text-[#6E7A68]">
                         {client.credit_analyzed_at ? (
-                          <div>
-                            <span className="font-mono">
+                          <div className="leading-tight">
+                            <span className="font-mono text-xs">
                               {formatDate2Digits(client.credit_analyzed_at)}
                             </span>
                             {client.credit_analyzed_by_name && (
@@ -832,8 +832,8 @@ export default function AnaliseCredito() {
                             )}
                           </div>
                         ) : client.credit_requested_at ? (
-                          <div>
-                            <span className="font-mono text-[#B85D19]">
+                          <div className="leading-tight">
+                            <span className="font-mono text-[#B85D19] text-xs">
                               SOLICITADO EM {formatDate2Digits(client.credit_requested_at)}
                             </span>
                             {client.credit_requested_by_name && (
@@ -848,7 +848,7 @@ export default function AnaliseCredito() {
                       </td>
 
                       {/* Ações: apenas ícones com tooltip */}
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-2 px-3 sm:px-4 text-center">
                         <TooltipProvider delayDuration={150}>
                           <div className="flex items-center justify-center gap-1.5">
                             {permission.canRelease ? (

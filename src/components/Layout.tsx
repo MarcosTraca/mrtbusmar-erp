@@ -1938,7 +1938,7 @@ export default function Layout() {
 
           {/* Conteúdo da Página */}
           <main
-            className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto animate-fade-in"
+            className="flex-1 px-2.5 py-3 sm:px-3.5 sm:py-4 md:px-4 md:py-4 w-full max-w-none animate-fade-in"
             style={{ backgroundColor: 'var(--mrt-custom-bg, #F2F7FA)' }}
           >
             <Outlet />

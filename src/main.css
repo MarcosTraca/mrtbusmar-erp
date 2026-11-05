@@ -719,7 +719,7 @@ body,
 
 /* 3. Navegação pelo Topo */
 [data-layout-style='top-navigation'] main {
-  max-width: 1440px;
+  max-width: none;
 }
 
 /* 4. Cards Curvados */
@@ -835,12 +835,51 @@ body,
 /* Tabelas: garantia de respiro mínimo interno (~8px / 2mm) nas extremidades */
 table th:first-child,
 table td:first-child {
-  padding-left: max(1rem, 2mm);
+  padding-left: max(0.875rem, 2mm);
 }
 
 table th:last-child,
 table td:last-child {
-  padding-right: max(1rem, 2mm);
+  padding-right: max(0.875rem, 2mm);
+}
+
+/* ==========================================================================
+   COMPACTAÇÃO GLOBAL DE LINHAS DE TABELA E EXPANSÃO DE LARGURA DO SISTEMA
+   Atende solicitação direta do usuário:
+   1. Páginas utilizam largura máxima ampla, encostando na barra lateral e na
+      borda direita com espaçamento pequeno (12-16px desktop, 8-10px mobile).
+   2. Linhas das tabelas/listagens compactadas (padding vertical reduzido para
+      py-2 / 7-8px, th py-2 / 8px) para caber mais linhas na tela e melhorar
+      a eficiência operacional, sem alterar fontes, badges ou ícones de ação.
+   ========================================================================== */
+@media screen {
+  /* Alargamento e aproveitamento máximo do espaço útil em tela cheia */
+  main > div[class*='max-w-7xl'],
+  main > div[class*='max-w-6xl'],
+  main > div[class*='max-w-[1600px]'] {
+    max-width: 100% !important;
+  }
+
+  /* Compactação de tabelas no sistema (exceto relatórios de impressão e etiquetas) */
+  table:not(.report-print-table):not(.label-print-table) > thead > tr > th,
+  table:not(.report-print-table):not(.label-print-table) > tbody > tr > th {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
+  }
+
+  table:not(.report-print-table):not(.label-print-table) > tbody > tr > td {
+    padding-top: 0.45rem !important;
+    padding-bottom: 0.45rem !important;
+  }
+
+  /* Ajuste de respiro vertical para elementos empilhados dentro de células */
+  table:not(.report-print-table):not(.label-print-table) td .space-y-0\.5 > * + * {
+    margin-top: 0.125rem !important;
+  }
+
+  table:not(.report-print-table):not(.label-print-table) td .space-y-1 > * + * {
+    margin-top: 0.2rem !important;
+  }
 }
 
 /* Modais e Diálogos: respiro equilibrado nas bordas internas (apenas em tela) */
