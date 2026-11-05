@@ -1036,12 +1036,38 @@ button:not(.normal-case):not(.lowercase),
    preservando a correção da 0.0.482 (documento direto no corpo da folha,
    da logo para baixo, sem cabeçalho do sistema).
    ========================================================================== */
-.proposal-print-portal {
+.proposal-print-portal,
+.receipt-print-portal {
   display: none;
 }
 
 @media print {
-  .proposal-print-portal {
+  body.printing-receipt #root,
+  body:has(#receipt-print-area) #root,
+  body:has(.receipt-print-portal) #root,
+  body.printing-receipt [role='dialog'],
+  body.printing-receipt [data-radix-portal] {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  body.printing-receipt,
+  body:has(.receipt-print-portal) {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .proposal-print-portal,
+  .receipt-print-portal {
     display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
   }
 }

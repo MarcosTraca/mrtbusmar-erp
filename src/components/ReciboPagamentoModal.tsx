@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { Printer, CheckCircle2, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -172,7 +173,70 @@ export function ReciboPagamentoModal({
 
   const isQuitado = Boolean(activeInstallment?.paid_at || activeInstallment?.status === 'pago')
 
-  const numeroReciboFormatado = `REC-${formatZeroPad(entry.id.slice(-6).toUpperCase(), 6)}`
+  // Resolução do número da OS para o recibo ("REC. OS nº {nº da OS}/2026")
+  const osRawNumber =
+    referenciaOS ||
+    activeInstallment?.order_number ||
+    entry.order_number ||
+    (entry.expand?.service_order as any)?.number ||
+    ''
+
+  const numeroReciboFormatado = useMemo(() => {
+    if (!osRawNumber) {
+      return `REC-${formatZeroPad(entry.id.slice(-6).toUpperCase(), 6)}`
+    }
+    const cleanOs = String(osRawNumber)
+      .replace(/^OS\s*(?:n[ºo°]?\s*)?/i, '')
+      .trim()
+    const slashIdx = cleanOs.indexOf('/')
+    let seq = cleanOs
+    let year = '2026'
+    if (slashIdx !== -1) {
+      seq = cleanOs.slice(0, slashIdx).trim()
+      const yPart = cleanOs.slice(slashIdx + 1).trim()
+      if (yPart.length === 2) year = `20${yPart}`
+      else if (yPart.length === 4) year = yPart
+    }
+    return `REC. OS nº ${seq}/${year}`
+  }, [osRawNumber, entry.id])
+
+  // Descrição do recibo limpa: "Recebimento OS nº X/26 · Ref. PS nº Y/26" (sem OS duplicada nem "· OS: ...")
+  const descricaoReciboLimpa = useMemo(() => {
+    const rawDesc = entry.description || ''
+    // Extrai número da proposta (ex.: "Ref. PS nº 5/26" ou "Ref. 5/26" ou "Ref. Proposta 5")
+    let psBadge = ''
+    const matchPs =
+      rawDesc.match(/Ref\.\s*(PS\s*n[ºo°]?\s*[0-9]+(?:\/[0-9]+)?|[0-9]+(?:\/[0-9]+)?)/i) ||
+      (entry.notes || '').match(/Proposta\s*([0-9]+(?:\/[0-9]+)?)/i)
+
+    if (matchPs && matchPs[1]) {
+      const rawPs = matchPs[1].replace(/^PS\s*n[ºo°]?\s*/i, '').trim()
+      const parts = rawPs.split('/')
+      const psSeq = parts[0]
+      const psYear = parts[1] ? (parts[1].length === 4 ? parts[1].slice(-2) : parts[1]) : '26'
+      psBadge = `PS nº ${psSeq}/${psYear}`
+    }
+
+    if (osRawNumber) {
+      const cleanOs = String(osRawNumber)
+        .replace(/^OS\s*(?:n[ºo°]?\s*)?/i, '')
+        .trim()
+      const parts = cleanOs.split('/')
+      const osSeq = parts[0]
+      const osYear = parts[1] ? (parts[1].length === 4 ? parts[1].slice(-2) : parts[1]) : '26'
+      const osBadge = `OS nº ${osSeq}/${osYear}`
+
+      if (psBadge) {
+        return `Recebimento ${osBadge} · Ref. ${psBadge}`
+      }
+      return `Recebimento ${osBadge}`
+    }
+
+    // Se não tiver OS identificada, limpa duplicações comuns de "OS OS nº"
+    return rawDesc
+      .replace(/OS\s+OS\s+n[ºo°]?/gi, 'OS nº')
+      .replace(/Recebimento\s+OS\s+OS\s+n[ºo°]?/gi, 'Recebimento OS nº')
+  }, [entry.description, entry.notes, osRawNumber])
 
   // Dados formatados do perfil da empresa (apenas valores reais da coleção)
   const companyTradeName = (companyProfile?.trade_name || '').trim().toUpperCase()
@@ -229,6 +293,7 @@ export function ReciboPagamentoModal({
     const tituloDoc =
       `${docPrefix} - ${partyName} - ${formatCurrencyBRL(valorRecibo)}`.toUpperCase()
     document.title = tituloDoc
+    document.body.classList.add('printing-receipt')
 
     setTimeout(() => {
       try {
@@ -236,6 +301,7 @@ export function ReciboPagamentoModal({
       } finally {
         setTimeout(() => {
           document.title = originalTitle
+          document.body.classList.remove('printing-receipt')
         }, 1000)
       }
     }, 200)
@@ -477,8 +543,7 @@ export function ReciboPagamentoModal({
                 <div>
                   <span className="text-[#6E7A68] dark:text-[#9AAB96] block">REFERENTE A:</span>
                   <span className="font-bold uppercase text-[#22301E] dark:text-white">
-                    {entry.description}
-                    {referenciaOS ? ` · OS: ${referenciaOS}` : ''}
+                    {descricaoReciboLimpa}
                     {numeroNF ? ` · NF: ${numeroNF}` : ''}
                   </span>
                 </div>
@@ -543,144 +608,154 @@ export function ReciboPagamentoModal({
             IMPRIMIR RECIBO (A4)
           </Button>
         </DialogFooter>
-
-        {/* ==========================================================================
-           ÁREA EXCLUSIVA DE IMPRESSÃO VIA WINDOW.PRINT() (LAYOUT LIMPO MRT BUSMAR A4)
-           Oculta na tela por print:hidden / print:block
-           ========================================================================== */}
-        <div className="hidden print:block text-black bg-white p-4 font-sans max-w-[194mm] mx-auto text-xs">
-          {/* Cabeçalho Empresa */}
-          <div className="border-b-2 border-black pb-3 mb-4 flex items-start justify-between gap-4">
-            <div className="flex items-start gap-3 flex-1 min-w-0">
-              {companyLogoUrl && !logoFailed ? (
-                <div className="h-14 w-20 max-w-[90px] bg-white rounded flex items-center justify-center shrink-0 overflow-hidden">
-                  <img
-                    src={companyLogoUrl}
-                    alt={companyHeaderName}
-                    onError={() => setLogoFailed(true)}
-                    className="max-h-14 max-w-full w-auto h-auto object-contain"
-                  />
-                </div>
-              ) : null}
-              <div className="space-y-0.5 min-w-0">
-                {companyHeaderName && (
-                  <h1 className="font-bold text-base tracking-wide uppercase leading-tight">
-                    {companyHeaderName}
-                  </h1>
-                )}
-                {companyLegalName && companyTradeName && companyLegalName !== companyTradeName && (
-                  <p className="text-[10px] uppercase text-gray-700">{companyLegalName}</p>
-                )}
-                {(companyCnpj || companyCityState) && (
-                  <p className="text-[10px] font-mono uppercase">
-                    {[companyCnpj ? `CNPJ: ${companyCnpj}` : '', companyCityState]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                )}
-                {companyFullAddress && (
-                  <p className="text-[9.5px] uppercase text-gray-700">{companyFullAddress}</p>
-                )}
-                {companyContacts && (
-                  <p className="text-[9px] uppercase text-gray-600">{companyContacts}</p>
-                )}
-              </div>
-            </div>
-            <div className="text-right font-mono shrink-0">
-              <span className="text-sm font-bold block">{numeroReciboFormatado}</span>
-              <span className="text-[10px] block">{dataRecibo}</span>
-            </div>
-          </div>
-
-          {/* Título do Documento */}
-          <div className="text-center my-4 py-2 border-y border-black bg-gray-50">
-            <h2 className="font-bold text-sm tracking-widest uppercase">
-              RECIBO DE PAGAMENTO {modalidade === 'integral' ? '· INTEGRAL' : '· DA PARCELA'}
-            </h2>
-          </div>
-
-          {/* Box de Valor em Destaque */}
-          <div className="border-2 border-black p-3 mb-4 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase">VALOR:</span>
-            <span className="font-mono text-xl font-black">{formatCurrencyBRL(valorRecibo)}</span>
-          </div>
-
-          {/* Corpo do Recibo */}
-          <div className="border border-black p-4 mb-4 space-y-3 leading-relaxed">
-            <p className="uppercase text-justify">
-              {isReceivable ? (
-                <>
-                  RECEBEMOS DE <strong>{partyName}</strong>
-                  {partyDocument ? `, INSCRITO NO CPF/CNPJ SOB O N.º ${partyDocument}` : ''}
-                  {partyAddress ? `, COM ENDEREÇO EM ${partyAddress}` : ''}, A QUANTIA DE{' '}
-                  <strong>{formatCurrencyBRL(valorRecibo)}</strong> (<strong>{valorExtenso}</strong>
-                  ).
-                </>
-              ) : (
-                <>
-                  PAGAMOS A <strong>{partyName}</strong>
-                  {partyDocument ? `, INSCRITO NO CPF/CNPJ SOB O N.º ${partyDocument}` : ''}
-                  {partyAddress ? `, COM ENDEREÇO EM ${partyAddress}` : ''}, A QUANTIA DE{' '}
-                  <strong>{formatCurrencyBRL(valorRecibo)}</strong> (<strong>{valorExtenso}</strong>
-                  ).
-                </>
-              )}
-            </p>
-
-            <div className="border-t border-gray-400 pt-2 space-y-1 font-mono text-[11px] uppercase">
-              <p>
-                <strong>REFERENTE A:</strong> {entry.description}
-                {referenciaOS ? ` · OS: ${referenciaOS}` : ''}
-                {numeroNF ? ` · NF: ${numeroNF}` : ''}
-              </p>
-              {modalidade === 'parcela' && activeInstallment && (
-                <p>
-                  <strong>PARCELA:</strong>{' '}
-                  {formatZeroPad(activeInstallment.installment_number || 1, 2)} DE{' '}
-                  {formatZeroPad(
-                    activeInstallment.total_installments || installmentsList.length,
-                    2,
-                  )}{' '}
-                  · <strong>VENCIMENTO:</strong> {formatDate2Digits(activeInstallment.due_date)}
-                </p>
-              )}
-              <p>
-                <strong>FORMA DE PAGAMENTO:</strong> {formaPgto}
-              </p>
-              <p>
-                <strong>SITUAÇÃO DO TÍTULO:</strong> {statusLabel}
-                {activeInstallment?.paid_at
-                  ? ` (LIQUIDADO EM ${formatDate2Digits(activeInstallment.paid_at)})`
-                  : ''}
-              </p>
-            </div>
-          </div>
-
-          {/* Linha de Fechamento e Assinatura */}
-          <div className="mt-8 pt-4">
-            <p className="text-right font-mono uppercase mb-8">{localDataRecibo}</p>
-
-            <div className="grid grid-cols-2 gap-8 text-center pt-4">
-              <div>
-                <div className="border-b border-black w-48 mx-auto mb-1" />
-                <span className="font-bold text-[10px] uppercase block">
-                  {companyHeaderName || 'EMITENTE'}
-                </span>
-                <span className="text-[9px] uppercase block">
-                  {isReceivable ? 'EMITENTE / BENEFICIÁRIO' : 'EMITENTE / PAGADOR'}
-                </span>
-              </div>
-              <div>
-                <div className="border-b border-black w-48 mx-auto mb-1" />
-                <span className="font-bold text-[10px] uppercase block">{partyName}</span>
-                <span className="text-[9px] uppercase block">
-                  {isReceivable ? 'PAGADOR / CLIENTE' : 'FAVORECIDO / BENEFICIÁRIO'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       </DialogContent>
+      {/* Documento de impressão renderizado via Portal direto no document.body
+          garante que ao imprimir o recibo o documento saia da logo para baixo,
+          sem barra superior, menu lateral ou rodapé do sistema. */}
+      {typeof document !== 'undefined' &&
+        open &&
+        createPortal(
+          <div className="receipt-print-portal" id="receipt-print-area">
+            <div className="text-black bg-white p-6 font-sans max-w-[194mm] mx-auto text-xs">
+              {/* Cabeçalho Empresa com Logo e Dados */}
+              <div className="border-b-2 border-black pb-3 mb-4 flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3 flex-1 min-w-0">
+                  {companyLogoUrl && !logoFailed ? (
+                    <div className="h-14 w-20 max-w-[90px] bg-white rounded flex items-center justify-center shrink-0 overflow-hidden">
+                      <img
+                        src={companyLogoUrl}
+                        alt={companyHeaderName}
+                        onError={() => setLogoFailed(true)}
+                        className="max-h-14 max-w-full w-auto h-auto object-contain"
+                      />
+                    </div>
+                  ) : null}
+                  <div className="space-y-0.5 min-w-0">
+                    {companyHeaderName && (
+                      <h1 className="font-bold text-base tracking-wide uppercase leading-tight">
+                        {companyHeaderName}
+                      </h1>
+                    )}
+                    {companyLegalName &&
+                      companyTradeName &&
+                      companyLegalName !== companyTradeName && (
+                        <p className="text-[10px] uppercase text-gray-700">{companyLegalName}</p>
+                      )}
+                    {(companyCnpj || companyCityState) && (
+                      <p className="text-[10px] font-mono uppercase">
+                        {[companyCnpj ? `CNPJ: ${companyCnpj}` : '', companyCityState]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
+                    {companyFullAddress && (
+                      <p className="text-[9.5px] uppercase text-gray-700">{companyFullAddress}</p>
+                    )}
+                    {companyContacts && (
+                      <p className="text-[9px] uppercase text-gray-600">{companyContacts}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="text-right font-mono shrink-0">
+                  <span className="text-sm font-bold block">{numeroReciboFormatado}</span>
+                  <span className="text-[10px] block">{dataRecibo}</span>
+                </div>
+              </div>
+
+              {/* Título do Documento */}
+              <div className="text-center my-4 py-2 border-y border-black bg-gray-50">
+                <h2 className="font-bold text-sm tracking-widest uppercase">
+                  RECIBO DE PAGAMENTO {modalidade === 'integral' ? '· INTEGRAL' : '· DA PARCELA'}
+                </h2>
+              </div>
+
+              {/* Box de Valor em Destaque */}
+              <div className="border-2 border-black p-3 mb-4 flex items-center justify-between">
+                <span className="text-xs font-bold uppercase">VALOR:</span>
+                <span className="font-mono text-xl font-black">
+                  {formatCurrencyBRL(valorRecibo)}
+                </span>
+              </div>
+
+              {/* Corpo do Recibo */}
+              <div className="border border-black p-4 mb-4 space-y-3 leading-relaxed">
+                <p className="uppercase text-justify">
+                  {isReceivable ? (
+                    <>
+                      RECEBEMOS DE <strong>{partyName}</strong>
+                      {partyDocument ? `, INSCRITO NO CPF/CNPJ SOB O N.º ${partyDocument}` : ''}
+                      {partyAddress ? `, COM ENDEREÇO EM ${partyAddress}` : ''}, A QUANTIA DE{' '}
+                      <strong>{formatCurrencyBRL(valorRecibo)}</strong> (
+                      <strong>{valorExtenso}</strong>
+                      ).
+                    </>
+                  ) : (
+                    <>
+                      PAGAMOS A <strong>{partyName}</strong>
+                      {partyDocument ? `, INSCRITO NO CPF/CNPJ SOB O N.º ${partyDocument}` : ''}
+                      {partyAddress ? `, COM ENDEREÇO EM ${partyAddress}` : ''}, A QUANTIA DE{' '}
+                      <strong>{formatCurrencyBRL(valorRecibo)}</strong> (
+                      <strong>{valorExtenso}</strong>
+                      ).
+                    </>
+                  )}
+                </p>
+
+                <div className="border-t border-gray-400 pt-2 space-y-1 font-mono text-[11px] uppercase">
+                  <p>
+                    <strong>REFERENTE A:</strong> {descricaoReciboLimpa}
+                    {numeroNF ? ` · NF: ${numeroNF}` : ''}
+                  </p>
+                  {modalidade === 'parcela' && activeInstallment && (
+                    <p>
+                      <strong>PARCELA:</strong>{' '}
+                      {formatZeroPad(activeInstallment.installment_number || 1, 2)} DE{' '}
+                      {formatZeroPad(
+                        activeInstallment.total_installments || installmentsList.length,
+                        2,
+                      )}{' '}
+                      · <strong>VENCIMENTO:</strong> {formatDate2Digits(activeInstallment.due_date)}
+                    </p>
+                  )}
+                  <p>
+                    <strong>FORMA DE PAGAMENTO:</strong> {formaPgto}
+                  </p>
+                  <p>
+                    <strong>SITUAÇÃO DO TÍTULO:</strong> {statusLabel}
+                    {activeInstallment?.paid_at
+                      ? ` (LIQUIDADO EM ${formatDate2Digits(activeInstallment.paid_at)})`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+
+              {/* Linha de Fechamento e Assinatura */}
+              <div className="mt-8 pt-4">
+                <p className="text-right font-mono uppercase mb-8">{localDataRecibo}</p>
+
+                <div className="grid grid-cols-2 gap-8 text-center pt-4">
+                  <div>
+                    <div className="border-b border-black w-48 mx-auto mb-1" />
+                    <span className="font-bold text-[10px] uppercase block">
+                      {companyHeaderName || 'EMITENTE'}
+                    </span>
+                    <span className="text-[9px] uppercase block">
+                      {isReceivable ? 'EMITENTE / BENEFICIÁRIO' : 'EMITENTE / PAGADOR'}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="border-b border-black w-48 mx-auto mb-1" />
+                    <span className="font-bold text-[10px] uppercase block">{partyName}</span>
+                    <span className="text-[9px] uppercase block">
+                      {isReceivable ? 'PAGADOR / CLIENTE' : 'FAVORECIDO / BENEFICIÁRIO'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </Dialog>
   )
 }
