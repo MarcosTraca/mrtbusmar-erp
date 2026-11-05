@@ -29,6 +29,7 @@ import {
   RotateCcw,
   History,
   Printer,
+  Receipt,
   ThumbsUp,
   ThumbsDown,
 } from 'lucide-react'
@@ -1602,7 +1603,7 @@ export default function Financeiro() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-[#F8FAF7] dark:bg-[#161B14] border-b border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] dark:text-[#9AAB96] uppercase text-[11px]">
-                  <th className="py-4 px-6 font-bold whitespace-nowrap">TIPO & CATEGORIA</th>
+                  <th className="py-4 px-6 font-bold whitespace-nowrap">TIPO</th>
                   <th className="py-4 px-4 font-bold">FAVORECIDO / CLIENTE</th>
                   <th className="py-4 px-4 font-bold whitespace-nowrap">VENCIMENTO</th>
                   <th className="py-4 px-4 font-bold text-right whitespace-nowrap">VALOR</th>
@@ -1626,7 +1627,7 @@ export default function Financeiro() {
                       onClick={() => openEditModal(entry)}
                       className="cursor-pointer hover:bg-[#F9FCF8] dark:hover:bg-[#1E251B] transition-colors"
                     >
-                      {/* Tipo & Categoria */}
+                      {/* Tipo */}
                       <td className="py-4 px-6 whitespace-nowrap">
                         <div className="flex flex-col gap-1">
                           <span
@@ -1646,12 +1647,6 @@ export default function Financeiro() {
                               </>
                             )}
                           </span>
-
-                          {entry.category && (
-                            <span className="text-[11px] font-medium text-[#6E7A68] dark:text-[#9AAB96] uppercase">
-                              {entry.category}
-                            </span>
-                          )}
                         </div>
                       </td>
 
@@ -1659,7 +1654,7 @@ export default function Financeiro() {
                       <td className="py-4 px-4 text-[#22301E] dark:text-[#E2ECE0]">
                         {isReceivable ? (
                           <div className="space-y-0.5">
-                            {/* Título único do Recebimento com OS e PS formatados */}
+                            {/* Título único do Recebimento com OS e PS formatados — sem texto secundário abaixo */}
                             {(() => {
                               const soExpand = entry.expand?.service_order
                               const matchedSo =
@@ -1726,23 +1721,6 @@ export default function Financeiro() {
                                 </div>
                               )
                             })()}
-
-                            {/* Cliente vinculado */}
-                            {entry.expand?.client ? (
-                              <Link
-                                to={`/clientes/${entry.expand.client.id}`}
-                                onClick={(e) => e.stopPropagation()}
-                                title={`IR PARA O CLIENTE ${entry.expand.client.name.toUpperCase()}`}
-                                className="font-semibold text-xs hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group uppercase"
-                              >
-                                <Building className="h-3.5 w-3.5 text-[#5B8C51] group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] shrink-0 transition-colors" />
-                                <span className="truncate">{entry.expand.client.name}</span>
-                              </Link>
-                            ) : (
-                              <span className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic uppercase block truncate">
-                                SEM CLIENTE VINCULADO
-                              </span>
-                            )}
                           </div>
                         ) : (
                           <div className="space-y-0.5">
@@ -1911,22 +1889,22 @@ export default function Financeiro() {
                         </div>
                       </td>
 
-                      {/* Ações (Item 4: BOTÕES LIQUIDAR E REVERTER REMOVIDOS; Item 3: BOTÃO IMPRIMIR RECIBO ADICIONADO) */}
+                      {/* Ações */}
                       <td className="py-4 px-6 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
-                          {/* Item 3: IMPRIMIR RECIBO (INTEGRAL OU DA PARCELA) */}
+                          {/* Ação de Recibo: apenas ícone Receipt, sem texto adicional */}
                           <Button
                             variant="ghost"
                             size="sm"
                             title="IMPRIMIR RECIBO DE PAGAMENTO (INTEGRAL OU PARCELA)"
+                            aria-label="IMPRIMIR RECIBO DE PAGAMENTO"
                             onClick={(e) => {
                               e.stopPropagation()
                               handleOpenReceiptModal(entry)
                             }}
-                            className="h-8 px-2 rounded-lg text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D] font-bold text-[11px] flex items-center gap-1 uppercase"
+                            className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D]"
                           >
-                            <Printer className="h-3.5 w-3.5 text-[#5B8C51]" />
-                            <span>RECIBO</span>
+                            <Receipt className="h-3.5 w-3.5" />
                           </Button>
 
                           {canUpdate && (
