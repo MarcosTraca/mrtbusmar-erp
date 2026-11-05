@@ -89,7 +89,9 @@ import {
   isOrderAuthorized,
   parseOrderItems,
   parseOrderInstallments,
+  formatOrderOfficialNumber,
 } from '@/services/serviceOrders'
+import { formatProposalOfficialNumber } from '@/services/serviceProposals'
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import {
@@ -1600,15 +1602,13 @@ export default function Financeiro() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-[#F8FAF7] dark:bg-[#161B14] border-b border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] dark:text-[#9AAB96] uppercase text-[11px]">
-                  <th className="py-4 px-6 font-bold">TIPO & CATEGORIA</th>
-                  <th className="py-4 px-4 font-bold">FAVORECIDO / CLIENTE / OS</th>
-                  <th className="py-4 px-4 font-bold">DESCRIÇÃO / NF</th>
-                  <th className="py-4 px-4 font-bold">ANEXOS</th>
-                  <th className="py-4 px-4 font-bold">VENCIMENTO</th>
-                  <th className="py-4 px-4 font-bold text-right">VALOR</th>
-                  <th className="py-4 px-4 font-bold text-center">RESPONSÁVEL</th>
-                  <th className="py-4 px-4 font-bold text-center">STATUS</th>
-                  <th className="py-4 px-6 font-bold text-right">AÇÕES</th>
+                  <th className="py-4 px-6 font-bold whitespace-nowrap">TIPO & CATEGORIA</th>
+                  <th className="py-4 px-4 font-bold">FAVORECIDO / CLIENTE</th>
+                  <th className="py-4 px-4 font-bold whitespace-nowrap">VENCIMENTO</th>
+                  <th className="py-4 px-4 font-bold text-right whitespace-nowrap">VALOR</th>
+                  <th className="py-4 px-4 font-bold text-center whitespace-nowrap">RESPONSÁVEL</th>
+                  <th className="py-4 px-4 font-bold text-center whitespace-nowrap">STATUS</th>
+                  <th className="py-4 px-6 font-bold text-right whitespace-nowrap">AÇÕES</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE] dark:divide-[#232B20]">
@@ -1655,31 +1655,93 @@ export default function Financeiro() {
                         </div>
                       </td>
 
-                      {/* Favorecido / Cliente / OS */}
-                      <td className="py-4 px-4 text-[#22301E] dark:text-[#E2ECE0] max-w-[200px]">
+                      {/* Favorecido / Cliente */}
+                      <td className="py-4 px-4 text-[#22301E] dark:text-[#E2ECE0]">
                         {isReceivable ? (
                           <div className="space-y-0.5">
+                            {/* Título único do Recebimento com OS e PS formatados */}
+                            {(() => {
+                              const soExpand = entry.expand?.service_order
+                              const matchedSo =
+                                soExpand ||
+                                (entry.service_order
+                                  ? serviceOrders.find((so) => so.id === entry.service_order)
+                                  : undefined) ||
+                                (entry.order_number
+                                  ? serviceOrders.find((so) => so.number === entry.order_number)
+                                  : undefined)
+
+                              const rawOrderNum =
+                                matchedSo?.number || entry.order_number || soExpand?.number || ''
+                              const orderSeq = matchedSo?.order_seq
+                              const orderYear = matchedSo?.order_year
+
+                              let officialOrder = rawOrderNum
+                                ? formatOrderOfficialNumber(rawOrderNum, orderSeq, orderYear)
+                                : ''
+
+                              const rawRefProp =
+                                matchedSo?.ref_proposal_number ||
+                                soExpand?.ref_proposal_number ||
+                                ''
+
+                              // Extrai número da proposta das notas/descrição se ref_proposal_number não vier preenchido
+                              let fallbackRefProp = rawRefProp
+                              if (!fallbackRefProp && entry.notes) {
+                                const propMatch = entry.notes.match(/Proposta\s+([^·)]+)/i)
+                                if (propMatch && propMatch[1]) {
+                                  fallbackRefProp = propMatch[1].trim()
+                                }
+                              }
+                              if (!fallbackRefProp && entry.description) {
+                                const descMatch = entry.description.match(/Ref\.\s*([^·\n]+)/i)
+                                if (descMatch && descMatch[1]) {
+                                  fallbackRefProp = descMatch[1].trim()
+                                }
+                              }
+
+                              const officialProposal = fallbackRefProp
+                                ? formatProposalOfficialNumber(fallbackRefProp)
+                                : ''
+
+                              let titleText = ''
+                              if (officialOrder && officialProposal) {
+                                titleText = `RECEBIMENTO ${officialOrder} / ${officialProposal}`
+                              } else if (officialOrder) {
+                                titleText = `RECEBIMENTO ${officialOrder}`
+                              } else if (officialProposal) {
+                                titleText = `RECEBIMENTO ${officialProposal}`
+                              } else if (entry.description) {
+                                titleText = entry.description.toUpperCase()
+                              } else {
+                                titleText = 'RECEBIMENTO'
+                              }
+
+                              return (
+                                <div
+                                  className="font-bold text-[11px] text-[#2070A0] dark:text-[#64B5F6] truncate uppercase tracking-tight"
+                                  title={titleText}
+                                >
+                                  {titleText}
+                                </div>
+                              )
+                            })()}
+
+                            {/* Cliente vinculado */}
                             {entry.expand?.client ? (
                               <Link
                                 to={`/clientes/${entry.expand.client.id}`}
                                 onClick={(e) => e.stopPropagation()}
-                                title="IR PARA O CLIENTE"
-                                className="font-semibold hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group uppercase"
+                                title={`IR PARA O CLIENTE ${entry.expand.client.name.toUpperCase()}`}
+                                className="font-semibold text-xs hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group uppercase"
                               >
                                 <Building className="h-3.5 w-3.5 text-[#5B8C51] group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] shrink-0 transition-colors" />
                                 <span className="truncate">{entry.expand.client.name}</span>
                               </Link>
                             ) : (
-                              <span className="text-[#6E7A68] dark:text-[#9AAB96] italic uppercase">
+                              <span className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic uppercase block truncate">
                                 SEM CLIENTE VINCULADO
                               </span>
-                            )}
-
-                            {entry.order_number && (
-                              <div className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-[#3F6B37] dark:text-[#8FC982] bg-[#EDF4E9] dark:bg-[#20291D] px-1.5 py-0.5 rounded uppercase">
-                                <FileText className="h-2.5 w-2.5" />
-                                <span>{entry.order_number}</span>
-                              </div>
                             )}
                           </div>
                         ) : (
@@ -1688,8 +1750,8 @@ export default function Financeiro() {
                               <Link
                                 to={`/fornecedores/${entry.supplier || entry.expand?.supplier?.id}`}
                                 onClick={(e) => e.stopPropagation()}
-                                title="IR PARA O FORNECEDOR"
-                                className="font-semibold text-[#22301E] dark:text-[#E2ECE0] hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group uppercase"
+                                title={`IR PARA O FORNECEDOR ${(entry.expand?.supplier?.name || entry.provider_name || 'FORNECEDOR VINCULADO').toUpperCase()}`}
+                                className="font-semibold text-xs text-[#22301E] dark:text-[#E2ECE0] hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group uppercase"
                               >
                                 <Building className="h-3.5 w-3.5 text-[#5B8C51] group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] shrink-0 transition-colors" />
                                 <span className="truncate">
@@ -1699,8 +1761,19 @@ export default function Financeiro() {
                                 </span>
                               </Link>
                             ) : (
-                              <span className="font-semibold block truncate uppercase">
+                              <span
+                                className="font-semibold text-xs block truncate uppercase"
+                                title={(entry.provider_name || 'DESPESA OPERACIONAL').toUpperCase()}
+                              >
                                 {entry.provider_name || 'DESPESA OPERACIONAL'}
+                              </span>
+                            )}
+                            {entry.description && (
+                              <span
+                                className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate block uppercase"
+                                title={entry.description.toUpperCase()}
+                              >
+                                {entry.description}
                               </span>
                             )}
                             {entry.expand?.client && (
@@ -1708,7 +1781,7 @@ export default function Financeiro() {
                                 to={`/clientes/${entry.expand.client.id}`}
                                 onClick={(e) => e.stopPropagation()}
                                 className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1 truncate group uppercase"
-                                title="IR PARA O CLIENTE"
+                                title={`IR PARA O CLIENTE ${entry.expand.client.name.toUpperCase()}`}
                               >
                                 <Building className="h-3 w-3 text-[#5B8C51] group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] shrink-0 transition-colors" />
                                 <span className="truncate">
@@ -1717,103 +1790,6 @@ export default function Financeiro() {
                               </Link>
                             )}
                           </div>
-                        )}
-                      </td>
-
-                      {/* Descrição & NF */}
-                      <td className="py-4 px-4 max-w-xs">
-                        <p className="font-medium text-[#22301E] dark:text-[#E2ECE0] truncate uppercase">
-                          {entry.description}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          {entry.invoice_number && (
-                            <span className="font-mono text-[10px] bg-[#F0F5EE] dark:bg-[#242D21] text-[#3F6B37] dark:text-[#8FC982] px-1.5 py-0.5 rounded uppercase">
-                              NF: {entry.invoice_number}
-                            </span>
-                          )}
-                          {entry.notes && (
-                            <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate max-w-[140px] uppercase">
-                              {entry.notes}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Anexos por Categoria com Visualização e Envio (Respeita canViewFiles) */}
-                      <td className="py-4 px-4">
-                        {canViewFiles ? (
-                          attachments.length > 0 ? (
-                            <div className="flex flex-col gap-1.5 min-w-[130px]">
-                              {attachments.map((attName, idx) => {
-                                const meta = attachmentsMeta.find((m) => m.fileName === attName)
-                                const cat = meta?.category || 'Nota Fiscal'
-                                const url = getFinanceAttachmentUrl(entry, attName)
-                                const hasLinkedClient = Boolean(
-                                  entry.client || entry.expand?.client,
-                                )
-
-                                return (
-                                  <div
-                                    key={idx}
-                                    className="flex items-center justify-between gap-1 p-1 px-1.5 rounded-lg bg-[#EDF4E9] dark:bg-[#20291D] border border-[#DCE8D6] dark:border-[#2C3629]"
-                                  >
-                                    <a
-                                      href={url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline truncate max-w-[85px] uppercase"
-                                      title={`Abrir anexo: ${attName} (${cat})`}
-                                    >
-                                      <Paperclip className="h-2.5 w-2.5 shrink-0" />
-                                      <span className="truncate">{cat}</span>
-                                    </a>
-
-                                    {/* Botão de Envio para contatos cadastrados do cliente */}
-                                    <button
-                                      type="button"
-                                      disabled={!hasLinkedClient}
-                                      onClick={async (e) => {
-                                        e.stopPropagation()
-                                        setSendAttachmentTarget({
-                                          entry,
-                                          fileName: attName,
-                                          category: cat,
-                                        })
-                                        try {
-                                          const notesDoc = await getDocumentTextByKey('envio_notas')
-                                          if (notesDoc?.content) {
-                                            setFinanceCustomNotes(notesDoc.content)
-                                          }
-                                        } catch {
-                                          /* intentionally ignored */
-                                        }
-                                        setSendAttachmentModalOpen(true)
-                                      }}
-                                      title={
-                                        hasLinkedClient
-                                          ? `ENVIAR ${cat.toUpperCase()} PARA WHATSAPP/E-MAIL DO CLIENTE`
-                                          : 'NENHUM CLIENTE VINCULADO A ESTE LANÇAMENTO'
-                                      }
-                                      className={`p-1 rounded transition-colors ${
-                                        hasLinkedClient
-                                          ? 'text-[#5B8C51] hover:bg-[#DCE8D6] dark:hover:bg-[#2D3C29]'
-                                          : 'text-[#A0ACA0] opacity-40 cursor-not-allowed'
-                                      }`}
-                                    >
-                                      <Send className="h-2.5 w-2.5" />
-                                    </button>
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          ) : (
-                            <span className="text-[11px] text-[#A0ACA0] dark:text-[#556350]">
-                              —
-                            </span>
-                          )
-                        ) : (
-                          <span className="text-[11px] text-[#A0ACA0] dark:text-[#556350]">—</span>
                         )}
                       </td>
 
