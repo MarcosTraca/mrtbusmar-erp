@@ -94,12 +94,10 @@ import { getClients, type ClientModel } from '@/services/clients'
 import { getCommercialSellers, type SellerModel } from '@/services/sellers'
 
 import { getDocumentTextByKey } from '@/services/documentTexts'
-import {
-  getAllocations,
-  type ProductionAllocationModel,
-  getExecScopeBadgeStyle,
-} from '@/services/production'
+import { getAllocations, type ProductionAllocationModel } from '@/services/production'
 import { OrderPrintView } from '@/components/OrderPrintView'
+import { ExecutionUnitStatusBadges } from '@/components/ExecutionUnitStatusBadges'
+import { summarizeAllocationRows } from '@/lib/executionUnitStatus'
 import { exportOrderToPdf } from '@/lib/pdfExport'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
@@ -1520,30 +1518,10 @@ export default function OrdensServico() {
                         if (orderAllocs.length === 0) {
                           return <span className="text-[#A7B6A4] font-mono text-xs">—</span>
                         }
-                        const firstAlloc = orderAllocs[0]
-                        const scopeStyle = getExecScopeBadgeStyle(firstAlloc.exec_scope)
-                        const countOthers = orderAllocs.length - 1
                         return (
-                          <div className="flex items-center gap-1">
-                            <span
-                              className={`px-2 py-0.5 rounded-md font-bold text-[10px] border uppercase ${scopeStyle.bg} ${scopeStyle.text} ${scopeStyle.border}`}
-                              title={`ESCOPO: ${firstAlloc.exec_scope}${
-                                firstAlloc.expand?.exec_unit
-                                  ? ` (${firstAlloc.expand.exec_unit.nome})`
-                                  : ''
-                              }`}
-                            >
-                              {firstAlloc.exec_scope === 'AMBOS' ? 'AMBOS' : firstAlloc.exec_scope}
-                            </span>
-                            {countOthers > 0 && (
-                              <span
-                                className="text-[10px] font-mono text-[#6E7A68] bg-[#F0F5EE] px-1.5 py-0.5 rounded border border-[#DCE8D6]"
-                                title={`MAIS ${countOthers} ITENS COM ALOCAÇÃO`}
-                              >
-                                +{countOthers}
-                              </span>
-                            )}
-                          </div>
+                          <ExecutionUnitStatusBadges
+                            summary={summarizeAllocationRows(orderAllocs)}
+                          />
                         )
                       })()}
                     </td>

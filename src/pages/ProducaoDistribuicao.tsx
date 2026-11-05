@@ -59,6 +59,14 @@ import {
 } from '@/services/production'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { formatDate2Digits } from '@/lib/formatters'
+import {
+  FINALIZED_TAG_STATUSES,
+  summarizeExecutionEntries,
+  toTagMap,
+  type ExecutionUnitEntry,
+  type ExecutionUnitSummary,
+} from '@/lib/executionUnitStatus'
+import { ExecutionUnitStatusBadges } from '@/components/ExecutionUnitStatusBadges'
 
 interface EditableAllocationItem {
   id?: string
@@ -1030,47 +1038,60 @@ export default function ProducaoDistribuicao() {
   }
 
   // Helper para determinar a unidade de execução do serviço de uma OS na listagem
-  const getOrderExecutionUnitDisplay = (order: ServiceOrderModel): string => {
+  // Resumo das unidades de execução da OS e se cada unidade já está finalizada
+  const getOrderExecutionSummary = (order: ServiceOrderModel): ExecutionUnitSummary => {
     const orderAllocs = allocations.filter((a) => a.service_order === order.id)
-
-    const scopesSet = new Set<string>()
+    const entries: ExecutionUnitEntry[] = []
 
     if (orderAllocs.length > 0) {
       orderAllocs.forEach((a) => {
-        if (a.tag_scopes && typeof a.tag_scopes === 'object') {
-          Object.values(a.tag_scopes).forEach((s) => {
-            if (s) scopesSet.add(s)
+        const scopes = toTagMap<string>(a.tag_scopes)
+        const statuses = toTagMap<string>(a.tag_statuses)
+        const tags = Object.keys(scopes)
+        if (tags.length > 0) {
+          tags.forEach((tag) => {
+            const status = statuses[tag] || a.status || 'PENDENTE'
+            entries.push({
+              scope: scopes[tag] || a.exec_scope,
+              finalized: FINALIZED_TAG_STATUSES.includes(status),
+            })
           })
         } else if (a.exec_scope) {
-          scopesSet.add(a.exec_scope)
+          entries.push({
+            scope: a.exec_scope,
+            finalized: FINALIZED_TAG_STATUSES.includes(a.status),
+          })
         }
       })
     } else {
-      // Automático pelos itens
+      // Automático pelos itens (ainda sem alocação salva)
       const items = parseOrderItems(order.items)
       if (items.length === 0) {
-        const sc = resolveDefaultScopeForService(order.service_type || order.description || '')
-        scopesSet.add(sc)
+        entries.push({
+          scope: resolveDefaultScopeForService(order.service_type || order.description || ''),
+          finalized: false,
+        })
       } else {
         items.forEach((it) => {
-          const tags = extractServiceTagsFromItem(it, order)
-          tags.forEach((t) => {
-            scopesSet.add(resolveDefaultScopeForService(t))
+          extractServiceTagsFromItem(it, order).forEach((t) => {
+            entries.push({ scope: resolveDefaultScopeForService(t), finalized: false })
           })
         })
       }
     }
 
-    const hasMatriz = scopesSet.has('MATRIZ')
-    const hasFilial = scopesSet.has('FILIAL')
-    const hasTerc = scopesSet.has('TERCEIRIZADO')
+    return summarizeExecutionEntries(entries)
+  }
 
+  // Texto da unidade de execução: MATRIZ, FILIAL ou MATRIZ E FILIAL (+ TERCEIRIZADO)
+  const getOrderExecutionUnitDisplay = (order: ServiceOrderModel): string => {
+    const summary = getOrderExecutionSummary(order)
     const parts: string[] = []
-    if (hasMatriz) parts.push('MATRIZ')
-    if (hasFilial) parts.push('FILIAL')
-    if (hasTerc) parts.push('TERCEIRIZADO')
-
-    return parts.length > 0 ? parts.join(' / ') : 'MATRIZ'
+    if (summary.hasMatriz && summary.hasFilial) parts.push('MATRIZ E FILIAL')
+    else if (summary.hasFilial) parts.push('FILIAL')
+    else if (summary.hasMatriz || !summary.hasTerc) parts.push('MATRIZ')
+    if (summary.hasTerc) parts.push('TERCEIRIZADO')
+    return parts.join(' / ')
   }
 
   const filteredOrders = useMemo(() => {
@@ -1334,7 +1355,7 @@ export default function ProducaoDistribuicao() {
                     ord.order_seq,
                     ord.order_year,
                   )
-                  const execUnitDisplay = getOrderExecutionUnitDisplay(ord)
+                  const execSummary = getOrderExecutionSummary(ord)
 
                   return (
                     <tr
@@ -1364,18 +1385,7 @@ export default function ProducaoDistribuicao() {
 
                       {/* UND. EXECUÇÃO DO SERVIÇO */}
                       <td className="py-2.5 px-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold border uppercase ${
-                            execUnitDisplay.includes('TERCEIRIZADO')
-                              ? 'bg-[#EFF6FA] text-[#2070A0] border-[#A5CBE3]'
-                              : execUnitDisplay.includes('FILIAL')
-                                ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
-                                : 'bg-[#EDF4E9] text-[#2D5A27] border-[#8FB887]'
-                          }`}
-                        >
-                          <Factory className="h-3 w-3" />
-                          {execUnitDisplay}
-                        </span>
+                        <ExecutionUnitStatusBadges summary={execSummary} />
                       </td>
                     </tr>
                   )
