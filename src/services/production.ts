@@ -450,11 +450,39 @@ function parseJsonMapSafe(value: any): Record<string, string> {
 
 // Status efetivos de uma alocação: usa os status por TAG quando existirem,
 // caso contrário o status geral da alocação.
+// Linhas fantasma (com chaves de tag_scopes / tag_statuses mas todos os valores
+// vazios "") são descartadas e retornam array vazio, evitando injetar um falso
+// PENDENTE na consolidação do status da OS.
 export function getAllocationEffectiveStatuses(alloc: ProductionAllocationModel): string[] {
   const tagStatuses = parseJsonMapSafe(alloc.tag_statuses)
-  const values = Object.values(tagStatuses).filter((s) => typeof s === 'string' && s.trim())
-  if (values.length > 0) return values
-  return [alloc.status || 'PENDENTE']
+  const tagScopes = parseJsonMapSafe(alloc.tag_scopes)
+  const hasTagKeys = Object.keys(tagStatuses).length > 0 || Object.keys(tagScopes).length > 0
+
+  const values = Object.values(tagStatuses).filter(
+    (s): s is string => typeof s === 'string' && s.trim().length > 0,
+  )
+
+  if (values.length > 0) {
+    return values.map((v) => v.trim().toUpperCase())
+  }
+
+  // Se a alocação possui objeto de tags porém NENHUM valor preenchido em tag_statuses
+  // e NENHUM destino preenchido em tag_scopes, trata-se de linha fantasma (duplicata vazia)
+  if (hasTagKeys) {
+    const hasAnyScope = Object.values(tagScopes).some(
+      (sc) => typeof sc === 'string' && sc.trim().length > 0,
+    )
+    if (!hasAnyScope) {
+      return []
+    }
+  }
+
+  // Alocação legada sem tags mas com escopo definido
+  if (alloc.exec_scope) {
+    return [(alloc.status || 'PENDENTE').toUpperCase()]
+  }
+
+  return []
 }
 
 /**
@@ -467,8 +495,43 @@ export function getAllocationEffectiveStatuses(alloc: ProductionAllocationModel)
 export function consolidateProductionStatusFromAllocations(
   allocations: ProductionAllocationModel[],
 ): ConsolidatedProductionStatus {
-  const all: string[] = []
-  allocations.forEach((a) => all.push(...getAllocationEffectiveStatuses(a)))
+  // Coleta as alocações reais ordenadas por updated (mais recente prevalece em caso de duplicata)
+  const ordered = [...allocations].sort((a, b) =>
+    String(a.updated || '').localeCompare(String(b.updated || '')),
+  )
+
+  // Deduplica por (service_order_item_id, tag) para que uma alocação fantasma ou duplicada
+  // não sobreponha a real
+  const statusesByItemAndTag = new Map<string, string>()
+  const legacyStatuses: string[] = []
+
+  ordered.forEach((a) => {
+    const tagStatuses = parseJsonMapSafe(a.tag_statuses)
+    const tagScopes = parseJsonMapSafe(a.tag_scopes)
+    const tags = Array.from(new Set([...Object.keys(tagStatuses), ...Object.keys(tagScopes)]))
+
+    if (tags.length > 0) {
+      tags.forEach((tag) => {
+        const statusVal = String(tagStatuses[tag] || '')
+          .trim()
+          .toUpperCase()
+        const scopeVal = String(tagScopes[tag] || '')
+          .trim()
+          .toUpperCase()
+        // Tag sem destino e sem status = fantasma
+        if (!statusVal && !scopeVal) return
+        const eff = statusVal || (a.status || 'PENDENTE').toUpperCase()
+        statusesByItemAndTag.set(
+          `${a.service_order_item_id || ''}|${tag.trim().toUpperCase()}`,
+          eff,
+        )
+      })
+    } else if (a.exec_scope) {
+      legacyStatuses.push((a.status || 'PENDENTE').toUpperCase())
+    }
+  })
+
+  const all: string[] = [...Array.from(statusesByItemAndTag.values()), ...legacyStatuses]
 
   if (all.length === 0) return 'aberta'
 

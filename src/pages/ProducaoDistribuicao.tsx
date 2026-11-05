@@ -65,8 +65,8 @@ import {
   EXECUTION_READY_LABEL,
   FINALIZED_TAG_STATUSES,
   isExecutionUnitReady,
+  summarizeAllocationRows,
   summarizeExecutionEntries,
-  toTagMap,
   type ExecutionUnitEntry,
   type ExecutionUnitSummary,
 } from '@/lib/executionUnitStatus'
@@ -1072,43 +1072,27 @@ export default function ProducaoDistribuicao() {
   // Resumo das unidades de execução da OS e se cada unidade já está finalizada
   const getOrderExecutionSummary = (order: ServiceOrderModel): ExecutionUnitSummary => {
     const orderAllocs = allocations.filter((a) => a.service_order === order.id)
-    const entries: ExecutionUnitEntry[] = []
 
+    // Se já existem alocações salvas no banco, resume descartando linhas fantasmas e
+    // deduplicando por (item, tag) com a lógica consolidada de executionUnitStatus
     if (orderAllocs.length > 0) {
-      orderAllocs.forEach((a) => {
-        const scopes = toTagMap<string>(a.tag_scopes)
-        const statuses = toTagMap<string>(a.tag_statuses)
-        const tags = Object.keys(scopes)
-        if (tags.length > 0) {
-          tags.forEach((tag) => {
-            const status = statuses[tag] || a.status || 'PENDENTE'
-            entries.push({
-              scope: scopes[tag] || a.exec_scope,
-              finalized: FINALIZED_TAG_STATUSES.includes(status),
-            })
-          })
-        } else if (a.exec_scope) {
-          entries.push({
-            scope: a.exec_scope,
-            finalized: FINALIZED_TAG_STATUSES.includes(a.status),
-          })
-        }
+      return summarizeAllocationRows(orderAllocs)
+    }
+
+    // Automático pelos itens (ainda sem alocação salva)
+    const entries: ExecutionUnitEntry[] = []
+    const items = parseOrderItems(order.items)
+    if (items.length === 0) {
+      entries.push({
+        scope: resolveDefaultScopeForService(order.service_type || order.description || ''),
+        finalized: false,
       })
     } else {
-      // Automático pelos itens (ainda sem alocação salva)
-      const items = parseOrderItems(order.items)
-      if (items.length === 0) {
-        entries.push({
-          scope: resolveDefaultScopeForService(order.service_type || order.description || ''),
-          finalized: false,
+      items.forEach((it) => {
+        extractServiceTagsFromItem(it, order).forEach((t) => {
+          entries.push({ scope: resolveDefaultScopeForService(t), finalized: false })
         })
-      } else {
-        items.forEach((it) => {
-          extractServiceTagsFromItem(it, order).forEach((t) => {
-            entries.push({ scope: resolveDefaultScopeForService(t), finalized: false })
-          })
-        })
-      }
+      })
     }
 
     return summarizeExecutionEntries(entries)
