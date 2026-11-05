@@ -52,6 +52,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
 import {
   getFinanceEntries,
   createFinanceEntry,
@@ -982,6 +989,430 @@ export default function Financeiro() {
 
   const formatDateTime = (dateStr?: string) => formatDateTime2Digits(dateStr)
 
+  const [generatingPdf, setGeneratingPdf] = useState(false)
+
+  const handlePrintFilteredList = async () => {
+    if (generatingPdf) return
+    setGeneratingPdf(true)
+    try {
+      let companyProfile: CompanyProfileModel | null = null
+      try {
+        companyProfile = await getCompanyProfile()
+      } catch (err) {
+        console.warn('Não foi possível carregar company_profile:', err)
+      }
+
+      let logoObj: { rgbBytes: Uint8Array; width: number; height: number } | null = null
+      const logoUrl = getCompanyLogoUrl(companyProfile)
+      if (logoUrl) {
+        try {
+          logoObj = await loadImageAsRgbBytes(logoUrl, 160)
+        } catch {
+          logoObj = null
+        }
+      }
+
+      const doc = new SimplePdfDocument()
+      const marginX = 36
+      const contentWidth = doc.pageWidth - marginX * 2
+      let currentY = 36
+
+      const COLOR_BLUE: [number, number, number] = [0x20 / 255, 0x70 / 255, 0xa0 / 255]
+      const COLOR_DARK: [number, number, number] = [0x22 / 255, 0x30 / 255, 0x1e / 255]
+      const COLOR_MUTED: [number, number, number] = [0x6e / 255, 0x7a / 255, 0x68 / 255]
+      const COLOR_BORDER: [number, number, number] = [0xdc / 255, 0xe8 / 255, 0xd6 / 255]
+      const COLOR_BG_LIGHT: [number, number, number] = [0xf8 / 255, 0xfa / 255, 0xf7 / 255]
+
+      const drawHeader = () => {
+        const headerHeight = 65
+        doc.drawRect({
+          x: marginX,
+          y: currentY,
+          width: contentWidth,
+          height: headerHeight,
+          fillColor: [1, 1, 1],
+        })
+
+        if (logoObj) {
+          const targetW = 60
+          const targetH = (logoObj.height / logoObj.width) * targetW
+          doc.drawImage({
+            x: marginX,
+            y: currentY + 2,
+            width: targetW,
+            height: Math.min(targetH, 48),
+            imgWidth: logoObj.width,
+            imgHeight: logoObj.height,
+            rgbBytes: logoObj.rgbBytes,
+          })
+        } else {
+          doc.drawRect({
+            x: marginX,
+            y: currentY + 2,
+            width: 44,
+            height: 44,
+            fillColor: COLOR_BLUE,
+          })
+          doc.drawText({
+            text: 'MB',
+            x: marginX + 11,
+            y: currentY + 30,
+            fontSize: 16,
+            font: 'F2',
+            color: [1, 1, 1],
+          })
+        }
+
+        const textStartX = marginX + (logoObj ? 68 : 52)
+        const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+        doc.drawText({
+          text: legalName,
+          x: textStartX,
+          y: currentY + 14,
+          fontSize: 13,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+
+        doc.drawText({
+          text: 'SOLUÇÃO EM CORTE E DOBRA',
+          x: textStartX,
+          y: currentY + 26,
+          fontSize: 8.5,
+          font: 'F1',
+          color: COLOR_BLUE,
+        })
+
+        const formatAddr = (profile?: CompanyProfileModel | null) => {
+          if (!profile) return ''
+          const parts: string[] = []
+          let street = profile.address?.trim() || ''
+          if (profile.number?.trim()) {
+            street = street ? `${street}, ${profile.number.trim()}` : profile.number.trim()
+          }
+          if (profile.complement?.trim()) {
+            street = street ? `${street} - ${profile.complement.trim()}` : profile.complement.trim()
+          }
+          if (street) parts.push(street)
+          if (profile.neighborhood?.trim()) parts.push(profile.neighborhood.trim())
+          const cityState = [profile.city?.trim(), profile.state?.trim()]
+            .filter(Boolean)
+            .join(' - ')
+          if (cityState) parts.push(cityState)
+          if (profile.postal_code?.trim()) parts.push(`CEP ${profile.postal_code.trim()}`)
+          return parts.join(' · ').toUpperCase()
+        }
+
+        const addr = formatAddr(companyProfile)
+        if (addr) {
+          doc.drawText({
+            text: addr.slice(0, 85),
+            x: textStartX,
+            y: currentY + 38,
+            fontSize: 7,
+            font: 'F1',
+            color: COLOR_MUTED,
+          })
+        }
+
+        const companyPhone = companyProfile?.whatsapp?.trim() || companyProfile?.phone?.trim() || ''
+        const companyEmail = companyProfile?.email?.trim() || ''
+        const contactLine = [
+          companyPhone ? `WHATSAPP: ${companyPhone}` : '',
+          companyEmail ? `E-MAIL: ${companyEmail}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+          .toUpperCase()
+
+        if (contactLine) {
+          doc.drawText({
+            text: contactLine.slice(0, 85),
+            x: textStartX,
+            y: currentY + 48,
+            fontSize: 7,
+            font: 'F1',
+            color: COLOR_MUTED,
+          })
+        }
+
+        const rightBoxW = 160
+        const rightBoxX = marginX + contentWidth - rightBoxW
+        doc.drawRect({
+          x: rightBoxX,
+          y: currentY + 2,
+          width: rightBoxW,
+          height: 44,
+          fillColor: COLOR_BG_LIGHT,
+          strokeColor: COLOR_BLUE,
+          lineWidth: 1,
+        })
+
+        const titleText =
+          activeTab === 'payable'
+            ? 'CONTAS A PAGAR'
+            : activeTab === 'paid'
+              ? 'TÍTULOS QUITADOS'
+              : 'CONTAS A RECEBER'
+
+        doc.drawText({
+          text: titleText,
+          x: rightBoxX + 10,
+          y: currentY + 16,
+          fontSize: 8.5,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+
+        const nowStr = formatDate2Digits(new Date().toISOString())
+        doc.drawText({
+          text: `DATA: ${nowStr}`,
+          x: rightBoxX + 10,
+          y: currentY + 29,
+          fontSize: 8,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+
+        doc.drawText({
+          text: `REGISTROS: ${entries.length}`,
+          x: rightBoxX + 10,
+          y: currentY + 40,
+          fontSize: 7.5,
+          font: 'F1',
+          color: COLOR_MUTED,
+        })
+
+        currentY += headerHeight
+        doc.drawLine({
+          x1: marginX,
+          y1: currentY,
+          x2: marginX + contentWidth,
+          y2: currentY,
+          color: COLOR_BLUE,
+          lineWidth: 1.5,
+        })
+        currentY += 10
+      }
+
+      const drawTableHeaders = () => {
+        doc.drawRect({
+          x: marginX,
+          y: currentY,
+          width: contentWidth,
+          height: 20,
+          fillColor: COLOR_BG_LIGHT,
+          strokeColor: COLOR_BORDER,
+          lineWidth: 0.5,
+        })
+
+        doc.drawText({
+          text: 'CLIENTE',
+          x: colX.cliente,
+          y: currentY + 13,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        doc.drawText({
+          text: 'TIPO',
+          x: colX.tipo,
+          y: currentY + 13,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        doc.drawText({
+          text: 'VENCIMENTO',
+          x: colX.vencimento,
+          y: currentY + 13,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        doc.drawText({
+          text: 'VALOR',
+          x: colX.valor,
+          y: currentY + 13,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        doc.drawText({
+          text: 'STATUS',
+          x: colX.status,
+          y: currentY + 13,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+
+        currentY += 20
+      }
+
+      const colX = {
+        cliente: marginX + 8,
+        tipo: marginX + 230,
+        vencimento: marginX + 310,
+        valor: marginX + 380,
+        status: marginX + 460,
+      }
+
+      drawHeader()
+      drawTableHeaders()
+
+      let totalAmount = 0
+
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i]
+        totalAmount += entry.amount || 0
+
+        const rowH = 22
+        if (currentY + rowH > doc.pageHeight - 50) {
+          doc.addPage()
+          currentY = 36
+          drawHeader()
+          drawTableHeaders()
+        }
+
+        doc.drawRect({
+          x: marginX,
+          y: currentY,
+          width: contentWidth,
+          height: rowH,
+          fillColor: i % 2 === 0 ? [1, 1, 1] : [0.98, 0.99, 0.98],
+          strokeColor: COLOR_BORDER,
+          lineWidth: 0.5,
+        })
+
+        const clientName = (
+          entry.expand?.client?.name ||
+          entry.expand?.supplier?.name ||
+          entry.provider_name ||
+          'NÃO INFORMADO'
+        ).toUpperCase()
+
+        doc.drawText({
+          text: clientName.slice(0, 38),
+          x: colX.cliente,
+          y: currentY + 13,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+
+        const typeLabel = (
+          entry.type === 'receivable' ? 'A RECEBER' : entry.category || 'A PAGAR'
+        ).toUpperCase()
+
+        doc.drawText({
+          text: typeLabel.slice(0, 14),
+          x: colX.tipo,
+          y: currentY + 13,
+          fontSize: 7,
+          font: 'F1',
+          color: COLOR_MUTED,
+        })
+
+        const dueStr = entry.due_date ? formatDate2Digits(entry.due_date) : '-'
+        doc.drawText({
+          text: dueStr,
+          x: colX.vencimento,
+          y: currentY + 13,
+          fontSize: 7,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+
+        const valStr = canViewValues ? formatCurrencyBRL(entry.amount || 0) : 'R$ ***'
+        doc.drawText({
+          text: valStr,
+          x: colX.valor,
+          y: currentY + 13,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+
+        const statusLabel = (entry.status || 'ABERTO').toUpperCase()
+        doc.drawText({
+          text: statusLabel.slice(0, 12),
+          x: colX.status,
+          y: currentY + 13,
+          fontSize: 7,
+          font: 'F1',
+          color: entry.status === 'pago' ? [0x2e / 255, 0x7d / 255, 0x32 / 255] : COLOR_DARK,
+        })
+
+        currentY += rowH
+      }
+
+      // Linha de totalizadores se houver espaço ou quebra
+      if (canViewValues) {
+        if (currentY + 26 > doc.pageHeight - 50) {
+          doc.addPage()
+          currentY = 36
+        }
+        doc.drawRect({
+          x: marginX,
+          y: currentY + 4,
+          width: contentWidth,
+          height: 22,
+          fillColor: COLOR_BG_LIGHT,
+          strokeColor: COLOR_BLUE,
+          lineWidth: 1,
+        })
+        doc.drawText({
+          text: `TOTAL GERAL (${entries.length} REGISTROS):`,
+          x: marginX + 10,
+          y: currentY + 18,
+          fontSize: 8,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        doc.drawText({
+          text: formatCurrencyBRL(totalAmount),
+          x: colX.valor,
+          y: currentY + 18,
+          fontSize: 8.5,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+      }
+
+      const pdfBytes = doc.buildPdf()
+      const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      const filePrefix =
+        activeTab === 'payable'
+          ? 'CONTAS_A_PAGAR'
+          : activeTab === 'paid'
+            ? 'TITULOS_QUITADOS'
+            : 'CONTAS_A_RECEBER'
+      a.download = `${filePrefix}_${new Date().toISOString().slice(0, 10)}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 3000)
+
+      toast({
+        title: 'PDF GERADO',
+        description: 'LISTA DE CONTAS GERADA COM SUCESSO.',
+      })
+    } catch (err: any) {
+      console.error('Erro ao gerar PDF da busca:', err)
+      toast({
+        title: 'ERRO AO GERAR PDF',
+        description: err?.message || 'FALHA AO GERAR O PDF DA LISTA.',
+        variant: 'destructive',
+      })
+    } finally {
+      setGeneratingPdf(false)
+    }
+  }
+
   // Verifica se a categoria selecionada exige prestador/descrição
   const isSpecialCategorySelected =
     formType === 'payable' &&
@@ -1467,6 +1898,30 @@ export default function Financeiro() {
                 Limpar
               </button>
             )}
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={generatingPdf || entries.length === 0}
+                    onClick={handlePrintFilteredList}
+                    className="h-8 w-8 p-0 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#2070A0] hover:bg-[#EAF3FA] dark:hover:bg-[#1A2633] shrink-0"
+                    aria-label="Imprimir busca"
+                  >
+                    {generatingPdf ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                    ) : (
+                      <Printer className="h-4 w-4" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Imprimir busca</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </div>
 
           {/* Filtro por Categoria de Contas a Pagar (se na aba a pagar, todos ou pagos) */}
@@ -2969,47 +3424,64 @@ export default function Financeiro() {
               )}
             </div>
 
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setModalOpen(false)}
-                className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629]"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={
-                  saving ||
-                  Boolean(
-                    editingEntry &&
-                    editableInstallments.length > 1 &&
-                    Math.abs(
-                      editableInstallments.reduce((acc, curr) => {
-                        const v =
-                          parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
-                        return acc + Math.round(v * 100)
-                      }, 0) -
-                        Math.round(
-                          (parseFloat(formAmount.replace(/\./g, '').replace(',', '.')) || 0) * 100,
-                        ),
-                    ) > 1,
-                  )
-                }
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold uppercase disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                    SALVANDO...
-                  </>
-                ) : editingEntry ? (
-                  'SALVAR ALTERAÇÕES'
-                ) : (
-                  'CRIAR LANÇAMENTO'
+            <DialogFooter className="pt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                {editingEntry && editingEntry.type === 'receivable' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleOpenReceiptModal(editingEntry)}
+                    className="h-9 px-3 rounded-xl border-[#2070A0]/40 text-[#2070A0] hover:bg-[#EAF3FA] dark:hover:bg-[#1A2633] text-xs font-bold uppercase flex items-center gap-1.5"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    IMPRIMIR
+                  </Button>
                 )}
-              </Button>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setModalOpen(false)}
+                  className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629]"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={
+                    saving ||
+                    Boolean(
+                      editingEntry &&
+                      editableInstallments.length > 1 &&
+                      Math.abs(
+                        editableInstallments.reduce((acc, curr) => {
+                          const v =
+                            parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) ||
+                            0
+                          return acc + Math.round(v * 100)
+                        }, 0) -
+                          Math.round(
+                            (parseFloat(formAmount.replace(/\./g, '').replace(',', '.')) || 0) *
+                              100,
+                          ),
+                      ) > 1,
+                    )
+                  }
+                  className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold uppercase disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {saving ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                      SALVANDO...
+                    </>
+                  ) : editingEntry ? (
+                    'SALVAR ALTERAÇÕES'
+                  ) : (
+                    'CRIAR LANÇAMENTO'
+                  )}
+                </Button>
+              </div>
             </DialogFooter>
           </form>
         </DialogContent>
