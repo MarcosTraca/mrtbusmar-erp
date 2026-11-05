@@ -5,6 +5,7 @@ import {
   Search,
   Trash2,
   Edit2,
+  Copy,
   Layers,
   Banknote,
   Calendar,
@@ -12,7 +13,12 @@ import {
   ArrowRight,
   PlusCircle,
   X,
-  HelpCircle,
+  Printer,
+  ChevronUp,
+  ChevronDown,
+  LayoutGrid,
+  List,
+  Loader2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,11 +31,13 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   getPaymentMethods,
   createPaymentMethod,
   updatePaymentMethod,
   deletePaymentMethod,
+  updatePaymentMethodsOrder,
   type PaymentMethodModel,
   type PaymentIntervalType,
   AVAILABLE_PAYMENT_TYPES,
@@ -41,6 +49,8 @@ import {
 } from '@/services/paymentMethods'
 import { formatDate2Digits } from '@/lib/formatters'
 import { useToast } from '@/hooks/use-toast'
+import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
+import { getCompanyProfile, getCompanyLogoUrl } from '@/services/companyProfile'
 
 export default function FormasPagamento() {
   const { toast } = useToast()
@@ -52,6 +62,26 @@ export default function FormasPagamento() {
   const [formOpen, setFormOpen] = useState(false)
   const [editingMethod, setEditingMethod] = useState<PaymentMethodModel | null>(null)
   const [saving, setSaving] = useState(false)
+  const [copyingId, setCopyingId] = useState<string | null>(null)
+  const [reordering, setReordering] = useState(false)
+  const [viewMode, setViewMode] = useState<'card' | 'list'>(() => {
+    try {
+      const saved = localStorage.getItem('mrt_payment_methods_view')
+      return saved === 'list' ? 'list' : 'card'
+    } catch {
+      return 'card'
+    }
+  })
+  const [generatingPdf, setGeneratingPdf] = useState(false)
+
+  const handleToggleViewMode = (mode: 'card' | 'list') => {
+    setViewMode(mode)
+    try {
+      localStorage.setItem('mrt_payment_methods_view', mode)
+    } catch (e) {
+      // Ignora falha de storage
+    }
+  }
 
   // Campos do formulário
   const [name, setName] = useState('')
@@ -147,6 +177,88 @@ export default function FormasPagamento() {
     setTargetDateInput('')
     setFormErrors({})
     setFormOpen(true)
+  }
+
+  const handleDuplicate = async (source: PaymentMethodModel) => {
+    try {
+      setCopyingId(source.id)
+      const baseName = (source.name || 'FORMA DE PAGAMENTO').trim().toUpperCase()
+      const copyName = baseName.startsWith('CÓPIA DE ')
+        ? `CÓPIA DE ${baseName.replace(/^CÓPIA DE\s+/i, '')}`
+        : `CÓPIA DE ${baseName}`
+
+      // Encontra a maior sort_order atual para posicionar a cópia no fim
+      const maxSort = paymentMethods.reduce(
+        (acc, curr) => Math.max(acc, Number(curr.sort_order) || 0),
+        0,
+      )
+
+      const payload = {
+        name: copyName,
+        installments: source.installments ?? 1,
+        intervalo_dias: source.intervalo_dias ?? 30,
+        tipo_intervalo: source.tipo_intervalo ?? 'fixo',
+        intervalos_custom: source.intervalos_custom ?? '',
+        formas_selecionadas: parseFormasSelecionadas(source.formas_selecionadas),
+        permite_dividir: Boolean(source.permite_dividir),
+        tipo_sinal: source.tipo_sinal ?? 'percentual',
+        valor_sinal: source.valor_sinal ?? 50,
+        sort_order: maxSort + 10,
+      }
+
+      const created = await createPaymentMethod(payload)
+      toast({
+        title: 'FORMA COPIADA',
+        description: `"${created.name}" FOI CRIADA COM SUCESSO E ABERTA PARA EDIÇÃO.`,
+      })
+
+      // Recarrega lista e abre a cópia para edição imediata
+      await loadData(search)
+      openEditModal(created)
+    } catch (err: any) {
+      console.error('Erro ao copiar forma de pagamento:', err)
+      toast({
+        title: 'ERRO AO COPIAR',
+        description: err?.message || 'NÃO FOI POSSÍVEL DUPLICAR A FORMA DE PAGAMENTO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setCopyingId(null)
+    }
+  }
+
+  const handleMoveOrder = async (index: number, direction: 'up' | 'down') => {
+    if (reordering) return
+    const targetIndex = direction === 'up' ? index - 1 : index + 1
+    if (targetIndex < 0 || targetIndex >= paymentMethods.length) return
+
+    const newItems = [...paymentMethods]
+    const temp = newItems[index]
+    newItems[index] = newItems[targetIndex]
+    newItems[targetIndex] = temp
+
+    // Otimista
+    setPaymentMethods(newItems)
+    setReordering(true)
+
+    try {
+      const orderedIds = newItems.map((m) => m.id)
+      await updatePaymentMethodsOrder(orderedIds)
+      toast({
+        title: 'ORDEM ATUALIZADA',
+        description: 'A ORDENAÇÃO DAS FORMAS DE PAGAMENTO FOI SALVA.',
+      })
+    } catch (err: any) {
+      console.error('Erro ao reordenar:', err)
+      toast({
+        title: 'ERRO AO REORDENAR',
+        description: err?.message || 'NÃO FOI POSSÍVEL SALVAR A NOVA ORDEM.',
+        variant: 'destructive',
+      })
+      await loadData(search)
+    } finally {
+      setReordering(false)
+    }
   }
 
   const validate = () => {
@@ -250,7 +362,15 @@ export default function FormasPagamento() {
     })
   }
 
-  // Cálculo de pré-visualização reativo
+  // Determina o intervalo real entre sinal e restante ou entre parcelas para o preview
+  const getIntervalStepDays = () => {
+    const days = parseInt(intervaloDias, 10)
+    if (!isNaN(days) && days > 0) return days
+    if (customIntervalList.length > 0 && customIntervalList[0] > 0) return customIntervalList[0]
+    return 30
+  }
+
+  // Cálculo de pré-visualização reativo (atualiza em tempo real enquanto edita)
   const previewData = () => {
     const instNum = Math.max(1, parseInt(installments, 10) || 1)
     const isAlt = tipoIntervalo === 'alternado'
@@ -267,13 +387,416 @@ export default function FormasPagamento() {
     const base = new Date(`${baseDateStr}T12:00:00`)
     const dueDates = calculateDueDatePreviews(base, offsets)
 
+    // Para divisão de sinal + restante: data do restante somando intervalo real
+    const stepDays = getIntervalStepDays()
+    const restanteDate = new Date(base.getTime())
+    restanteDate.setDate(restanteDate.getDate() + stepDays)
+
     return {
       offsets,
       dueDates,
+      stepDays,
+      restanteDate,
     }
   }
 
-  const { offsets: previewOffsets, dueDates: previewDueDates } = previewData()
+  const {
+    offsets: previewOffsets,
+    dueDates: previewDueDates,
+    stepDays: previewStepDays,
+    restanteDate: previewRestanteDate,
+  } = previewData()
+
+  const handlePrintPdf = async () => {
+    try {
+      setGeneratingPdf(true)
+      const companyProfile = await getCompanyProfile()
+
+      let logoObj: { rgbBytes: Uint8Array; width: number; height: number } | null = null
+      const logoUrl = getCompanyLogoUrl(companyProfile)
+      if (logoUrl) {
+        try {
+          logoObj = await loadImageAsRgbBytes(logoUrl)
+        } catch (e) {
+          console.warn('Não foi possível carregar o logo para o PDF:', e)
+          logoObj = null
+        }
+      }
+
+      const doc = new SimplePdfDocument()
+      const marginX = 36
+      const contentWidth = doc.pageWidth - marginX * 2
+      let currentY = 36
+
+      const COLOR_BLUE: [number, number, number] = [0x20 / 255, 0x70 / 255, 0xa0 / 255]
+      const COLOR_DARK: [number, number, number] = [0x22 / 255, 0x30 / 255, 0x1e / 255]
+      const COLOR_MUTED: [number, number, number] = [0x6e / 255, 0x7a / 255, 0x68 / 255]
+      const COLOR_BORDER: [number, number, number] = [0xdc / 255, 0xe8 / 255, 0xd6 / 255]
+      const COLOR_BG_LIGHT: [number, number, number] = [0xf8 / 255, 0xfa / 255, 0xf7 / 255]
+
+      const drawHeader = () => {
+        const headerHeight = 65
+        doc.drawRect({
+          x: marginX,
+          y: currentY,
+          width: contentWidth,
+          height: headerHeight,
+          fillColor: [1, 1, 1],
+        })
+
+        if (logoObj) {
+          const targetW = 60
+          const targetH = (logoObj.height / logoObj.width) * targetW
+          doc.drawImage({
+            x: marginX,
+            y: currentY + 2,
+            width: targetW,
+            height: Math.min(targetH, 48),
+            imgWidth: logoObj.width,
+            imgHeight: logoObj.height,
+            rgbBytes: logoObj.rgbBytes,
+          })
+        } else {
+          doc.drawRect({
+            x: marginX,
+            y: currentY + 2,
+            width: 44,
+            height: 44,
+            fillColor: COLOR_BLUE,
+          })
+          doc.drawText({
+            text: 'MB',
+            x: marginX + 11,
+            y: currentY + 30,
+            fontSize: 16,
+            font: 'F2',
+            color: [1, 1, 1],
+          })
+        }
+
+        const textStartX = marginX + (logoObj ? 68 : 52)
+        const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+        doc.drawText({
+          text: legalName,
+          x: textStartX,
+          y: currentY + 14,
+          fontSize: 13,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+
+        doc.drawText({
+          text: 'SOLUÇÃO EM CORTE E DOBRA',
+          x: textStartX,
+          y: currentY + 26,
+          fontSize: 8.5,
+          font: 'F1',
+          color: COLOR_BLUE,
+        })
+
+        const formatAddr = (profile?: typeof companyProfile | null) => {
+          if (!profile) return ''
+          const parts: string[] = []
+          let street = profile.address?.trim() || ''
+          if (profile.number?.trim()) {
+            street = street ? `${street}, ${profile.number.trim()}` : profile.number.trim()
+          }
+          if (profile.complement?.trim()) {
+            street = street ? `${street} - ${profile.complement.trim()}` : profile.complement.trim()
+          }
+          if (street) parts.push(street)
+          if (profile.neighborhood?.trim()) parts.push(profile.neighborhood.trim())
+          const cityState = [profile.city?.trim(), profile.state?.trim()]
+            .filter(Boolean)
+            .join(' - ')
+          if (cityState) parts.push(cityState)
+          if (profile.postal_code?.trim()) parts.push(`CEP ${profile.postal_code.trim()}`)
+          return parts.join(' · ').toUpperCase()
+        }
+
+        const addr = formatAddr(companyProfile)
+        if (addr) {
+          doc.drawText({
+            text: addr.slice(0, 85),
+            x: textStartX,
+            y: currentY + 38,
+            fontSize: 7,
+            font: 'F1',
+            color: COLOR_MUTED,
+          })
+        }
+
+        const companyCnpj = companyProfile?.cnpj?.trim() || '04.567.056/0001-83'
+        const companyPhone = companyProfile?.whatsapp?.trim() || companyProfile?.phone?.trim() || ''
+        const contactLine = [`CNPJ: ${companyCnpj}`, companyPhone ? `TEL: ${companyPhone}` : '']
+          .filter(Boolean)
+          .join(' · ')
+          .toUpperCase()
+
+        if (contactLine) {
+          doc.drawText({
+            text: contactLine.slice(0, 85),
+            x: textStartX,
+            y: currentY + 48,
+            fontSize: 7,
+            font: 'F1',
+            color: COLOR_MUTED,
+          })
+        }
+
+        const rightBoxW = 170
+        const rightBoxX = marginX + contentWidth - rightBoxW
+        doc.drawRect({
+          x: rightBoxX,
+          y: currentY + 2,
+          width: rightBoxW,
+          height: 44,
+          fillColor: COLOR_BG_LIGHT,
+          strokeColor: COLOR_BLUE,
+          lineWidth: 1,
+        })
+
+        doc.drawText({
+          text: 'FORMAS DE PAGAMENTO',
+          x: rightBoxX + 10,
+          y: currentY + 16,
+          fontSize: 8.5,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+
+        const nowStr = formatDate2Digits(new Date().toISOString())
+        doc.drawText({
+          text: `DATA: ${nowStr}`,
+          x: rightBoxX + 10,
+          y: currentY + 29,
+          fontSize: 8,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+
+        doc.drawText({
+          text: `REGISTROS: ${paymentMethods.length}${search ? ' (FILTRADO)' : ''}`,
+          x: rightBoxX + 10,
+          y: currentY + 40,
+          fontSize: 7.5,
+          font: 'F1',
+          color: COLOR_MUTED,
+        })
+
+        currentY += headerHeight
+        doc.drawLine({
+          x1: marginX,
+          y1: currentY,
+          x2: marginX + contentWidth,
+          y2: currentY,
+          color: COLOR_BLUE,
+          lineWidth: 1.5,
+        })
+        currentY += 12
+      }
+
+      const colX = {
+        ordem: marginX + 6,
+        nome: marginX + 38,
+        parcelas: marginX + 220,
+        intervalo: marginX + 290,
+        detalhes: marginX + 395,
+      }
+
+      const drawTableHeaders = () => {
+        doc.drawRect({
+          x: marginX,
+          y: currentY,
+          width: contentWidth,
+          height: 18,
+          fillColor: COLOR_BG_LIGHT,
+          strokeColor: COLOR_BORDER,
+          lineWidth: 0.5,
+        })
+
+        doc.drawText({
+          text: 'ORDEM',
+          x: colX.ordem,
+          y: currentY + 12,
+          fontSize: 7,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        doc.drawText({
+          text: 'NOME / CONDIÇÃO',
+          x: colX.nome,
+          y: currentY + 12,
+          fontSize: 7,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        doc.drawText({
+          text: 'PARCELAS',
+          x: colX.parcelas,
+          y: currentY + 12,
+          fontSize: 7,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        doc.drawText({
+          text: 'INTERVALO',
+          x: colX.intervalo,
+          y: currentY + 12,
+          fontSize: 7,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        doc.drawText({
+          text: 'DETALHES / REGRA',
+          x: colX.detalhes,
+          y: currentY + 12,
+          fontSize: 7,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+
+        currentY += 18
+      }
+
+      drawHeader()
+      drawTableHeaders()
+
+      const rowH = 18
+      for (let i = 0; i < paymentMethods.length; i++) {
+        const pm = paymentMethods[i]
+        if (currentY + rowH > doc.pageHeight - 40) {
+          doc.addPage()
+          currentY = 36
+          drawHeader()
+          drawTableHeaders()
+        }
+
+        const isOdd = i % 2 === 1
+        if (isOdd) {
+          doc.drawRect({
+            x: marginX,
+            y: currentY,
+            width: contentWidth,
+            height: rowH,
+            fillColor: [0xfc / 255, 0xfd / 255, 0xfc / 255],
+          })
+        }
+
+        doc.drawLine({
+          x1: marginX,
+          y1: currentY + rowH,
+          x2: marginX + contentWidth,
+          y2: currentY + rowH,
+          color: COLOR_BORDER,
+          lineWidth: 0.3,
+        })
+
+        // Ordem
+        const orderStr = `#${i + 1}`
+        doc.drawText({
+          text: orderStr,
+          x: colX.ordem,
+          y: currentY + 11.5,
+          fontSize: 7,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+
+        // Nome
+        const nomeStr = (pm.name || '-').toUpperCase().slice(0, 38)
+        doc.drawText({
+          text: nomeStr,
+          x: colX.nome,
+          y: currentY + 11.5,
+          fontSize: 7,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+
+        // Parcelas
+        const instStr =
+          pm.installments && pm.installments > 1
+            ? `${String(pm.installments).padStart(2, '0')}X`
+            : '01X (À VISTA)'
+        doc.drawText({
+          text: instStr,
+          x: colX.parcelas,
+          y: currentY + 11.5,
+          fontSize: 7,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+
+        // Intervalo
+        let intervalStr = 'FIXO: 30D'
+        if (pm.tipo_intervalo === 'alternado' && pm.intervalos_custom) {
+          intervalStr = `ALT: ${pm.intervalos_custom}D`
+        } else if (pm.intervalo_dias) {
+          intervalStr = `FIXO: ${pm.intervalo_dias}D`
+        }
+        doc.drawText({
+          text: intervalStr.slice(0, 18),
+          x: colX.intervalo,
+          y: currentY + 11.5,
+          fontSize: 6.5,
+          font: 'F1',
+          color: COLOR_MUTED,
+        })
+
+        // Detalhes
+        let detailsStr = '-'
+        if (pm.permite_dividir) {
+          detailsStr =
+            pm.tipo_sinal === 'valor'
+              ? `DIVISÃO: R$ ${Number(pm.valor_sinal || 0).toFixed(2)} + RETIRADA`
+              : `DIVISÃO: ${pm.valor_sinal || 50}% + RETIRADA`
+        } else {
+          const formas = parseFormasSelecionadas(pm.formas_selecionadas)
+          if (formas.length > 0) {
+            detailsStr = formas.join(', ')
+          } else {
+            detailsStr = formatPaymentMethodLabel(pm)
+          }
+        }
+        doc.drawText({
+          text: detailsStr.toUpperCase().slice(0, 32),
+          x: colX.detalhes,
+          y: currentY + 11.5,
+          fontSize: 6.5,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+
+        currentY += rowH
+      }
+
+      const pdfBytes = doc.buildPdf()
+      const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `FORMAS_DE_PAGAMENTO_${new Date().toISOString().slice(0, 10)}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 3000)
+
+      toast({
+        title: 'PDF GERADO',
+        description: 'LISTA DE FORMAS DE PAGAMENTO GERADA COM SUCESSO.',
+      })
+    } catch (err: any) {
+      console.error('Erro ao gerar PDF das formas de pagamento:', err)
+      toast({
+        title: 'ERRO AO GERAR PDF',
+        description: err?.message || 'NÃO FOI POSSÍVEL GERAR O PDF.',
+        variant: 'destructive',
+      })
+    } finally {
+      setGeneratingPdf(false)
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -386,27 +909,104 @@ export default function FormasPagamento() {
         </Button>
       </div>
 
-      {/* Barra de Filtro / Busca */}
-      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex items-center gap-3">
-        <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
-        <Input
-          type="text"
-          placeholder="Buscar forma de pagamento..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent"
-        />
-        {search && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setSearch('')}
-            className="text-xs text-[#6E7A68] hover:text-[#22301E] h-7 px-2"
-          >
-            Limpar
-          </Button>
-        )}
+      {/* Barra de Filtro / Busca com Botão de Impressão e Alternador Balão/Lista */}
+      <div className="bg-white rounded-2xl p-3 sm:p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-1 min-w-[220px]">
+          <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+          <Input
+            type="text"
+            placeholder="BUSCAR FORMA DE PAGAMENTO..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent uppercase placeholder:normal-case"
+          />
+          {search && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setSearch('')}
+              className="text-xs text-[#6E7A68] hover:text-[#22301E] h-7 px-2 uppercase"
+            >
+              LIMPAR
+            </Button>
+          )}
+
+          {/* ÍCONE DE IMPRESSORA AO LADO DA CAIXA DE BUSCA */}
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handlePrintPdf}
+                  disabled={generatingPdf || paymentMethods.length === 0}
+                  className="h-9 px-3 rounded-xl border-[#2070A0]/30 text-[#2070A0] hover:bg-[#2070A0]/10 hover:border-[#2070A0] text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors"
+                >
+                  {generatingPdf ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Printer className="h-4 w-4" />
+                  )}
+                  <span className="hidden sm:inline">IMPRIMIR</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="text-[11px] font-semibold uppercase bg-[#22301E] text-white">
+                IMPRIMIR FORMAS DE PAGAMENTO (PDF)
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+
+        {/* ALTERNADOR DE VISUALIZAÇÃO: BALÃO (CARDS) VS LISTA (TABELA) */}
+        <div className="flex items-center gap-1 bg-[#F4F8F2] p-1 rounded-xl border border-[#DCE8D6]">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleToggleViewMode('card')}
+                  className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                    viewMode === 'card'
+                      ? 'bg-white text-[#2070A0] shadow-sm font-bold border border-[#DCE8D6]'
+                      : 'text-[#6E7A68] hover:text-[#22301E]'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">BALÃO</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="text-[11px] font-semibold uppercase bg-[#22301E] text-white">
+                VISUALIZAÇÃO EM BALÕES (CARDS)
+              </TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleToggleViewMode('list')}
+                  className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                    viewMode === 'list'
+                      ? 'bg-white text-[#2070A0] shadow-sm font-bold border border-[#DCE8D6]'
+                      : 'text-[#6E7A68] hover:text-[#22301E]'
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">LISTA</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="text-[11px] font-semibold uppercase bg-[#22301E] text-white">
+                VISUALIZAÇÃO EM LISTA (TABELA)
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
       </div>
 
       {/* Listagem */}
@@ -434,41 +1034,85 @@ export default function FormasPagamento() {
             Cadastrar Forma de Pagamento
           </Button>
         </div>
-      ) : (
+      ) : viewMode === 'card' ? (
+        /* VISUALIZAÇÃO EM BALÕES (CARDS) */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {paymentMethods.map((pm) => (
+          {paymentMethods.map((pm, idx) => (
             <div
               key={pm.id}
               className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.04)] hover:shadow-[0_6px_22px_rgba(91,140,81,0.08)] transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center gap-3 pb-3 border-b border-[#EDF4E9]">
-                  <div className="h-11 w-11 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-bold text-lg border border-[#8FB887]/40 shrink-0">
+                  {/* CONTROLE DE ORDEM (SUBIR / DESCER) */}
+                  <div className="flex flex-col items-center justify-center gap-0.5 shrink-0 bg-[#F4F8F2] p-1 rounded-xl border border-[#DCE8D6]/70">
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveOrder(idx, 'up')}
+                            disabled={idx === 0 || reordering}
+                            className="p-1 rounded hover:bg-white text-[#2070A0] disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                          >
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                          SUBIR ORDEM
+                        </TooltipContent>
+                      </Tooltip>
+
+                      <span className="text-[9px] font-mono font-bold text-[#6E7A68]">
+                        #{idx + 1}
+                      </span>
+
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveOrder(idx, 'down')}
+                            disabled={idx === paymentMethods.length - 1 || reordering}
+                            className="p-1 rounded hover:bg-white text-[#2070A0] disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                          >
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                          DESCER ORDEM
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </div>
+
+                  <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-bold text-base border border-[#8FB887]/40 shrink-0">
                     <Banknote className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold text-sm text-[#22301E] truncate">{pm.name}</h3>
-                    <p className="text-[11px] text-[#6E7A68]">
+                    <h3 className="font-semibold text-sm text-[#22301E] uppercase truncate">
+                      {pm.name}
+                    </h3>
+                    <p className="text-[11px] text-[#6E7A68] uppercase">
                       {pm.installments && pm.installments > 1
-                        ? `${String(pm.installments).padStart(2, '0')} parcelas`
-                        : '01 parcela (à vista)'}
+                        ? `${String(pm.installments).padStart(2, '0')} PARCELAS`
+                        : '01 PARCELA (À VISTA)'}
                     </p>
                   </div>
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-[#F4F8F2] text-[#3F6B37] text-xs font-bold border border-[#DCE8D6] shrink-0">
-                    {String(pm.installments || 1).padStart(2, '0')}x
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-xl bg-[#F4F8F2] text-[#2070A0] text-xs font-bold border border-[#2070A0]/20 shrink-0">
+                    {String(pm.installments || 1).padStart(2, '0')}X
                   </span>
                 </div>
 
                 <div className="py-3 text-xs text-[#4A5545] space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-[11px] text-[#6E7A68]">Intervalo:</span>
+                    <span className="text-[11px] text-[#6E7A68] uppercase">INTERVALO:</span>
                     {pm.tipo_intervalo === 'alternado' && pm.intervalos_custom ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#2E7D32] font-semibold text-[11px]">
-                        Alternado: {pm.intervalos_custom} dias
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#2E7D32] font-semibold text-[11px] uppercase">
+                        ALTERNADO: {pm.intervalos_custom} DIAS
                       </span>
                     ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[11px]">
-                        Fixo: a cada {pm.intervalo_dias || 30} dias
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[11px] uppercase">
+                        FIXO: A CADA {pm.intervalo_dias || 30} DIAS
                       </span>
                     )}
                   </div>
@@ -481,8 +1125,8 @@ export default function FormasPagamento() {
                     const dates = calculateDueDatePreviews(today, offs)
                     return (
                       <div className="mt-1 pt-1 border-t border-[#EDF4E9]/60">
-                        <span className="text-[10px] text-[#6E7A68] block mb-0.5">
-                          Exemplo de vencimentos (base hoje):
+                        <span className="text-[10px] text-[#6E7A68] block mb-0.5 uppercase">
+                          EXEMPLO DE VENCIMENTOS (BASE HOJE):
                         </span>
                         <div className="flex flex-wrap gap-1">
                           {dates.slice(0, 4).map((d, i) => (
@@ -494,23 +1138,26 @@ export default function FormasPagamento() {
                             </span>
                           ))}
                           {dates.length > 4 && (
-                            <span className="text-[10px] text-[#6E7A68] self-center">
-                              +{dates.length - 4} mais
+                            <span className="text-[10px] text-[#6E7A68] self-center uppercase">
+                              +{dates.length - 4} MAIS
                             </span>
                           )}
                         </div>
                       </div>
                     )
                   })()}
+
                   {/* Se tiver formas selecionadas (à vista) ou sinal dividido */}
                   {parseFormasSelecionadas(pm.formas_selecionadas).length > 0 && (
                     <div className="pt-1.5 border-t border-[#EDF4E9]/60">
-                      <span className="text-[10px] text-[#6E7A68] block mb-1">Formas aceitas:</span>
+                      <span className="text-[10px] text-[#6E7A68] block mb-1 uppercase">
+                        FORMAS ACEITAS:
+                      </span>
                       <div className="flex flex-wrap gap-1">
                         {parseFormasSelecionadas(pm.formas_selecionadas).map((f, i) => (
                           <span
                             key={i}
-                            className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32]"
+                            className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32] uppercase"
                           >
                             {f}
                           </span>
@@ -520,47 +1167,269 @@ export default function FormasPagamento() {
                   )}
 
                   {pm.permite_dividir && (
-                    <div className="p-2 rounded-xl bg-[#F0F7EE] border border-[#CDE3C8] text-[11px] text-[#2E7D32]">
-                      <span className="font-bold">Divisão ativada:</span>{' '}
+                    <div className="p-2 rounded-xl bg-[#F0F7EE] border border-[#CDE3C8] text-[11px] text-[#2E7D32] uppercase">
+                      <span className="font-bold">DIVISÃO ATIVADA:</span>{' '}
                       {pm.tipo_sinal === 'valor'
-                        ? `Sinal fixo de R$ ${(pm.valor_sinal || 0).toFixed(2)} + restante na retirada (2 vencimentos)`
-                        : `Sinal de ${pm.valor_sinal || 50}% na data + restante na retirada (2 vencimentos)`}
+                        ? `SINAL FIXO DE R$ ${(pm.valor_sinal || 0).toFixed(2)} + RESTANTE NA RETIRADA (2 VENCIMENTOS)`
+                        : `SINAL DE ${pm.valor_sinal || 50}% NA DATA + RESTANTE NA RETIRADA (2 VENCIMENTOS)`}
                     </div>
                   )}
 
                   <div>
-                    <p className="text-[11px] text-[#6E7A68]">Exibição no cadastro de cliente:</p>
-                    <p className="font-semibold text-[#22301E] mt-0.5">
+                    <p className="text-[11px] text-[#6E7A68] uppercase">
+                      EXIBIÇÃO NO CADASTRO DE CLIENTE:
+                    </p>
+                    <p className="font-semibold text-[#22301E] mt-0.5 uppercase">
                       {formatPaymentMethodLabel(pm)}
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openEditModal(pm)}
-                  className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Edit2 className="h-3.5 w-3.5" />
-                  Editar
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => confirmDelete(pm)}
-                  className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Excluir
-                </Button>
+              {/* AÇÕES: COPIAR, EDITAR, EXCLUIR */}
+              <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-end gap-1.5">
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={copyingId === pm.id}
+                        onClick={() => handleDuplicate(pm)}
+                        className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#2070A0] hover:bg-[#2070A0]/10 text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        {copyingId === pm.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        <span>COPIAR</span>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent className="text-[11px] font-semibold uppercase bg-[#22301E] text-white">
+                      COPIAR FORMA DE PAGAMENTO
+                    </TooltipContent>
+                  </Tooltip>
+
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEditModal(pm)}
+                        className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                        <span>EDITAR</span>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent className="text-[11px] font-semibold uppercase bg-[#22301E] text-white">
+                      EDITAR FORMA DE PAGAMENTO
+                    </TooltipContent>
+                  </Tooltip>
+
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => confirmDelete(pm)}
+                        className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>EXCLUIR</span>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent className="text-[11px] font-semibold uppercase bg-[#22301E] text-white">
+                      EXCLUIR FORMA DE PAGAMENTO
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
             </div>
           ))}
+        </div>
+      ) : (
+        /* VISUALIZAÇÃO EM LISTA (TABELA) */
+        <div className="bg-white rounded-3xl border border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.04)] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#2070A0] font-bold text-[11px] uppercase tracking-wider">
+                  <th className="py-3 px-3 text-center w-16">ORDEM</th>
+                  <th className="py-3 px-4">FORMA DE PAGAMENTO</th>
+                  <th className="py-3 px-3 text-center">PARCELAS</th>
+                  <th className="py-3 px-4">INTERVALO</th>
+                  <th className="py-3 px-4">DETALHES / REGRA</th>
+                  <th className="py-3 px-4 text-right">AÇÕES</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EDF4E9]">
+                {paymentMethods.map((pm, idx) => (
+                  <tr
+                    key={pm.id}
+                    className="hover:bg-[#FDFEFC] transition-colors group text-[#22301E]"
+                  >
+                    {/* ORDEM */}
+                    <td className="py-2.5 px-3 text-center">
+                      <div className="flex items-center justify-center gap-1">
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveOrder(idx, 'up')}
+                                disabled={idx === 0 || reordering}
+                                className="p-1 rounded hover:bg-[#EDF4E9] text-[#2070A0] disabled:opacity-20 transition-colors"
+                              >
+                                <ChevronUp className="h-3.5 w-3.5" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                              SUBIR ORDEM
+                            </TooltipContent>
+                          </Tooltip>
+
+                          <span className="font-mono font-bold text-[11px] text-[#6E7A68] w-5 text-center">
+                            #{idx + 1}
+                          </span>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveOrder(idx, 'down')}
+                                disabled={idx === paymentMethods.length - 1 || reordering}
+                                className="p-1 rounded hover:bg-[#EDF4E9] text-[#2070A0] disabled:opacity-20 transition-colors"
+                              >
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                              DESCER ORDEM
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </div>
+                    </td>
+
+                    {/* NOME */}
+                    <td className="py-2.5 px-4 font-semibold uppercase">
+                      <div className="flex items-center gap-2">
+                        <div className="h-7 w-7 rounded-lg bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center shrink-0">
+                          <Banknote className="h-4 w-4" />
+                        </div>
+                        <span className="truncate">{pm.name}</span>
+                      </div>
+                    </td>
+
+                    {/* PARCELAS */}
+                    <td className="py-2.5 px-3 text-center">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#F4F8F2] text-[#2070A0] text-xs font-bold border border-[#2070A0]/20">
+                        {String(pm.installments || 1).padStart(2, '0')}X
+                      </span>
+                    </td>
+
+                    {/* INTERVALO */}
+                    <td className="py-2.5 px-4 text-[11px] uppercase text-[#4A5545]">
+                      {pm.tipo_intervalo === 'alternado' && pm.intervalos_custom ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#2E7D32] font-semibold">
+                          ALT: {pm.intervalos_custom}D
+                        </span>
+                      ) : (
+                        <span>A CADA {pm.intervalo_dias || 30} DIAS</span>
+                      )}
+                    </td>
+
+                    {/* DETALHES / REGRA */}
+                    <td className="py-2.5 px-4 text-[11px] uppercase">
+                      {pm.permite_dividir ? (
+                        <span className="text-[#2E7D32] font-semibold">
+                          DIVISÃO:{' '}
+                          {pm.tipo_sinal === 'valor'
+                            ? `R$ ${(pm.valor_sinal || 0).toFixed(2)}`
+                            : `${pm.valor_sinal || 50}%`}{' '}
+                          + RETIRADA
+                        </span>
+                      ) : parseFormasSelecionadas(pm.formas_selecionadas).length > 0 ? (
+                        <span className="text-[#6E7A68]">
+                          {parseFormasSelecionadas(pm.formas_selecionadas).join(', ')}
+                        </span>
+                      ) : (
+                        <span className="text-[#6E7A68]">{formatPaymentMethodLabel(pm)}</span>
+                      )}
+                    </td>
+
+                    {/* AÇÕES */}
+                    <td className="py-2.5 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={copyingId === pm.id}
+                                onClick={() => handleDuplicate(pm)}
+                                className="h-7 w-7 p-0 rounded-lg text-[#2070A0] hover:bg-[#2070A0]/10"
+                              >
+                                {copyingId === pm.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                              COPIAR FORMA DE PAGAMENTO
+                            </TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openEditModal(pm)}
+                                className="h-7 w-7 p-0 rounded-lg text-[#3F6B37] hover:bg-[#EDF4E9]"
+                              >
+                                <Edit2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                              EDITAR FORMA DE PAGAMENTO
+                            </TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => confirmDelete(pm)}
+                                className="h-7 w-7 p-0 rounded-lg text-[#C76A5A] hover:bg-[#FDF2F0]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                              EXCLUIR FORMA DE PAGAMENTO
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -992,7 +1861,7 @@ export default function FormasPagamento() {
                             {formatDate2Digits(baseDateStr)}
                           </span>
                           <span className="text-[10px] text-[#6E7A68] font-normal block">
-                            No ato / emissão
+                            No ato / emissão (+0d)
                           </span>
                         </div>
                       </div>
@@ -1000,10 +1869,10 @@ export default function FormasPagamento() {
                         <span className="font-bold text-[#22301E]">Restante:</span>
                         <div className="text-right">
                           <span className="font-bold text-[#2E7D32] block">
-                            {formatDate2Digits(baseDateStr)}
+                            {formatDate2Digits(previewRestanteDate)}
                           </span>
                           <span className="text-[10px] text-[#6E7A68] font-normal block">
-                            Na entrega / retirada do serviço
+                            Na retirada (+{previewStepDays}d)
                           </span>
                         </div>
                       </div>
