@@ -32,6 +32,7 @@ import {
   Receipt,
   ThumbsUp,
   ThumbsDown,
+  Filter,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -1119,25 +1120,94 @@ export default function Financeiro() {
         })
       }
 
-      const textStartX = marginX + (logoObj ? 68 : 52)
-      const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
-      doc.drawText({
-        text: legalName,
-        x: textStartX,
-        y: currentY + 14,
-        fontSize: 13,
-        font: 'F2',
-        color: COLOR_DARK,
+      const rightBoxW = 160
+      const rightBoxX = marginX + contentWidth - rightBoxW
+      doc.drawRect({
+        x: rightBoxX,
+        y: currentY + 2,
+        width: rightBoxW,
+        height: 48,
+        fillColor: COLOR_BG_LIGHT,
+        strokeColor: COLOR_BLUE,
+        lineWidth: 1,
       })
 
+      const rightTitle =
+        formType === 'receivable' ? 'CONTAS A RECEBER — LANÇAMENTO' : 'CONTAS A PAGAR — LANÇAMENTO'
+
       doc.drawText({
-        text: 'SOLUÇÃO EM CORTE E DOBRA',
-        x: textStartX,
-        y: currentY + 26,
-        fontSize: 8.5,
-        font: 'F1',
+        text: rightTitle,
+        x: rightBoxX + 8,
+        y: currentY + 15,
+        fontSize: 7.2,
+        font: 'F2',
         color: COLOR_BLUE,
       })
+
+      const textStartX = marginX + (logoObj ? 68 : 52)
+      const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+
+      // Dimensionamento calibrado para a razão social não estourar nem ser ultrapassada pela caixa da direita
+      const isLongName = legalName.length > 28
+      if (isLongName) {
+        const words = legalName.split(' ')
+        let line1 = ''
+        let line2 = ''
+        for (const w of words) {
+          if ((line1 + ' ' + w).trim().length <= 28) {
+            line1 = (line1 + ' ' + w).trim()
+          } else if ((line2 + ' ' + w).trim().length <= 28) {
+            line2 = (line2 + ' ' + w).trim()
+          }
+        }
+        if (!line2 && legalName.length > 28) {
+          line1 = legalName.slice(0, 28)
+          line2 = legalName.slice(28, 56)
+        }
+        doc.drawText({
+          text: line1,
+          x: textStartX,
+          y: currentY + 11,
+          fontSize: 10,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+        if (line2) {
+          doc.drawText({
+            text: line2,
+            x: textStartX,
+            y: currentY + 21,
+            fontSize: 10,
+            font: 'F2',
+            color: COLOR_DARK,
+          })
+        }
+        doc.drawText({
+          text: 'SOLUÇÃO EM CORTE E DOBRA',
+          x: textStartX,
+          y: currentY + (line2 ? 31 : 23),
+          fontSize: 8,
+          font: 'F1',
+          color: COLOR_BLUE,
+        })
+      } else {
+        doc.drawText({
+          text: legalName,
+          x: textStartX,
+          y: currentY + 14,
+          fontSize: 12,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+        doc.drawText({
+          text: 'SOLUÇÃO EM CORTE E DOBRA',
+          x: textStartX,
+          y: currentY + 26,
+          fontSize: 8.5,
+          font: 'F1',
+          color: COLOR_BLUE,
+        })
+      }
 
       const formatAddr = (profile?: CompanyProfileModel | null) => {
         if (!profile) return ''
@@ -1160,10 +1230,10 @@ export default function Financeiro() {
       const addr = formatAddr(companyProfile)
       if (addr) {
         doc.drawText({
-          text: addr.slice(0, 85),
+          text: addr.slice(0, 52),
           x: textStartX,
-          y: currentY + 38,
-          fontSize: 7,
+          y: currentY + 39,
+          fontSize: 6.5,
           font: 'F1',
           color: COLOR_MUTED,
         })
@@ -1181,38 +1251,14 @@ export default function Financeiro() {
 
       if (contactLine) {
         doc.drawText({
-          text: contactLine.slice(0, 85),
+          text: contactLine.slice(0, 52),
           x: textStartX,
           y: currentY + 48,
-          fontSize: 7,
+          fontSize: 6.5,
           font: 'F1',
           color: COLOR_MUTED,
         })
       }
-
-      const rightBoxW = 180
-      const rightBoxX = marginX + contentWidth - rightBoxW
-      doc.drawRect({
-        x: rightBoxX,
-        y: currentY + 2,
-        width: rightBoxW,
-        height: 48,
-        fillColor: COLOR_BG_LIGHT,
-        strokeColor: COLOR_BLUE,
-        lineWidth: 1,
-      })
-
-      const rightTitle =
-        formType === 'receivable' ? 'CONTAS A RECEBER — LANÇAMENTO' : 'CONTAS A PAGAR — LANÇAMENTO'
-
-      doc.drawText({
-        text: rightTitle,
-        x: rightBoxX + 8,
-        y: currentY + 15,
-        fontSize: 7.5,
-        font: 'F2',
-        color: COLOR_BLUE,
-      })
 
       if (officialReferenceText) {
         doc.drawText({
@@ -2473,19 +2519,62 @@ export default function Financeiro() {
             <span>VISÃO CONSOLIDADA</span>
           </button>
 
-          {/* ABA NOVA: PAGO (LANÇAMENTOS QUITADOS/LIQUIDADOS) */}
-          <button
-            type="button"
-            onClick={() => handleSwitchTab('paid')}
-            className={`py-2.5 px-4 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-center gap-2 ${
-              activeTab === 'paid'
-                ? 'bg-[#2E7D32] text-white shadow-xs'
-                : 'text-[#2E7D32] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E1F]'
-            }`}
-          >
-            <ThumbsUp className="h-4 w-4 fill-current" />
-            <span>PAGO</span>
-          </button>
+          {/* Seletor de Status ao lado de Visão Consolidada: PAGO, EM ABERTO, A VENCER (e TODOS) */}
+          <div className="min-w-[170px] sm:w-auto">
+            <Select
+              value={statusFilter}
+              onValueChange={(val: any) => {
+                setStatusFilter(val)
+                if (activeTab === 'paid' && val !== 'pago') {
+                  setActiveTab('all')
+                }
+              }}
+            >
+              <SelectTrigger
+                className={`py-2.5 px-3 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-between border ${
+                  statusFilter === 'pago'
+                    ? 'bg-[#2E7D32] text-white border-[#2E7D32] shadow-xs'
+                    : statusFilter === 'pendentes'
+                      ? 'bg-[#2070A0] text-white border-[#2070A0] shadow-xs'
+                      : statusFilter === 'aberto'
+                        ? 'bg-[#A66C06] text-white border-[#A66C06] shadow-xs'
+                        : 'bg-white dark:bg-[#1A2018] text-[#22301E] dark:text-[#E2ECE0] border-[#DCE8D6] dark:border-[#2C3629]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 truncate">
+                  <Filter className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {statusFilter === 'pago'
+                      ? 'STATUS: PAGO'
+                      : statusFilter === 'pendentes'
+                        ? 'STATUS: EM ABERTO'
+                        : statusFilter === 'aberto'
+                          ? 'STATUS: A VENCER'
+                          : statusFilter === 'vencido'
+                            ? 'STATUS: VENCIDO'
+                            : 'STATUS: TODOS'}
+                  </span>
+                </div>
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                <SelectItem value="all" className="uppercase font-bold text-xs">
+                  TODOS OS STATUS
+                </SelectItem>
+                <SelectItem value="pago" className="uppercase font-bold text-xs text-[#2E7D32]">
+                  PAGO
+                </SelectItem>
+                <SelectItem
+                  value="pendentes"
+                  className="uppercase font-bold text-xs text-[#2070A0]"
+                >
+                  EM ABERTO
+                </SelectItem>
+                <SelectItem value="aberto" className="uppercase font-bold text-xs text-[#A66C06]">
+                  A VENCER
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       )}
 
@@ -2746,33 +2835,6 @@ export default function Financeiro() {
             )}
           </div>
 
-          {/* Botão de impressão da lista filtrada (do lado de fora da caixa de busca) */}
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={generatingPdf || entries.length === 0}
-                  onClick={handlePrintFilteredList}
-                  className="h-10 px-3 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-[#2070A0] hover:bg-[#EAF3FA] dark:hover:bg-[#1A2633] shrink-0 font-bold text-xs uppercase flex items-center gap-1.5"
-                  aria-label="Imprimir busca"
-                >
-                  {generatingPdf ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
-                  ) : (
-                    <Printer className="h-4 w-4" />
-                  )}
-                  <span className="hidden sm:inline">IMPRIMIR</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>IMPRIMIR BUSCA (PDF)</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-
           {/* Filtro por Período de Vencimento */}
           <div className="flex items-center gap-1.5 bg-[#F8FAF7] dark:bg-[#161B14] px-2.5 py-1.5 rounded-xl border border-[#DCE8D6] dark:border-[#2C3629] shrink-0">
             <Calendar className="h-4 w-4 text-[#2070A0] shrink-0" />
@@ -2895,6 +2957,32 @@ export default function Financeiro() {
               </Select>
             </div>
           )}
+
+          {/* Botão de impressão da lista filtrada (no canto direito após todos os filtros) */}
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  disabled={generatingPdf || entries.length === 0}
+                  onClick={handlePrintFilteredList}
+                  className="h-10 w-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-[#2070A0] hover:bg-[#EAF3FA] dark:hover:bg-[#1A2633] shrink-0 font-bold uppercase ml-auto transition-all"
+                  aria-label="IMPRIMIR BUSCA"
+                >
+                  {generatingPdf ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                  ) : (
+                    <Printer className="h-4 w-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p className="uppercase">IMPRIMIR BUSCA (PDF)</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </div>
 
@@ -2955,7 +3043,7 @@ export default function Financeiro() {
                   <th className="py-4 px-4 font-bold whitespace-nowrap">VENCIMENTO</th>
                   <th className="py-4 px-4 font-bold text-right whitespace-nowrap">VALOR</th>
                   <th className="py-4 px-4 font-bold text-center whitespace-nowrap">RESPONSÁVEL</th>
-                  <th className="py-4 px-4 font-bold text-center whitespace-nowrap">STATUS</th>
+                  <th className="py-4 px-4 font-bold text-center whitespace-nowrap">BAIXA</th>
                   <th className="py-4 px-6 font-bold text-right whitespace-nowrap">AÇÕES</th>
                 </tr>
               </thead>
@@ -3058,20 +3146,26 @@ export default function Financeiro() {
                                 'CLIENTE NÃO INFORMADO'
                               ).toUpperCase()
 
-                              // Linha 2: "Recebimento OS nº {nº da OS}/26 (PS nº {nº da proposta}/26)" ou apenas OS
-                              let line2Text = ''
+                              // Linha 2: Status com a referência ("A VENCER · OS nº x/26 (PS nº x/26)" ou VENCIDO / QUITADO)
+                              const statusLabel = isPaid
+                                ? 'QUITADO'
+                                : isOverdue
+                                  ? 'VENCIDO'
+                                  : 'A VENCER'
+                              let refText = ''
                               if (officialOrder && officialProposal) {
-                                line2Text = `Recebimento ${officialOrder} (${officialProposal})`
+                                refText = `${officialOrder} (${officialProposal})`
                               } else if (officialOrder) {
-                                line2Text = `Recebimento ${officialOrder}`
+                                refText = officialOrder
                               } else if (officialProposal) {
-                                line2Text = `Recebimento (${officialProposal})`
+                                refText = `(${officialProposal})`
                               } else if (entry.description) {
-                                line2Text = entry.description.toUpperCase()
-                              } else {
-                                line2Text = 'Recebimento'
+                                refText = entry.description.toUpperCase()
                               }
 
+                              const line2Text = refText
+                                ? `${statusLabel} · ${refText}`
+                                : statusLabel
                               const fullTooltip = `${clientDisplayName} — ${line2Text}`
 
                               return (
@@ -3089,7 +3183,15 @@ export default function Financeiro() {
                                       {clientDisplayName}
                                     </span>
                                   )}
-                                  <span className="font-medium text-[11px] text-[#2070A0] dark:text-[#64B5F6] truncate tracking-tight">
+                                  <span
+                                    className={`font-semibold text-[11px] truncate tracking-tight uppercase ${
+                                      isPaid
+                                        ? 'text-[#2E7D32] dark:text-[#81C784]'
+                                        : isOverdue
+                                          ? 'text-[#C62828] dark:text-[#EF9A9A]'
+                                          : 'text-[#2070A0] dark:text-[#64B5F6]'
+                                    }`}
+                                  >
                                     {line2Text}
                                   </span>
                                 </div>
@@ -3199,67 +3301,48 @@ export default function Financeiro() {
                         </div>
                       </td>
 
-                      {/* Status (Item 4: MOVIDO PARA DEPOIS DE RESPONSÁVEL) com Joinha de Estado (Item 1) */}
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-1.5">
+                      {/* Quitação / Baixa: Mantido apenas o botão da mão (a caixa de status foi movida para a coluna CLIENTE) */}
+                      <td className="py-4 px-4 whitespace-nowrap text-center">
+                        <div className="flex items-center justify-center">
                           {isPaid ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#E8F5E9] dark:bg-[#1C2C1D] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] dark:border-[#365538] uppercase">
-                              <CheckCircle2 className="h-3 w-3" /> QUITADO
-                            </span>
-                          ) : isOverdue ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] dark:border-[#5C2B2B] animate-pulse uppercase">
-                              <AlertTriangle className="h-3 w-3" /> VENCIDO
-                            </span>
+                            <button
+                              type="button"
+                              title="QUITADO — CLIQUE PARA REVERTER BAIXA (VOLTAR PARA EM ABERTO)"
+                              aria-label="QUITADO — CLIQUE PARA REVERTER BAIXA (VOLTAR PARA EM ABERTO)"
+                              disabled={!canSettle || revertingQuotation}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                if (!canSettle) return
+                                handleRevertQuotation(entry)
+                              }}
+                              className={`h-7 w-7 rounded-lg flex items-center justify-center bg-[#E8F5E9] dark:bg-[#1E2E1F] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] dark:border-[#335634] shadow-2xs transition-all ${
+                                canSettle
+                                  ? 'hover:bg-[#C8E6C9] hover:scale-105 cursor-pointer'
+                                  : 'opacity-60 cursor-not-allowed'
+                              }`}
+                            >
+                              <ThumbsUp className="h-3.5 w-3.5 fill-current" />
+                            </button>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFF8E6] dark:bg-[#2C2415] text-[#A66C06] dark:text-[#FFD54F] border border-[#FCE19D] dark:border-[#52441D] uppercase">
-                              <Clock className="h-3 w-3" /> A VENCER
-                            </span>
+                            <button
+                              type="button"
+                              title="EM ABERTO — CLIQUE PARA MARCAR COMO PAGO / LIQUIDAR"
+                              aria-label="EM ABERTO — CLIQUE PARA MARCAR COMO PAGO / LIQUIDAR"
+                              disabled={!canSettle}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                if (!canSettle) return
+                                handleQuickMarkAsPaid(entry)
+                              }}
+                              className={`h-7 w-7 rounded-lg flex items-center justify-center bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] dark:border-[#5C2B2B] shadow-2xs transition-all ${
+                                canSettle
+                                  ? 'hover:bg-[#FFCDD2] hover:scale-105 cursor-pointer'
+                                  : 'opacity-60 cursor-not-allowed'
+                              }`}
+                            >
+                              <ThumbsDown className="h-3.5 w-3.5 fill-current" />
+                            </button>
                           )}
-
-                          {/* Item 1: INDICADOR DE ESTADO COM JOINHA ÚNICO VISÍVEL:
-                              - Lançamento QUITADO/pago → mostra APENAS joinha verde ThumbsUp preenchido. Clicar pergunta confirmação e reverte.
-                              - Lançamento EM ABERTO → mostra APENAS joinha vermelho ThumbsDown preenchido. Clicar marca como pago sem botão extra. */}
-                          <div className="inline-flex items-center ml-0.5">
-                            {isPaid ? (
-                              <button
-                                type="button"
-                                title="QUITADO — CLIQUE PARA REVERTER BAIXA (VOLTAR PARA EM ABERTO)"
-                                aria-label="QUITADO — CLIQUE PARA REVERTER BAIXA (VOLTAR PARA EM ABERTO)"
-                                disabled={!canSettle || revertingQuotation}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  if (!canSettle) return
-                                  handleRevertQuotation(entry)
-                                }}
-                                className={`h-7 w-7 rounded-lg flex items-center justify-center bg-[#E8F5E9] dark:bg-[#1E2E1F] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] dark:border-[#335634] shadow-2xs transition-all ${
-                                  canSettle
-                                    ? 'hover:bg-[#C8E6C9] hover:scale-105 cursor-pointer'
-                                    : 'opacity-60 cursor-not-allowed'
-                                }`}
-                              >
-                                <ThumbsUp className="h-3.5 w-3.5 fill-current" />
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                title="EM ABERTO — CLIQUE PARA MARCAR COMO PAGO / LIQUIDAR"
-                                aria-label="EM ABERTO — CLIQUE PARA MARCAR COMO PAGO / LIQUIDAR"
-                                disabled={!canSettle}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  if (!canSettle) return
-                                  handleQuickMarkAsPaid(entry)
-                                }}
-                                className={`h-7 w-7 rounded-lg flex items-center justify-center bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] dark:border-[#5C2B2B] shadow-2xs transition-all ${
-                                  canSettle
-                                    ? 'hover:bg-[#FFCDD2] hover:scale-105 cursor-pointer'
-                                    : 'opacity-60 cursor-not-allowed'
-                                }`}
-                              >
-                                <ThumbsDown className="h-3.5 w-3.5 fill-current" />
-                              </button>
-                            )}
-                          </div>
                         </div>
                       </td>
 
