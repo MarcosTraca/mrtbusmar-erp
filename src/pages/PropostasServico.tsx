@@ -1366,41 +1366,6 @@ export default function PropostasServico() {
                             <Eye className="h-4 w-4" />
                           </Button>
 
-                          {/* Botão WHATSAPP DIRETO COM DROPDOWN COM VALORES / SEM VALORES */}
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 w-8 p-0 rounded-lg text-[#25D366] hover:text-[#1EA952] hover:bg-[#EAFBF0] transition-colors flex items-center justify-center"
-                                title="ENVIAR PROPOSTA VIA WHATSAPP"
-                                aria-label="ENVIAR WHATSAPP"
-                              >
-                                <MessageCircle className="h-4 w-4 text-[#25D366]" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                              align="end"
-                              className="rounded-xl border-[#A5CBE3] min-w-[170px]"
-                            >
-                              {canViewValues && (
-                                <DropdownMenuItem
-                                  onClick={() => handleSendWhatsApp(prop, false)}
-                                  className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
-                                >
-                                  COM VALORES
-                                </DropdownMenuItem>
-                              )}
-                              <DropdownMenuItem
-                                onClick={() => handleSendWhatsApp(prop, true)}
-                                className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
-                              >
-                                SEM VALORES
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-
                           {/* Botão REENVIAR (Dropdown com WhatsApp e E-mail, cada um com submenu ou opções direta COM/SEM VALORES) */}
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
