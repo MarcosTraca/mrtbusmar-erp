@@ -196,6 +196,8 @@ export default function Financeiro() {
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [clientFilter, setClientFilter] = useState<string>('all')
   const [search, setSearch] = useState<string>(searchParams.get('search') || '')
+  const [startDateFilter, setStartDateFilter] = useState<string>('')
+  const [endDateFilter, setEndDateFilter] = useState<string>('')
 
   // Overview financeiro do cliente quando em contexto de cliente filtrado
   const [clientOverview, setClientOverview] = useState<ClientFinanceOverview | null>(null)
@@ -362,6 +364,8 @@ export default function Financeiro() {
     setSearch('')
     setStatusFilter('all')
     setCategoryFilter('all')
+    setStartDateFilter('')
+    setEndDateFilter('')
     setModalOpen(false)
     setEditingEntry(null)
     setRelatedInstallmentEntries([])
@@ -406,6 +410,8 @@ export default function Financeiro() {
             category: categoryFilter !== 'all' ? categoryFilter : undefined,
             clientId: activeClientId || undefined,
             search,
+            startDate: startDateFilter || undefined,
+            endDate: endDateFilter || undefined,
           }),
           getFinanceMetrics(),
           getClients(),
@@ -434,7 +440,7 @@ export default function Financeiro() {
 
   useEffect(() => {
     loadData()
-  }, [activeTab, statusFilter, categoryFilter, clientFilter])
+  }, [activeTab, statusFilter, categoryFilter, clientFilter, startDateFilter, endDateFilter])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -1200,74 +1206,86 @@ export default function Financeiro() {
           x: marginX,
           y: currentY,
           width: contentWidth,
-          height: 20,
+          height: 18,
           fillColor: COLOR_BG_LIGHT,
           strokeColor: COLOR_BORDER,
           lineWidth: 0.5,
         })
 
         doc.drawText({
-          text: 'CLIENTE',
-          x: colX.cliente,
-          y: currentY + 13,
-          fontSize: 7.5,
+          text: 'REFERÊNCIA / CLIENTE',
+          x: colX.refCliente,
+          y: currentY + 12,
+          fontSize: 7,
           font: 'F2',
           color: COLOR_BLUE,
         })
         doc.drawText({
-          text: 'TIPO',
-          x: colX.tipo,
-          y: currentY + 13,
-          fontSize: 7.5,
+          text: 'DT COMPRA',
+          x: colX.dtCompra,
+          y: currentY + 12,
+          fontSize: 7,
           font: 'F2',
           color: COLOR_BLUE,
         })
         doc.drawText({
           text: 'VENCIMENTO',
           x: colX.vencimento,
-          y: currentY + 13,
-          fontSize: 7.5,
+          y: currentY + 12,
+          fontSize: 7,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        doc.drawText({
+          text: 'ATRASO',
+          x: colX.atraso,
+          y: currentY + 12,
+          fontSize: 7,
           font: 'F2',
           color: COLOR_BLUE,
         })
         doc.drawText({
           text: 'VALOR',
           x: colX.valor,
-          y: currentY + 13,
-          fontSize: 7.5,
+          y: currentY + 12,
+          fontSize: 7,
           font: 'F2',
           color: COLOR_BLUE,
         })
         doc.drawText({
           text: 'STATUS',
           x: colX.status,
-          y: currentY + 13,
-          fontSize: 7.5,
+          y: currentY + 12,
+          fontSize: 7,
           font: 'F2',
           color: COLOR_BLUE,
         })
 
-        currentY += 20
+        currentY += 18
       }
 
+      // Larguras pensadas para orientacao retrato (pageWidth 595, marginX 36, contentWidth 523)
       const colX = {
-        cliente: marginX + 8,
-        tipo: marginX + 230,
-        vencimento: marginX + 310,
-        valor: marginX + 380,
-        status: marginX + 460,
+        refCliente: marginX + 4,
+        dtCompra: marginX + 242,
+        vencimento: marginX + 298,
+        atraso: marginX + 356,
+        valor: marginX + 400,
+        status: marginX + 468,
       }
 
       drawHeader()
       drawTableHeaders()
 
       let totalAmount = 0
+      const todayDate = new Date()
+      todayDate.setHours(0, 0, 0, 0)
 
       for (let i = 0; i < entries.length; i++) {
         const entry = entries[i]
         totalAmount += entry.amount || 0
 
-        const rowH = 22
+        const rowH = 18
         if (currentY + rowH > doc.pageHeight - 50) {
           doc.addPage()
           currentY = 36
@@ -1285,6 +1303,50 @@ export default function Financeiro() {
           lineWidth: 0.5,
         })
 
+        // Identifica OS e Proposta vinculadas
+        const soExpand = entry.expand?.service_order
+        const matchedSo =
+          soExpand ||
+          (entry.service_order
+            ? serviceOrders.find((so) => so.id === entry.service_order)
+            : undefined) ||
+          (entry.order_number
+            ? serviceOrders.find((so) => so.number === entry.order_number)
+            : undefined)
+
+        const rawOrderNum = matchedSo?.number || entry.order_number || soExpand?.number || ''
+        const orderSeq = matchedSo?.order_seq
+        const orderYear = matchedSo?.order_year
+        const officialOrder = rawOrderNum
+          ? formatOrderOfficialNumber(rawOrderNum, orderSeq, orderYear)
+          : ''
+
+        let fallbackRefProp = matchedSo?.ref_proposal_number || soExpand?.ref_proposal_number || ''
+        if (!fallbackRefProp && entry.notes) {
+          const propMatch = entry.notes.match(/Proposta\s+([^·)]+)/i)
+          if (propMatch && propMatch[1]) {
+            fallbackRefProp = propMatch[1].trim()
+          }
+        }
+        if (!fallbackRefProp && entry.description) {
+          const descMatch = entry.description.match(/Ref\.\s*([^·\n]+)/i)
+          if (descMatch && descMatch[1]) {
+            fallbackRefProp = descMatch[1].trim()
+          }
+        }
+        const officialProposal = fallbackRefProp
+          ? formatProposalOfficialNumber(fallbackRefProp)
+          : ''
+
+        let refPrefix = ''
+        if (officialOrder && officialProposal) {
+          refPrefix = `${officialOrder} (${officialProposal}) - `
+        } else if (officialOrder) {
+          refPrefix = `${officialOrder} - `
+        } else if (officialProposal) {
+          refPrefix = `(${officialProposal}) - `
+        }
+
         const clientName = (
           entry.expand?.client?.name ||
           entry.expand?.supplier?.name ||
@@ -1292,56 +1354,98 @@ export default function Financeiro() {
           'NÃO INFORMADO'
         ).toUpperCase()
 
+        const refClienteText = `${refPrefix}${clientName}`.slice(0, 48)
+
         doc.drawText({
-          text: clientName.slice(0, 38),
-          x: colX.cliente,
-          y: currentY + 13,
-          fontSize: 7.5,
-          font: 'F2',
+          text: refClienteText,
+          x: colX.refCliente,
+          y: currentY + 11.5,
+          fontSize: 6.5,
+          font: 'F1',
           color: COLOR_DARK,
         })
 
-        const typeLabel = (
-          entry.type === 'receivable' ? 'A RECEBER' : entry.category || 'A PAGAR'
-        ).toUpperCase()
-
+        // Data da compra (emissão/compra do lançamento: purchase_date ou issue_date ou created)
+        const rawPurchaseDate =
+          (entry as any).purchase_date ||
+          (entry as any).issue_date ||
+          entry.created ||
+          entry.due_date
+        const purchaseStr = rawPurchaseDate ? formatDate2Digits(rawPurchaseDate) : '-'
         doc.drawText({
-          text: typeLabel.slice(0, 14),
-          x: colX.tipo,
-          y: currentY + 13,
-          fontSize: 7,
+          text: purchaseStr,
+          x: colX.dtCompra,
+          y: currentY + 11.5,
+          fontSize: 6.5,
           font: 'F1',
           color: COLOR_MUTED,
         })
 
+        // Vencimento
         const dueStr = entry.due_date ? formatDate2Digits(entry.due_date) : '-'
         doc.drawText({
           text: dueStr,
           x: colX.vencimento,
-          y: currentY + 13,
-          fontSize: 7,
+          y: currentY + 11.5,
+          fontSize: 6.5,
           font: 'F1',
           color: COLOR_DARK,
         })
 
+        // Dias em atraso: dias corridos entre vencimento e hoje quando vencido; 0 ou "-" quando não vencido/pago
+        let delayText = '—'
+        if (entry.status === 'vencido' && entry.due_date) {
+          const dueDateObj = new Date(entry.due_date)
+          dueDateObj.setHours(0, 0, 0, 0)
+          const diffMs = todayDate.getTime() - dueDateObj.getTime()
+          const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+          if (diffDays > 0) {
+            delayText = `${diffDays} D`
+          }
+        } else if (entry.status !== 'pago' && entry.due_date) {
+          const dueDateObj = new Date(entry.due_date)
+          dueDateObj.setHours(0, 0, 0, 0)
+          if (dueDateObj.getTime() < todayDate.getTime()) {
+            const diffMs = todayDate.getTime() - dueDateObj.getTime()
+            const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+            delayText = diffDays > 0 ? `${diffDays} D` : '—'
+          }
+        }
+
+        doc.drawText({
+          text: delayText,
+          x: colX.atraso,
+          y: currentY + 11.5,
+          fontSize: 6.5,
+          font: delayText !== '—' ? 'F2' : 'F1',
+          color: delayText !== '—' ? [0xc7 / 255, 0x6a / 255, 0x5a / 255] : COLOR_MUTED,
+        })
+
+        // Valor
         const valStr = canViewValues ? formatCurrencyBRL(entry.amount || 0) : 'R$ ***'
         doc.drawText({
           text: valStr,
           x: colX.valor,
-          y: currentY + 13,
-          fontSize: 7.5,
+          y: currentY + 11.5,
+          fontSize: 6.5,
           font: 'F2',
           color: COLOR_DARK,
         })
 
+        // Status
         const statusLabel = (entry.status || 'ABERTO').toUpperCase()
         doc.drawText({
-          text: statusLabel.slice(0, 12),
+          text: statusLabel.slice(0, 10),
           x: colX.status,
-          y: currentY + 13,
-          fontSize: 7,
+          y: currentY + 11.5,
+          fontSize: 6.5,
           font: 'F1',
-          color: entry.status === 'pago' ? [0x2e / 255, 0x7d / 255, 0x32 / 255] : COLOR_DARK,
+          color:
+            entry.status === 'pago'
+              ? [0x2e / 255, 0x7d / 255, 0x32 / 255]
+              : entry.status === 'vencido'
+                ? [0xc7 / 255, 0x6a / 255, 0x5a / 255]
+                : COLOR_DARK,
         })
 
         currentY += rowH
@@ -1898,30 +2002,76 @@ export default function Financeiro() {
                 Limpar
               </button>
             )}
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={generatingPdf || entries.length === 0}
-                    onClick={handlePrintFilteredList}
-                    className="h-8 w-8 p-0 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#2070A0] hover:bg-[#EAF3FA] dark:hover:bg-[#1A2633] shrink-0"
-                    aria-label="Imprimir busca"
-                  >
-                    {generatingPdf ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
-                    ) : (
-                      <Printer className="h-4 w-4" />
-                    )}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Imprimir busca</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+          </div>
+
+          {/* Botão de impressão da lista filtrada (do lado de fora da caixa de busca) */}
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={generatingPdf || entries.length === 0}
+                  onClick={handlePrintFilteredList}
+                  className="h-10 px-3 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-[#2070A0] hover:bg-[#EAF3FA] dark:hover:bg-[#1A2633] shrink-0 font-bold text-xs uppercase flex items-center gap-1.5"
+                  aria-label="Imprimir busca"
+                >
+                  {generatingPdf ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                  ) : (
+                    <Printer className="h-4 w-4" />
+                  )}
+                  <span className="hidden sm:inline">IMPRIMIR</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>IMPRIMIR BUSCA (PDF)</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+
+          {/* Filtro por Período de Vencimento */}
+          <div className="flex items-center gap-1.5 bg-[#F8FAF7] dark:bg-[#161B14] px-2.5 py-1.5 rounded-xl border border-[#DCE8D6] dark:border-[#2C3629] shrink-0">
+            <Calendar className="h-4 w-4 text-[#2070A0] shrink-0" />
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase shrink-0">
+                DE:
+              </span>
+              <Input
+                type="date"
+                value={startDateFilter}
+                onChange={(e) => setStartDateFilter(e.target.value)}
+                className="h-7 w-28 sm:w-32 border-0 bg-transparent p-0 text-xs font-semibold text-[#22301E] dark:text-white uppercase focus-visible:ring-0"
+                title="Data inicial de vencimento"
+              />
+            </div>
+            <span className="text-[#6E7A68] dark:text-[#9AAB96] text-xs">·</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase shrink-0">
+                ATÉ:
+              </span>
+              <Input
+                type="date"
+                value={endDateFilter}
+                onChange={(e) => setEndDateFilter(e.target.value)}
+                className="h-7 w-28 sm:w-32 border-0 bg-transparent p-0 text-xs font-semibold text-[#22301E] dark:text-white uppercase focus-visible:ring-0"
+                title="Data final de vencimento"
+              />
+            </div>
+            {(startDateFilter || endDateFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStartDateFilter('')
+                  setEndDateFilter('')
+                }}
+                className="text-[10px] font-bold text-[#C76A5A] hover:underline uppercase ml-1"
+                title="Limpar período"
+              >
+                LIMPAR
+              </button>
+            )}
           </div>
 
           {/* Filtro por Categoria de Contas a Pagar (se na aba a pagar, todos ou pagos) */}

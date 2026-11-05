@@ -103,6 +103,8 @@ export interface FinanceFilterOptions {
   search?: string
   category?: string
   serviceOrderId?: string
+  startDate?: string
+  endDate?: string
 }
 
 export function parseFinanceAttachmentsMeta(meta: any): FinanceAttachmentMeta[] {
@@ -166,6 +168,14 @@ export async function getFinanceEntries(
 
   if (filters?.category && filters.category !== 'all') {
     parts.push(`category = '${filters.category}'`)
+  }
+
+  if (filters?.startDate) {
+    parts.push(`due_date >= '${filters.startDate}'`)
+  }
+
+  if (filters?.endDate) {
+    parts.push(`due_date <= '${filters.endDate} 23:59:59'`)
   }
 
   const options: { sort: string; filter?: string; expand: string } = {
