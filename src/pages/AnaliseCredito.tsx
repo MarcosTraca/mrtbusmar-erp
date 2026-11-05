@@ -17,6 +17,7 @@ import {
   FileCheck,
   XCircle,
   ThumbsUp,
+  ThumbsDown,
   Trash2,
   ChevronLeft,
   ChevronRight,
@@ -65,7 +66,7 @@ import {
   formatCurrencyValue,
 } from '@/lib/formatters'
 
-type FilterTab = 'todos' | CreditStatus
+type FilterTab = 'todos' | CreditStatus | 'credito_liberado' | 'outros'
 
 export default function AnaliseCredito() {
   const { user } = useAuth()
@@ -200,15 +201,26 @@ export default function AnaliseCredito() {
       todos: clients.length,
       enviado_analise: 0,
       em_analise: 0,
+      credito_liberado: 0,
       liberado_limite: 0,
       somente_a_vista: 0,
       bloqueado: 0,
+      outros: 0,
     }
     clients.forEach((c) => {
+      const isReleased = c.credit_status === 'liberado_limite' || Boolean(c.billing_released)
       const st = (c.credit_status ||
         (c.billing_released ? 'liberado_limite' : 'somente_a_vista')) as CreditStatus
+
       if (res[st] !== undefined) {
         res[st]++
+      }
+
+      // Contador de CRÉDITO LIBERADO (com ou sem limite)
+      if (isReleased) {
+        res.credito_liberado++
+      } else if (st === 'somente_a_vista' || st === 'bloqueado') {
+        res.outros++
       }
     })
     return res
@@ -221,7 +233,15 @@ export default function AnaliseCredito() {
         (c.credit_status as CreditStatus) ||
         (c.billing_released ? 'liberado_limite' : 'somente_a_vista')
 
-      if (activeTab !== 'todos' && effectiveStatus !== activeTab) {
+      const isReleased = effectiveStatus === 'liberado_limite' || Boolean(c.billing_released)
+
+      if (activeTab === 'credito_liberado') {
+        if (!isReleased) return false
+      } else if (activeTab === 'outros') {
+        if (effectiveStatus !== 'somente_a_vista' && effectiveStatus !== 'bloqueado') {
+          return false
+        }
+      } else if (activeTab !== 'todos' && effectiveStatus !== activeTab) {
         return false
       }
 
@@ -581,17 +601,33 @@ export default function AnaliseCredito() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('liberado_limite')}
+          onClick={() => setActiveTab('credito_liberado')}
           className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 uppercase ${
-            activeTab === 'liberado_limite'
+            activeTab === 'credito_liberado' || activeTab === 'liberado_limite'
               ? 'bg-[#2E7D32] text-white shadow-xs'
               : 'bg-[#EDF4E9] border border-[#A5D6A7] text-[#2E7D32] hover:bg-[#DCE8D6]'
           }`}
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>LIBERADO COM LIMITE</span>
+          <span>CRÉDITO LIBERADO</span>
           <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-white/60 text-[#2E7D32]">
-            {counts.liberado_limite}
+            {counts.credito_liberado}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('outros')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 uppercase ${
+            activeTab === 'outros'
+              ? 'bg-[#556350] text-white shadow-xs'
+              : 'bg-[#F4F6F3] border border-[#DCE8D6] text-[#556350] hover:bg-[#EAEFE8]'
+          }`}
+        >
+          <DollarSign className="h-3.5 w-3.5" />
+          <span>OUTROS</span>
+          <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-white/60 text-[#556350]">
+            {counts.outros}
           </span>
         </button>
 
@@ -817,25 +853,25 @@ export default function AnaliseCredito() {
                           <div className="flex items-center justify-center gap-1.5">
                             {permission.canRelease ? (
                               <>
-                                {/* APROVAR: apenas ícone joinha */}
+                                {/* APROVAR: joinha verde */}
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <Button
                                       type="button"
                                       size="sm"
                                       onClick={() => openActionModal(client, 'aprovar')}
-                                      className="h-8 w-8 p-0 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white shadow-2xs"
+                                      className="h-8 w-8 p-0 rounded-xl bg-[#2E7D32] hover:bg-[#1E5D22] text-white shadow-2xs"
                                       aria-label="APROVAR CRÉDITO"
                                     >
                                       <ThumbsUp className="h-4 w-4" />
                                     </Button>
                                   </TooltipTrigger>
-                                  <TooltipContent className="bg-[#2070A0] text-white text-[10px] font-bold uppercase">
+                                  <TooltipContent className="bg-[#2E7D32] text-white text-[10px] font-bold uppercase">
                                     APROVAR CRÉDITO
                                   </TooltipContent>
                                 </Tooltip>
 
-                                {/* NÃO LIBERADO: apenas ícone */}
+                                {/* NÃO LIBERADO: joinha com o dedo para baixo em vermelho */}
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <Button
@@ -843,13 +879,13 @@ export default function AnaliseCredito() {
                                       variant="outline"
                                       size="sm"
                                       onClick={() => openActionModal(client, 'nao_liberar')}
-                                      className="h-8 w-8 p-0 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0]"
+                                      className="h-8 w-8 p-0 rounded-xl border-[#F5C2BC] text-red-600 hover:bg-[#FDF2F0] hover:text-red-700"
                                       aria-label="NÃO LIBERADO (À VISTA)"
                                     >
-                                      <XCircle className="h-4 w-4" />
+                                      <ThumbsDown className="h-4 w-4" />
                                     </Button>
                                   </TooltipTrigger>
-                                  <TooltipContent className="bg-[#C76A5A] text-white text-[10px] font-bold uppercase">
+                                  <TooltipContent className="bg-red-600 text-white text-[10px] font-bold uppercase">
                                     NÃO LIBERADO (RETORNAR PARA À VISTA)
                                   </TooltipContent>
                                 </Tooltip>
