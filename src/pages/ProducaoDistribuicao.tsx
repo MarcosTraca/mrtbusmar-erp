@@ -13,6 +13,7 @@ import {
   ExternalLink,
   FileText,
   Truck,
+  User,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -58,6 +59,8 @@ import {
   type TagScopeMap,
   type TagStatusMap,
   type TagDeliveryMap,
+  type RetiradaModo,
+  type RetiradaTipo,
 } from '@/services/production'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { formatDate2Digits } from '@/lib/formatters'
@@ -92,6 +95,34 @@ interface EditableAllocationItem {
   tag_scopes: TagScopeMap
   tag_statuses: TagStatusMap
   tag_deliveries: TagDeliveryMap
+  motivo_retrabalho?: string
+  retirada?: RetiradaModo | string
+  data_finalizacao?: string
+  portador_nome?: string
+  portador_cpf?: string
+  portador_placa?: string
+  portador_qtd_pecas?: string
+  retirada_tipo?: RetiradaTipo | string
+  retirada_parcial_info?: string
+}
+
+function getNowDateTimeLocal(): string {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`
+}
+
+function parseJsonMapSafe(val: unknown): Record<string, any> {
+  if (!val) return {}
+  if (typeof val === 'string') {
+    try {
+      const p = JSON.parse(val)
+      return p && typeof p === 'object' ? p : {}
+    } catch {
+      return {}
+    }
+  }
+  return typeof val === 'object' ? (val as Record<string, any>) : {}
 }
 
 export default function ProducaoDistribuicao() {
@@ -618,6 +649,15 @@ export default function ProducaoDistribuicao() {
           tag_scopes: parsedTagScopes,
           tag_statuses: parsedTagStatuses,
           tag_deliveries: parsedTagDeliveries,
+          motivo_retrabalho: existing?.motivo_retrabalho || '',
+          retirada: (existing?.retirada as RetiradaModo) || 'NOSSO CARRO',
+          data_finalizacao: existing?.data_finalizacao || '',
+          portador_nome: existing?.portador_nome || '',
+          portador_cpf: existing?.portador_cpf || '',
+          portador_placa: existing?.portador_placa || '',
+          portador_qtd_pecas: existing?.portador_qtd_pecas || '',
+          retirada_tipo: (existing?.retirada_tipo as RetiradaTipo) || 'TOTAL',
+          retirada_parcial_info: existing?.retirada_parcial_info || '',
         }
       })
 
@@ -647,6 +687,15 @@ export default function ProducaoDistribuicao() {
           tag_scopes: { [defaultTag]: autoScope },
           tag_statuses: { [defaultTag]: 'PENDENTE' },
           tag_deliveries: { [defaultTag]: defaultDelivery },
+          motivo_retrabalho: '',
+          retirada: 'NOSSO CARRO',
+          data_finalizacao: '',
+          portador_nome: '',
+          portador_cpf: '',
+          portador_placa: '',
+          portador_qtd_pecas: '',
+          retirada_tipo: 'TOTAL',
+          retirada_parcial_info: '',
         })
       }
 
@@ -722,6 +771,14 @@ export default function ProducaoDistribuicao() {
           }
         })
         current.tag_statuses = updatedStatuses
+
+        // Preenche automaticamente data_finalizacao quando item fica pronto/finalizado
+        if (
+          (value === 'PRONTA' || value === 'RETIRADO' || value === 'ENTREGUE') &&
+          !current.data_finalizacao
+        ) {
+          current.data_finalizacao = getNowDateTimeLocal()
+        }
       }
 
       next[index] = current
@@ -812,6 +869,8 @@ export default function ProducaoDistribuicao() {
         statuses.every((s) => s === 'PRONTA' || s === 'ENTREGUE' || s === 'RETIRADO')
       ) {
         current.status = 'PRONTA'
+      } else if (statuses.includes('RETRABALHO')) {
+        current.status = 'RETRABALHO'
       } else if (
         statuses.some(
           (s) => s === 'EM PRODUÇÃO' || s === 'PRONTA' || s === 'ENTREGUE' || s === 'RETIRADO',
@@ -820,6 +879,17 @@ export default function ProducaoDistribuicao() {
         current.status = 'EM PRODUÇÃO'
       } else {
         current.status = 'PENDENTE'
+      }
+
+      // Preenchimento automático da data de finalização quando item fica pronto/finalizado
+      if (
+        (current.status === 'PRONTA' ||
+          current.status === 'RETIRADO' ||
+          status === 'PRONTA' ||
+          status === 'RETIRADO') &&
+        !current.data_finalizacao
+      ) {
+        current.data_finalizacao = getNowDateTimeLocal()
       }
 
       next[itemIndex] = current
@@ -882,6 +952,22 @@ export default function ProducaoDistribuicao() {
     const derivedDeliveryUnit =
       tagDeliveriesList.length > 0 ? tagDeliveriesList[0] : it.delivery_unit
 
+    const extraFields = {
+      motivo_retrabalho: it.motivo_retrabalho
+        ? String(it.motivo_retrabalho).toUpperCase().trim()
+        : '',
+      retirada: it.retirada || 'NOSSO CARRO',
+      data_finalizacao: it.data_finalizacao || '',
+      portador_nome: it.portador_nome ? String(it.portador_nome).toUpperCase().trim() : '',
+      portador_cpf: it.portador_cpf ? String(it.portador_cpf).trim() : '',
+      portador_placa: it.portador_placa ? String(it.portador_placa).toUpperCase().trim() : '',
+      portador_qtd_pecas: it.portador_qtd_pecas ? String(it.portador_qtd_pecas).trim() : '',
+      retirada_tipo: it.retirada_tipo || 'TOTAL',
+      retirada_parcial_info: it.retirada_parcial_info
+        ? String(it.retirada_parcial_info).toUpperCase().trim()
+        : '',
+    }
+
     // Se o usuário for MATRIZ, tem permissão plena para gravar tudo
     if (isUserMatriz) {
       return {
@@ -897,6 +983,7 @@ export default function ProducaoDistribuicao() {
         tag_scopes: it.tag_scopes,
         tag_statuses: it.tag_statuses,
         tag_deliveries: it.tag_deliveries,
+        ...extraFields,
       }
     }
 
@@ -973,18 +1060,34 @@ export default function ProducaoDistribuicao() {
       tag_scopes: preservedTagScopes,
       tag_statuses: mergedTagStatuses,
       tag_deliveries: preservedTagDeliveries,
+      ...extraFields,
     }
   }
 
   const handleSaveBatch = async () => {
     if (!selectedOrder) return
 
+    const itemsToSave = isUserFilial
+      ? itemsAllocation.filter((it) => shouldDisplayItem(it))
+      : itemsAllocation
+
+    // Validação: se status = RETRABALHO (no item ou em alguma tag), campo MOTIVO é obrigatório
+    for (const it of itemsToSave) {
+      const isRetrabalho =
+        it.status === 'RETRABALHO' ||
+        Object.values(it.tag_statuses || {}).some((s) => s === 'RETRABALHO')
+      if (isRetrabalho && !String(it.motivo_retrabalho || '').trim()) {
+        toast({
+          title: 'MOTIVO DO RETRABALHO OBRIGATÓRIO',
+          description: `INFORME O MOTIVO DO RETRABALHO PARA O ITEM ${String(it.itemIndex + 1).padStart(2, '0')}.`,
+          variant: 'destructive',
+        })
+        return
+      }
+    }
+
     try {
       setSavingAllocations(true)
-      const itemsToSave = isUserFilial
-        ? itemsAllocation.filter((it) => shouldDisplayItem(it))
-        : itemsAllocation
-
       const payloads = itemsToSave.map(buildPayloadForItem)
 
       const saved = await saveAllocationsForOrder(selectedOrder.id, payloads)
@@ -1034,6 +1137,19 @@ export default function ProducaoDistribuicao() {
     if (!selectedOrder) return
     const it = itemsAllocation[idx]
     if (!it) return
+
+    // Validação: se status = RETRABALHO (no item ou em alguma tag), campo MOTIVO é obrigatório
+    const isRetrabalho =
+      it.status === 'RETRABALHO' ||
+      Object.values(it.tag_statuses || {}).some((s) => s === 'RETRABALHO')
+    if (isRetrabalho && !String(it.motivo_retrabalho || '').trim()) {
+      toast({
+        title: 'MOTIVO DO RETRABALHO OBRIGATÓRIO',
+        description: `INFORME O MOTIVO DO RETRABALHO PARA O ITEM ${String(idx + 1).padStart(2, '0')}.`,
+        variant: 'destructive',
+      })
+      return
+    }
 
     try {
       setSavingAllocations(true)
@@ -1167,6 +1283,14 @@ export default function ProducaoDistribuicao() {
       ? PRODUCTION_ALLOCATION_STATUSES_FILIAL
       : PRODUCTION_ALLOCATION_STATUSES_MATRIZ
   }, [isUserFilial])
+
+  // Helper para obter a forma de retirada predominante de uma OS na listagem
+  const getOrderRetiradaDisplay = (orderId: string): string => {
+    const orderAllocs = allocations.filter((a) => a.service_order === orderId)
+    if (orderAllocs.length === 0) return 'NOSSO CARRO'
+    const hasCliente = orderAllocs.some((a) => a.retirada === 'CLIENTE')
+    return hasCliente ? 'CLIENTE' : 'NOSSO CARRO'
+  }
 
   // Helper para verificar se uma tag específica está destinada à FILIAL
   const isTagFilialTarget = (item: EditableAllocationItem, tag: string): boolean => {
@@ -1361,6 +1485,7 @@ export default function ProducaoDistribuicao() {
                   <th className="py-2.5 px-4 font-semibold uppercase min-w-[220px]">
                     UND. EXECUÇÃO DO SERVIÇO
                   </th>
+                  <th className="py-2.5 px-4 font-semibold uppercase min-w-[140px]">RETIRADA</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
@@ -1371,6 +1496,17 @@ export default function ProducaoDistribuicao() {
                     ord.order_year,
                   )
                   const execSummary = getOrderExecutionSummary(ord)
+                  const orderAllocs = allocations.filter((a) => a.service_order === ord.id)
+                  const isRetrabalhoOrd =
+                    ord.status?.toUpperCase() === 'RETRABALHO' ||
+                    orderAllocs.some((a) => {
+                      if (a.status === 'RETRABALHO') return true
+                      const tagStatuses = parseJsonMapSafe(a.tag_statuses)
+                      return Object.values(tagStatuses).some(
+                        (s) => String(s).toUpperCase() === 'RETRABALHO',
+                      )
+                    })
+                  const orderRetirada = getOrderRetiradaDisplay(ord.id)
 
                   return (
                     <tr
@@ -1397,6 +1533,10 @@ export default function ProducaoDistribuicao() {
                           <Badge className="font-bold text-[10px] uppercase bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] border px-2.5 py-0.5">
                             {EXECUTION_READY_LABEL}
                           </Badge>
+                        ) : isRetrabalhoOrd ? (
+                          <Badge className="font-bold text-[10px] uppercase bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74] border px-2.5 py-0.5">
+                            RETRABALHO
+                          </Badge>
                         ) : (
                           <Badge className="font-bold text-[10px] uppercase bg-[#EDF4E9] text-[#2D5A27] border-[#8FB887] border px-2.5 py-0.5">
                             {ord.status?.toUpperCase() || 'ABERTA'}
@@ -1407,6 +1547,19 @@ export default function ProducaoDistribuicao() {
                       {/* UND. EXECUÇÃO DO SERVIÇO */}
                       <td className="py-2.5 px-4 whitespace-nowrap">
                         <ExecutionUnitStatusBadges summary={execSummary} />
+                      </td>
+
+                      {/* RETIRADA */}
+                      <td className="py-2.5 px-4 whitespace-nowrap">
+                        <Badge
+                          className={`font-bold text-[10px] uppercase border px-2.5 py-0.5 ${
+                            orderRetirada === 'CLIENTE'
+                              ? 'bg-[#EFF6FA] text-[#2070A0] border-[#A5CBE3]'
+                              : 'bg-[#F0F5EE] text-[#2D5A27] border-[#8FB887]'
+                          }`}
+                        >
+                          {orderRetirada}
+                        </Badge>
                       </td>
                     </tr>
                   )
@@ -1561,7 +1714,7 @@ export default function ProducaoDistribuicao() {
                                         OBSERVAÇÕES DA PRODUÇÃO:
                                       </label>
                                       <Textarea
-                                        rows={3}
+                                        rows={2}
                                         placeholder="OBSERVAÇÕES DO ITEM..."
                                         value={item.observacoes}
                                         onChange={(e) =>
@@ -1571,9 +1724,227 @@ export default function ProducaoDistribuicao() {
                                             e.target.value.toUpperCase(),
                                           )
                                         }
-                                        className="w-full min-h-[72px] text-xs uppercase rounded-lg border-[#DCE8D6] bg-white p-2 leading-relaxed focus-visible:ring-1 focus-visible:ring-[#2070A0]"
+                                        className="w-full min-h-[56px] text-xs uppercase rounded-lg border-[#DCE8D6] bg-white p-2 leading-relaxed focus-visible:ring-1 focus-visible:ring-[#2070A0]"
                                       />
                                     </div>
+
+                                    {/* MOTIVO DO RETRABALHO (obrigatório se status for RETRABALHO) */}
+                                    {(item.status === 'RETRABALHO' ||
+                                      Object.values(item.tag_statuses || {}).some(
+                                        (st) => st === 'RETRABALHO',
+                                      )) && (
+                                      <div className="pt-1.5 p-2 rounded-lg bg-[#FFF7ED] border border-[#FDBA74]">
+                                        <label className="text-[9px] font-bold text-[#C2410C] uppercase block mb-0.5">
+                                          MOTIVO DO RETRABALHO:{' '}
+                                          <span className="text-red-600">*</span>
+                                        </label>
+                                        <Input
+                                          type="text"
+                                          placeholder="INFORME O MOTIVO DO RETRABALHO..."
+                                          value={item.motivo_retrabalho || ''}
+                                          onChange={(e) =>
+                                            handleUpdateItemAllocation(
+                                              idx,
+                                              'motivo_retrabalho',
+                                              e.target.value.toUpperCase(),
+                                            )
+                                          }
+                                          className="h-8 text-xs uppercase bg-white border-[#FDBA74] text-[#C2410C] focus-visible:ring-[#C2410C]"
+                                        />
+                                      </div>
+                                    )}
+
+                                    {/* RETIRADA E DATA FINALIZAÇÃO */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                                      <div>
+                                        <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                          RETIRADA:
+                                        </label>
+                                        <Select
+                                          value={item.retirada || 'NOSSO CARRO'}
+                                          onValueChange={(val: RetiradaModo) =>
+                                            handleUpdateItemAllocation(idx, 'retirada', val)
+                                          }
+                                        >
+                                          <SelectTrigger className="h-8 text-xs font-bold uppercase bg-white border-[#DCE8D6]">
+                                            <SelectValue />
+                                          </SelectTrigger>
+                                          <SelectContent className="rounded-xl border-[#DCE8D6] uppercase">
+                                            <SelectItem
+                                              value="NOSSO CARRO"
+                                              className="text-xs uppercase font-bold text-[#2D5A27]"
+                                            >
+                                              NOSSO CARRO
+                                            </SelectItem>
+                                            <SelectItem
+                                              value="CLIENTE"
+                                              className="text-xs uppercase font-bold text-[#2070A0]"
+                                            >
+                                              CLIENTE
+                                            </SelectItem>
+                                          </SelectContent>
+                                        </Select>
+                                      </div>
+
+                                      <div>
+                                        <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                          DATA FINALIZAÇÃO:
+                                        </label>
+                                        <Input
+                                          type="datetime-local"
+                                          value={item.data_finalizacao || ''}
+                                          onChange={(e) =>
+                                            handleUpdateItemAllocation(
+                                              idx,
+                                              'data_finalizacao',
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="h-8 text-xs font-mono uppercase bg-white border-[#DCE8D6]"
+                                        />
+                                      </div>
+                                    </div>
+
+                                    {/* DADOS DO PORTADOR (SE RETIRADA = CLIENTE) */}
+                                    {item.retirada === 'CLIENTE' && (
+                                      <div className="mt-1.5 p-2 rounded-lg bg-[#EFF6FA]/70 border border-[#A5CBE3] space-y-2">
+                                        <div className="flex items-center gap-1.5 pb-1 border-b border-[#A5CBE3]/50">
+                                          <User className="h-3.5 w-3.5 text-[#2070A0]" />
+                                          <span className="text-[10px] font-bold uppercase text-[#2070A0]">
+                                            DADOS DO PORTADOR
+                                          </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                          <div>
+                                            <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                              NOME:
+                                            </label>
+                                            <Input
+                                              type="text"
+                                              placeholder="NOME DO PORTADOR..."
+                                              value={item.portador_nome || ''}
+                                              onChange={(e) =>
+                                                handleUpdateItemAllocation(
+                                                  idx,
+                                                  'portador_nome',
+                                                  e.target.value.toUpperCase(),
+                                                )
+                                              }
+                                              className="h-7 text-xs uppercase bg-white border-[#A5CBE3]"
+                                            />
+                                          </div>
+
+                                          <div>
+                                            <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                              CPF:
+                                            </label>
+                                            <Input
+                                              type="text"
+                                              placeholder="CPF..."
+                                              value={item.portador_cpf || ''}
+                                              onChange={(e) =>
+                                                handleUpdateItemAllocation(
+                                                  idx,
+                                                  'portador_cpf',
+                                                  e.target.value,
+                                                )
+                                              }
+                                              className="h-7 text-xs uppercase bg-white border-[#A5CBE3]"
+                                            />
+                                          </div>
+
+                                          <div>
+                                            <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                              PLACA DO CARRO:
+                                            </label>
+                                            <Input
+                                              type="text"
+                                              placeholder="PLACA DO CARRO..."
+                                              value={item.portador_placa || ''}
+                                              onChange={(e) =>
+                                                handleUpdateItemAllocation(
+                                                  idx,
+                                                  'portador_placa',
+                                                  e.target.value.toUpperCase(),
+                                                )
+                                              }
+                                              className="h-7 text-xs uppercase bg-white border-[#A5CBE3]"
+                                            />
+                                          </div>
+
+                                          <div>
+                                            <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                              QT DE PEÇAS:
+                                            </label>
+                                            <Input
+                                              type="text"
+                                              placeholder="QT DE PEÇAS..."
+                                              value={item.portador_qtd_pecas || ''}
+                                              onChange={(e) =>
+                                                handleUpdateItemAllocation(
+                                                  idx,
+                                                  'portador_qtd_pecas',
+                                                  e.target.value,
+                                                )
+                                              }
+                                              className="h-7 text-xs uppercase bg-white border-[#A5CBE3]"
+                                            />
+                                          </div>
+                                        </div>
+
+                                        <div>
+                                          <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                            RETIRADA TOTAL OU PARCIAL:
+                                          </label>
+                                          <Select
+                                            value={item.retirada_tipo || 'TOTAL'}
+                                            onValueChange={(val: RetiradaTipo) =>
+                                              handleUpdateItemAllocation(idx, 'retirada_tipo', val)
+                                            }
+                                          >
+                                            <SelectTrigger className="h-7 text-xs font-bold uppercase bg-white border-[#A5CBE3]">
+                                              <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent className="rounded-xl border-[#A5CBE3] uppercase">
+                                              <SelectItem
+                                                value="TOTAL"
+                                                className="text-xs uppercase font-bold text-[#2D5A27]"
+                                              >
+                                                TOTAL
+                                              </SelectItem>
+                                              <SelectItem
+                                                value="PARCIAL"
+                                                className="text-xs uppercase font-bold text-[#B45309]"
+                                              >
+                                                PARCIAL
+                                              </SelectItem>
+                                            </SelectContent>
+                                          </Select>
+                                        </div>
+
+                                        {item.retirada_tipo === 'PARCIAL' && (
+                                          <div>
+                                            <label className="text-[9px] font-bold text-[#B45309] uppercase block mb-0.5">
+                                              INFORME O RETIRADO E QUANTIDADE:
+                                            </label>
+                                            <Textarea
+                                              rows={2}
+                                              placeholder="INFORME QUAIS ITENS/PEÇAS FORAM RETIRADOS E QUANTIDADE..."
+                                              value={item.retirada_parcial_info || ''}
+                                              onChange={(e) =>
+                                                handleUpdateItemAllocation(
+                                                  idx,
+                                                  'retirada_parcial_info',
+                                                  e.target.value.toUpperCase(),
+                                                )
+                                              }
+                                              className="w-full text-xs uppercase rounded-lg border-[#A5CBE3] bg-white p-2"
+                                            />
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
                                   </div>
                                 </td>
 
@@ -1745,7 +2116,9 @@ export default function ProducaoDistribuicao() {
                                                           ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] hover:bg-[#86EFAC]'
                                                           : isStatusRetirado
                                                             ? 'bg-[#EBF3E8] text-[#2D5A27] border-[#B8D7B0] hover:bg-[#B8D7B0]'
-                                                            : 'bg-white text-[#22301E] border-[#DCE8D6]'
+                                                            : tagStatus === 'RETRABALHO'
+                                                              ? 'bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74] hover:bg-[#FED7AA]'
+                                                              : 'bg-white text-[#22301E] border-[#DCE8D6]'
                                                   }`}
                                                 >
                                                   <SelectValue />
@@ -1762,7 +2135,9 @@ export default function ProducaoDistribuicao() {
                                                             ? 'text-[#0369A1]'
                                                             : st === 'PRONTA'
                                                               ? 'text-[#15803D]'
-                                                              : 'text-[#2D5A27]'
+                                                              : st === 'RETRABALHO'
+                                                                ? 'text-[#C2410C]'
+                                                                : 'text-[#2D5A27]'
                                                       }`}
                                                     >
                                                       ● {st}
@@ -1772,10 +2147,10 @@ export default function ProducaoDistribuicao() {
                                               </Select>
                                             </div>
 
-                                            {/* 3. Unidade de Entrega da Tag */}
+                                            {/* 3. Unidade de Retirada na Filial da Tag */}
                                             <div className="grid grid-cols-[105px_1fr] items-center gap-2">
                                               <span className="text-[9px] font-bold uppercase text-[#6E7A68] truncate">
-                                                ENTREGA:
+                                                RETIRADA NA FILIAL:
                                               </span>
                                               <Select
                                                 value={tagDelivery}
@@ -1785,7 +2160,7 @@ export default function ProducaoDistribuicao() {
                                                 }
                                               >
                                                 <SelectTrigger
-                                                  aria-label={`UNIDADE DE ENTREGA DA TAG ${tag}`}
+                                                  aria-label={`UNIDADE DE RETIRADA NA FILIAL DA TAG ${tag}`}
                                                   disabled={isUserFilial}
                                                   className={`h-7 w-full text-[9px] font-bold uppercase rounded-md px-2 py-0 border bg-white text-[#22301E] border-[#DCE8D6] shadow-2xs truncate ${
                                                     isUserFilial
