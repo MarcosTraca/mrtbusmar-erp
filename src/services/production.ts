@@ -1,5 +1,5 @@
 import pb from '@/lib/pocketbase/client'
-import type { ServiceOrderModel } from './serviceOrders'
+import { updateServiceOrder, type ServiceOrderModel } from './serviceOrders'
 
 export type ProductionUnitType = 'MATRIZ' | 'FILIAL'
 
@@ -412,3 +412,140 @@ export async function deleteAllocation(id: string): Promise<boolean> {
 
 // Alias canônico para listagem geral de alocações (usado no Painel e relatórios)
 export const getProductionAllocations = getAllocations
+
+// -------------------------------------------------------------
+// CONSOLIDAÇÃO DO STATUS DA OS A PARTIR DAS ALOCAÇÕES (DISTRIBUIÇÃO)
+// -------------------------------------------------------------
+// Rank de elevação do status da OS — nunca rebaixa (só sobe).
+// Valores canônicos já existentes no sistema / coleção service_orders.
+const OS_STATUS_ELEVATION_RANK: Record<string, number> = {
+  aberta: 0,
+  'enviado a produção': 0,
+  'enviado a producao': 0,
+  enviado_a_producao: 0,
+  aguardando_material: 0,
+  pausada: 0,
+  'em producao': 1,
+  em_producao: 1,
+  pronta: 2,
+  entregue: 3,
+  retirado: 3,
+}
+
+export type ConsolidatedProductionStatus = 'aberta' | 'em producao' | 'pronta' | 'entregue'
+
+function parseJsonMapSafe(value: any): Record<string, string> {
+  if (!value) return {}
+  if (typeof value === 'object') return { ...(value as Record<string, string>) }
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value)
+      return parsed && typeof parsed === 'object' ? parsed : {}
+    } catch {
+      return {}
+    }
+  }
+  return {}
+}
+
+// Status efetivos de uma alocação: usa os status por TAG quando existirem,
+// caso contrário o status geral da alocação.
+export function getAllocationEffectiveStatuses(alloc: ProductionAllocationModel): string[] {
+  const tagStatuses = parseJsonMapSafe(alloc.tag_statuses)
+  const values = Object.values(tagStatuses).filter((s) => typeof s === 'string' && s.trim())
+  if (values.length > 0) return values
+  return [alloc.status || 'PENDENTE']
+}
+
+/**
+ * Consolida o status de produção da OS a partir das alocações/itens:
+ * - todas as tags ENTREGUE/RETIRADO          -> 'entregue'
+ * - todas as tags PRONTA/ENTREGUE/RETIRADO   -> 'pronta'
+ * - alguma tag EM PRODUÇÃO/PRONTA/...        -> 'em producao'
+ * - caso contrário                           -> 'aberta'
+ */
+export function consolidateProductionStatusFromAllocations(
+  allocations: ProductionAllocationModel[],
+): ConsolidatedProductionStatus {
+  const all: string[] = []
+  allocations.forEach((a) => all.push(...getAllocationEffectiveStatuses(a)))
+
+  if (all.length === 0) return 'aberta'
+
+  const isFinal = (s: string) => s === 'RETIRADO' || s === 'ENTREGUE'
+  const isReady = (s: string) => s === 'PRONTA' || isFinal(s)
+  const isStarted = (s: string) => s === 'EM PRODUÇÃO' || isReady(s)
+
+  if (all.every(isFinal)) return 'entregue'
+  if (all.every(isReady)) return 'pronta'
+  if (all.some(isStarted)) return 'em producao'
+  return 'aberta'
+}
+
+/**
+ * Grava na própria service_order o status consolidado das alocações.
+ * O status NUNCA rebaixa: só eleva (aberta -> em producao -> pronta -> entregue).
+ * Retorna o novo status gravado ou null quando nada mudou.
+ */
+export async function syncServiceOrderStatusFromAllocations(
+  orderId: string,
+): Promise<ConsolidatedProductionStatus | null> {
+  if (!orderId) return null
+
+  const [allocations, order] = await Promise.all([
+    getAllocationsByOrder(orderId),
+    pb.collection('service_orders').getOne<any>(orderId),
+  ])
+
+  const target = consolidateProductionStatusFromAllocations(allocations)
+  const currentRank =
+    OS_STATUS_ELEVATION_RANK[
+      String(order?.status || '')
+        .trim()
+        .toLowerCase()
+    ] ?? 0
+  const targetRank = OS_STATUS_ELEVATION_RANK[target] ?? 0
+
+  if (targetRank > currentRank) {
+    await updateServiceOrder(orderId, { status: target })
+    return target
+  }
+  return null
+}
+
+/**
+ * Sincroniza em lote (idempotente): recalcula o status consolidado de cada OS
+ * a partir das alocações já carregadas e eleva o status da OS quando necessário.
+ * Retorna um mapa orderId -> novo status apenas das OS realmente alteradas.
+ */
+export async function syncServiceOrdersStatusesFromAllocations(
+  orders: Array<Pick<ServiceOrderModel, 'id' | 'status'>>,
+  allocationsByOrder: Map<string, ProductionAllocationModel[]>,
+): Promise<Map<string, ConsolidatedProductionStatus>> {
+  const changed = new Map<string, ConsolidatedProductionStatus>()
+
+  for (const ord of orders) {
+    const allocs = allocationsByOrder.get(ord.id) || []
+    if (allocs.length === 0) continue
+
+    const target = consolidateProductionStatusFromAllocations(allocs)
+    const currentRank =
+      OS_STATUS_ELEVATION_RANK[
+        String(ord.status || '')
+          .trim()
+          .toLowerCase()
+      ] ?? 0
+    const targetRank = OS_STATUS_ELEVATION_RANK[target] ?? 0
+
+    if (targetRank > currentRank && !changed.has(ord.id)) {
+      try {
+        await updateServiceOrder(ord.id, { status: target })
+        changed.set(ord.id, target)
+      } catch (err) {
+        console.warn('Falha ao elevar status da OS a partir das alocações:', err)
+      }
+    }
+  }
+
+  return changed
+}

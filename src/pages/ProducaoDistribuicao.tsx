@@ -47,6 +47,8 @@ import {
   getAllocationsByOrder,
   getAllocations,
   saveAllocationsForOrder,
+  syncServiceOrderStatusFromAllocations,
+  syncServiceOrdersStatusesFromAllocations,
   PRODUCTION_ALLOCATION_STATUSES_MATRIZ,
   PRODUCTION_ALLOCATION_STATUSES_FILIAL,
   type ProductionUnitModel,
@@ -238,10 +240,33 @@ export default function ProducaoDistribuicao() {
         getAllocations(),
         getProductionTypes(),
       ])
-      setOrders(allOrders)
       setUnits(allUnits)
       setAllocations(allAllocations)
       setProductionTypes(allProdTypes)
+
+      // Sincroniza o status consolidado da OS a partir das alocações (nunca rebaixa).
+      // Garante que a listagem e os contadores reflitam a produção real das tags.
+      const allocsSyncMap = new Map<string, ProductionAllocationModel[]>()
+      allAllocations.forEach((alloc) => {
+        if (alloc.service_order) {
+          const list = allocsSyncMap.get(alloc.service_order) || []
+          list.push(alloc)
+          allocsSyncMap.set(alloc.service_order, list)
+        }
+      })
+
+      const changedStatuses = await syncServiceOrdersStatusesFromAllocations(
+        allOrders,
+        allocsSyncMap,
+      )
+
+      // Reflete o status elevado nas ordens em memória (a listagem lê de allOrders)
+      const syncedOrders = changedStatuses.size
+        ? allOrders.map((o) =>
+            changedStatuses.has(o.id) ? { ...o, status: changedStatuses.get(o.id)! } : o,
+          )
+        : allOrders
+      setOrders(syncedOrders)
 
       // Monta mapa de alocações por OS
       const allocsByOrder = new Map<string, ProductionAllocationModel[]>()
@@ -963,6 +988,8 @@ export default function ProducaoDistribuicao() {
       const payloads = itemsToSave.map(buildPayloadForItem)
 
       const saved = await saveAllocationsForOrder(selectedOrder.id, payloads)
+      // Eleva o status da própria OS conforme o consolidado das alocações (nunca rebaixa)
+      await syncServiceOrderStatusFromAllocations(selectedOrder.id)
 
       setItemsAllocation((prev) =>
         prev.map((it) => {
@@ -1012,6 +1039,8 @@ export default function ProducaoDistribuicao() {
       setSavingAllocations(true)
       const payload = buildPayloadForItem(it)
       const saved = await saveAllocationsForOrder(selectedOrder.id, [payload])
+      // Eleva o status da própria OS conforme o consolidado das alocações (nunca rebaixa)
+      await syncServiceOrderStatusFromAllocations(selectedOrder.id)
 
       if (saved && saved[0]) {
         setItemsAllocation((prev) => {
