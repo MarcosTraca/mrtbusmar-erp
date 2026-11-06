@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T01:34:31.623Z",
+  "generatedAt": "2026-11-06T01:52:02.467Z",
   "collections": [
     {
       "name": "users",
@@ -7716,6 +7716,58 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_compras_created ON compras (created DESC)"]
+    },
+    {
+      "name": "cost_categories",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sort_index",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_cost_categories_name ON cost_categories (name)"]
     }
   ]
 }
