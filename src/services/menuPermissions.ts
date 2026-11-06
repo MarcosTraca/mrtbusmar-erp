@@ -265,6 +265,11 @@ export const APP_MENUS = [
     path: '/credenciais-colaboradores',
   },
   { key: 'departamentos', name: 'Departamentos (Sistema)', path: '/departamentos' },
+  {
+    key: 'cost_categories',
+    name: 'Tipo Categoria de Custo (Sistema)',
+    path: '/sistema/tipo-categoria-custo',
+  },
   { key: 'grupos', name: 'Grupos de Colaboradores (Sistema)', path: '/grupos' },
   {
     key: 'alteracoes_sistema',

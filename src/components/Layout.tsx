@@ -61,6 +61,7 @@ import {
   Database,
   ShoppingCart,
   BarChart3,
+  Coins,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -484,6 +485,12 @@ export default function Layout() {
       icon: KeyRound,
     },
     { key: 'departamentos', name: 'Departamentos', path: '/departamentos', icon: FolderTree },
+    {
+      key: 'cost_categories',
+      name: 'Tipo Categoria de Custo',
+      path: '/sistema/tipo-categoria-custo',
+      icon: Coins,
+    },
     { key: 'grupos', name: 'Grupos', path: '/grupos', icon: Users2 },
     {
       key: 'formas_pagamento',

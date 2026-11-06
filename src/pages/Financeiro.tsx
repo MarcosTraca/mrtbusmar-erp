@@ -120,15 +120,7 @@ import { ExportDataButton } from '@/components/ExportDataButton'
 import type { ExportColumn } from '@/lib/exportUtils'
 import { getFinanceHistory, type FinanceHistoryModel } from '@/services/financeHistory'
 import { TablePagination } from '@/components/TablePagination'
-
-const PAYABLE_CATEGORIES: PayableCategory[] = [
-  'Fornecedor',
-  'Terceirizado',
-  'Custos Fixos',
-  'Custos Variáveis',
-  'Folha de Pagamento',
-  'Outros',
-]
+import { getActiveCostCategories, DEFAULT_COST_CATEGORIES } from '@/services/costCategories'
 
 const ATTACHMENT_CATEGORIES: FinanceAttachmentCategory[] = [
   'Nota Fiscal',
@@ -184,6 +176,10 @@ export default function Financeiro() {
   const [suppliers, setSuppliers] = useState<SupplierModel[]>([])
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodModel[]>([])
   const [serviceOrders, setServiceOrders] = useState<ServiceOrderModel[]>([])
+  // Categorias de custo vindas da coleção cost_categories (SISTEMA > TIPO CATEGORIA DE CUSTO), com fallback para o padrão do sistema
+  const [costCategoryOptions, setCostCategoryOptions] = useState<string[]>([
+    ...DEFAULT_COST_CATEGORIES,
+  ])
   const [userPermission, setUserPermission] = useState<BillingPermissionResult>({
     canRelease: false,
     isAdmin: false,
@@ -406,23 +402,31 @@ export default function Financeiro() {
       const computedType = isPaidTab ? 'all' : activeTab === 'all' ? 'all' : activeTab
       const computedStatus = isPaidTab ? 'pago' : statusFilter
 
-      const [entriesData, metricsData, clientsData, suppliersData, methodsData, ordersData] =
-        await Promise.all([
-          getFinanceEntries({
-            type: computedType,
-            status: computedStatus,
-            category: categoryFilter !== 'all' ? categoryFilter : undefined,
-            clientId: activeClientId || undefined,
-            search,
-            startDate: startDateFilter || undefined,
-            endDate: endDateFilter || undefined,
-          }),
-          getFinanceMetrics(),
-          getClients(),
-          getSuppliers().catch(() => []),
-          getPaymentMethods().catch(() => []),
-          getServiceOrders().catch(() => []),
-        ])
+      const [
+        entriesData,
+        metricsData,
+        clientsData,
+        suppliersData,
+        methodsData,
+        ordersData,
+        costCategoriesData,
+      ] = await Promise.all([
+        getFinanceEntries({
+          type: computedType,
+          status: computedStatus,
+          category: categoryFilter !== 'all' ? categoryFilter : undefined,
+          clientId: activeClientId || undefined,
+          search,
+          startDate: startDateFilter || undefined,
+          endDate: endDateFilter || undefined,
+        }),
+        getFinanceMetrics(),
+        getClients(),
+        getSuppliers().catch(() => []),
+        getPaymentMethods().catch(() => []),
+        getServiceOrders().catch(() => []),
+        getActiveCostCategories().catch(() => []),
+      ])
 
       setEntries(entriesData)
       setMetrics(metricsData)
@@ -430,6 +434,11 @@ export default function Financeiro() {
       setSuppliers(suppliersData)
       setPaymentMethods(methodsData)
       setServiceOrders(ordersData)
+
+      // Fonte do seletor de categoria = coleção cost_categories; fallback seguro se vazia/erro
+      if (costCategoriesData.length > 0) {
+        setCostCategoryOptions(costCategoriesData.map((c) => c.name.toUpperCase()))
+      }
     } catch (err) {
       console.error('Erro ao carregar dados financeiros:', err)
       toast({
@@ -2894,7 +2903,7 @@ export default function Financeiro() {
                   <SelectItem value="all" className="uppercase">
                     TODAS AS CATEGORIAS
                   </SelectItem>
-                  {PAYABLE_CATEGORIES.map((cat) => (
+                  {costCategoryOptions.map((cat) => (
                     <SelectItem key={cat} value={cat} className="uppercase">
                       {cat}
                     </SelectItem>
@@ -3498,7 +3507,7 @@ export default function Financeiro() {
                         <SelectValue placeholder="SELECIONE A CATEGORIA..." />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
-                        {PAYABLE_CATEGORIES.map((cat) => (
+                        {costCategoryOptions.map((cat) => (
                           <SelectItem key={cat} value={cat} className="uppercase">
                             {cat}
                           </SelectItem>

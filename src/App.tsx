@@ -33,6 +33,7 @@ import Movimentacoes from '@/pages/Movimentacoes'
 import MovimentacaoForm from '@/pages/MovimentacaoForm'
 import Vendedores from '@/pages/Vendedores'
 import Departamentos from '@/pages/Departamentos'
+import TipoCategoriaCusto from '@/pages/TipoCategoriaCusto'
 import FormasPagamento from '@/pages/FormasPagamento'
 import CondicaoFaturamento from '@/pages/CondicaoFaturamento'
 import Financeiro from '@/pages/Financeiro'
@@ -326,6 +327,14 @@ function AppRoutes() {
               element={
                 <RoleRouteGuard moduleKey="departamentos" moduleName="DEPARTAMENTOS">
                   <Departamentos />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/sistema/tipo-categoria-custo"
+              element={
+                <RoleRouteGuard moduleKey="cost_categories" moduleName="TIPO CATEGORIA DE CUSTO">
+                  <TipoCategoriaCusto />
                 </RoleRouteGuard>
               }
             />
