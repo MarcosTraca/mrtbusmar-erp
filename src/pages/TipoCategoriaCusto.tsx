@@ -242,7 +242,12 @@ export default function TipoCategoriaCusto() {
 
   const toggleActive = async (cat: CostCategoryModel) => {
     try {
-      await updateCostCategory(cat.id, { active: !cat.active })
+      await updateCostCategory(cat.id, {
+        name: cat.name || '',
+        description: cat.description || '',
+        active: !cat.active,
+        sort_index: cat.sort_index,
+      })
       toast({
         title: cat.active ? 'CATEGORIA DESATIVADA' : 'CATEGORIA ATIVADA',
         description: `"${cat.name}" AGORA ESTÁ ${cat.active ? 'INATIVA' : 'ATIVA'}.`,

@@ -60,6 +60,7 @@ export function FornecedorForm() {
   const [initialLoading, setInitialLoading] = useState(isEditing)
   const [searchingCnpj, setSearchingCnpj] = useState(false)
   const [searchingCep, setSearchingCep] = useState(false)
+  const [errors, setErrors] = useState<{ [key: string]: string }>({})
 
   // Form State
   const [formData, setFormData] = useState<SupplierInput>({
@@ -149,6 +150,8 @@ export function FornecedorForm() {
       ...prev,
       [field]: typeof value === 'string' ? value.toUpperCase() : value,
     }))
+    if (field === 'name' && errors.name) setErrors((prev) => ({ ...prev, name: '' }))
+    if (field === 'email' && errors.email) setErrors((prev) => ({ ...prev, email: '' }))
   }
 
   // Busca automática por CNPJ
@@ -214,13 +217,29 @@ export function FornecedorForm() {
     }
   }
 
+  // Validação por campo (padrão ClienteForm)
+  const validate = (): boolean => {
+    const errs: { [key: string]: string } = {}
+    if (!formData.name?.trim()) {
+      errs.name = 'NOME OU RAZÃO SOCIAL É OBRIGATÓRIO.'
+    }
+    if (formData.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      errs.email = 'INFORME UM E-MAIL VÁLIDO.'
+    }
+    setErrors(errs)
+    return Object.keys(errs).length === 0
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!formData.name?.trim()) {
+    if (!validate()) {
+      const desc = !formData.name?.trim()
+        ? 'NOME OU RAZÃO SOCIAL É OBRIGATÓRIO.'
+        : 'INFORME UM E-MAIL VÁLIDO.'
       toast({
-        title: 'CAMPO OBRIGATÓRIO',
-        description: 'INFORME O NOME OU RAZÃO SOCIAL DO FORNECEDOR.',
+        title: 'VERIFIQUE OS CAMPOS OBRIGATÓRIOS',
+        description: desc,
         variant: 'destructive',
       })
       return
@@ -423,8 +442,15 @@ export function FornecedorForm() {
                 value={formData.name}
                 onChange={(e) => handleChange('name', e.target.value)}
                 placeholder="EX.: DISTRIBUIDORA DE PEÇAS E SERVIÇOS LTDA"
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
+                className={`h-10 rounded-xl text-xs font-semibold uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0] ${
+                  errors.name
+                    ? 'border-red-500 focus-visible:ring-red-500'
+                    : 'border-slate-200 dark:border-slate-800'
+                }`}
               />
+              {errors.name && (
+                <p className="text-[11px] text-red-500 font-medium uppercase">{errors.name}</p>
+              )}
             </div>
 
             {/* Nome Fantasia */}
@@ -758,8 +784,15 @@ export function FornecedorForm() {
                 value={formData.email}
                 onChange={(e) => handleChange('email', e.target.value.toLowerCase())}
                 placeholder="contato@fornecedor.com.br"
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs lowercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
+                className={`h-10 rounded-xl text-xs lowercase bg-white dark:bg-slate-950 focus:ring-[#2070A0] ${
+                  errors.email
+                    ? 'border-red-500 focus-visible:ring-red-500'
+                    : 'border-slate-200 dark:border-slate-800'
+                }`}
               />
+              {errors.email && (
+                <p className="text-[11px] text-red-500 font-medium uppercase">{errors.email}</p>
+              )}
             </div>
           </div>
         </div>

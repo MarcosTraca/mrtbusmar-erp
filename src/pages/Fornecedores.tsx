@@ -13,9 +13,13 @@ import {
   CheckCircle2,
   XCircle,
   CreditCard,
+  Eye,
+  Trash2,
+  Loader2,
 } from 'lucide-react'
 import {
   getSuppliers,
+  deleteSupplier,
   SupplierModel,
   SupplierStatus,
   SupplierClassification,
@@ -24,6 +28,16 @@ import { matchesSearch } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { useToast } from '@/hooks/use-toast'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { ExportDataButton } from '@/components/ExportDataButton'
 import { ImportDataModal } from '@/components/ImportDataModal'
 import { createSupplier } from '@/services/suppliers'
@@ -39,8 +53,11 @@ import { TablePagination } from '@/components/TablePagination'
 
 export function Fornecedores() {
   const navigate = useNavigate()
-  const { canAdd, canUpdate, canEdit, canExport, isAdmin } = useModulePermission('fornecedores')
+  const { canAdd, canUpdate, canEdit, canDelete, canExport, isAdmin } =
+    useModulePermission('fornecedores')
   const canModify = canUpdate || canEdit || isAdmin
+  const canRemove = canDelete || isAdmin
+  const { toast } = useToast()
 
   const [suppliers, setSuppliers] = useState<SupplierModel[]>([])
   const [currentPage, setCurrentPage] = useState(1)
@@ -72,6 +89,50 @@ export function Fornecedores() {
   useEffect(() => {
     setCurrentPage(1)
   }, [search, statusFilter, classificationFilter, materialFilter])
+
+  // Exclusão com confirmação
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [toDelete, setToDelete] = useState<SupplierModel | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const openDeleteModal = (sup: SupplierModel, e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!canRemove) {
+      toast({
+        title: 'PERMISSÃO NEGADA',
+        description: 'VOCÊ NÃO TEM PERMISSÃO PARA EXCLUIR FORNECEDORES.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setToDelete(sup)
+    setDeleteModalOpen(true)
+  }
+
+  const handleDeleteSupplier = async () => {
+    if (!toDelete) return
+    setDeleting(true)
+    try {
+      await deleteSupplier(toDelete.id)
+      toast({
+        title: 'FORNECEDOR EXCLUÍDO',
+        description: `O FORNECEDOR "${toDelete.name}" FOI REMOVIDO COM SUCESSO.`,
+      })
+      setDeleteModalOpen(false)
+      setToDelete(null)
+      loadData()
+    } catch (err: any) {
+      toast({
+        title: 'ERRO AO EXCLUIR',
+        description:
+          err?.message ||
+          'NÃO FOI POSSÍVEL EXCLUIR O FORNECEDOR. VERIFIQUE SE ELE POSSUI VÍNCULOS NO SISTEMA.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   // Filtragem tolerante com matchesSearch
   const filteredSuppliers = useMemo(() => {
@@ -566,19 +627,68 @@ export function Fornecedores() {
 
                           {/* Ações */}
                           <td className="py-3.5 px-6 text-right">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                navigate(`/fornecedores/${sup.id}`)
-                              }}
-                              className="h-8 px-3 rounded-xl text-[#2070A0] hover:bg-[#2070A0]/10 font-bold uppercase text-xs"
-                            >
-                              <Edit2 className="h-3.5 w-3.5 mr-1" />
-                              {canModify ? 'EDITAR' : 'VISUALIZAR'}
-                            </Button>
+                            <TooltipProvider delayDuration={200}>
+                              <div className="flex items-center justify-end gap-1">
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        navigate(`/fornecedores/${sup.id}`)
+                                      }}
+                                      className="h-8 w-8 rounded-lg text-[#2070A0] hover:bg-[#2070A0]/10"
+                                    >
+                                      <Eye className="h-4 w-4" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="text-[10px] font-bold uppercase">
+                                    VISUALIZAR
+                                  </TooltipContent>
+                                </Tooltip>
+                                {canModify && (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={(e) => {
+                                          e.stopPropagation()
+                                          navigate(`/fornecedores/${sup.id}`)
+                                        }}
+                                        className="h-8 w-8 rounded-lg text-[#2070A0] hover:bg-[#2070A0]/10"
+                                      >
+                                        <Edit2 className="h-4 w-4" />
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent className="text-[10px] font-bold uppercase">
+                                      EDITAR
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                                {canRemove && (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={(e) => openDeleteModal(sup, e)}
+                                        className="h-8 w-8 rounded-lg text-[#C62828] hover:bg-[#C62828]/10"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent className="text-[10px] font-bold uppercase">
+                                      EXCLUIR
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                              </div>
+                            </TooltipProvider>
                           </td>
                         </tr>
                       )
@@ -686,6 +796,40 @@ export function Fornecedores() {
           </>
         )}
       </div>
+
+      {/* Modal de Confirmação de Exclusão */}
+      <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+        <DialogContent className="sm:max-w-[440px] rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-lg uppercase text-[#C62828]">
+              EXCLUIR FORNECEDOR
+            </DialogTitle>
+            <DialogDescription className="text-xs uppercase">
+              DESEJA REALMENTE EXCLUIR O FORNECEDOR "{toDelete?.name}"? ESTA AÇÃO NÃO PODE SER
+              DESFEITA.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteModalOpen(false)}
+              className="rounded-xl text-xs font-bold uppercase h-9"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              onClick={handleDeleteSupplier}
+              disabled={deleting}
+              className="rounded-xl bg-[#C62828] hover:bg-[#a02020] text-white text-xs font-bold uppercase h-9 flex items-center gap-2"
+            >
+              {deleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              EXCLUIR
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
