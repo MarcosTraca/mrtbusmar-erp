@@ -159,11 +159,10 @@ export default function ProducaoDistribuicao() {
 
   // Resumo de contadores de status de produção
   const [stats, setStats] = useState({
-    total: 0,
     pendentes: 0,
     emProducao: 0,
-    prontas: 0,
-    entregues: 0,
+    finalizados: 0,
+    retrabalho: 0,
   })
 
   // Mapa de tipo de produção cadastrado por nome (case insensitive)
@@ -369,22 +368,81 @@ export default function ProducaoDistribuicao() {
         ? allOrders.filter((o) => filialOrderIds.has(o.id))
         : allOrders
 
-      const p = visibleOrdersForStats.filter(
-        (o) =>
-          o.status === 'Enviado a Produção' || o.status === 'Aberta' || o.status === 'em_aberto',
-      ).length
-      const ep = visibleOrdersForStats.filter((o) => o.status === 'em_producao').length
-      const pr = visibleOrdersForStats.filter((o) => o.status === 'pronta').length
-      const ent = visibleOrdersForStats.filter(
-        (o) => o.status === 'entregue' || (o.status as any) === 'retirado',
-      ).length
+      let p = 0
+      let ep = 0
+      let fin = 0
+      let ret = 0
+
+      visibleOrdersForStats.forEach((o) => {
+        const oAllocs = allocsByOrder.get(o.id) || []
+        const isRetrabalho =
+          o.status?.toUpperCase() === 'RETRABALHO' ||
+          oAllocs.some((a) => {
+            if (a.status === 'RETRABALHO') return true
+            const tagStatuses = parseJsonMapSafe(a.tag_statuses)
+            return Object.values(tagStatuses).some((s) => String(s).toUpperCase() === 'RETRABALHO')
+          })
+
+        if (isRetrabalho) {
+          ret++
+          return
+        }
+
+        const isRetirado =
+          o.status === 'entregue' ||
+          (o.status as any) === 'retirado' ||
+          (oAllocs.length > 0 &&
+            oAllocs.every((a) => {
+              const tagStatuses = Object.values(parseJsonMapSafe(a.tag_statuses))
+              if (tagStatuses.length > 0) {
+                return tagStatuses.every((s) => s === 'RETIRADO' || s === 'ENTREGUE')
+              }
+              return a.status === 'RETIRADO' || a.status === 'ENTREGUE'
+            }))
+
+        if (isRetirado) {
+          // Retirado não conta como FINALIZADO
+          return
+        }
+
+        const isFinalizado =
+          o.status === 'pronta' ||
+          (oAllocs.length > 0 &&
+            oAllocs.every((a) => {
+              const tagStatuses = Object.values(parseJsonMapSafe(a.tag_statuses))
+              if (tagStatuses.length > 0) {
+                return tagStatuses.every(
+                  (s) => s === 'PRONTA' || s === 'RETIRADO' || s === 'ENTREGUE',
+                )
+              }
+              return a.status === 'PRONTA' || a.status === 'RETIRADO' || a.status === 'ENTREGUE'
+            }))
+
+        if (isFinalizado) {
+          fin++
+          return
+        }
+
+        const isEmProducao =
+          o.status === 'em_producao' ||
+          oAllocs.some((a) => {
+            const tagStatuses = Object.values(parseJsonMapSafe(a.tag_statuses))
+            return a.status === 'EM PRODUÇÃO' || tagStatuses.some((s) => s === 'EM PRODUÇÃO')
+          })
+
+        if (isEmProducao) {
+          ep++
+          return
+        }
+
+        p++
+      })
 
       setStats({
-        total: visibleOrdersForStats.length,
         pendentes: p,
         emProducao: ep,
-        prontas: pr,
-        entregues: ent,
+        finalizados: fin,
+        retrabalho: ret,
       })
     } catch (err: any) {
       toast({
@@ -1400,11 +1458,6 @@ export default function ProducaoDistribuicao() {
 
       {/* Painel Resumo no Topo — Compacto */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div className="p-2.5 rounded-xl bg-white border border-[#DCE8D6] shadow-2xs space-y-0.5">
-          <p className="text-[10px] font-bold text-[#6E7A68] uppercase">TOTAL DE ORDENS</p>
-          <p className="text-lg font-serif italic font-bold text-[#22301E]">{stats.total}</p>
-        </div>
-
         <div className="p-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] shadow-2xs space-y-0.5">
           <p className="text-[10px] font-bold text-[#B45309] uppercase">
             PENDENTES / ENV. PRODUÇÃO
@@ -1418,10 +1471,13 @@ export default function ProducaoDistribuicao() {
         </div>
 
         <div className="p-2.5 rounded-xl bg-[#DCFCE7] border border-[#86EFAC] shadow-2xs space-y-0.5">
-          <p className="text-[10px] font-bold text-[#15803D] uppercase">PRONTAS / RETIRADAS</p>
-          <p className="text-lg font-serif italic font-bold text-[#16A34A]">
-            {stats.prontas + stats.entregues}
-          </p>
+          <p className="text-[10px] font-bold text-[#15803D] uppercase">FINALIZADO</p>
+          <p className="text-lg font-serif italic font-bold text-[#16A34A]">{stats.finalizados}</p>
+        </div>
+
+        <div className="p-2.5 rounded-xl bg-[#FFEDD5] border border-[#FDBA74] shadow-2xs space-y-0.5">
+          <p className="text-[10px] font-bold text-[#C2410C] uppercase">RETRABALHO</p>
+          <p className="text-lg font-serif italic font-bold text-[#EA580C]">{stats.retrabalho}</p>
         </div>
       </div>
 
@@ -1507,6 +1563,11 @@ export default function ProducaoDistribuicao() {
                       )
                     })
                   const orderRetirada = getOrderRetiradaDisplay(ord.id)
+                  const orderDataRetirada = orderAllocs
+                    .map((a) => a.data_finalizacao)
+                    .filter(Boolean)
+                    .sort()
+                    .reverse()[0]
 
                   return (
                     <tr
@@ -1524,12 +1585,23 @@ export default function ProducaoDistribuicao() {
 
                       {/* DATA */}
                       <td className="py-2.5 px-4 whitespace-nowrap font-mono text-[11px] text-[#556350]">
-                        {formatDate2Digits(ord.issue_date || (ord as any).created)}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span>{formatDate2Digits(ord.issue_date || (ord as any).created)}</span>
+                          {orderDataRetirada && (
+                            <span
+                              className="text-[10px] text-[#2D5A27] font-bold bg-[#EBF3E8] px-1.5 py-0.5 rounded border border-[#B8D7B0]"
+                              title="DATA DA RETIRADA"
+                            >
+                              RET: {formatDate2Digits(orderDataRetirada)}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* STATUS */}
                       <td className="py-2.5 px-4 whitespace-nowrap">
-                        {isExecutionUnitReady(execSummary) ? (
+                        {isExecutionUnitReady(execSummary) ||
+                        ord.status?.toUpperCase() === 'PRONTA' ? (
                           <Badge className="font-bold text-[10px] uppercase bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] border px-2.5 py-0.5">
                             {EXECUTION_READY_LABEL}
                           </Badge>
@@ -1546,7 +1618,7 @@ export default function ProducaoDistribuicao() {
 
                       {/* UND. EXECUÇÃO DO SERVIÇO */}
                       <td className="py-2.5 px-4 whitespace-nowrap">
-                        <ExecutionUnitStatusBadges summary={execSummary} />
+                        <ExecutionUnitStatusBadges summary={execSummary} hideReadyLabel />
                       </td>
 
                       {/* RETIRADA */}
@@ -1680,8 +1752,12 @@ export default function ProducaoDistribuicao() {
 
                                 {/* Descrição do Item / Serviço (Sem R$) */}
                                 <td className="py-2 px-3 min-w-[300px]">
-                                  <div className="space-y-1">
+                                  <div className="space-y-1.5">
+                                    {/* Linha 1: Descrição da PEÇA */}
                                     <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-[9px] font-bold text-[#6E7A68] uppercase">
+                                        PEÇA:
+                                      </span>
                                       <span className="font-bold text-xs text-[#22301E] uppercase break-words">
                                         {item.itemName}
                                       </span>
@@ -1692,11 +1768,18 @@ export default function ProducaoDistribuicao() {
                                       )}
                                     </div>
 
-                                    {item.descriptionDetails && (
-                                      <p className="text-[11px] text-[#556350] uppercase break-words whitespace-normal leading-relaxed bg-[#F8FAF7] p-1.5 rounded-md border border-[#E6EFE3]">
-                                        {item.descriptionDetails}
+                                    {/* Linha 2: Descrição do SERVIÇO */}
+                                    <div className="pt-0.5">
+                                      <span className="text-[9px] font-bold text-[#2070A0] uppercase block mb-0.5">
+                                        SERVIÇO:
+                                      </span>
+                                      <p className="text-[11px] text-[#22301E] uppercase break-words whitespace-normal leading-relaxed bg-[#F8FAF7] p-1.5 rounded-md border border-[#E6EFE3]">
+                                        {item.descriptionDetails ||
+                                          (item.serviceTags && item.serviceTags.length > 0
+                                            ? item.serviceTags.join('; ')
+                                            : item.service_type || '-')}
                                       </p>
-                                    )}
+                                    </div>
 
                                     {/* Vendedor criador da OS */}
                                     <div className="pt-0.5">
@@ -1709,7 +1792,7 @@ export default function ProducaoDistribuicao() {
                                     </div>
 
                                     {/* Campo OBSERVAÇÕES */}
-                                    <div className="pt-1">
+                                    <div className="pt-0.5">
                                       <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
                                         OBSERVAÇÕES DA PRODUÇÃO:
                                       </label>
@@ -1754,7 +1837,87 @@ export default function ProducaoDistribuicao() {
                                       </div>
                                     )}
 
-                                    {/* RETIRADA E DATA FINALIZAÇÃO */}
+                                    {/* LOCAL DA RETIRADA (movido da coluna da direita) E STATUS DA PRODUÇÃO DO ITEM */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                                      <div>
+                                        <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                          LOCAL DA RETIRADA:
+                                        </label>
+                                        <Select
+                                          value={item.delivery_unit || ''}
+                                          disabled={isUserFilial}
+                                          onValueChange={(val: string) =>
+                                            handleUpdateItemAllocation(idx, 'delivery_unit', val)
+                                          }
+                                        >
+                                          <SelectTrigger
+                                            aria-label="LOCAL DA RETIRADA"
+                                            disabled={isUserFilial}
+                                            className={`h-8 w-full text-xs font-bold uppercase rounded-md px-2 py-0 border bg-white text-[#22301E] border-[#DCE8D6] shadow-2xs truncate ${
+                                              isUserFilial
+                                                ? 'opacity-80 cursor-not-allowed bg-gray-50'
+                                                : ''
+                                            }`}
+                                          >
+                                            <SelectValue placeholder="SELECIONE..." />
+                                          </SelectTrigger>
+                                          <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[150px] z-50 uppercase">
+                                            {units.map((u) => (
+                                              <SelectItem
+                                                key={u.id}
+                                                value={u.id}
+                                                className="text-xs uppercase font-medium py-1"
+                                              >
+                                                {u.nome} ({u.tipo})
+                                              </SelectItem>
+                                            ))}
+                                          </SelectContent>
+                                        </Select>
+                                      </div>
+
+                                      <div>
+                                        <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                          STATUS PRODUÇÃO:
+                                        </label>
+                                        <Select
+                                          value={
+                                            item.status === 'ENTREGUE'
+                                              ? 'RETIRADO'
+                                              : item.status || 'PENDENTE'
+                                          }
+                                          onValueChange={(val: ProductionAllocationStatus) =>
+                                            handleUpdateItemAllocation(idx, 'status', val)
+                                          }
+                                        >
+                                          <SelectTrigger className="h-8 text-xs font-bold uppercase bg-white border-[#DCE8D6]">
+                                            <SelectValue />
+                                          </SelectTrigger>
+                                          <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[145px] z-50 uppercase">
+                                            {availableStatuses.map((st) => (
+                                              <SelectItem
+                                                key={st}
+                                                value={st}
+                                                className={`text-xs uppercase font-bold py-1.5 ${
+                                                  st === 'PENDENTE'
+                                                    ? 'text-[#92400E]'
+                                                    : st === 'EM PRODUÇÃO'
+                                                      ? 'text-[#0369A1]'
+                                                      : st === 'PRONTA'
+                                                        ? 'text-[#15803D]'
+                                                        : st === 'RETRABALHO'
+                                                          ? 'text-[#C2410C]'
+                                                          : 'text-[#2D5A27]'
+                                                }`}
+                                              >
+                                                ● {st === 'PRONTA' ? 'FINALIZADO' : st}
+                                              </SelectItem>
+                                            ))}
+                                          </SelectContent>
+                                        </Select>
+                                      </div>
+                                    </div>
+
+                                    {/* RETIRADA E DATA DA RETIRADA */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                                       <div>
                                         <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
@@ -1788,7 +1951,7 @@ export default function ProducaoDistribuicao() {
 
                                       <div>
                                         <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
-                                          DATA FINALIZAÇÃO:
+                                          DATA DA RETIRADA:
                                         </label>
                                         <Input
                                           type="datetime-local"
@@ -2140,44 +2303,7 @@ export default function ProducaoDistribuicao() {
                                                                 : 'text-[#2D5A27]'
                                                       }`}
                                                     >
-                                                      ● {st}
-                                                    </SelectItem>
-                                                  ))}
-                                                </SelectContent>
-                                              </Select>
-                                            </div>
-
-                                            {/* 3. Unidade de Retirada na Filial da Tag */}
-                                            <div className="grid grid-cols-[105px_1fr] items-center gap-2">
-                                              <span className="text-[9px] font-bold uppercase text-[#6E7A68] truncate">
-                                                RETIRADA NA FILIAL:
-                                              </span>
-                                              <Select
-                                                value={tagDelivery}
-                                                disabled={isUserFilial}
-                                                onValueChange={(val: string) =>
-                                                  handleUpdateTagDelivery(idx, tag, val)
-                                                }
-                                              >
-                                                <SelectTrigger
-                                                  aria-label={`UNIDADE DE RETIRADA NA FILIAL DA TAG ${tag}`}
-                                                  disabled={isUserFilial}
-                                                  className={`h-7 w-full text-[9px] font-bold uppercase rounded-md px-2 py-0 border bg-white text-[#22301E] border-[#DCE8D6] shadow-2xs truncate ${
-                                                    isUserFilial
-                                                      ? 'opacity-80 cursor-not-allowed bg-gray-50'
-                                                      : ''
-                                                  }`}
-                                                >
-                                                  <SelectValue placeholder="SELECIONE..." />
-                                                </SelectTrigger>
-                                                <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[150px] z-50 uppercase">
-                                                  {units.map((u) => (
-                                                    <SelectItem
-                                                      key={u.id}
-                                                      value={u.id}
-                                                      className="text-xs uppercase font-medium py-1"
-                                                    >
-                                                      {u.nome} ({u.tipo})
+                                                      ● {st === 'PRONTA' ? 'FINALIZADO' : st}
                                                     </SelectItem>
                                                   ))}
                                                 </SelectContent>
