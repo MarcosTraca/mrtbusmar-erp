@@ -5,10 +5,9 @@ import {
   Search,
   Building,
   Phone,
-  Mail,
   ChevronRight,
-  ExternalLink,
   Edit2,
+  Eye,
   AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -58,6 +57,23 @@ import {
 import { Plus, ArrowRightLeft, UserCheck, History, CheckCircle2, Trash2 } from 'lucide-react'
 import { matchesSearch } from '@/lib/formatters'
 import { TablePagination } from '@/components/TablePagination'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+
+// STATUS FATURAMENTO do cliente: usa a condição salva no cadastro; sem condição,
+// deriva do flag de liberação (mesma regra do ClienteForm)
+function getClientBillingStatus(c: ClientModel): string {
+  const cond = (c.billing_condition || '').trim().toUpperCase()
+  if (cond) return cond
+  return c.billing_released ? 'FATURAMENTO LIBERADO' : 'SOMENTE À VISTA'
+}
+
+function getBillingBadgeClass(label: string): string {
+  if (label.includes('À VISTA'))
+    return 'bg-[#FFF7ED] text-[#B85D19] border border-[#FED7AA] uppercase'
+  if (label.includes('LIBERADO'))
+    return 'bg-[#E5F2E1] text-[#3F6B37] border border-[#CDE1C7] uppercase'
+  return 'bg-[#E3F0F8] text-[#2070A0] border border-[#BBD5E8] uppercase'
+}
 
 export default function Clientes() {
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -553,12 +569,12 @@ export default function Clientes() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                    <th className="py-4 px-6 font-semibold">Razão Social / Nome</th>
+                    <th className="py-4 px-6 font-semibold">RAZÃO SOCIAL</th>
+                    <th className="py-4 px-4 font-semibold">STATUS FATURAMENTO</th>
                     <th className="py-4 px-4 font-semibold">CNPJ / CPF</th>
-                    <th className="py-4 px-4 font-semibold">WHATSAPP / INSCR. EST. / CEP</th>
-                    <th className="py-4 px-4 font-semibold">Vendedor Responsável</th>
-                    <th className="py-4 px-4 font-semibold">Compras / Financeiro</th>
-                    <th className="py-4 px-6 font-semibold text-right">Ações</th>
+                    <th className="py-4 px-4 font-semibold">WPP / TEL</th>
+                    <th className="py-4 px-4 font-semibold">VEND. RESP.</th>
+                    <th className="py-4 px-6 font-semibold text-right">AÇÕES</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0F5EE]">
@@ -575,32 +591,23 @@ export default function Clientes() {
                             <div className="h-9 w-9 rounded-xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-bold text-xs shrink-0 border border-[#DCE8D6]">
                               <Building className="h-4 w-4" />
                             </div>
-                            <div>
+                            <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <p className="font-semibold text-[#22301E] group-hover:text-[#3F6B37] transition-colors uppercase">
+                                <p className="font-semibold text-[#22301E] group-hover:text-[#3F6B37] transition-colors uppercase truncate">
                                   {client.name}
                                 </p>
                                 {client.person_type && (
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/30 uppercase">
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/30 uppercase shrink-0">
                                     {client.person_type}
                                   </span>
                                 )}
                                 {client.client_origin === 'migrado' && (
                                   <span
                                     title={`Cliente Migrado de Carteira${client.original_seller_name ? ` (Original: ${client.original_seller_name})` : ''}`}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black uppercase bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] shadow-2xs"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black uppercase bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] shadow-2xs shrink-0"
                                   >
                                     <ArrowRightLeft className="h-3 w-3" />
                                     MIGRADO
-                                  </span>
-                                )}
-                                {client.billing_released ? (
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#E5F2E1] text-[#3F6B37] uppercase">
-                                    Faturamento OK
-                                  </span>
-                                ) : (
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#FFF7ED] text-[#B85D19] border border-[#FED7AA] uppercase">
-                                    Somente à vista
                                   </span>
                                 )}
                                 {(client.has_overdue_debts || overdueClientsMap[client.id]) && (
@@ -611,20 +618,33 @@ export default function Clientes() {
                                       navigate(`/financeiro?client=${client.id}`)
                                     }}
                                     title="Ver débitos deste cliente no Financeiro"
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] shadow-xs animate-pulse hover:bg-[#FFCDD2] transition-colors"
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] shadow-xs animate-pulse hover:bg-[#FFCDD2] transition-colors shrink-0"
                                   >
                                     <AlertTriangle className="h-3 w-3" />
                                     Cliente em atraso
                                   </button>
                                 )}
                               </div>
-                              <p className="text-[11px] text-[#6E7A68] line-clamp-1">
-                                {client.notes
-                                  ? client.notes.slice(0, 40) + '...'
-                                  : 'Sem observações'}
-                              </p>
+                              {client.trade_name && (
+                                <p className="text-[11px] text-[#6E7A68] line-clamp-1 uppercase truncate">
+                                  {client.trade_name}
+                                </p>
+                              )}
                             </div>
                           </div>
+                        </td>
+
+                        <td className="py-4 px-4">
+                          {(() => {
+                            const billingLabel = getClientBillingStatus(client)
+                            return (
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${getBillingBadgeClass(billingLabel)}`}
+                              >
+                                {billingLabel}
+                              </span>
+                            )
+                          })()}
                         </td>
 
                         <td className="py-4 px-4 font-mono text-[#22301E]">
@@ -638,102 +658,85 @@ export default function Clientes() {
                                 WPP: {client.whatsapp}
                               </p>
                             )}
-                            {client.state_registration && (
-                              <p className="font-mono uppercase">
-                                {client.person_type === 'PF' ? 'CPF: ' : 'INSCR. EST.: '}
-                                {client.state_registration}
-                              </p>
-                            )}
-                            {client.postal_code && (
-                              <p className="font-mono uppercase">CEP: {client.postal_code}</p>
-                            )}
-                            {!client.whatsapp &&
-                              !client.state_registration &&
-                              !client.postal_code && <span>-</span>}
+                            {client.phone && <p className="uppercase">TEL: {client.phone}</p>}
+                            {!client.whatsapp && !client.phone && <span>-</span>}
                           </div>
                         </td>
 
                         <td className="py-4 px-4 text-[#6E7A68]">
-                          <div className="space-y-1 text-[11px]">
-                            {/* Nome do Vendedor em Destaque */}
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-[#EDF4E9] text-[#22301E] border border-[#CDE1C7] uppercase">
-                                <UserCheck className="h-3 w-3 text-[#3F6B37]" />
-                                {client.expand?.seller?.name ||
-                                  client.responsible_name ||
-                                  'NÃO ATRIBUÍDO'}
-                              </span>
-                            </div>
-                            {client.city && (
-                              <p className="text-[#6E7A68] uppercase text-[10px]">
-                                {client.city}
-                                {client.state ? ` - ${client.state}` : ''}
-                              </p>
-                            )}
-                          </div>
-                        </td>
-
-                        <td className="py-4 px-4 text-[#6E7A68]">
-                          <div className="space-y-0.5 text-[11px]">
-                            {client.purchase_whatsapp && (
-                              <p className="text-[#3F6B37]">Compras: {client.purchase_whatsapp}</p>
-                            )}
-                            {client.finance_email && (
-                              <p className="truncate max-w-[160px]">Fin.: {client.finance_email}</p>
-                            )}
-                            {!client.purchase_whatsapp && !client.finance_email && <span>-</span>}
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-[#EDF4E9] text-[#22301E] border border-[#CDE1C7] uppercase">
+                              <UserCheck className="h-3 w-3 text-[#3F6B37]" />
+                              {client.expand?.seller?.name ||
+                                client.responsible_name ||
+                                'NÃO ATRIBUÍDO'}
+                            </span>
                           </div>
                         </td>
 
                         <td className="py-4 px-6 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {(isAdmin || canUpdate) && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={!canMigrateClients}
-                                onClick={(e) => handleOpenMigrationModal(client, e)}
-                                title={
-                                  canMigrateClients
-                                    ? 'MIGRAR CLIENTE PARA OUTRO VENDEDOR'
-                                    : MIGRATION_PERMISSION_DENIED_MESSAGE
-                                }
-                                className={`h-8 px-2.5 rounded-lg text-[11px] font-bold uppercase flex items-center gap-1 ${
-                                  canMigrateClients
-                                    ? 'text-[#92400E] bg-[#FFFBEB] hover:bg-[#FEF3C7] border-[#FDE68A]'
-                                    : 'opacity-50 cursor-not-allowed text-gray-500 bg-gray-100 border-gray-200'
-                                }`}
-                              >
-                                <ArrowRightLeft className="h-3.5 w-3.5 text-[#D97706]" />
-                                <span>MIGRAR</span>
-                              </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                navigate(`/clientes/${client.id}`)
-                              }}
-                              className="h-8 px-3 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] font-medium uppercase"
-                            >
-                              <Edit2 className="h-3.5 w-3.5 mr-1" />
-                              {isAdmin || canUpdate ? 'Editar' : 'Visualizar'}
-                            </Button>
-                            {isAllowedToDelete && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={(e) => handleOpenDeleteModal(client, e)}
-                                title="EXCLUIR CLIENTE"
-                                className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] transition-colors flex items-center justify-center shrink-0"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            )}
-                          </div>
+                          <TooltipProvider delayDuration={200}>
+                            <div className="flex items-center justify-end gap-1">
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      navigate(`/clientes/${client.id}`)
+                                    }}
+                                    className="h-8 w-8 rounded-lg text-[#2070A0] hover:bg-[#2070A0]/10"
+                                  >
+                                    <Eye className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent className="text-[10px] font-bold uppercase">
+                                  VISUALIZAR
+                                </TooltipContent>
+                              </Tooltip>
+                              {(isAdmin || canUpdate) && (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        navigate(`/clientes/${client.id}`)
+                                      }}
+                                      className="h-8 w-8 rounded-lg text-[#2070A0] hover:bg-[#2070A0]/10"
+                                    >
+                                      <Edit2 className="h-4 w-4" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="text-[10px] font-bold uppercase">
+                                    EDITAR
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
+                              {isAllowedToDelete && (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={(e) => handleOpenDeleteModal(client, e)}
+                                      className="h-8 w-8 rounded-lg text-[#C62828] hover:bg-[#C62828]/10"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="text-[10px] font-bold uppercase">
+                                    EXCLUIR
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
+                            </div>
+                          </TooltipProvider>
                         </td>
                       </tr>
                     ))}
@@ -762,18 +765,17 @@ export default function Clientes() {
                         )}
                       </div>
                       <div className="mt-0.5 text-[11px] text-[#6E7A68] space-y-0.5">
+                        <p className="font-mono">
+                          {client.cnpj
+                            ? `CNPJ: ${client.cnpj}`
+                            : client.cpf
+                              ? `CPF: ${client.cpf}`
+                              : ''}
+                        </p>
                         {client.whatsapp && (
                           <p className="font-semibold uppercase">WPP: {client.whatsapp}</p>
                         )}
-                        {client.state_registration && (
-                          <p className="font-mono uppercase">
-                            {client.person_type === 'PF' ? 'CPF: ' : 'INSCR. EST.: '}
-                            {client.state_registration}
-                          </p>
-                        )}
-                        {client.postal_code && (
-                          <p className="font-mono">CEP: {client.postal_code}</p>
-                        )}
+                        {client.phone && <p>TEL: {client.phone}</p>}
                       </div>
                       {client.client_origin === 'migrado' && (
                         <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] shrink-0">
@@ -801,15 +803,16 @@ export default function Clientes() {
                             : 'Sem documento'}
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                        {client.billing_released ? (
-                          <span className="text-[10px] font-semibold text-[#5B8C51] uppercase">
-                            ✓ Liberado para faturamento
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-bold text-[#B85D19] uppercase">
-                            • Somente à vista
-                          </span>
-                        )}
+                        {(() => {
+                          const billingLabel = getClientBillingStatus(client)
+                          return (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.2 rounded text-[9px] font-bold ${getBillingBadgeClass(billingLabel)}`}
+                            >
+                              {billingLabel}
+                            </span>
+                          )
+                        })()}
                         {(client.has_overdue_debts || overdueClientsMap[client.id]) && (
                           <button
                             type="button"
@@ -836,48 +839,75 @@ export default function Clientes() {
                     )}
                     {client.email && (
                       <p className="flex items-center gap-1.5 truncate">
-                        <Mail className="h-3 w-3 text-[#5B8C51]" /> {client.email}
+                        <Building className="h-3 w-3 text-[#5B8C51]" /> {client.email}
                       </p>
                     )}
                     {client.purchase_email && (
                       <p className="text-[11px] text-[#3F6B37]">Compras: {client.purchase_email}</p>
                     )}
-                    <div className="pt-1.5 flex justify-end items-center gap-2">
-                      {(isAdmin || canUpdate) && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={!canMigrateClients}
-                          onClick={(e) => handleOpenMigrationModal(client, e)}
-                          title={
-                            canMigrateClients
-                              ? 'MIGRAR CLIENTE PARA OUTRO VENDEDOR'
-                              : MIGRATION_PERMISSION_DENIED_MESSAGE
-                          }
-                          className={`h-7 px-2.5 text-[10px] font-bold uppercase rounded-lg flex items-center gap-1 ${
-                            canMigrateClients
-                              ? 'text-[#92400E] bg-white border-[#FDE68A] hover:bg-[#FEF3C7]'
-                              : 'opacity-50 cursor-not-allowed text-gray-500 bg-gray-100 border-gray-200'
-                          }`}
-                        >
-                          <ArrowRightLeft className="h-3 w-3 text-[#D97706]" />
-                          MIGRAR CLIENTE
-                        </Button>
-                      )}
-                      {isAllowedToDelete && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => handleOpenDeleteModal(client, e)}
-                          title="EXCLUIR CLIENTE"
-                          className="h-7 px-2.5 text-[10px] font-bold uppercase rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] flex items-center gap-1"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>EXCLUIR</span>
-                        </Button>
-                      )}
+                    <div className="pt-1.5 flex justify-end items-center gap-1">
+                      <TooltipProvider delayDuration={200}>
+                        <div className="flex items-center gap-1">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  navigate(`/clientes/${client.id}`)
+                                }}
+                                className="h-7 w-7 rounded-lg text-[#2070A0] hover:bg-[#2070A0]/10"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-bold uppercase">
+                              VISUALIZAR
+                            </TooltipContent>
+                          </Tooltip>
+                          {(isAdmin || canUpdate) && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    navigate(`/clientes/${client.id}`)
+                                  }}
+                                  className="h-7 w-7 rounded-lg text-[#2070A0] hover:bg-[#2070A0]/10"
+                                >
+                                  <Edit2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent className="text-[10px] font-bold uppercase">
+                                EDITAR
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
+                          {isAllowedToDelete && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={(e) => handleOpenDeleteModal(client, e)}
+                                  className="h-7 w-7 rounded-lg text-[#C62828] hover:bg-[#C62828]/10"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent className="text-[10px] font-bold uppercase">
+                                EXCLUIR
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
+                        </div>
+                      </TooltipProvider>
                     </div>
                   </div>
                 </div>
