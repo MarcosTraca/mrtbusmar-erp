@@ -7,18 +7,21 @@ import {
 
 interface ExecutionUnitStatusBadgesProps {
   summary: ExecutionUnitSummary
+  hideReadyLabel?: boolean
 }
 
 const DONE_CLASS = 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]'
 const PENDING_CLASS = 'bg-[#F3E9DD] text-[#7A4A1F] border-[#B98A5E]'
-const LABEL_CLASS = 'bg-[#EFF6FA] text-[#2070A0] border-[#A5CBE3]'
 const TERC_CLASS = 'bg-[#EFF6FA] text-[#2070A0] border-[#A5CBE3]'
 const CHIP_BASE =
   'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border uppercase whitespace-nowrap'
 
 // Unidade de execução: MATRIZ / FILIAL / MATRIZ E FILIAL, com verde (finalizada) e marrom (pendente) por unidade.
 // Mantém leitura em uma linha compacta com tooltip nativo e visual organizado sem estourar tabelas.
-export function ExecutionUnitStatusBadges({ summary }: ExecutionUnitStatusBadgesProps) {
+export function ExecutionUnitStatusBadges({
+  summary,
+  hideReadyLabel = false,
+}: ExecutionUnitStatusBadgesProps) {
   const ready = isExecutionUnitReady(summary)
   const units: Array<{ label: string; done: boolean }> = []
   if (summary.hasMatriz) units.push({ label: 'MATRIZ', done: summary.matrizDone })
@@ -32,7 +35,7 @@ export function ExecutionUnitStatusBadges({ summary }: ExecutionUnitStatusBadges
 
   return (
     <div className="inline-flex items-center gap-1 max-w-full">
-      {ready && (
+      {ready && !hideReadyLabel && (
         <span
           className={`${CHIP_BASE} ${DONE_CLASS}`}
           title="TODAS AS UNIDADES DE EXECUÇÃO FINALIZADAS"
@@ -41,7 +44,7 @@ export function ExecutionUnitStatusBadges({ summary }: ExecutionUnitStatusBadges
           <span>{EXECUTION_READY_LABEL}</span>
         </span>
       )}
-      {!ready && bothUnits && allDone ? (
+      {(hideReadyLabel ? bothUnits && allDone : !ready && bothUnits && allDone) ? (
         <span
           className={`${CHIP_BASE} ${DONE_CLASS}`}
           title="MATRIZ E FILIAL · PRODUÇÃO FINALIZADA"
