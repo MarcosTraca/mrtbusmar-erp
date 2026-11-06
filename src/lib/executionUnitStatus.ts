@@ -96,7 +96,7 @@ export function isExecutionUnitReady(summary: ExecutionUnitSummary): boolean {
   return summary.hasMatriz || summary.hasFilial
 }
 
-export const EXECUTION_READY_LABEL = 'PRONTA / FINALIZADO'
+export const EXECUTION_READY_LABEL = 'FINALIZADO'
 
 export function summarizeExecutionEntries(entries: ExecutionUnitEntry[]): ExecutionUnitSummary {
   const matriz = entries.filter((e) => e.scope === 'MATRIZ' || e.scope === 'AMBOS')
