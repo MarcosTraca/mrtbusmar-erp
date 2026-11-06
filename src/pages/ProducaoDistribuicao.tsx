@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
+import { wrapPdfText } from '@/lib/pdfTextWrap'
 import {
   getCompanyProfile,
   getCompanyLogoUrl,
@@ -1625,41 +1626,88 @@ export default function ProducaoDistribuicao() {
           lineWidth: 0.5,
         })
 
-        const headers: Array<[string, number]> = [
-          ['OS', colX.os],
-          ['DATA', colX.data],
-          ['RET', colX.ret],
-          ['CLIENTE', colX.cliente],
-          ['ITEM (PEÇA / SERVIÇO)', colX.item],
-          ['UND. EXECUÇÃO', colX.und],
-          ['RETIRADA', colX.retirada],
-          ['STATUS', colX.status],
+        const headers: Array<[string, number, number]> = [
+          ['OS', colX.os, COL_W.os],
+          ['DATA', colX.data, COL_W.data],
+          ['RET', colX.ret, COL_W.ret],
+          ['CLIENTE', colX.cliente, COL_W.cliente],
+          ['ITEM (PEÇA / SERVIÇO)', colX.item, COL_W.item],
+          ['UND. EXECUÇÃO', colX.und, COL_W.und],
+          ['RETIRADA', colX.retirada, COL_W.retirada],
+          ['STATUS', colX.status, COL_W.status],
         ]
-        headers.forEach(([label, x]) => {
-          doc.drawText({
-            text: label,
-            x,
-            y: currentY + 12,
-            fontSize: 7,
-            font: 'F2',
-            color: COLOR_BLUE,
+        headers.forEach(([label, x, w]) => {
+          const lines = wrapPdfText(label, w - 8, 7, true, 2)
+          const top = (18 - lines.length * 8) / 2
+          lines.forEach((line, idx) => {
+            doc.drawText({
+              text: line,
+              x: x + 4,
+              y: currentY + top + (idx + 1) * 8 - 1.5,
+              fontSize: 7,
+              font: 'F2',
+              color: COLOR_BLUE,
+            })
           })
         })
+        drawColumnSeparators(currentY, 18)
 
         currentY += 18
       }
 
-      // Larguras pensadas para orientação paisagem (pageWidth 841.89, marginX 36, contentWidth ~770)
-      // (declarado antes de drawTableHeaders, que o referencia)
+      // Larguras para orientação paisagem (pageWidth 841.89, marginX 36, área útil ~769.89).
+      // Cada coluna é contida na própria largura: o texto quebra em linhas internas à célula.
+      const COL_W = {
+        os: 62,
+        data: 50,
+        ret: 66,
+        cliente: 160,
+        item: 220,
+        und: 66,
+        retirada: 56,
+        status: 89,
+      }
+      // Posições x das colunas (acumuladas a partir de marginX)
       const colX = {
-        os: marginX + 4,
-        data: marginX + 112,
-        ret: marginX + 172,
-        cliente: marginX + 226,
-        item: marginX + 400,
-        und: marginX + 590,
-        retirada: marginX + 660,
-        status: marginX + 700,
+        os: marginX,
+        data: marginX + COL_W.os,
+        ret: marginX + COL_W.os + COL_W.data,
+        cliente: marginX + COL_W.os + COL_W.data + COL_W.ret,
+        item: marginX + COL_W.os + COL_W.data + COL_W.ret + COL_W.cliente,
+        und: marginX + COL_W.os + COL_W.data + COL_W.ret + COL_W.cliente + COL_W.item,
+        retirada:
+          marginX + COL_W.os + COL_W.data + COL_W.ret + COL_W.cliente + COL_W.item + COL_W.und,
+        status:
+          marginX +
+          COL_W.os +
+          COL_W.data +
+          COL_W.ret +
+          COL_W.cliente +
+          COL_W.item +
+          COL_W.und +
+          COL_W.retirada,
+      }
+
+      // Separadores verticais de coluna, fechando exatamente nas bordas de cada célula
+      const drawColumnSeparators = (top: number, height: number) => {
+        ;[
+          colX.data,
+          colX.ret,
+          colX.cliente,
+          colX.item,
+          colX.und,
+          colX.retirada,
+          colX.status,
+        ].forEach((x) => {
+          doc.drawLine({
+            x1: x,
+            y1: top,
+            x2: x,
+            y2: top + height,
+            color: COLOR_BORDER,
+            lineWidth: 0.5,
+          })
+        })
       }
 
       drawHeader()
@@ -1702,26 +1750,9 @@ export default function ProducaoDistribuicao() {
         })
       }
 
+      const CELL_LINE_H = 9
       for (let i = 0; i < filteredOrders.length; i++) {
         const ord = filteredOrders[i]
-
-        const rowH = 18
-        if (currentY + rowH > doc.pageHeight - 50) {
-          doc.addPage()
-          currentY = 36
-          drawHeader()
-          drawTableHeaders()
-        }
-
-        doc.drawRect({
-          x: marginX,
-          y: currentY,
-          width: contentWidth,
-          height: rowH,
-          fillColor: i % 2 === 0 ? [1, 1, 1] : [0.98, 0.99, 0.98],
-          strokeColor: COLOR_BORDER,
-          lineWidth: 0.5,
-        })
 
         const offNum = formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year)
         const orderAllocs = allocations.filter((a) => a.service_order === ord.id)
@@ -1753,32 +1784,83 @@ export default function ProducaoDistribuicao() {
             ? [0xc2 / 255, 0x41 / 255, 0x0c / 255]
             : COLOR_BLUE
 
-        const cells: Array<[string, number, number, 'F1' | 'F2']> = [
-          [offNum, colX.os, 7.5, 'F2'],
-          [formatDate2Digits(ord.issue_date || (ord as any).created), colX.data, 7.5, 'F1'],
-          [
-            orderDataRetirada ? `RET: ${formatDate2Digits(orderDataRetirada)}` : '-',
-            colX.ret,
-            7.5,
-            'F1',
-          ],
-          [truncatePdfText(clientName, 22), colX.cliente, 7.5, 'F1'],
-          [truncatePdfText(itemText, 20), colX.item, 7, 'F1'],
-          [truncatePdfText(getOrderExecutionUnitDisplay(ord), 9), colX.und, 7, 'F1'],
-          [truncatePdfText(orderRetirada, 5), colX.retirada, 7, 'F1'],
+        const cellSpecs: Array<{
+          text: string
+          col: keyof typeof COL_W
+          size: number
+          font: 'F1' | 'F2'
+        }> = [
+          { text: offNum, col: 'os', size: 7.5, font: 'F2' },
+          {
+            text: formatDate2Digits(ord.issue_date || (ord as any).created),
+            col: 'data',
+            size: 7.5,
+            font: 'F1',
+          },
+          {
+            text: orderDataRetirada ? `RET: ${formatDate2Digits(orderDataRetirada)}` : '-',
+            col: 'ret',
+            size: 7.5,
+            font: 'F1',
+          },
+          { text: clientName, col: 'cliente', size: 7.5, font: 'F1' },
+          { text: itemText, col: 'item', size: 7, font: 'F1' },
+          { text: getOrderExecutionUnitDisplay(ord), col: 'und', size: 7, font: 'F1' },
+          { text: orderRetirada, col: 'retirada', size: 7, font: 'F1' },
         ]
-        cells.forEach(([text, x, size, font]) => {
-          doc.drawText({
-            text,
-            x,
-            y: currentY + 12,
-            fontSize: size,
-            font,
-            color: COLOR_DARK,
-          })
+        // Quebra cada célula dentro da própria largura; a linha do registro cresce pela célula mais alta
+        const wrapped = cellSpecs.map((c) => ({
+          ...c,
+          lines: wrapPdfText(
+            String(c.text || '-').toUpperCase(),
+            COL_W[c.col] - 8,
+            c.size,
+            c.font === 'F2',
+          ),
+        }))
+        const maxLines = Math.max(1, ...wrapped.map((c) => c.lines.length))
+        const rowH = Math.max(18, maxLines * CELL_LINE_H + 6)
+
+        if (currentY + rowH > doc.pageHeight - 50) {
+          doc.addPage()
+          currentY = 36
+          drawHeader()
+          drawTableHeaders()
+        }
+
+        doc.drawRect({
+          x: marginX,
+          y: currentY,
+          width: contentWidth,
+          height: rowH,
+          fillColor: i % 2 === 0 ? [1, 1, 1] : [0.98, 0.99, 0.98],
+          strokeColor: COLOR_BORDER,
+          lineWidth: 0.5,
         })
 
-        drawStatusBadge(colX.status, currentY + 4, 78, statusLabel.slice(0, 14), statusColor)
+        wrapped.forEach((c) => {
+          const x = colX[c.col]
+          const blockTop = (rowH - c.lines.length * CELL_LINE_H) / 2
+          c.lines.forEach((line, idx) => {
+            doc.drawText({
+              text: line,
+              x: x + 4,
+              y: currentY + blockTop + (idx + 1) * CELL_LINE_H - 2,
+              fontSize: c.size,
+              font: c.font,
+              color: COLOR_DARK,
+            })
+          })
+        })
+        drawColumnSeparators(currentY, rowH)
+
+        drawStatusBadge(
+          colX.status + 4,
+          currentY + (rowH - 10) / 2,
+          78,
+          statusLabel.slice(0, 14),
+          statusColor,
+        )
 
         currentY += rowH
       }
