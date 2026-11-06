@@ -14,7 +14,17 @@ import {
   FileText,
   Truck,
   User,
+  Printer,
+  Calendar,
+  Loader2,
 } from 'lucide-react'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -142,6 +152,9 @@ export default function ProducaoDistribuicao() {
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('TODOS')
+  const [startDateFilter, setStartDateFilter] = useState('')
+  const [endDateFilter, setEndDateFilter] = useState('')
+  const [generatingPdf, setGeneratingPdf] = useState(false)
 
   // Modal de distribuição de uma OS selecionada
   const [selectedOrder, setSelectedOrder] = useState<ServiceOrderModel | null>(null)
@@ -1331,9 +1344,24 @@ export default function ProducaoDistribuicao() {
         }
       }
 
+      // Filtro por período de data da OS (data inicial e data final)
+      const orderDateStr = (o.issue_date || (o as any).created || '').slice(0, 10)
+      if (startDateFilter && orderDateStr && orderDateStr < startDateFilter) return false
+      if (endDateFilter && orderDateStr && orderDateStr > endDateFilter) return false
+
       return true
     })
-  }, [orders, allocations, units, isUserFilial, statusFilter, searchTerm, prodTypeMap])
+  }, [
+    orders,
+    allocations,
+    units,
+    isUserFilial,
+    statusFilter,
+    searchTerm,
+    prodTypeMap,
+    startDateFilter,
+    endDateFilter,
+  ])
 
   // Lista de status disponíveis conforme unidade do usuário
   const availableStatuses: ProductionAllocationStatus[] = useMemo(() => {
@@ -1348,6 +1376,451 @@ export default function ProducaoDistribuicao() {
     if (orderAllocs.length === 0) return 'NOSSO CARRO'
     const hasCliente = orderAllocs.some((a) => a.retirada === 'CLIENTE')
     return hasCliente ? 'CLIENTE' : 'NOSSO CARRO'
+  }
+
+  // Helper para truncar texto no PDF (limita a largura da coluna sem quebrar o layout)
+  const truncatePdfText = (text: string, maxChars: number): string => {
+    const clean = String(text || '').toUpperCase()
+    return clean.length > maxChars ? `${clean.slice(0, maxChars - 1)}…` : clean
+  }
+
+  // Impressão da listagem filtrada da distribuição (PDF retrato, padrão do financeiro)
+  const handlePrintFilteredList = async () => {
+    if (generatingPdf) return
+    setGeneratingPdf(true)
+    try {
+      let companyProfile: CompanyProfileModel | null = null
+      try {
+        companyProfile = await getCompanyProfile()
+      } catch (err) {
+        console.warn('Não foi possível carregar company_profile:', err)
+      }
+
+      let logoObj: { rgbBytes: Uint8Array; width: number; height: number } | null = null
+      const logoUrl = getCompanyLogoUrl(companyProfile)
+      if (logoUrl) {
+        try {
+          logoObj = await loadImageAsRgbBytes(logoUrl, 160)
+        } catch {
+          logoObj = null
+        }
+      }
+
+      const doc = new SimplePdfDocument()
+      const marginX = 36
+      const contentWidth = doc.pageWidth - marginX * 2
+      let currentY = 36
+
+      const COLOR_BLUE: [number, number, number] = [0x20 / 255, 0x70 / 255, 0xa0 / 255]
+      const COLOR_DARK: [number, number, number] = [0x22 / 255, 0x30 / 255, 0x1e / 255]
+      const COLOR_MUTED: [number, number, number] = [0x6e / 255, 0x7a / 255, 0x68 / 255]
+      const COLOR_BORDER: [number, number, number] = [0xdc / 255, 0xe8 / 255, 0xd6 / 255]
+      const COLOR_BG_LIGHT: [number, number, number] = [0xf8 / 255, 0xfa / 255, 0xf7 / 255]
+
+      const periodText =
+        startDateFilter || endDateFilter
+          ? `PERÍODO: ${startDateFilter ? formatDate2Digits(startDateFilter) : '—'} A ${endDateFilter ? formatDate2Digits(endDateFilter) : '—'}`
+          : 'PERÍODO: COMPLETO'
+
+      const drawHeader = () => {
+        const headerHeight = 65
+        doc.drawRect({
+          x: marginX,
+          y: currentY,
+          width: contentWidth,
+          height: headerHeight,
+          fillColor: [1, 1, 1],
+        })
+
+        if (logoObj) {
+          const targetW = 60
+          const targetH = (logoObj.height / logoObj.width) * targetW
+          doc.drawImage({
+            x: marginX,
+            y: currentY + 2,
+            width: targetW,
+            height: Math.min(targetH, 48),
+            imgWidth: logoObj.width,
+            imgHeight: logoObj.height,
+            rgbBytes: logoObj.rgbBytes,
+          })
+        } else {
+          doc.drawRect({
+            x: marginX,
+            y: currentY + 2,
+            width: 44,
+            height: 44,
+            fillColor: COLOR_BLUE,
+          })
+          doc.drawText({
+            text: 'MB',
+            x: marginX + 11,
+            y: currentY + 30,
+            fontSize: 16,
+            font: 'F2',
+            color: [1, 1, 1],
+          })
+        }
+
+        const textStartX = marginX + (logoObj ? 68 : 52)
+        const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+        doc.drawText({
+          text: legalName,
+          x: textStartX,
+          y: currentY + 14,
+          fontSize: 13,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+
+        doc.drawText({
+          text: 'SOLUÇÃO EM CORTE E DOBRA',
+          x: textStartX,
+          y: currentY + 26,
+          fontSize: 8.5,
+          font: 'F1',
+          color: COLOR_BLUE,
+        })
+
+        const formatAddr = (profile?: CompanyProfileModel | null) => {
+          if (!profile) return ''
+          const parts: string[] = []
+          let street = profile.address?.trim() || ''
+          if (profile.number?.trim()) {
+            street = street ? `${street}, ${profile.number.trim()}` : profile.number.trim()
+          }
+          if (profile.complement?.trim()) {
+            street = street ? `${street} - ${profile.complement.trim()}` : profile.complement.trim()
+          }
+          if (street) parts.push(street)
+          if (profile.neighborhood?.trim()) parts.push(profile.neighborhood.trim())
+          const cityState = [profile.city?.trim(), profile.state?.trim()]
+            .filter(Boolean)
+            .join(' - ')
+          if (cityState) parts.push(cityState)
+          if (profile.postal_code?.trim()) parts.push(`CEP ${profile.postal_code.trim()}`)
+          return parts.join(' · ').toUpperCase()
+        }
+
+        const addr = formatAddr(companyProfile)
+        if (addr) {
+          doc.drawText({
+            text: addr.slice(0, 85),
+            x: textStartX,
+            y: currentY + 38,
+            fontSize: 7,
+            font: 'F1',
+            color: COLOR_MUTED,
+          })
+        }
+
+        const companyPhone = companyProfile?.whatsapp?.trim() || companyProfile?.phone?.trim() || ''
+        const companyEmail = companyProfile?.email?.trim() || ''
+        const contactLine = [
+          companyPhone ? `WHATSAPP: ${companyPhone}` : '',
+          companyEmail ? `E-MAIL: ${companyEmail}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+          .toUpperCase()
+
+        if (contactLine) {
+          doc.drawText({
+            text: contactLine.slice(0, 85),
+            x: textStartX,
+            y: currentY + 48,
+            fontSize: 7,
+            font: 'F1',
+            color: COLOR_MUTED,
+          })
+        }
+
+        const rightBoxW = 160
+        const rightBoxX = marginX + contentWidth - rightBoxW
+        doc.drawRect({
+          x: rightBoxX,
+          y: currentY + 2,
+          width: rightBoxW,
+          height: 44,
+          fillColor: COLOR_BG_LIGHT,
+          strokeColor: COLOR_BLUE,
+          lineWidth: 1,
+        })
+
+        const cnpjLine = companyProfile?.cnpj?.trim() ? `CNPJ ${companyProfile.cnpj.trim()}` : ''
+        doc.drawText({
+          text: cnpjLine,
+          x: rightBoxX + 10,
+          y: currentY + 12,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+
+        doc.drawText({
+          text: 'DISTRIBUICAO DE SERVICOS',
+          x: rightBoxX + 10,
+          y: currentY + 22,
+          fontSize: 8.5,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+
+        const nowStr = formatDate2Digits(new Date().toISOString())
+        doc.drawText({
+          text: `DATA: ${nowStr}`,
+          x: rightBoxX + 10,
+          y: currentY + 29,
+          fontSize: 8,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+
+        doc.drawText({
+          text: `REGISTROS: ${filteredOrders.length}`,
+          x: rightBoxX + 10,
+          y: currentY + 43,
+          fontSize: 7.5,
+          font: 'F1',
+          color: COLOR_MUTED,
+        })
+
+        // Linha de filtros aplicados (busca e período) logo abaixo do cabeçalho
+        const periodText =
+          startDateFilter || endDateFilter
+            ? `PERÍODO: ${startDateFilter ? formatDate2Digits(startDateFilter) : '—'} A ${endDateFilter ? formatDate2Digits(endDateFilter) : '—'}`
+            : 'PERÍODO: COMPLETO'
+        const filterLine = searchTerm.trim()
+          ? `${periodText} · BUSCA: ${truncatePdfText(searchTerm, 28)}`
+          : periodText
+        doc.drawText({
+          text: truncatePdfText(filterLine, 90),
+          x: marginX + 4,
+          y: currentY + headerHeight + 8,
+          fontSize: 7,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+
+        currentY += headerHeight
+        doc.drawLine({
+          x1: marginX,
+          y1: currentY,
+          x2: marginX + contentWidth,
+          y2: currentY,
+          color: COLOR_BLUE,
+          lineWidth: 1.5,
+        })
+        currentY += 10
+      }
+
+      const drawTableHeaders = () => {
+        doc.drawRect({
+          x: marginX,
+          y: currentY,
+          width: contentWidth,
+          height: 18,
+          fillColor: COLOR_BG_LIGHT,
+          strokeColor: COLOR_BORDER,
+          lineWidth: 0.5,
+        })
+
+        const headers: Array<[string, number]> = [
+          ['OS', colX.os],
+          ['DATA', colX.data],
+          ['RET', colX.ret],
+          ['CLIENTE', colX.cliente],
+          ['ITEM (PEÇA / SERVIÇO)', colX.item],
+          ['UND. EXECUÇÃO', colX.und],
+          ['RETIRADA', colX.retirada],
+          ['STATUS', colX.status],
+        ]
+        headers.forEach(([label, x]) => {
+          doc.drawText({
+            text: label,
+            x,
+            y: currentY + 12,
+            fontSize: 7,
+            font: 'F2',
+            color: COLOR_BLUE,
+          })
+        })
+
+        currentY += 18
+      }
+
+      // Larguras pensadas para orientação retrato (pageWidth 595, marginX 36, contentWidth 523)
+      // (declarado antes de drawTableHeaders, que o referencia)
+      const colX = {
+        os: marginX + 4,
+        data: marginX + 92,
+        ret: marginX + 140,
+        cliente: marginX + 186,
+        item: marginX + 306,
+        und: marginX + 414,
+        retirada: marginX + 466,
+        status: marginX + 496,
+      }
+
+      drawHeader()
+      drawTableHeaders()
+
+      if (filteredOrders.length === 0) {
+        doc.drawText({
+          text: 'NENHUMA ORDEM DE SERVIÇO ENCONTRADA PARA OS FILTROS APLICADOS.',
+          x: marginX + 4,
+          y: currentY + 14,
+          fontSize: 8,
+          font: 'F1',
+          color: COLOR_MUTED,
+        })
+      }
+
+      const drawStatusBadge = (
+        x: number,
+        y: number,
+        width: number,
+        label: string,
+        color: [number, number, number],
+      ) => {
+        doc.drawRect({
+          x,
+          y,
+          width,
+          height: 10,
+          fillColor: [1, 1, 1],
+          strokeColor: color,
+          lineWidth: 0.6,
+        })
+        doc.drawText({
+          text: label,
+          x: x + 2,
+          y: y + 7,
+          fontSize: 6,
+          font: 'F2',
+          color,
+        })
+      }
+
+      for (let i = 0; i < filteredOrders.length; i++) {
+        const ord = filteredOrders[i]
+
+        const rowH = 18
+        if (currentY + rowH > doc.pageHeight - 50) {
+          doc.addPage()
+          currentY = 36
+          drawHeader()
+          drawTableHeaders()
+        }
+
+        doc.drawRect({
+          x: marginX,
+          y: currentY,
+          width: contentWidth,
+          height: rowH,
+          fillColor: i % 2 === 0 ? [1, 1, 1] : [0.98, 0.99, 0.98],
+          strokeColor: COLOR_BORDER,
+          lineWidth: 0.5,
+        })
+
+        const offNum = formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year)
+        const orderAllocs = allocations.filter((a) => a.service_order === ord.id)
+        const orderDataRetirada = orderAllocs
+          .map((a) => a.data_finalizacao)
+          .filter(Boolean)
+          .sort()
+          .reverse()[0]
+        const clientName = ord.client_name || ord.expand?.client?.name || '-'
+        const itemText = ord.service_type || ord.description || '-'
+        const execSummary = getOrderExecutionSummary(ord)
+        const isRetrabalhoOrd =
+          ord.status?.toUpperCase() === 'RETRABALHO' ||
+          orderAllocs.some((a) => {
+            if (a.status === 'RETRABALHO') return true
+            const tagStatuses = parseJsonMapSafe(a.tag_statuses)
+            return Object.values(tagStatuses).some((s) => String(s).toUpperCase() === 'RETRABALHO')
+          })
+        const orderRetirada = getOrderRetiradaDisplay(ord.id)
+        const isPronta = isExecutionUnitReady(execSummary) || ord.status?.toUpperCase() === 'PRONTA'
+        const statusLabel = isPronta
+          ? 'FINALIZADO'
+          : isRetrabalhoOrd
+            ? 'RETRABALHO'
+            : ord.status?.toUpperCase() || 'ABERTA'
+        const statusColor: [number, number, number] = isPronta
+          ? [0x15 / 255, 0x80 / 255, 0x3d / 255]
+          : isRetrabalhoOrd
+            ? [0xc2 / 255, 0x41 / 255, 0x0c / 255]
+            : COLOR_BLUE
+
+        const cells: Array<[string, number, number, 'F1' | 'F2']> = [
+          [offNum, colX.os, 7.5, 'F2'],
+          [formatDate2Digits(ord.issue_date || (ord as any).created), colX.data, 7.5, 'F1'],
+          [
+            orderDataRetirada ? `RET: ${formatDate2Digits(orderDataRetirada)}` : '-',
+            colX.ret,
+            7.5,
+            'F1',
+          ],
+          [truncatePdfText(clientName, 22), colX.cliente, 7.5, 'F1'],
+          [truncatePdfText(itemText, 20), colX.item, 7, 'F1'],
+          [truncatePdfText(getOrderExecutionUnitDisplay(ord), 9), colX.und, 7, 'F1'],
+          [truncatePdfText(orderRetirada, 5), colX.retirada, 7, 'F1'],
+        ]
+        cells.forEach(([text, x, size, font]) => {
+          doc.drawText({
+            text,
+            x,
+            y: currentY + 12,
+            fontSize: size,
+            font,
+            color: COLOR_DARK,
+          })
+        })
+
+        drawStatusBadge(colX.status, currentY + 4, 78, statusLabel.slice(0, 14), statusColor)
+
+        currentY += rowH
+      }
+
+      // Rodapé da última página
+      doc.drawText({
+        text: `${(companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()} · SISTEMA ERP MRT BUSMAR · DOCUMENTO GERADO EM ${formatDate2Digits(new Date().toISOString())}`.slice(
+          0,
+          95,
+        ),
+        x: marginX,
+        y: doc.pageHeight - 22,
+        fontSize: 6.5,
+        font: 'F1',
+        color: COLOR_MUTED,
+      })
+
+      const pdfBytes = doc.buildPdf()
+      const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `DISTRIBUICAO_SERVICOS_${new Date().toISOString().slice(0, 10)}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(url), 3000)
+
+      toast({
+        title: 'PDF GERADO',
+        description: 'LISTA DA DISTRIBUIÇÃO GERADA COM SUCESSO.',
+      })
+    } catch (err: any) {
+      console.error('Erro ao gerar PDF da distribuição:', err)
+      toast({
+        title: 'ERRO AO GERAR PDF',
+        description: err?.message || 'FALHA AO GERAR O PDF DA LISTA.',
+        variant: 'destructive',
+      })
+    } finally {
+      setGeneratingPdf(false)
+    }
   }
 
   // Helper para verificar se uma tag específica está destinada à FILIAL
@@ -1494,29 +1967,96 @@ export default function ProducaoDistribuicao() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs font-semibold uppercase min-w-[160px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6] uppercase">
-              <SelectItem value="TODOS" className="text-xs uppercase">
-                TODOS OS STATUS
-              </SelectItem>
-              <SelectItem value="PENDENTES" className="text-xs uppercase">
-                PENDENTES
-              </SelectItem>
-              <SelectItem value="EM PRODUÇÃO" className="text-xs uppercase">
-                EM PRODUÇÃO
-              </SelectItem>
-              <SelectItem value="PRONTAS" className="text-xs uppercase">
-                PRONTAS
-              </SelectItem>
-              <SelectItem value="RETIRADAS" className="text-xs uppercase">
-                RETIRADAS
-              </SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Filtro por Período de Data da OS (mesmo padrão do financeiro) */}
+          <div className="flex items-center gap-1.5 bg-[#F8FAF7] px-2.5 py-1.5 rounded-xl border border-[#DCE8D6] shrink-0">
+            <Calendar className="h-3.5 w-3.5 text-[#2070A0] shrink-0" />
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">DE:</span>
+              <Input
+                type="date"
+                value={startDateFilter}
+                onChange={(e) => setStartDateFilter(e.target.value)}
+                className="h-7 w-28 sm:w-32 border-0 bg-transparent p-0 text-xs font-semibold text-[#22301E] uppercase focus-visible:ring-0"
+                title="Data inicial da OS"
+              />
+            </div>
+            <span className="text-[#6E7A68] text-xs">·</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">ATÉ:</span>
+              <Input
+                type="date"
+                value={endDateFilter}
+                onChange={(e) => setEndDateFilter(e.target.value)}
+                className="h-7 w-28 sm:w-32 border-0 bg-transparent p-0 text-xs font-semibold text-[#22301E] uppercase focus-visible:ring-0"
+                title="Data final da OS"
+              />
+            </div>
+            {(startDateFilter || endDateFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStartDateFilter('')
+                  setEndDateFilter('')
+                }}
+                className="text-[10px] font-bold text-[#C76A5A] hover:underline uppercase ml-1"
+                title="Limpar período"
+              >
+                LIMPAR
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs font-semibold uppercase min-w-[160px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-[#DCE8D6] uppercase">
+                <SelectItem value="TODOS" className="text-xs uppercase">
+                  TODOS OS STATUS
+                </SelectItem>
+                <SelectItem value="PENDENTES" className="text-xs uppercase">
+                  PENDENTES
+                </SelectItem>
+                <SelectItem value="EM PRODUÇÃO" className="text-xs uppercase">
+                  EM PRODUÇÃO
+                </SelectItem>
+                <SelectItem value="PRONTAS" className="text-xs uppercase">
+                  PRONTAS
+                </SelectItem>
+                <SelectItem value="RETIRADAS" className="text-xs uppercase">
+                  RETIRADAS
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Botão de impressão da lista filtrada (ao lado dos filtros, fora da caixa de busca) */}
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  disabled={generatingPdf}
+                  onClick={handlePrintFilteredList}
+                  className="h-8 w-8 rounded-lg border-[#DCE8D6] text-[#2070A0] hover:bg-[#EFF6FA] shrink-0 font-bold uppercase transition-all"
+                  aria-label="IMPRIMIR BUSCA"
+                >
+                  {generatingPdf ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2070A0]" />
+                  ) : (
+                    <Printer className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p className="uppercase">IMPRIMIR BUSCA (PDF)</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </div>
 
