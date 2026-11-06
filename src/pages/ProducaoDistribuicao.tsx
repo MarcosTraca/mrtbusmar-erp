@@ -1406,7 +1406,7 @@ export default function ProducaoDistribuicao() {
         }
       }
 
-      const doc = new SimplePdfDocument()
+      const doc = new SimplePdfDocument('landscape')
       const marginX = 36
       const contentWidth = doc.pageWidth - marginX * 2
       let currentY = 36
@@ -1649,17 +1649,17 @@ export default function ProducaoDistribuicao() {
         currentY += 18
       }
 
-      // Larguras pensadas para orientação retrato (pageWidth 595, marginX 36, contentWidth 523)
+      // Larguras pensadas para orientação paisagem (pageWidth 841.89, marginX 36, contentWidth ~770)
       // (declarado antes de drawTableHeaders, que o referencia)
       const colX = {
         os: marginX + 4,
-        data: marginX + 92,
-        ret: marginX + 140,
-        cliente: marginX + 186,
-        item: marginX + 306,
-        und: marginX + 414,
-        retirada: marginX + 466,
-        status: marginX + 496,
+        data: marginX + 112,
+        ret: marginX + 172,
+        cliente: marginX + 226,
+        item: marginX + 400,
+        und: marginX + 590,
+        retirada: marginX + 660,
+        status: marginX + 700,
       }
 
       drawHeader()

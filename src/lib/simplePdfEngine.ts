@@ -44,8 +44,8 @@ interface ImageObj {
 
 export class SimplePdfDocument {
   // A4 dimensions in points (72 points per inch): 210mm x 297mm = 595.28 x 841.89 points
-  public readonly pageWidth = 595.28
-  public readonly pageHeight = 841.89
+  public readonly pageWidth: number
+  public readonly pageHeight: number
 
   private pages: {
     texts: TextLine[]
@@ -56,7 +56,15 @@ export class SimplePdfDocument {
 
   private currentPageIndex = -1
 
-  constructor() {
+  constructor(orientation: 'portrait' | 'landscape' = 'portrait') {
+    // Paisagem troca as dimensões A4 (297mm x 210mm = 841.89 x 595.28 points)
+    if (orientation === 'landscape') {
+      this.pageWidth = 841.89
+      this.pageHeight = 595.28
+    } else {
+      this.pageWidth = 595.28
+      this.pageHeight = 841.89
+    }
     this.addPage()
   }
 
