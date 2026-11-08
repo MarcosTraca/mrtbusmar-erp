@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T19:04:34.971Z",
+  "generatedAt": "2026-11-08T19:51:00.601Z",
   "collections": [
     {
       "name": "users",
@@ -8033,6 +8033,24 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "transporte_v",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "comissao_vendedor_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "custos_fx_vr_pct",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
