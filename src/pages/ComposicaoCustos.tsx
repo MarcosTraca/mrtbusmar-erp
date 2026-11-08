@@ -62,6 +62,14 @@ const GERAIS_FIELDS: FieldDef[] = [
   { key: 'gi_custos_fixo_variavel_pct', label: 'CUSTO FIXO & VARIÁVEL (%)', kind: 'pct' },
 ]
 
+// Campo de número como TEXTO enquanto digita (converte para número só ao salvar):
+// converter a cada tecla normalizava o valor no meio da digitação (ex.: "0." virava "0").
+type DraftValues = Record<FieldKey, string>
+
+const EMPTY_DRAFT: DraftValues = Object.fromEntries(
+  (Object.keys(COMPOSICAO_EMPTY) as FieldKey[]).map((k) => [k, '']),
+) as DraftValues
+
 function Section({
   title,
   fields,
@@ -70,7 +78,7 @@ function Section({
 }: {
   title: string
   fields: FieldDef[]
-  values: ComposicaoCustosInput
+  values: DraftValues
   onChange: (key: FieldKey, value: string) => void
 }) {
   return (
@@ -83,10 +91,9 @@ function Section({
           <div key={f.key} className="space-y-1.5">
             <Label className="uppercase text-xs font-bold text-[#556350]">{f.label}</Label>
             <Input
-              type="number"
-              step="0.0001"
-              min="0"
-              value={values[f.key] === 0 ? '' : String(values[f.key])}
+              type="text"
+              inputMode="decimal"
+              value={values[f.key]}
               onChange={(e) => onChange(f.key, e.target.value)}
               placeholder="0,00"
             />
@@ -99,7 +106,7 @@ function Section({
 
 export default function ComposicaoCustos() {
   const { toast } = useToast()
-  const [values, setValues] = useState<ComposicaoCustosInput>({ ...COMPOSICAO_EMPTY })
+  const [values, setValues] = useState<DraftValues>({ ...EMPTY_DRAFT })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [pullingPct, setPullingPct] = useState(false)
@@ -109,14 +116,16 @@ export default function ComposicaoCustos() {
     try {
       const cfg = await getComposicaoCustos()
       if (cfg) {
-        const loaded = { ...COMPOSICAO_EMPTY }
+        const loaded = { ...EMPTY_DRAFT }
         for (const key of Object.keys(loaded) as FieldKey[]) {
           const v = (cfg as unknown as Record<string, unknown>)[key]
-          if (v !== undefined && v !== null) loaded[key] = Number(v) || 0
+          if (v !== undefined && v !== null && Number(v) !== 0) {
+            loaded[key] = String(v).replace('.', ',')
+          }
         }
         setValues(loaded)
       } else {
-        setValues({ ...COMPOSICAO_EMPTY })
+        setValues({ ...EMPTY_DRAFT })
       }
     } catch (err) {
       console.error('Erro ao carregar composição de custos:', err)
@@ -136,14 +145,18 @@ export default function ComposicaoCustos() {
   }, [load])
 
   const handleChange = (key: FieldKey, raw: string) => {
-    const n = Number(raw.replace(',', '.'))
-    setValues((prev) => ({ ...prev, [key]: raw === '' ? 0 : Number.isFinite(n) ? n : 0 }))
+    setValues((prev) => ({ ...prev, [key]: raw }))
   }
 
   const handleSave = async () => {
     setSaving(true)
     try {
-      await upsertComposicaoCustos(values)
+      const input: Partial<ComposicaoCustosInput> = {}
+      for (const key of Object.keys(values) as FieldKey[]) {
+        const n = Number(values[key].replace(',', '.'))
+        input[key] = values[key].trim() === '' || !Number.isFinite(n) ? 0 : n
+      }
+      await upsertComposicaoCustos(input)
       toast({ title: 'COMPOSIÇÃO SALVA', description: 'OS VALORES FORAM SALVOS.' })
       await load()
     } catch (err) {
@@ -170,7 +183,10 @@ export default function ComposicaoCustos() {
           variant: 'destructive',
         })
       } else {
-        setValues((prev) => ({ ...prev, ci_custos_fixo_variaveis_pct: pct }))
+        setValues((prev) => ({
+          ...prev,
+          ci_custos_fixo_variaveis_pct: String(pct).replace('.', ','),
+        }))
         toast({
           title: 'PERCENTUAL PREENCHIDO',
           description: `CUSTOS FIXO & VARIÁVEIS: ${pct.toLocaleString('pt-BR', {

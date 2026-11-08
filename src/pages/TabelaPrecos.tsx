@@ -100,6 +100,68 @@ function numFrom(v: string): number {
   return Number.isFinite(n) ? n : 0
 }
 
+// Contexto compartilhado dos campos do formulário — componentes em nível de módulo
+// para NÃO serem remontados a cada render (remontagem perdia o foco ao digitar).
+interface FieldCtx {
+  form: FormState
+  errors: Partial<Record<keyof FormState, string>>
+  onChange: (key: keyof FormState, value: string | boolean) => void
+}
+
+function NumField({
+  label,
+  field,
+  step = '0.01',
+  ctx,
+}: {
+  label: string
+  field: keyof FormState
+  step?: string
+  ctx: FieldCtx
+}) {
+  const { form, errors, onChange } = ctx
+  return (
+    <div className="space-y-1.5">
+      <Label className={labelCls}>{label}</Label>
+      <Input
+        type="number"
+        step={step}
+        min="0"
+        className={errors[field] ? 'border-[#C62828]' : undefined}
+        value={String(form[field] ?? '')}
+        onChange={(e) => onChange(field, e.target.value)}
+      />
+      {errors[field] && <p className="text-xs text-[#C62828] uppercase">{errors[field]}</p>}
+    </div>
+  )
+}
+
+function TextField({
+  label,
+  field,
+  type = 'text',
+  ctx,
+}: {
+  label: string
+  field: keyof FormState
+  type?: string
+  ctx: FieldCtx
+}) {
+  const { form, errors, onChange } = ctx
+  return (
+    <div className="space-y-1.5">
+      <Label className={labelCls}>{label}</Label>
+      <Input
+        type={type}
+        className={inputCls + (errors[field] ? ' border-[#C62828]' : '')}
+        value={String(form[field] ?? '')}
+        onChange={(e) => onChange(field, e.target.value)}
+      />
+      {errors[field] && <p className="text-xs text-[#C62828] uppercase">{errors[field]}</p>}
+    </div>
+  )
+}
+
 export default function TabelaPrecos() {
   const { toast } = useToast()
   const [items, setItems] = useState<TabelaPrecoModel[]>([])
@@ -246,49 +308,10 @@ export default function TabelaPrecos() {
     }
   }
 
-  const NumField = ({
-    label,
-    field,
-    step = '0.01',
-  }: {
-    label: string
-    field: keyof FormState
-    step?: string
-  }) => (
-    <div className="space-y-1.5">
-      <Label className={labelCls}>{label}</Label>
-      <Input
-        type="number"
-        step={step}
-        min="0"
-        className={errors[field] ? 'border-[#C62828]' : undefined}
-        value={String(form[field] ?? '')}
-        onChange={(e) => setField(field, e.target.value)}
-      />
-      {errors[field] && <p className="text-xs text-[#C62828] uppercase">{errors[field]}</p>}
-    </div>
-  )
-
-  const TextField = ({
-    label,
-    field,
-    type = 'text',
-  }: {
-    label: string
-    field: keyof FormState
-    type?: string
-  }) => (
-    <div className="space-y-1.5">
-      <Label className={labelCls}>{label}</Label>
-      <Input
-        type={type}
-        className={inputCls + (errors[field] ? ' border-[#C62828]' : '')}
-        value={String(form[field] ?? '')}
-        onChange={(e) => setField(field, e.target.value)}
-      />
-      {errors[field] && <p className="text-xs text-[#C62828] uppercase">{errors[field]}</p>}
-    </div>
-  )
+  // Contexto estável passado aos campos — os componentes NumField/TextField são
+  // definidos FORA do render (nível de módulo) para nunca serem remontados ao
+  // digitar (remontagem a cada tecla derrubava o foco do input).
+  const fieldCtx: FieldCtx = { form, errors, onChange: setField }
 
   return (
     <TooltipProvider>
@@ -473,10 +496,14 @@ export default function TabelaPrecos() {
               </CardHeader>
               <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
-                  <TextField label="TIPO DE MATERIAL *" field="material" />
+                  <TextField label="TIPO DE MATERIAL *" field="material" ctx={fieldCtx} />
                 </div>
-                <NumField label="ESPESSURA" field="espessura" step="0.0001" />
-                <TextField label="MSG / USG / POLEG / BWG" field="msg_usg_poleg_bwg" />
+                <NumField label="ESPESSURA" field="espessura" step="0.0001" ctx={fieldCtx} />
+                <TextField
+                  label="MSG / USG / POLEG / BWG"
+                  field="msg_usg_poleg_bwg"
+                  ctx={fieldCtx}
+                />
               </CardContent>
             </Card>
             <Card className="border-[#DCE8D6]">
@@ -484,9 +511,18 @@ export default function TabelaPrecos() {
                 <CardTitle className="text-sm uppercase text-[#2070A0]">PESOS E MEDIDAS</CardTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <NumField label="KG POR M²" field="kg_por_m2" step="0.0001" />
-                <NumField label="PESO ESPECÍFICO" field="peso_especifico" step="0.0001" />
-                <NumField label="QUANTIDADE COMPRADA / ESTOQUE" field="quantidade_comprada" />
+                <NumField label="KG POR M²" field="kg_por_m2" step="0.0001" ctx={fieldCtx} />
+                <NumField
+                  label="PESO ESPECÍFICO"
+                  field="peso_especifico"
+                  step="0.0001"
+                  ctx={fieldCtx}
+                />
+                <NumField
+                  label="QUANTIDADE COMPRADA / ESTOQUE"
+                  field="quantidade_comprada"
+                  ctx={fieldCtx}
+                />
               </CardContent>
             </Card>
             <Card className="border-[#DCE8D6]">
@@ -500,11 +536,12 @@ export default function TabelaPrecos() {
                   label="PREÇO DE VENDA (VALOR UNITÁRIO) (R$)"
                   field="preco_venda"
                   step="0.0001"
+                  ctx={fieldCtx}
                 />
-                <NumField label="VALOR KG (R$)" field="valor_kg" step="0.0001" />
-                <NumField label="MARKUP" field="markup" step="0.0001" />
-                <NumField label="IPI (%)" field="ipi_pct" step="0.0001" />
-                <NumField label="ICMS (%)" field="icms_pct" step="0.0001" />
+                <NumField label="VALOR KG (R$)" field="valor_kg" step="0.0001" ctx={fieldCtx} />
+                <NumField label="MARKUP" field="markup" step="0.0001" ctx={fieldCtx} />
+                <NumField label="IPI (%)" field="ipi_pct" step="0.0001" ctx={fieldCtx} />
+                <NumField label="ICMS (%)" field="icms_pct" step="0.0001" ctx={fieldCtx} />
               </CardContent>
             </Card>
             <Card className="border-[#DCE8D6]">
@@ -514,7 +551,11 @@ export default function TabelaPrecos() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <TextField label="FORNECEDOR DA ÚLTIMA COMPRA" field="fornecedor_ultima_compra" />
+                <TextField
+                  label="FORNECEDOR DA ÚLTIMA COMPRA"
+                  field="fornecedor_ultima_compra"
+                  ctx={fieldCtx}
+                />
                 <div className="space-y-1.5">
                   <Label className={labelCls}>DATA DA ÚLTIMA COMPRA</Label>
                   <div className="relative">
@@ -526,8 +567,16 @@ export default function TabelaPrecos() {
                     <CalendarIcon className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
                   </div>
                 </div>
-                <TextField label="LOCALIZAÇÃO DO MATERIAL" field="localizacao_material" />
-                <TextField label="TAMANHO DA CHAPA COMPRADA" field="tamanho_chapa_comprada" />
+                <TextField
+                  label="LOCALIZAÇÃO DO MATERIAL"
+                  field="localizacao_material"
+                  ctx={fieldCtx}
+                />
+                <TextField
+                  label="TAMANHO DA CHAPA COMPRADA"
+                  field="tamanho_chapa_comprada"
+                  ctx={fieldCtx}
+                />
                 <div className="flex items-center gap-2 md:col-span-2 pt-6">
                   <Checkbox
                     id="tp-active"

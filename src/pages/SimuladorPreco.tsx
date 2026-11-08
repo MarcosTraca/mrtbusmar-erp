@@ -94,6 +94,37 @@ const EMPTY_HORAS: HorasState = {
   viradeiraOperadores: '',
 }
 
+// Campo numérico definido em NÍVEL DE MÓDULO (fora do render do pai) para não ser
+// remontado a cada tecla — remontagem perdia o foco durante a digitação.
+function NumField({
+  label,
+  value,
+  onChange,
+  step = '0.01',
+  suffix,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  step?: string
+  suffix?: string
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label className={labelCls}>{label}</Label>
+      <Input
+        type="number"
+        step={step}
+        min="0"
+        className={inputCls}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {suffix && <p className="text-[10px] uppercase text-[#6E7A68]">{suffix}</p>}
+    </div>
+  )
+}
+
 export default function SimuladorPreco() {
   const { toast } = useToast()
   const [materiais, setMateriais] = useState<TabelaPrecoModel[]>([])
@@ -258,33 +289,6 @@ export default function SimuladorPreco() {
       })
     }
   }
-
-  const NumField = ({
-    label,
-    value,
-    onChange,
-    step = '0.01',
-    suffix,
-  }: {
-    label: string
-    value: string
-    onChange: (v: string) => void
-    step?: string
-    suffix?: string
-  }) => (
-    <div className="space-y-1.5">
-      <Label className={labelCls}>{label}</Label>
-      <Input
-        type="number"
-        step={step}
-        min="0"
-        className={inputCls}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {suffix && <p className="text-[10px] uppercase text-[#6E7A68]">{suffix}</p>}
-    </div>
-  )
 
   return (
     <div className="p-4 md:p-6 space-y-6 w-full">
