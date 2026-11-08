@@ -1408,7 +1408,7 @@ export async function createMirrorServiceOrder(
         const pesoConsumidoKg = Number(anyIt.peso_kg) || 0
 
         // Busca chapa compatível com maior saldo
-        const chapa = await findChapaComMaiorSaldo(mat || '', esp || 0, areaConsumidaM2)
+        const chapa = await findChapaComMaiorSaldo(mat || '', esp || 0)
         if (chapa) {
           await registrarConsumoChapa({
             chapaId: chapa.id,
