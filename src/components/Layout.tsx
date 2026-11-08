@@ -491,8 +491,9 @@ export default function Layout() {
       name: 'Tabela de Preços',
       path: '/sistema/tabela-precos',
       icon: Table2,
+      visible: isMenuVisible('tabela_precos'),
     },
-  ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
+  ].filter((item) => item.visible)
 
   // Pasta Sistema (itens administrativos agrupados)
   // "Dizeres" movido para dentro da pasta Sistema, além de Grupos e Alterações do Sistema

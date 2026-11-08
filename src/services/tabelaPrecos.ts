@@ -16,6 +16,9 @@ export interface TabelaPrecoModel extends RecordModel {
   markup: number | null
   ipi_pct: number | null
   icms_pct: number | null
+  transporte_v: number | null
+  comissao_vendedor_pct: number | null
+  custos_fx_vr_pct: number | null
   fornecedor_ultima_compra: string
   data_ultima_compra: string
   localizacao_material: string
@@ -38,6 +41,9 @@ export interface TabelaPrecoInput {
   markup?: number | null
   ipi_pct?: number | null
   icms_pct?: number | null
+  transporte_v?: number | null
+  comissao_vendedor_pct?: number | null
+  custos_fx_vr_pct?: number | null
   fornecedor_ultima_compra?: string
   data_ultima_compra?: string
   localizacao_material?: string
@@ -61,6 +67,9 @@ function normalize(input: TabelaPrecoInput) {
     markup: Number(input.markup) || 0,
     ipi_pct: Number(input.ipi_pct) || 0,
     icms_pct: Number(input.icms_pct) || 0,
+    transporte_v: Number(input.transporte_v) || 0,
+    comissao_vendedor_pct: Number(input.comissao_vendedor_pct) || 0,
+    custos_fx_vr_pct: Number(input.custos_fx_vr_pct) || 0,
     fornecedor_ultima_compra: (input.fornecedor_ultima_compra || '').trim().toUpperCase(),
     data_ultima_compra: input.data_ultima_compra || '',
     localizacao_material: (input.localizacao_material || '').trim().toUpperCase(),

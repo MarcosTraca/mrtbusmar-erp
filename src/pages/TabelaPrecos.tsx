@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarIcon, Edit2, Eye, Loader2, Plus, Save, Search, Trash2 } from 'lucide-react'
+import { CalendarIcon, Copy, Edit2, Eye, Loader2, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,6 +17,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { TablePagination } from '@/components/TablePagination'
 import { useToast } from '@/hooks/use-toast'
 import { formatCurrencyBRL, matchesSearch } from '@/lib/formatters'
+import { getPctCustosFixosModulo } from '@/services/composicaoCustos'
 import {
   createTabelaPreco,
   deleteTabelaPreco,
@@ -46,6 +47,9 @@ interface FormState {
   markup: string
   ipi_pct: string
   icms_pct: string
+  transporte_v: string
+  comissao_vendedor_pct: string
+  custos_fx_vr_pct: string
   fornecedor_ultima_compra: string
   data_ultima_compra: string
   localizacao_material: string
@@ -65,6 +69,9 @@ const EMPTY_FORM: FormState = {
   markup: '',
   ipi_pct: '',
   icms_pct: '',
+  transporte_v: '',
+  comissao_vendedor_pct: '',
+  custos_fx_vr_pct: '',
   fornecedor_ultima_compra: '',
   data_ultima_compra: '',
   localizacao_material: '',
@@ -85,6 +92,9 @@ function toForm(m: TabelaPrecoModel): FormState {
     markup: m.markup ? String(m.markup) : '',
     ipi_pct: m.ipi_pct ? String(m.ipi_pct) : '',
     icms_pct: m.icms_pct ? String(m.icms_pct) : '',
+    transporte_v: m.transporte_v ? String(m.transporte_v) : '',
+    comissao_vendedor_pct: m.comissao_vendedor_pct ? String(m.comissao_vendedor_pct) : '',
+    custos_fx_vr_pct: m.custos_fx_vr_pct ? String(m.custos_fx_vr_pct) : '',
     fornecedor_ultima_compra: m.fornecedor_ultima_compra || '',
     data_ultima_compra: m.data_ultima_compra ? String(m.data_ultima_compra).slice(0, 10) : '',
     localizacao_material: m.localizacao_material || '',
@@ -96,8 +106,16 @@ function toForm(m: TabelaPrecoModel): FormState {
 
 function numFrom(v: string): number {
   if (!v) return 0
-  const n = Number(v.replace(',', '.'))
+  const n = Number(String(v).replace(',', '.'))
   return Number.isFinite(n) ? n : 0
+}
+
+function formatNumDisplay(n: number, decimals = 2): string {
+  if (!Number.isFinite(n) || n === 0) return ''
+  return n.toLocaleString('pt-BR', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: decimals,
+  })
 }
 
 // Contexto compartilhado dos campos do formulário — componentes em nível de módulo
@@ -108,15 +126,83 @@ interface FieldCtx {
   onChange: (key: keyof FormState, value: string | boolean) => void
 }
 
+function MoneyField({
+  label,
+  field,
+  placeholder = '0,00',
+  ctx,
+}: {
+  label: string
+  field: keyof FormState
+  placeholder?: string
+  ctx: FieldCtx
+}) {
+  const { form, errors, onChange } = ctx
+  return (
+    <div className="space-y-1.5">
+      <Label className={labelCls}>{label}</Label>
+      <div className="relative">
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#556350] pointer-events-none">
+          R$
+        </span>
+        <Input
+          type="text"
+          inputMode="decimal"
+          className={'pl-10 ' + (errors[field] ? 'border-[#C62828]' : '')}
+          placeholder={placeholder}
+          value={String(form[field] ?? '')}
+          onChange={(e) => onChange(field, e.target.value)}
+        />
+      </div>
+      {errors[field] && <p className="text-xs text-[#C62828] uppercase">{errors[field]}</p>}
+    </div>
+  )
+}
+
+function PctField({
+  label,
+  field,
+  placeholder = '0,00',
+  ctx,
+}: {
+  label: string
+  field: keyof FormState
+  placeholder?: string
+  ctx: FieldCtx
+}) {
+  const { form, errors, onChange } = ctx
+  return (
+    <div className="space-y-1.5">
+      <Label className={labelCls}>{label}</Label>
+      <div className="relative">
+        <Input
+          type="text"
+          inputMode="decimal"
+          className={'pr-8 ' + (errors[field] ? 'border-[#C62828]' : '')}
+          placeholder={placeholder}
+          value={String(form[field] ?? '')}
+          onChange={(e) => onChange(field, e.target.value)}
+        />
+        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#556350] pointer-events-none">
+          %
+        </span>
+      </div>
+      {errors[field] && <p className="text-xs text-[#C62828] uppercase">{errors[field]}</p>}
+    </div>
+  )
+}
+
 function NumField({
   label,
   field,
-  step = '0.01',
+  step = '0.0001',
+  placeholder = '0',
   ctx,
 }: {
   label: string
   field: keyof FormState
   step?: string
+  placeholder?: string
   ctx: FieldCtx
 }) {
   const { form, errors, onChange } = ctx
@@ -124,9 +210,9 @@ function NumField({
     <div className="space-y-1.5">
       <Label className={labelCls}>{label}</Label>
       <Input
-        type="number"
-        step={step}
-        min="0"
+        type="text"
+        inputMode="decimal"
+        placeholder={placeholder}
         className={errors[field] ? 'border-[#C62828]' : undefined}
         value={String(form[field] ?? '')}
         onChange={(e) => onChange(field, e.target.value)}
@@ -219,22 +305,147 @@ export default function TabelaPrecos() {
   const currentPage = Math.min(page, totalPages)
   const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
-  const openNew = () => {
-    setEditingId(null)
-    setForm({ ...EMPTY_FORM })
-    setErrors({})
-    setFormOpen(true)
+  // Carrega percentual do módulo CUSTOS FIXOS E VARIÁVEIS se existir
+  const fillCustosFixosIfAvailable = async (currentVal?: string) => {
+    if (currentVal && numFrom(currentVal) > 0) return currentVal
+    try {
+      const pct = await getPctCustosFixosModulo()
+      if (pct !== null && Number.isFinite(pct) && pct > 0) {
+        return formatNumDisplay(pct, 2)
+      }
+    } catch (e) {
+      console.warn('Não foi possível obter % de custos fixos do módulo:', e)
+    }
+    return currentVal || ''
   }
 
-  const openEdit = (item: TabelaPrecoModel) => {
-    setEditingId(item.id)
-    setForm(toForm(item))
+  const openNew = async () => {
+    setEditingId(null)
+    const initialForm: FormState = { ...EMPTY_FORM }
     setErrors({})
+    setForm(initialForm)
     setFormOpen(true)
+    // Tenta autopreencher o % de custos fixos do módulo
+    const autoPct = await fillCustosFixosIfAvailable('')
+    if (autoPct) {
+      setForm((prev) => (prev.custos_fx_vr_pct ? prev : { ...prev, custos_fx_vr_pct: autoPct }))
+    }
+  }
+
+  const openEdit = async (item: TabelaPrecoModel) => {
+    setEditingId(item.id)
+    const initialForm = toForm(item)
+    setErrors({})
+    setForm(initialForm)
+    setFormOpen(true)
+    if (!initialForm.custos_fx_vr_pct) {
+      const autoPct = await fillCustosFixosIfAvailable('')
+      if (autoPct) {
+        setForm((prev) => (prev.custos_fx_vr_pct ? prev : { ...prev, custos_fx_vr_pct: autoPct }))
+      }
+    }
+  }
+
+  const openDuplicate = async (item: TabelaPrecoModel) => {
+    setEditingId(null)
+    const duplicated = toForm(item)
+    setErrors({})
+    setForm(duplicated)
+    setFormOpen(true)
+    if (!duplicated.custos_fx_vr_pct) {
+      const autoPct = await fillCustosFixosIfAvailable('')
+      if (autoPct) {
+        setForm((prev) => (prev.custos_fx_vr_pct ? prev : { ...prev, custos_fx_vr_pct: autoPct }))
+      }
+    }
+  }
+
+  /**
+   * Cálculo em tempo real:
+   * Base de custo por kg:
+   *   custoBase = valor_kg + transporte_v
+   * Soma de impostos/encargos (%):
+   *   somaImpostosPct = ipi_pct + icms_pct + comissao_vendedor_pct + custos_fx_vr_pct
+   *
+   * 1. Quando o usuário altera o MARKUP ou componentes de custo:
+   *    Se markup > 0:
+   *      preco_venda = custoBase * markup * (1 + somaImpostosPct / 100)
+   *      ou se somaImpostosPct for divisor (por dentro):
+   *      mas com multiplicador de margem: preco_venda = custoBase * markup * (1 + somaImpostosPct / 100)
+   * 2. Quando o usuário altera diretamente o PREÇO DE VENDA:
+   *    markup = preco_venda / (custoBase * (1 + somaImpostosPct / 100))
+   */
+  const recalculateFrom = (
+    nextForm: FormState,
+    trigger: 'preco_venda' | 'markup' | 'costs',
+  ): FormState => {
+    const custoKg = numFrom(nextForm.valor_kg)
+    const transporte = numFrom(nextForm.transporte_v)
+    const custoBase = custoKg + transporte
+
+    const ipi = numFrom(nextForm.ipi_pct)
+    const icms = numFrom(nextForm.icms_pct)
+    const comissao = numFrom(nextForm.comissao_vendedor_pct)
+    const custosFx = numFrom(nextForm.custos_fx_vr_pct)
+    const somaImpostosPct = ipi + icms + comissao + custosFx
+    const encargoFactor = 1 + somaImpostosPct / 100
+
+    if (trigger === 'preco_venda') {
+      const pv = numFrom(nextForm.preco_venda)
+      if (pv > 0 && custoBase > 0 && encargoFactor > 0) {
+        const calculatedMarkup = pv / (custoBase * encargoFactor)
+        return {
+          ...nextForm,
+          markup: formatNumDisplay(calculatedMarkup, 4),
+        }
+      }
+      return nextForm
+    }
+
+    // trigger === 'markup' || 'costs'
+    const mk = numFrom(nextForm.markup)
+    if (mk > 0 && custoBase > 0) {
+      const calculatedPv = custoBase * mk * encargoFactor
+      return {
+        ...nextForm,
+        preco_venda: formatNumDisplay(calculatedPv, 4),
+      }
+    } else if (trigger === 'costs') {
+      // Se custos mudaram mas temos preço de venda preenchido e não markup
+      const pv = numFrom(nextForm.preco_venda)
+      if (pv > 0 && custoBase > 0 && encargoFactor > 0) {
+        const calculatedMarkup = pv / (custoBase * encargoFactor)
+        return {
+          ...nextForm,
+          markup: formatNumDisplay(calculatedMarkup, 4),
+        }
+      }
+    }
+
+    return nextForm
   }
 
   const setField = (key: keyof FormState, value: string | boolean) => {
-    setForm((prev) => ({ ...prev, [key]: value }))
+    setForm((prev) => {
+      let next = { ...prev, [key]: value }
+
+      if (key === 'preco_venda') {
+        next = recalculateFrom(next, 'preco_venda')
+      } else if (key === 'markup') {
+        next = recalculateFrom(next, 'markup')
+      } else if (
+        key === 'valor_kg' ||
+        key === 'transporte_v' ||
+        key === 'ipi_pct' ||
+        key === 'icms_pct' ||
+        key === 'comissao_vendedor_pct' ||
+        key === 'custos_fx_vr_pct'
+      ) {
+        next = recalculateFrom(next, 'costs')
+      }
+
+      return next
+    })
     setErrors((prev) => ({ ...prev, [key]: undefined }))
   }
 
@@ -260,6 +471,9 @@ export default function TabelaPrecos() {
         markup: numFrom(form.markup),
         ipi_pct: numFrom(form.ipi_pct),
         icms_pct: numFrom(form.icms_pct),
+        transporte_v: numFrom(form.transporte_v),
+        comissao_vendedor_pct: numFrom(form.comissao_vendedor_pct),
+        custos_fx_vr_pct: numFrom(form.custos_fx_vr_pct),
         fornecedor_ultima_compra: form.fornecedor_ultima_compra,
         data_ultima_compra: form.data_ultima_compra,
         localizacao_material: form.localizacao_material,
@@ -453,6 +667,19 @@ export default function TabelaPrecos() {
                               <button
                                 type="button"
                                 className={iconBtn}
+                                onClick={() => openDuplicate(item)}
+                                aria-label="DUPLICAR"
+                              >
+                                <Copy className="h-4 w-4 text-[#2070A0]" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="uppercase">DUPLICAR</TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                className={iconBtn}
                                 onClick={() => setDeleting(item)}
                                 aria-label="EXCLUIR"
                               >
@@ -531,17 +758,23 @@ export default function TabelaPrecos() {
                   PREÇOS E IMPOSTOS
                 </CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <NumField
-                  label="PREÇO DE VENDA (VALOR UNITÁRIO) (R$)"
+              <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <MoneyField label="VALOR KG (CUSTO)" field="valor_kg" ctx={fieldCtx} />
+                <MoneyField label="TRANSPORTE (R$)" field="transporte_v" ctx={fieldCtx} />
+                <NumField label="MARKUP" field="markup" step="0.0001" ctx={fieldCtx} />
+                <MoneyField
+                  label="PREÇO DE VENDA (VALOR UNITÁRIO)"
                   field="preco_venda"
-                  step="0.0001"
                   ctx={fieldCtx}
                 />
-                <NumField label="VALOR KG (R$)" field="valor_kg" step="0.0001" ctx={fieldCtx} />
-                <NumField label="MARKUP" field="markup" step="0.0001" ctx={fieldCtx} />
-                <NumField label="IPI (%)" field="ipi_pct" step="0.0001" ctx={fieldCtx} />
-                <NumField label="ICMS (%)" field="icms_pct" step="0.0001" ctx={fieldCtx} />
+                <PctField label="IPI (%)" field="ipi_pct" ctx={fieldCtx} />
+                <PctField label="ICMS (%)" field="icms_pct" ctx={fieldCtx} />
+                <PctField
+                  label="COMISSÃO VENDEDOR (%)"
+                  field="comissao_vendedor_pct"
+                  ctx={fieldCtx}
+                />
+                <PctField label="CUSTOS FX & VR (%)" field="custos_fx_vr_pct" ctx={fieldCtx} />
               </CardContent>
             </Card>
             <Card className="border-[#DCE8D6]">
@@ -634,9 +867,28 @@ export default function TabelaPrecos() {
                   ['PESO ESPECÍFICO', viewing.peso_especifico?.toLocaleString('pt-BR')],
                   ['PREÇO DE VENDA', formatCurrencyBRL(viewing.preco_venda)],
                   ['VALOR KG', formatCurrencyBRL(viewing.valor_kg)],
+                  ['TRANSPORTE', formatCurrencyBRL(viewing.transporte_v)],
                   ['MARKUP', viewing.markup?.toLocaleString('pt-BR')],
-                  ['IPI (%)', viewing.ipi_pct?.toLocaleString('pt-BR')],
-                  ['ICMS (%)', viewing.icms_pct?.toLocaleString('pt-BR')],
+                  [
+                    'IPI (%)',
+                    viewing.ipi_pct ? `${viewing.ipi_pct.toLocaleString('pt-BR')}%` : '—',
+                  ],
+                  [
+                    'ICMS (%)',
+                    viewing.icms_pct ? `${viewing.icms_pct.toLocaleString('pt-BR')}%` : '—',
+                  ],
+                  [
+                    'COMISSÃO VENDEDOR (%)',
+                    viewing.comissao_vendedor_pct
+                      ? `${viewing.comissao_vendedor_pct.toLocaleString('pt-BR')}%`
+                      : '—',
+                  ],
+                  [
+                    'CUSTOS FX & VR (%)',
+                    viewing.custos_fx_vr_pct
+                      ? `${viewing.custos_fx_vr_pct.toLocaleString('pt-BR')}%`
+                      : '—',
+                  ],
                   ['FORNECEDOR ÚLT. COMPRA', viewing.fornecedor_ultima_compra],
                   [
                     'DATA ÚLT. COMPRA',
