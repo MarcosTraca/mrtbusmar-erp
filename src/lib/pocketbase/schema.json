@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T20:01:21.472Z",
+  "generatedAt": "2026-11-08T20:20:24.449Z",
   "collections": [
     {
       "name": "users",
@@ -552,6 +552,54 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "comprimento_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "largura_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "espessura_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "dimensao_padrao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_total_m2",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_consumida_m2",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "saldo_aproveitavel_m2",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_chapa",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -8242,6 +8290,268 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "chapas_estoque",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "material",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "espessura",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "dimensao_padrao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "comprimento_mm",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "largura_mm",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "quantidade_chapas",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "peso_especifico",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_total_m2",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_consumida_m2",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "saldo_aproveitavel_m2",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "peso_total_kg",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "peso_consumido_kg",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "peso_saldo_kg",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "item_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "localizacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_chapas_material ON chapas_estoque (material)",
+        "CREATE INDEX idx_chapas_espessura ON chapas_estoque (espessura)",
+        "CREATE INDEX idx_chapas_status ON chapas_estoque (status)"
+      ]
+    },
+    {
+      "name": "chapas_consumos",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "chapa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "os_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "os_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "proposal_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "item_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quantidade_pecas",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "comprimento_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "largura_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_pecas_m2",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "perda_m2",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "area_consumida_m2",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "peso_consumido_kg",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origem_status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_consumos_chapa ON chapas_consumos (chapa)",
+        "CREATE INDEX idx_consumos_os ON chapas_consumos (os_number)",
+        "CREATE INDEX idx_consumos_data ON chapas_consumos (data)"
+      ]
     }
   ]
 }
