@@ -170,10 +170,25 @@ export default function SimuladorPreco() {
   }, [])
 
   const materiaisFiltrados = useMemo(() => {
-    if (!materialSearch.trim()) return materiais.filter((m) => m.active !== false)
-    return materiais
-      .filter((m) => m.active !== false)
-      .filter((m) => matchesSearch(`${m.material} ${m.msg_usg_poleg_bwg || ''}`, materialSearch))
+    const ativos = materiais.filter((m) => m.active !== false)
+    const term = materialSearch.trim()
+    if (!term) return ativos
+    return ativos.filter((m) => {
+      const espessuraStr = m.espessura
+        ? `${m.espessura} ${m.espessura.toString().replace('.', ',')} mm`
+        : ''
+      const hay = [
+        m.material,
+        m.msg_usg_poleg_bwg,
+        espessuraStr,
+        m.fornecedor_ultima_compra,
+        m.localizacao_material,
+        m.tamanho_chapa_comprada,
+      ]
+        .filter(Boolean)
+        .join(' ')
+      return matchesSearch(hay, term)
+    })
   }, [materiais, materialSearch])
 
   const materialSelecionado = useMemo(
@@ -347,26 +362,71 @@ export default function SimuladorPreco() {
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label className={labelCls}>BUSCAR MATERIAL</Label>
+                    <div className="flex items-center justify-between">
+                      <Label className={labelCls}>BUSCAR MATERIAL (DIGITE PARA FILTRAR)</Label>
+                      {materialSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setMaterialSearch('')}
+                          className="text-[10px] uppercase text-[#2070A0] hover:underline"
+                        >
+                          LIMPAR BUSCA
+                        </button>
+                      )}
+                    </div>
                     <Input
                       className={inputCls}
                       value={materialSearch}
                       onChange={(e) => setMaterialSearch(e.target.value.toUpperCase())}
-                      placeholder="DIGITE PARA FILTRAR..."
+                      placeholder="FILTRAR POR MATERIAL, ESPESSURA, MSG, FORNECEDOR..."
+                      autoComplete="off"
                     />
+                    <p className="text-[10px] uppercase text-[#6E7A68]">
+                      {materiaisFiltrados.length} DE{' '}
+                      {materiais.filter((m) => m.active !== false).length} MATERIAL(IS)
+                      ENCONTRADO(S)
+                    </p>
                   </div>
                   <div className="space-y-1.5">
                     <Label className={labelCls}>TIPO DE MATERIAL + ESPESSURA *</Label>
                     <select
                       className={inputCls}
                       value={materialId}
-                      onChange={(e) => setMaterialId(e.target.value)}
+                      onChange={(e) => {
+                        const newId = e.target.value
+                        setMaterialId(newId)
+                        // Se o usuário selecionou um material e estava buscando, podemos manter ou sincronizar
+                        const sel = materiais.find((m) => m.id === newId)
+                        if (sel && !materialSearch) {
+                          // Mantém limpo para continuar vendo todos
+                        }
+                      }}
                     >
-                      <option value="">SELECIONE...</option>
+                      <option value="">
+                        {materiaisFiltrados.length === 0
+                          ? 'NENHUM MATERIAL ENCONTRADO NA BUSCA'
+                          : 'SELECIONE O MATERIAL...'}
+                      </option>
+                      {/* Se o material selecionado não está no filtro atual por causa de nova busca, inclui ele no topo para não sumir o valor */}
+                      {materialSelecionado &&
+                        !materiaisFiltrados.some((m) => m.id === materialSelecionado.id) && (
+                          <option key={materialSelecionado.id} value={materialSelecionado.id}>
+                            [SELECIONADO] {materialSelecionado.material} —{' '}
+                            {materialSelecionado.espessura
+                              ? materialSelecionado.espessura.toLocaleString('pt-BR')
+                              : '—'}{' '}
+                            MM
+                            {materialSelecionado.msg_usg_poleg_bwg
+                              ? ` (${materialSelecionado.msg_usg_poleg_bwg})`
+                              : ''}
+                          </option>
+                        )}
                       {materiaisFiltrados.map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.material} — {m.espessura ? m.espessura.toLocaleString('pt-BR') : '—'}{' '}
                           MM
+                          {m.msg_usg_poleg_bwg ? ` (${m.msg_usg_poleg_bwg})` : ''}
+                          {m.valor_kg ? ` | ${formatCurrencyBRL(m.valor_kg)}/KG` : ''}
                         </option>
                       ))}
                     </select>
