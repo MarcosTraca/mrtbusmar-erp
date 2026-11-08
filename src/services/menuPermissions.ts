@@ -249,6 +249,7 @@ export const APP_MENUS = [
   { key: 'ordens_servico', name: 'Ordens de Serviço (OS)', path: '/ordens-servico' },
   { key: 'propostas', name: 'Propostas de Serviço (PS)', path: '/propostas' },
   { key: 'itens', name: 'Produtos e Serviços (Catálogo / Estoque)', path: '/itens' },
+  { key: 'chapas_estoque', name: 'Estoque de Chapas', path: '/estoque/chapas' },
   { key: 'movimentacoes', name: 'Movimentações de Estoque', path: '/movimentacoes' },
   { key: 'busca', name: 'Busca Global', path: '/busca' },
   { key: 'etiquetas', name: 'Etiquetas (Impressão Térmica)', path: '/etiquetas' },

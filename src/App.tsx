@@ -28,6 +28,7 @@ import Clientes from '@/pages/Clientes'
 import ClienteForm from '@/pages/ClienteForm'
 import Itens from '@/pages/Itens'
 import ItemForm from '@/pages/ItemForm'
+import EstoqueChapas from '@/pages/EstoqueChapas'
 import Etiquetas from '@/pages/Etiquetas'
 import Movimentacoes from '@/pages/Movimentacoes'
 import MovimentacaoForm from '@/pages/MovimentacaoForm'
@@ -612,6 +613,14 @@ function AppRoutes() {
               element={
                 <RoleRouteGuard moduleKey="itens" moduleName="EDITAR PRODUTO / SERVIÇO">
                   <ItemForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/estoque/chapas"
+              element={
+                <RoleRouteGuard moduleKey="chapas_estoque" moduleName="ESTOQUE DE CHAPAS">
+                  <EstoqueChapas />
                 </RoleRouteGuard>
               }
             />

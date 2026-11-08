@@ -179,6 +179,13 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     description: 'MATÉRIAS-PRIMAS, SERVIÇOS E PRODUTOS CADASTRADOS',
   },
   {
+    key: 'chapas_estoque',
+    name: 'ESTOQUE DE CHAPAS',
+    path: '/estoque/chapas',
+    category: 'PRINCIPAL',
+    description: 'CONTROLE DE CHAPAS INTEIRAS, RETALHOS E CONSUMOS DE OS',
+  },
+  {
     key: 'etiquetas',
     name: 'ETIQUETAS (IMPRESSÃO TÉRMICA)',
     path: '/etiquetas',

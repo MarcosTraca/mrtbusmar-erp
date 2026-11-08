@@ -464,6 +464,7 @@ export default function Layout() {
       visible: rawRelatoriosSubItems.length > 0,
     },
     { key: 'itens', name: 'Produtos e Serviços', path: '/itens', icon: Package },
+    { key: 'chapas_estoque', name: 'Estoque de Chapas', path: '/estoque/chapas', icon: Layers },
     { key: 'etiquetas', name: 'Etiquetas', path: '/etiquetas', icon: Printer },
     { key: 'transportadoras', name: 'Transportadoras', path: '/transportadoras', icon: Truck },
     { key: 'movimentacoes', name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },

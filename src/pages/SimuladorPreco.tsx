@@ -280,7 +280,31 @@ export default function SimuladorPreco() {
   const handleCopiar = async () => {
     try {
       await navigator.clipboard.writeText(resumoTexto)
-      toast({ title: 'COPIADO', description: 'RESUMO COPIADO PARA A ÁREA DE TRANSFERÊNCIA.' })
+
+      // Salva snapshot em sessionStorage para caso a proposta queira importar diretamente
+      try {
+        sessionStorage.setItem(
+          'mrt_simulacao_aproveitada',
+          JSON.stringify({
+            material: materialSelecionado?.material || '',
+            espessura: materialSelecionado?.espessura || 0,
+            comprimento_mm: num(comprimentoMm),
+            largura_mm: num(larguraMm),
+            quantidade: num(qtPecas) || 1,
+            area_m2: resultado.areaTotalM2,
+            peso_kg: resultado.pesoTotalKg,
+            unitPrice: resultado.precoVenda,
+            copiedAt: new Date().toISOString(),
+          }),
+        )
+      } catch {
+        /* intentionally ignored */
+      }
+
+      toast({
+        title: 'COPIADO COM SUCESSO',
+        description: 'RESUMO COPIADO COM DIMENSÕES E MEDIDAS DA PEÇA.',
+      })
     } catch {
       toast({
         title: 'ERRO AO COPIAR',

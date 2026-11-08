@@ -36,6 +36,14 @@ export interface ProposalItem {
   unitPriceBase?: number
   originalUnitPrice?: number
   freteRateadoUnitario?: number
+  // Dimensões opcionais para integração com corte e estoque de chapas
+  material?: string
+  espessura?: number
+  comprimento_mm?: number
+  largura_mm?: number
+  area_m2?: number
+  peso_kg?: number
+  perda_pct?: number
 }
 
 export interface ProposalInstallment {
@@ -1353,6 +1361,73 @@ export async function createMirrorServiceOrder(
     } catch (updErr) {
       console.warn('Erro ao atualizar ref_order_number na proposta:', updErr)
     }
+  }
+
+  // Baixa automática no estoque de chapas para itens com medidas/dimensões
+  try {
+    const { findChapaComMaiorSaldo, registrarConsumoChapa } = await import('./estoqueChapas')
+    const regexDim = /(\d+(?:[.,]\d+)?)\s*[xX*×]\s*(\d+(?:[.,]\d+)?)/
+    const regexEsp = /(?:#|e=|esp(?:essura)?:?)\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*mm/i
+
+    for (const it of rawItems) {
+      const anyIt = it as any
+      let comp = Number(anyIt.comprimento_mm) || 0
+      let larg = Number(anyIt.largura_mm) || 0
+      let esp = Number(anyIt.espessura) || 0
+      let mat = (anyIt.material || '').toString().trim()
+      const qtd = Number(it.quantity) || 1
+
+      // Se dimensões não vierem explícitas, tenta extrair do nome/descrição do item
+      const fullText = `${it.name || ''} ${it.description || ''}`
+      if (comp <= 0 || larg <= 0) {
+        const matchDim = fullText.match(regexDim)
+        if (matchDim) {
+          comp = Number(matchDim[1].replace(',', '.')) || 0
+          larg = Number(matchDim[2].replace(',', '.')) || 0
+        }
+      }
+      if (esp <= 0) {
+        const matchEsp = fullText.match(regexEsp)
+        if (matchEsp) {
+          const rawNum = matchEsp[1] || matchEsp[2]
+          if (rawNum) esp = Number(rawNum.replace(',', '.')) || 0
+        }
+      }
+      if (!mat) {
+        if (/inox/i.test(fullText)) mat = 'INOX'
+        else if (/aluminio|alumínio/i.test(fullText)) mat = 'ALUMÍNIO'
+        else if (/carbono|sae\s*1020|1020/i.test(fullText)) mat = 'AÇO CARBONO'
+      }
+
+      // Se possui dimensões mínimas válidas para cálculo de área
+      if (comp > 0 && larg > 0) {
+        const areaPecasM2 = (comp / 1000) * (larg / 1000) * qtd
+        const perdaPct = Number(anyIt.perda_pct) || 10
+        const perdaM2 = areaPecasM2 * (perdaPct / 100)
+        const areaConsumidaM2 = Math.round((areaPecasM2 + perdaM2) * 10000) / 10000
+        const pesoConsumidoKg = Number(anyIt.peso_kg) || 0
+
+        // Busca chapa compatível com maior saldo
+        const chapa = await findChapaComMaiorSaldo(mat || '', esp || 0, areaConsumidaM2)
+        if (chapa) {
+          await registrarConsumoChapa({
+            chapaId: chapa.id,
+            osNumber: generatedOrderNumber,
+            itemName: it.name || 'PEÇA DE PROPOSTA',
+            quantidadePecas: qtd,
+            comprimentoMm: comp,
+            larguraMm: larg,
+            areaConsumidaM2,
+            pesoConsumidoKg,
+            tipo: 'AUTOMATICO_OS',
+            observacao: `BAIXA AUTOMÁTICA GERADA PELA OS ${generatedOrderNumber}`,
+          })
+        }
+      }
+    }
+  } catch (estoqueErr) {
+    // Nenhuma falha de estoque pode interromper a emissão da OS
+    console.warn('Erro ao registrar consumo automático de chapa na OS:', estoqueErr)
   }
 
   return {
