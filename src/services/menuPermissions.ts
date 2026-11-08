@@ -270,6 +270,11 @@ export const APP_MENUS = [
     name: 'Tipo Categoria de Custo (Sistema)',
     path: '/sistema/tipo-categoria-custo',
   },
+  {
+    key: 'custos_fixos_variaveis',
+    name: 'Custos Fixos e Variáveis (Sistema)',
+    path: '/sistema/custos-fixos-variaveis',
+  },
   { key: 'grupos', name: 'Grupos de Colaboradores (Sistema)', path: '/grupos' },
   {
     key: 'alteracoes_sistema',

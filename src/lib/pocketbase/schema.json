@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T18:19:13.862Z",
+  "generatedAt": "2026-11-08T18:49:36.582Z",
   "collections": [
     {
       "name": "users",
@@ -7775,6 +7775,137 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_cost_categories_name ON cost_categories (name)"]
+    },
+    {
+      "name": "custos_fixos_variaveis",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "group",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "periodicity",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "MENSAL",
+            "ANUAL",
+            "SEMESTRAL",
+            "BIMESTRAL",
+            "TRIMESTRAL",
+            "2 ANOS",
+            "3 ANOS",
+            "OUTRO"
+          ]
+        },
+        {
+          "name": "unit",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["MATRIZ", "FILIAL", "AMBAS"]
+        },
+        {
+          "name": "annual_value",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "monthly_value",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sort",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_custos_fv_active ON custos_fixos_variaveis (active)",
+        "CREATE INDEX idx_custos_fv_unit ON custos_fixos_variaveis (unit)",
+        "CREATE INDEX idx_custos_fv_sort ON custos_fixos_variaveis (sort)"
+      ]
+    },
+    {
+      "name": "custos_config",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "media_vendas_mensal",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "margem_seguranca_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
     }
   ]
 }

@@ -34,6 +34,7 @@ import MovimentacaoForm from '@/pages/MovimentacaoForm'
 import Vendedores from '@/pages/Vendedores'
 import Departamentos from '@/pages/Departamentos'
 import TipoCategoriaCusto from '@/pages/TipoCategoriaCusto'
+import CustosFixosVariaveis from '@/pages/CustosFixosVariaveis'
 import FormasPagamento from '@/pages/FormasPagamento'
 import CondicaoFaturamento from '@/pages/CondicaoFaturamento'
 import Financeiro from '@/pages/Financeiro'
@@ -335,6 +336,17 @@ function AppRoutes() {
               element={
                 <RoleRouteGuard moduleKey="cost_categories" moduleName="TIPO CATEGORIA DE CUSTO">
                   <TipoCategoriaCusto />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/sistema/custos-fixos-variaveis"
+              element={
+                <RoleRouteGuard
+                  moduleKey="custos_fixos_variaveis"
+                  moduleName="CUSTOS FIXOS E VARIÁVEIS"
+                >
+                  <CustosFixosVariaveis />
                 </RoleRouteGuard>
               }
             />

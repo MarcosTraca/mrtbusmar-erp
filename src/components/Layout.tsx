@@ -61,6 +61,7 @@ import {
   Database,
   ShoppingCart,
   BarChart3,
+  Calculator,
   Coins,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
@@ -490,6 +491,12 @@ export default function Layout() {
       name: 'Tipo Categoria de Custo',
       path: '/sistema/tipo-categoria-custo',
       icon: Coins,
+    },
+    {
+      key: 'custos_fixos_variaveis',
+      name: 'Custos Fixos e Variáveis',
+      path: '/sistema/custos-fixos-variaveis',
+      icon: Calculator,
     },
     { key: 'grupos', name: 'Grupos', path: '/grupos', icon: Users2 },
     {
