@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Loader2, ListFilter, PenLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,6 +16,7 @@ import { useToast } from '@/hooks/use-toast'
 import {
   CUSTO_PERIODICITIES,
   CUSTO_UNITS,
+  CUSTOS_GRUPOS_PADRAO,
   createCustoFixo,
   updateCustoFixo,
   type CustoFixoInput,
@@ -63,6 +64,8 @@ const EMPTY_FORM: FormState = {
 const selectClass =
   'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-[#2070A0]'
 
+const OUTRO_GRUPO_VALUE = '__OUTRO__'
+
 function toFormState(item: CustoFixoModel | null): FormState {
   if (!item) return EMPTY_FORM
   return {
@@ -93,11 +96,29 @@ export function CustoFixoFormModal({
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [errors, setErrors] = useState<FormErrors>({})
   const [saving, setSaving] = useState(false)
+  const [isCustomGroup, setIsCustomGroup] = useState(false)
+
+  // Opções de grupos: união deduplicada dos padrões MRT e grupos já existentes no banco
+  const groupOptions = useMemo(() => {
+    const set = new Set<string>()
+    CUSTOS_GRUPOS_PADRAO.forEach((g) => set.add(g.toUpperCase()))
+    groups.forEach((g) => {
+      const trimmed = (g || '').trim().toUpperCase()
+      if (trimmed) set.add(trimmed)
+    })
+    if (editing?.group) {
+      const trimmed = editing.group.trim().toUpperCase()
+      if (trimmed) set.add(trimmed)
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  }, [groups, editing])
 
   useEffect(() => {
     if (open) {
-      setForm(toFormState(editing))
+      const initial = toFormState(editing)
+      setForm(initial)
       setErrors({})
+      setIsCustomGroup(false)
     }
   }, [open, editing])
 
@@ -180,19 +201,59 @@ export function CustoFixoFormModal({
         <div className="rounded-xl border border-[#DCE8D6] bg-white p-4 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="uppercase text-xs font-bold text-[#556350]">GRUPO</Label>
-              <Input
-                list="custos-grupos-list"
-                value={form.group}
-                onChange={(e) => setField('group', e.target.value.toUpperCase())}
-                placeholder="EX.: ALUGUEL, TELEFONES, COLABORADORES"
-                className="uppercase"
-              />
-              <datalist id="custos-grupos-list">
-                {groups.map((g) => (
-                  <option key={g} value={g} />
-                ))}
-              </datalist>
+              <div className="flex items-center justify-between">
+                <Label className="uppercase text-xs font-bold text-[#556350]">GRUPO</Label>
+                {isCustomGroup ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsCustomGroup(false)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase text-[#2070A0] hover:underline"
+                  >
+                    <ListFilter className="h-3 w-3" />
+                    SELECIONAR DA LISTA
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsCustomGroup(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase text-[#2070A0] hover:underline"
+                  >
+                    <PenLine className="h-3 w-3" />
+                    DIGITAR OUTRO
+                  </button>
+                )}
+              </div>
+              {isCustomGroup ? (
+                <Input
+                  autoFocus
+                  value={form.group}
+                  onChange={(e) => setField('group', e.target.value.toUpperCase())}
+                  placeholder="EX.: ALUGUEL, TELEFONES, COLABORADORES"
+                  className="uppercase border-[#DCE8D6] focus-visible:ring-[#2070A0]"
+                />
+              ) : (
+                <select
+                  className={selectClass}
+                  value={form.group}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    if (val === OUTRO_GRUPO_VALUE) {
+                      setIsCustomGroup(true)
+                      setField('group', '')
+                    } else {
+                      setField('group', val)
+                    }
+                  }}
+                >
+                  <option value="">SELECIONE O GRUPO...</option>
+                  {groupOptions.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                  <option value={OUTRO_GRUPO_VALUE}>+ OUTRO (DIGITAR)...</option>
+                </select>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label className="uppercase text-xs font-bold text-[#556350]">

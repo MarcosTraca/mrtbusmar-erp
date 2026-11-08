@@ -19,6 +19,34 @@ export type CustoUnit = (typeof CUSTO_UNITS)[number]
 /** Grupo cujos itens compõem o total de colaboradores (somado aos custos no rateio). */
 export const COLABORADORES_GROUP = 'COLABORADORES'
 
+/** Grupos padrão pré-definidos a partir da planilha de custos da MRT. */
+export const CUSTOS_GRUPOS_PADRAO = [
+  'ALUGUEL',
+  'ÁGUA/LUZ',
+  'IPTU/TAXAS',
+  'TELEFONES',
+  'SISTEMAS',
+  'INTERNET',
+  'PROPAGANDA',
+  'BANCOS',
+  'CONTABILIDADE',
+  'SEGURANÇA',
+  'ESCRITÓRIO',
+  'GALPÃO',
+  'OFICINA',
+  'INSUMOS',
+  'MÁQUINAS',
+  'EMPILHADEIRA',
+  'CARROS',
+  'FUNCIONÁRIOS',
+  'COLABORADORES',
+  'ALIMENTAÇÃO',
+  'VIAGENS',
+  'DEPRECIAÇÃO',
+  'JURÍDICO',
+  'OUTROS',
+] as const
+
 export interface CustoFixoModel {
   id: string
   group: string
