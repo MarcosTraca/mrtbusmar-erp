@@ -63,6 +63,8 @@ import {
   BarChart3,
   Calculator,
   Coins,
+  Sigma,
+  Table2,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -497,6 +499,24 @@ export default function Layout() {
       name: 'Custos Fixos e Variáveis',
       path: '/sistema/custos-fixos-variaveis',
       icon: Calculator,
+    },
+    {
+      key: 'composicao_custos',
+      name: 'Composição de Custos',
+      path: '/sistema/composicao-custos',
+      icon: Layers,
+    },
+    {
+      key: 'tabela_precos',
+      name: 'Tabela de Preços',
+      path: '/sistema/tabela-precos',
+      icon: Table2,
+    },
+    {
+      key: 'simulador_preco',
+      name: 'Simulador de Preço',
+      path: '/sistema/simulador-preco',
+      icon: Sigma,
     },
     { key: 'grupos', name: 'Grupos', path: '/grupos', icon: Users2 },
     {

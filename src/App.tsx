@@ -35,6 +35,9 @@ import Vendedores from '@/pages/Vendedores'
 import Departamentos from '@/pages/Departamentos'
 import TipoCategoriaCusto from '@/pages/TipoCategoriaCusto'
 import CustosFixosVariaveis from '@/pages/CustosFixosVariaveis'
+import ComposicaoCustos from '@/pages/ComposicaoCustos'
+import TabelaPrecos from '@/pages/TabelaPrecos'
+import SimuladorPreco from '@/pages/SimuladorPreco'
 import FormasPagamento from '@/pages/FormasPagamento'
 import CondicaoFaturamento from '@/pages/CondicaoFaturamento'
 import Financeiro from '@/pages/Financeiro'
@@ -347,6 +350,31 @@ function AppRoutes() {
                   moduleName="CUSTOS FIXOS E VARIÁVEIS"
                 >
                   <CustosFixosVariaveis />
+                </RoleRouteGuard>
+              }
+            />
+            {/* Módulo Composição de Custos (Tabela de Preço de Venda) */}
+            <Route
+              path="/sistema/composicao-custos"
+              element={
+                <RoleRouteGuard moduleKey="composicao_custos" moduleName="COMPOSIÇÃO DE CUSTOS">
+                  <ComposicaoCustos />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/sistema/tabela-precos"
+              element={
+                <RoleRouteGuard moduleKey="tabela_precos" moduleName="TABELA DE PREÇOS">
+                  <TabelaPrecos />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/sistema/simulador-preco"
+              element={
+                <RoleRouteGuard moduleKey="simulador_preco" moduleName="SIMULADOR DE PREÇO">
+                  <SimuladorPreco />
                 </RoleRouteGuard>
               }
             />

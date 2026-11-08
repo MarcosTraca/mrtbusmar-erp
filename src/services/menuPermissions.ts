@@ -275,6 +275,21 @@ export const APP_MENUS = [
     name: 'Custos Fixos e Variáveis (Sistema)',
     path: '/sistema/custos-fixos-variaveis',
   },
+  {
+    key: 'composicao_custos',
+    name: 'Composição de Custos (Sistema)',
+    path: '/sistema/composicao-custos',
+  },
+  {
+    key: 'tabela_precos',
+    name: 'Tabela de Preços (Sistema)',
+    path: '/sistema/tabela-precos',
+  },
+  {
+    key: 'simulador_preco',
+    name: 'Simulador de Preço (Sistema)',
+    path: '/sistema/simulador-preco',
+  },
   { key: 'grupos', name: 'Grupos de Colaboradores (Sistema)', path: '/grupos' },
   {
     key: 'alteracoes_sistema',

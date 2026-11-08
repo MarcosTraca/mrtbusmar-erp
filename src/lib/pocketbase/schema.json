@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T18:49:36.582Z",
+  "generatedAt": "2026-11-08T18:54:13.083Z",
   "collections": [
     {
       "name": "users",
@@ -7886,6 +7886,324 @@
         },
         {
           "name": "margem_seguranca_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "tabela_precos",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "material",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "espessura",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "msg_usg_poleg_bwg",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "kg_por_m2",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "peso_especifico",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "preco_venda",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_kg",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "markup",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ipi_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "icms_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fornecedor_ultima_compra",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_ultima_compra",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "localizacao_material",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tamanho_chapa_comprada",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quantidade_comprada",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sort",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_tabela_precos_material ON tabela_precos (material)",
+        "CREATE INDEX idx_tabela_precos_espessura ON tabela_precos (espessura)",
+        "CREATE INDEX idx_tabela_precos_active ON tabela_precos (active)"
+      ]
+    },
+    {
+      "name": "composicao_custos",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "ci_compra_kg",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ci_ipi_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ci_transporte_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ci_custos_fixo_variaveis_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ci_valor_boleto",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ci_cond_pagamento_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ci_pct_venda",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ci_pct_nota_fiscal",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ci_pct_comissao_vendedor",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ci_markup_venda_perfil",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ls_custo_hora",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ls_ipi_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ls_cond_pagamento_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ls_pct_venda",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ls_pct_nota_fiscal",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ls_pct_comissao_vendedor",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ls_pct_consumiveis_outros",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sd_pct_corte",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sd_pct_dobra",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "mo_custo_hora_colaboradores",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gi_ipi_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gi_icms_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gi_pct_venda",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gi_pct_venda_servico",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gi_pct_venda_chapa",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gi_custos_fixo_variavel_pct",
           "type": "number",
           "required": false,
           "system": false
