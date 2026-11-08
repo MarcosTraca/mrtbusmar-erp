@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   Building2,
+  User,
   ArrowLeft,
   Save,
   Trash2,
@@ -26,12 +27,14 @@ import {
   SupplierInput,
   SupplierStatus,
   SupplierClassification,
+  SupplierPersonType,
 } from '@/services/suppliers'
 import {
   lookupCnpj,
   lookupCep,
   formatCnpj,
   formatCep,
+  formatCpf,
   formatPhone,
 } from '@/services/externalLookup'
 import { Button } from '@/components/ui/button'
@@ -66,6 +69,7 @@ export function FornecedorForm() {
   const [formData, setFormData] = useState<SupplierInput>({
     name: '',
     trade_name: '',
+    person_type: 'PJ',
     cnpj: '',
     state_registration: '',
     postal_code: '',
@@ -90,6 +94,8 @@ export function FornecedorForm() {
     notes: '',
   })
 
+  const isPf = formData.person_type === 'PF'
+
   // Carrega fornecedor para edição
   useEffect(() => {
     if (!isEditing || !id) return
@@ -102,6 +108,7 @@ export function FornecedorForm() {
           setFormData({
             name: sup.name || '',
             trade_name: sup.trade_name || '',
+            person_type: sup.person_type || 'PJ',
             cnpj: sup.cnpj || '',
             state_registration: sup.state_registration || '',
             postal_code: sup.postal_code || '',
@@ -152,6 +159,19 @@ export function FornecedorForm() {
     }))
     if (field === 'name' && errors.name) setErrors((prev) => ({ ...prev, name: '' }))
     if (field === 'email' && errors.email) setErrors((prev) => ({ ...prev, email: '' }))
+    if (field === 'cnpj' && errors.cnpj) setErrors((prev) => ({ ...prev, cnpj: '' }))
+  }
+
+  // Alterna o tipo de fornecedor (PJ / PF) e limpa documento e inscrições
+  const handlePersonTypeChange = (type: SupplierPersonType) => {
+    if (type === formData.person_type) return
+    setErrors({})
+    setFormData((prev) => ({
+      ...prev,
+      person_type: type,
+      cnpj: '',
+      state_registration: '',
+    }))
   }
 
   // Busca automática por CNPJ
@@ -217,11 +237,23 @@ export function FornecedorForm() {
     }
   }
 
-  // Validação por campo (padrão ClienteForm)
+  // Validação por campo (padrão ClienteForm), respeitando o tipo PJ/PF
   const validate = (): boolean => {
     const errs: { [key: string]: string } = {}
+    const isPf = formData.person_type === 'PF'
     if (!formData.name?.trim()) {
-      errs.name = 'NOME OU RAZÃO SOCIAL É OBRIGATÓRIO.'
+      errs.name = isPf ? 'NOME COMPLETO É OBRIGATÓRIO.' : 'RAZÃO SOCIAL É OBRIGATÓRIA.'
+    }
+    if (!formData.cnpj?.trim()) {
+      errs.cnpj = isPf ? 'CPF É OBRIGATÓRIO.' : 'CNPJ É OBRIGATÓRIO.'
+    } else {
+      const digits = formData.cnpj.replace(/\D/g, '')
+      if (isPf && digits.length !== 11) {
+        errs.cnpj = 'INFORME UM CPF VÁLIDO (11 DÍGITOS).'
+      }
+      if (!isPf && digits.length !== 14) {
+        errs.cnpj = 'INFORME UM CNPJ VÁLIDO (14 DÍGITOS).'
+      }
     }
     if (formData.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
       errs.email = 'INFORME UM E-MAIL VÁLIDO.'
@@ -234,9 +266,16 @@ export function FornecedorForm() {
     e.preventDefault()
 
     if (!validate()) {
+      const isPf = formData.person_type === 'PF'
       const desc = !formData.name?.trim()
-        ? 'NOME OU RAZÃO SOCIAL É OBRIGATÓRIO.'
-        : 'INFORME UM E-MAIL VÁLIDO.'
+        ? isPf
+          ? 'NOME COMPLETO É OBRIGATÓRIO.'
+          : 'RAZÃO SOCIAL É OBRIGATÓRIA.'
+        : !formData.cnpj?.trim()
+          ? isPf
+            ? 'CPF É OBRIGATÓRIO.'
+            : 'CNPJ É OBRIGATÓRIO.'
+          : 'INFORME UM E-MAIL VÁLIDO.'
       toast({
         title: 'VERIFIQUE OS CAMPOS OBRIGATÓRIOS',
         description: desc,
@@ -249,10 +288,11 @@ export function FornecedorForm() {
     try {
       const payload: SupplierInput = {
         ...formData,
+        person_type: isPf ? 'PF' : 'PJ',
         name: formData.name.trim().toUpperCase(),
         trade_name: formData.trade_name?.trim() ? formData.trade_name.trim().toUpperCase() : '',
         cnpj: formData.cnpj?.trim() || '',
-        state_registration: formData.state_registration?.trim()?.toUpperCase() || '',
+        state_registration: isPf ? '' : formData.state_registration?.trim()?.toUpperCase() || '',
         postal_code: formData.postal_code?.trim() || '',
         address: formData.address?.trim()?.toUpperCase() || '',
         number: formData.number?.trim()?.toUpperCase() || '',
@@ -421,27 +461,94 @@ export function FornecedorForm() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* CARD 1: DADOS DA EMPRESA */}
+        {/* CARD 1: DADOS DO FORNECEDOR */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <Building2 className="h-5 w-5 text-[#2070A0]" />
             <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 uppercase tracking-wide">
-              DADOS DA EMPRESA
+              DADOS DO FORNECEDOR
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* TIPO DE FORNECEDOR (PJ / PF) */}
+            <div className="lg:col-span-3 space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
+                TIPO DE FORNECEDOR *
+              </Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-2xl">
+                <button
+                  type="button"
+                  disabled={isReadOnly}
+                  onClick={() => handlePersonTypeChange('PJ')}
+                  className={`flex items-center gap-2.5 p-3.5 rounded-xl border-2 text-left transition-all ${
+                    !isPf
+                      ? 'border-[#2070A0] bg-[#2070A0]/10 shadow-xs'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-[#2070A0]/50'
+                  } ${isReadOnly ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                >
+                  <Building2
+                    className={`h-5 w-5 shrink-0 ${!isPf ? 'text-[#2070A0]' : 'text-slate-400'}`}
+                  />
+                  <div className="min-w-0">
+                    <p
+                      className={`text-xs font-bold uppercase ${
+                        !isPf ? 'text-[#2070A0]' : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      PESSOA JURÍDICA
+                    </p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 uppercase truncate">
+                      EMPRESA — CNPJ, INSCRIÇÕES
+                    </p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  disabled={isReadOnly}
+                  onClick={() => handlePersonTypeChange('PF')}
+                  className={`flex items-center gap-2.5 p-3.5 rounded-xl border-2 text-left transition-all ${
+                    isPf
+                      ? 'border-[#2070A0] bg-[#2070A0]/10 shadow-xs'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-[#2070A0]/50'
+                  } ${isReadOnly ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                >
+                  <User
+                    className={`h-5 w-5 shrink-0 ${isPf ? 'text-[#2070A0]' : 'text-slate-400'}`}
+                  />
+                  <div className="min-w-0">
+                    <p
+                      className={`text-xs font-bold uppercase ${
+                        isPf ? 'text-[#2070A0]' : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      PESSOA FÍSICA
+                    </p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 uppercase truncate">
+                      PRESTADOR DE SERVIÇO — CPF
+                    </p>
+                  </div>
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-500 uppercase">
+                FORNECEDOR PODE SER EMPRESA (PESSOA JURÍDICA) OU PRESTADOR DE SERVIÇO (PESSOA
+                FÍSICA).
+              </p>
+            </div>
+
             {/* Nome / Razão Social */}
             <div className="lg:col-span-2 space-y-1.5">
               <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
-                NOME / RAZÃO SOCIAL *
+                {isPf ? 'NOME COMPLETO *' : 'RAZÃO SOCIAL *'}
               </Label>
               <Input
                 required
                 disabled={isReadOnly}
                 value={formData.name}
                 onChange={(e) => handleChange('name', e.target.value)}
-                placeholder="EX.: DISTRIBUIDORA DE PEÇAS E SERVIÇOS LTDA"
+                placeholder={
+                  isPf ? 'EX.: JOÃO DA SILVA' : 'EX.: DISTRIBUIDORA DE PEÇAS E SERVIÇOS LTDA'
+                }
                 className={`h-10 rounded-xl text-xs font-semibold uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0] ${
                   errors.name
                     ? 'border-red-500 focus-visible:ring-red-500'
@@ -453,25 +560,27 @@ export function FornecedorForm() {
               )}
             </div>
 
-            {/* Nome Fantasia */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
-                NOME FANTASIA
-              </Label>
-              <Input
-                disabled={isReadOnly}
-                value={formData.trade_name}
-                onChange={(e) => handleChange('trade_name', e.target.value)}
-                placeholder="EX.: MRT PEÇAS"
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
-              />
-            </div>
+            {/* Nome Fantasia — apenas PJ */}
+            {!isPf && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
+                  NOME FANTASIA
+                </Label>
+                <Input
+                  disabled={isReadOnly}
+                  value={formData.trade_name}
+                  onChange={(e) => handleChange('trade_name', e.target.value)}
+                  placeholder="EX.: MRT PEÇAS"
+                  className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
+                />
+              </div>
+            )}
 
             {/* CNPJ / CPF com Consulta Automática */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
-                  CNPJ / CPF
+                  {isPf ? 'CPF *' : 'CNPJ *'}
                 </Label>
                 {searchingCnpj && (
                   <span className="text-[10px] text-[#2070A0] font-bold flex items-center gap-1 uppercase">
@@ -483,12 +592,21 @@ export function FornecedorForm() {
                 <Input
                   disabled={isReadOnly}
                   value={formData.cnpj}
-                  onChange={(e) => handleChange('cnpj', formatCnpj(e.target.value))}
-                  onBlur={handleCnpjBlur}
-                  placeholder="00.000.000/0000-00"
-                  className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-mono font-semibold uppercase bg-white dark:bg-slate-950 pr-10 focus:ring-[#2070A0]"
+                  onChange={(e) =>
+                    handleChange(
+                      'cnpj',
+                      isPf ? formatCpf(e.target.value) : formatCnpj(e.target.value),
+                    )
+                  }
+                  onBlur={isPf ? undefined : handleCnpjBlur}
+                  placeholder={isPf ? '000.000.000-00' : '00.000.000/0000-00'}
+                  className={`h-10 rounded-xl text-xs font-mono font-semibold uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0] ${
+                    errors.cnpj
+                      ? 'border-red-500 focus-visible:ring-red-500'
+                      : 'border-slate-200 dark:border-slate-800'
+                  } ${!isPf ? 'pr-10' : ''}`}
                 />
-                {!isReadOnly && (
+                {!isReadOnly && !isPf && (
                   <button
                     type="button"
                     onClick={handleCnpjBlur}
@@ -500,21 +618,26 @@ export function FornecedorForm() {
                   </button>
                 )}
               </div>
+              {errors.cnpj && (
+                <p className="text-[11px] text-red-500 font-medium uppercase">{errors.cnpj}</p>
+              )}
             </div>
 
-            {/* Inscrição Estadual */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
-                INSCRIÇÃO ESTADUAL
-              </Label>
-              <Input
-                disabled={isReadOnly}
-                value={formData.state_registration}
-                onChange={(e) => handleChange('state_registration', e.target.value)}
-                placeholder="EX.: 123.456.789.000"
-                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-mono uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
-              />
-            </div>
+            {/* Inscrição Estadual — apenas PJ */}
+            {!isPf && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
+                  INSCRIÇÃO ESTADUAL
+                </Label>
+                <Input
+                  disabled={isReadOnly}
+                  value={formData.state_registration}
+                  onChange={(e) => handleChange('state_registration', e.target.value)}
+                  placeholder="EX.: 123.456.789.000"
+                  className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-mono uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
+                />
+              </div>
+            )}
 
             {/* CEP */}
             <div className="space-y-1.5">

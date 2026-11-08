@@ -16,6 +16,7 @@ import {
   Eye,
   Trash2,
   Loader2,
+  User,
 } from 'lucide-react'
 import {
   getSuppliers,
@@ -486,6 +487,7 @@ export function Fornecedores() {
                     .slice((currentPage - 1) * pageSize, currentPage * pageSize)
                     .map((sup) => {
                       const isAtivo = (sup.status || 'ATIVO') === 'ATIVO'
+                      const isSupPf = sup.person_type === 'PF'
                       return (
                         <tr
                           key={sup.id}
@@ -495,8 +497,18 @@ export function Fornecedores() {
                           {/* Nome / Razão Social */}
                           <td className="py-3.5 px-4">
                             <div className="flex items-center gap-3">
-                              <div className="h-9 w-9 rounded-xl bg-[#2070A0]/10 text-[#2070A0] flex items-center justify-center shrink-0 border border-[#2070A0]/20">
-                                <Building2 className="h-4 w-4" />
+                              <div
+                                className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                                  isSupPf
+                                    ? 'bg-[#2E7D32]/10 text-[#2E7D32] border-[#2E7D32]/20'
+                                    : 'bg-[#2070A0]/10 text-[#2070A0] border-[#2070A0]/20'
+                                }`}
+                              >
+                                {isSupPf ? (
+                                  <User className="h-4 w-4" />
+                                ) : (
+                                  <Building2 className="h-4 w-4" />
+                                )}
                               </div>
                               <div className="min-w-0">
                                 <p className="font-bold text-slate-800 dark:text-slate-100 uppercase truncate group-hover:text-[#2070A0] transition-colors">
@@ -546,7 +558,9 @@ export function Fornecedores() {
 
                           {/* CNPJ / CPF */}
                           <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300">
-                            {sup.cnpj || '-'}
+                            {sup.cnpj
+                              ? `${sup.person_type === 'PF' ? 'CPF' : 'CNPJ'}: ${sup.cnpj}`
+                              : '-'}
                           </td>
 
                           {/* Inscrição Estadual / CEP */}
@@ -703,6 +717,7 @@ export function Fornecedores() {
                 .slice((currentPage - 1) * pageSize, currentPage * pageSize)
                 .map((sup) => {
                   const isAtivo = (sup.status || 'ATIVO') === 'ATIVO'
+                  const isSupPf = sup.person_type === 'PF'
                   return (
                     <div
                       key={sup.id}
@@ -715,6 +730,13 @@ export function Fornecedores() {
                             <h3 className="font-bold text-sm text-[#22301E] dark:text-[#E2ECE0] uppercase truncate">
                               {sup.name}
                             </h3>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                                isSupPf ? 'bg-[#2E7D32] text-white' : 'bg-[#2070A0] text-white'
+                              }`}
+                            >
+                              {isSupPf ? 'PF' : 'PJ'}
+                            </span>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
                                 isAtivo ? 'bg-[#2E7D32] text-white' : 'bg-[#C62828] text-white'
@@ -742,7 +764,9 @@ export function Fornecedores() {
                             </p>
                           )}
                           <p className="text-xs font-mono text-slate-500 mt-0.5">
-                            {sup.cnpj ? `CNPJ: ${sup.cnpj}` : 'SEM DOCUMENTO'}
+                            {sup.cnpj
+                              ? `${sup.person_type === 'PF' ? 'CPF' : 'CNPJ'}: ${sup.cnpj}`
+                              : 'SEM DOCUMENTO'}
                           </p>
                           <div className="text-[11px] text-slate-500 space-y-0.5 mt-0.5">
                             {sup.state_registration && (

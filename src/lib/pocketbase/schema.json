@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T09:53:19.008Z",
+  "generatedAt": "2026-11-08T18:10:56.674Z",
   "collections": [
     {
       "name": "users",
@@ -4382,6 +4382,13 @@
           "required": false,
           "system": false,
           "selectValues": ["FABRICANTE", "DISTRIBUIDOR", "REVENDA"]
+        },
+        {
+          "name": "person_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["PJ", "PF"]
         }
       ],
       "indexes": ["CREATE INDEX idx_suppliers_name ON suppliers (name)"]

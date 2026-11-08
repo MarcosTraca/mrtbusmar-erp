@@ -2,11 +2,13 @@ import pb from '@/lib/pocketbase/client'
 
 export type SupplierStatus = 'ATIVO' | 'INATIVO'
 export type SupplierClassification = 'FABRICANTE' | 'DISTRIBUIDOR' | 'REVENDA'
+export type SupplierPersonType = 'PJ' | 'PF'
 
 export interface SupplierModel {
   id: string
   name: string
   trade_name?: string
+  person_type?: SupplierPersonType
   cnpj?: string
   state_registration?: string
   phone?: string
@@ -36,6 +38,7 @@ export interface SupplierModel {
 export interface SupplierInput {
   name: string
   trade_name?: string
+  person_type?: SupplierPersonType
   cnpj?: string
   state_registration?: string
   phone?: string
@@ -77,9 +80,12 @@ export async function getSupplierById(id: string): Promise<SupplierModel> {
 
 export async function createSupplier(input: SupplierInput): Promise<SupplierModel> {
   const payload: Record<string, any> = { ...input }
-  // Garante status padrão ATIVO se não preenchido
+  // Garante status padrão ATIVO e tipo padrão PJ (pessoa jurídica)
   if (!payload.status) {
     payload.status = 'ATIVO'
+  }
+  if (!payload.person_type) {
+    payload.person_type = 'PJ'
   }
   return await pb.collection('suppliers').create<SupplierModel>(payload)
 }
