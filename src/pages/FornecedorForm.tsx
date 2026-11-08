@@ -522,17 +522,17 @@ export function FornecedorForm() {
                         isPf ? 'text-[#2070A0]' : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      PESSOA FÍSICA
+                      PRESTADOR DE SERVIÇO
                     </p>
                     <p className="text-[10px] text-slate-500 dark:text-slate-400 uppercase truncate">
-                      PRESTADOR DE SERVIÇO — CPF
+                      PESSOA FÍSICA — CPF
                     </p>
                   </div>
                 </button>
               </div>
               <p className="text-[10px] text-slate-500 uppercase">
-                FORNECEDOR PODE SER EMPRESA (PESSOA JURÍDICA) OU PRESTADOR DE SERVIÇO (PESSOA
-                FÍSICA).
+                FORNECEDOR PODE SER EMPRESA (PESSOA JURÍDICA) OU PRESTADOR DE SERVIÇO (PESSOA FÍSICA
+                — CPF).
               </p>
             </div>
 

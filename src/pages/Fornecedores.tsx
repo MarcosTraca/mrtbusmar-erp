@@ -511,7 +511,12 @@ export function Fornecedores() {
                                 )}
                               </div>
                               <div className="min-w-0">
-                                <p className="font-bold text-slate-800 dark:text-slate-100 uppercase truncate group-hover:text-[#2070A0] transition-colors">
+                                <p
+                                  className="font-bold text-slate-800 dark:text-slate-100 uppercase truncate group-hover:text-[#2070A0] transition-colors"
+                                  title={
+                                    isSupPf ? 'PRESTADOR DE SERVIÇO (PESSOA FÍSICA)' : undefined
+                                  }
+                                >
                                   {sup.name}
                                 </p>
                                 {sup.trade_name && (
