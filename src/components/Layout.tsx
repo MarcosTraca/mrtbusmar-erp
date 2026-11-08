@@ -99,6 +99,7 @@ interface SidebarOrderPreference {
   financeiro?: string[]
   relatorios?: string[]
   sistema?: string[]
+  sistema_tabela?: string[]
 }
 
 const SIDEBAR_ORDER_PREF_KEY = 'sidebar_order'
@@ -115,6 +116,7 @@ export default function Layout() {
   const [financeiroFolderOpen, setFinanceiroFolderOpen] = useState(false)
   const [relatoriosFolderOpen, setRelatoriosFolderOpen] = useState(false)
   const [sistemaFolderOpen, setSistemaFolderOpen] = useState(false)
+  const [tabelaFolderOpen, setTabelaFolderOpen] = useState(false)
   const [currentUserRole, setCurrentUserRole] = useState<string>('')
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
   const [pendingWebdeskCount, setPendingWebdeskCount] = useState<number>(0)
@@ -449,6 +451,12 @@ export default function Layout() {
     { key: 'ordens_servico', name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
     { key: 'propostas', name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
     {
+      key: 'simulador_preco',
+      name: 'Simulador de Preço',
+      path: '/sistema/simulador-preco',
+      icon: Sigma,
+    },
+    {
       key: 'relatorios',
       name: 'Relatórios',
       path: '/relatorios',
@@ -473,6 +481,16 @@ export default function Layout() {
       path: '/webdesk',
       icon: LifeBuoy,
       badge: pendingWebdeskCount > 0 ? pendingWebdeskCount : undefined,
+    },
+  ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
+
+  // Pasta TABELA dentro de SISTEMA (contém a Tabela de Preços)
+  const rawTabelaSubItems = [
+    {
+      key: 'tabela_precos',
+      name: 'Tabela de Preços',
+      path: '/sistema/tabela-precos',
+      icon: Table2,
     },
   ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
@@ -507,16 +525,11 @@ export default function Layout() {
       icon: Layers,
     },
     {
-      key: 'tabela_precos',
-      name: 'Tabela de Preços',
+      key: 'sistema_tabela',
+      name: 'Tabela',
       path: '/sistema/tabela-precos',
       icon: Table2,
-    },
-    {
-      key: 'simulador_preco',
-      name: 'Simulador de Preço',
-      path: '/sistema/simulador-preco',
-      icon: Sigma,
+      visible: isMenuVisible('tabela_precos'),
     },
     { key: 'grupos', name: 'Grupos', path: '/grupos', icon: Users2 },
     {
@@ -620,6 +633,7 @@ export default function Layout() {
   const financeiroSubItems = applyCustomOrder(rawFinanceiroSubItems, sidebarOrder.financeiro)
   const relatoriosSubItems = applyCustomOrder(rawRelatoriosSubItems, sidebarOrder.relatorios)
   const sistemaNavItems = applyCustomOrder(rawSistemaNavItems, sidebarOrder.sistema)
+  const tabelaSubItems = applyCustomOrder(rawTabelaSubItems, sidebarOrder.sistema_tabela)
 
   // Hooks de DnD nativo para cada nível de pastas e subitens
   const { getItemProps: getMainItemProps } = useDragReorder({
@@ -700,6 +714,18 @@ export default function Layout() {
     onReorder: (_newItems, newOrderIds) => {
       setSidebarOrder((prev) => {
         const next = { ...prev, sistema: newOrderIds }
+        setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
+        return next
+      })
+    },
+  })
+
+  const { getItemProps: getTabelaItemProps } = useDragReorder({
+    getId: (item: (typeof rawTabelaSubItems)[number]) => item.key,
+    items: tabelaSubItems,
+    onReorder: (_newItems, newOrderIds) => {
+      setSidebarOrder((prev) => {
+        const next = { ...prev, sistema_tabela: newOrderIds }
         setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
         return next
       })
@@ -1708,6 +1734,98 @@ export default function Layout() {
                             ? 'border-t-2 border-[#2070A0]'
                             : 'border-b-2 border-[#2070A0]'
                           : ''
+
+                        // Pasta TABELA dentro de SISTEMA (mesmo padrão das pastas CRM/Produção/Financeiro)
+                        if (item.key === 'sistema_tabela') {
+                          return (
+                            <div
+                              key={item.key}
+                              {...itemDndProps}
+                              className={`group/sis space-y-1 transition-all ${dropIndicator} ${
+                                isDragging ? 'opacity-40' : ''
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setTabelaFolderOpen(!tabelaFolderOpen)
+                                }}
+                                className={`w-full flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                  location.pathname.startsWith('/sistema/tabela-precos')
+                                    ? 'bg-[#2070A0]/15 text-[#1B5E86] dark:text-[#6DB8E8] font-semibold'
+                                    : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0 truncate">
+                                  <DragGripHandle
+                                    className="opacity-0 group-hover/sis:opacity-80"
+                                    title="Arrastar para reordenar"
+                                  />
+                                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                                  <span className="truncate">{item.name}</span>
+                                </div>
+                                {tabelaFolderOpen ? (
+                                  <ChevronDown className="h-3.5 w-3.5 opacity-80 shrink-0" />
+                                ) : (
+                                  <ChevronRight className="h-3.5 w-3.5 opacity-80 shrink-0" />
+                                )}
+                              </button>
+
+                              {tabelaFolderOpen && (
+                                <div className="pl-2 space-y-1 border-l-2 border-[#2070A0]/30 ml-4">
+                                  {tabelaSubItems.map((subItem) => {
+                                    const SubIcon = subItem.icon
+                                    const subDndProps = getTabelaItemProps(subItem.key)
+                                    const isSubOver = subDndProps['data-drag-over'] === 'true'
+                                    const subDropPos = subDndProps['data-drop-position']
+                                    const isSubDragging = subDndProps['data-dragging'] === 'true'
+                                    const subDropClass = isSubOver
+                                      ? subDropPos === 'before'
+                                        ? 'border-t-2 border-[#2070A0]'
+                                        : 'border-b-2 border-[#2070A0]'
+                                      : ''
+
+                                    return (
+                                      <div
+                                        key={subItem.key}
+                                        {...subDndProps}
+                                        className={`group/tab transition-all ${subDropClass} ${
+                                          isSubDragging ? 'opacity-40' : ''
+                                        }`}
+                                      >
+                                        <NavLink
+                                          to={subItem.path}
+                                          onClick={() => {
+                                            setMobileMenuOpen(false)
+                                            setSistemaFolderOpen(false)
+                                            setTabelaFolderOpen(false)
+                                          }}
+                                          className={({ isActive }) =>
+                                            `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                              isActive
+                                                ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+                                                : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
+                                            }`
+                                          }
+                                        >
+                                          <div className="flex items-center gap-2 min-w-0 truncate">
+                                            <DragGripHandle
+                                              className="opacity-0 group-hover/tab:opacity-80"
+                                              title="Arrastar para reordenar"
+                                            />
+                                            <SubIcon className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="truncate">{subItem.name}</span>
+                                          </div>
+                                        </NavLink>
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        }
 
                         return (
                           <div
