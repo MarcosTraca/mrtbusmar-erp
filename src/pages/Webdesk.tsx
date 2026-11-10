@@ -18,7 +18,6 @@ import {
   CheckCheck,
   Edit2,
   Trash2,
-  Share2,
   Reply,
   Forward,
   Copy,
@@ -26,7 +25,6 @@ import {
   Phone,
   MessageSquare,
   Sparkles,
-  Smartphone,
   Mic,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -83,7 +81,7 @@ import {
 } from '@/services/webdesk'
 import { AudioRecorderButton } from '@/components/webdesk/AudioChat'
 import { EmojiPickerPopover } from '@/components/webdesk/EmojiPickerPopover'
-import { ForwardModal, WhatsAppTransferModals } from '@/components/webdesk/WhatsAppTransferModals'
+import { ForwardModal } from '@/components/webdesk/WhatsAppTransferModals'
 import { WebdeskChatBubble, getAttachmentIcon } from '@/components/webdesk/WebdeskChatBubble'
 import pb from '@/lib/pocketbase/client'
 
@@ -213,12 +211,9 @@ export default function Webdesk() {
   const [chatSearchOpen, setChatSearchOpen] = useState(false)
   const [chatSearchQuery, setChatSearchQuery] = useState('')
 
-  // Modais de Encaminhar e WhatsApp
+  // Modal de Encaminhar
   const [forwardModalOpen, setForwardModalOpen] = useState(false)
   const [replyToForward, setReplyToForward] = useState<WebdeskReplyModel | null>(null)
-  const [waImportModalOpen, setWaImportModalOpen] = useState(false)
-  const [waSendModalOpen, setWaSendModalOpen] = useState(false)
-  const [waSingleReply, setWaSingleReply] = useState<WebdeskReplyModel | null>(null)
 
   // Filtros da barra lateral
   const [search, setSearch] = useState('')
@@ -651,12 +646,6 @@ export default function Webdesk() {
     }
   }
 
-  // Transferência para WhatsApp
-  const handleOpenSendToWhatsApp = (reply?: WebdeskReplyModel) => {
-    setWaSingleReply(reply || null)
-    setWaSendModalOpen(true)
-  }
-
   // Edição
   const handleStartEdit = (reply: WebdeskReplyModel) => {
     setEditingReply(reply)
@@ -995,23 +984,11 @@ export default function Webdesk() {
                 <span className="font-bold text-sm text-slate-800 dark:text-slate-100 leading-tight">
                   Webchat / Atendimento
                 </span>
-                <span className="text-[11px] text-slate-500">Colaboradores e WhatsApp</span>
+                <span className="text-[11px] text-slate-500">Comunicação Interna</span>
               </div>
             </div>
 
             <div className="flex items-center gap-1">
-              {/* Botão importar mensagem do WhatsApp */}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setWaImportModalOpen(true)}
-                className="h-8 px-2 rounded-lg text-emerald-700 border-emerald-300 hover:bg-emerald-50 text-xs font-semibold flex items-center gap-1"
-                title="Transferir mensagem recebida no WhatsApp para o Webdesk"
-              >
-                <Smartphone className="h-3.5 w-3.5 text-emerald-600" />
-                <span className="hidden sm:inline">Whats → Web</span>
-              </Button>
-
               {/* Botão Nova Conversa */}
               {(isAdmin || canAdd) && (
                 <Button
@@ -1285,19 +1262,6 @@ export default function Webdesk() {
                     <Search className="h-4 w-4" />
                   </Button>
 
-                  {/* Transferir para WhatsApp pelo nº cadastrado */}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleOpenSendToWhatsApp()}
-                    className="h-8 px-2.5 rounded-lg text-emerald-700 border-emerald-300 hover:bg-emerald-50 text-xs font-semibold flex items-center gap-1.5"
-                    title="Enviar resumo desta conversa para o WhatsApp do contato"
-                  >
-                    <Share2 className="h-3.5 w-3.5 text-emerald-600" />
-                    <span className="hidden sm:inline">WhatsApp</span>
-                  </Button>
-
                   {/* Mudança Rápida de Status */}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -1483,7 +1447,6 @@ export default function Webdesk() {
                         }}
                         onForward={handleOpenForward}
                         onCopy={handleCopyMessage}
-                        onSendToWhatsApp={handleOpenSendToWhatsApp}
                         onStartEdit={handleStartEdit}
                         onRequestDelete={handleRequestDelete}
                       />
@@ -1623,11 +1586,11 @@ export default function Webdesk() {
               </div>
               <div className="max-w-md space-y-1">
                 <h2 className="font-bold text-xl text-slate-800 dark:text-slate-100">
-                  Webchat MRT — Estilo WhatsApp
+                  Webchat MRT — Atendimento Interno
                 </h2>
                 <p className="text-xs text-slate-500 leading-relaxed">
                   Selecione uma conversa ou colaborador no painel esquerdo para abrir o chat, ou
-                  importe uma mensagem do WhatsApp para iniciar um novo atendimento.
+                  inicie uma nova conversa para atendimento.
                 </p>
               </div>
 
@@ -1638,13 +1601,6 @@ export default function Webdesk() {
                     className="rounded-xl bg-[#2070A0] hover:bg-[#1a5b82] text-white text-xs font-semibold flex items-center gap-2"
                   >
                     <Plus className="h-4 w-4" /> Iniciar Conversa
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => setWaImportModalOpen(true)}
-                    className="rounded-xl text-emerald-700 border-emerald-300 hover:bg-emerald-50 text-xs font-semibold flex items-center gap-2"
-                  >
-                    <Smartphone className="h-4 w-4 text-emerald-600" /> WhatsApp → Webdesk
                   </Button>
                 </div>
               )}
@@ -1852,25 +1808,6 @@ export default function Webdesk() {
         currentTicketId={activeTicket?.id}
         replyToForward={replyToForward}
         onConfirmForward={handleConfirmForward}
-      />
-
-      {/* Modal 3 & 4: Integração WhatsApp (Importar e Enviar) */}
-      <WhatsAppTransferModals
-        importOpen={waImportModalOpen}
-        onImportOpenChange={setWaImportModalOpen}
-        onImportSuccess={(createdTicket) => {
-          loadTicketsAndLatestReplies(true)
-          handleSelectTicket(createdTicket)
-          toast({
-            title: 'Mensagem importada do WhatsApp!',
-            description: `Atendimento #${createdTicket.ticket_number} gerado com sucesso.`,
-          })
-        }}
-        sendOpen={waSendModalOpen}
-        onSendOpenChange={setWaSendModalOpen}
-        activeTicket={activeTicket}
-        chatReplies={chatReplies}
-        singleReplyToSend={waSingleReply}
       />
 
       {/* Modal 5: Edição de Mensagem */}

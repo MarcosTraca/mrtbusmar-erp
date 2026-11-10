@@ -3,7 +3,6 @@ import {
   Download,
   Edit2,
   Trash2,
-  Share2,
   Reply,
   Forward,
   Copy,
@@ -86,7 +85,6 @@ interface WebdeskChatBubbleProps {
   onReplyQuote: (reply: WebdeskReplyModel) => void
   onForward: (reply: WebdeskReplyModel) => void
   onCopy: (reply: WebdeskReplyModel) => void
-  onSendToWhatsApp: (reply: WebdeskReplyModel) => void
   onStartEdit: (reply: WebdeskReplyModel) => void
   onRequestDelete: (reply: WebdeskReplyModel) => void
 }
@@ -100,7 +98,6 @@ export const WebdeskChatBubble: React.FC<WebdeskChatBubbleProps> = ({
   onReplyQuote,
   onForward,
   onCopy,
-  onSendToWhatsApp,
   onStartEdit,
   onRequestDelete,
 }) => {
@@ -156,7 +153,7 @@ export const WebdeskChatBubble: React.FC<WebdeskChatBubbleProps> = ({
                 ? 'bg-[#2070A0] text-white rounded-tr-xs shadow-[0_2px_10px_rgba(32,112,160,0.25)]'
                 : 'bg-white dark:bg-[#1E251C] text-[#22301E] dark:text-[#E2ECE0] rounded-tl-xs border border-slate-200 dark:border-slate-800'
             }`}
-            title="Botão direito para: Responder, Encaminhar, Copiar, WhatsApp, Editar, Excluir"
+            title="Botão direito para: Responder, Encaminhar, Copiar, Editar, Excluir"
           >
             {/* Aviso de Mensagem Encaminhada */}
             {reply.forwarded && (
@@ -303,14 +300,6 @@ export const WebdeskChatBubble: React.FC<WebdeskChatBubbleProps> = ({
           >
             <Copy className="h-4 w-4 text-[#2070A0]" />
             <span>Copiar mensagem</span>
-          </ContextMenuItem>
-
-          <ContextMenuItem
-            onClick={() => onSendToWhatsApp(reply)}
-            className="flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-medium"
-          >
-            <Share2 className="h-4 w-4 text-emerald-600" />
-            <span>Transferir p/ WhatsApp</span>
           </ContextMenuItem>
 
           {canEdit && !isAudio && (
