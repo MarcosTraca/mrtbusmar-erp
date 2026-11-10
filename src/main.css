@@ -1017,6 +1017,15 @@ aside nav div {
   text-transform: none !important;
 }
 
+/* Garante que itens e subitens do menu lateral fiquem sempre legíveis e visíveis sem depender de hover */
+aside nav a span,
+aside nav button span,
+aside nav a,
+aside nav button {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
 /* ==========================================================================
    IMPRESSÃO DA PROPOSTA COMERCIAL (SEM CABEÇALHO/CHROME DO SISTEMA)
    Garante que ao imprimir a proposta comercial o documento inicie direto na

@@ -950,21 +950,18 @@ export default function Layout() {
   // Quando isCompactMode for true, o conteúdo sempre fica recuado a 72px no desktop, mantendo o layout fixo
   const contentPaddingLeft = isTopNav ? 0 : isCompactMode ? 72 : sidebarWidth
 
-  // Helper para envolver itens com Tooltip ao passar o mouse sobre o item do menu
-  const renderWithTooltip = (label: string, children: React.ReactNode) => {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent
-          side="right"
-          sideOffset={10}
-          className="bg-[#1B2A38] text-white text-xs font-semibold px-2.5 py-1 rounded-lg shadow-lg border border-[#203144] z-50 animate-in fade-in-0 zoom-in-95"
-        >
-          {label}
-        </TooltipContent>
-      </Tooltip>
-    )
+  // Rótulo direto sem tooltip flutuante no menu lateral conforme pedido do usuário
+  const renderWithTooltip = (_label: string, children: React.ReactNode) => {
+    return <>{children}</>
   }
+
+  // Classes de texto e fundo para subitens de pastas (visibilidade permanente e contraste claro)
+  const getSubItemLinkClass = (isActive: boolean) =>
+    `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+      isActive
+        ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+        : 'text-[#1B2A38] dark:text-[#E1EAF2] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
+    }`
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -1209,13 +1206,7 @@ export default function Layout() {
                                     setMobileMenuOpen(false)
                                     setCrmFolderOpen(false)
                                   }}
-                                  className={({ isActive }) =>
-                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                      isActive
-                                        ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
-                                        : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
-                                    }`
-                                  }
+                                  className={({ isActive }) => getSubItemLinkClass(isActive)}
                                 >
                                   <div className="flex items-center gap-2 min-w-0 truncate">
                                     <DragGripHandle
@@ -1326,13 +1317,7 @@ export default function Layout() {
                                     setMobileMenuOpen(false)
                                     setProducaoFolderOpen(false)
                                   }}
-                                  className={({ isActive }) =>
-                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                      isActive
-                                        ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
-                                        : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
-                                    }`
-                                  }
+                                  className={({ isActive }) => getSubItemLinkClass(isActive)}
                                 >
                                   <div className="flex items-center gap-2 min-w-0 truncate">
                                     <DragGripHandle
@@ -1445,13 +1430,7 @@ export default function Layout() {
                                     setMobileMenuOpen(false)
                                     setFornecedoresFolderOpen(false)
                                   }}
-                                  className={({ isActive }) =>
-                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                      isActive
-                                        ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
-                                        : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
-                                    }`
-                                  }
+                                  className={({ isActive }) => getSubItemLinkClass(isActive)}
                                 >
                                   <div className="flex items-center gap-2 min-w-0 truncate">
                                     <DragGripHandle
@@ -1563,13 +1542,7 @@ export default function Layout() {
                                     setMobileMenuOpen(false)
                                     setFinanceiroFolderOpen(false)
                                   }}
-                                  className={({ isActive }) =>
-                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                      isActive
-                                        ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
-                                        : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
-                                    }`
-                                  }
+                                  className={({ isActive }) => getSubItemLinkClass(isActive)}
                                 >
                                   <div className="flex items-center gap-2 min-w-0 truncate">
                                     <DragGripHandle
@@ -1681,13 +1654,7 @@ export default function Layout() {
                                     setMobileMenuOpen(false)
                                     setRelatoriosFolderOpen(false)
                                   }}
-                                  className={({ isActive }) =>
-                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                      isActive
-                                        ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
-                                        : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
-                                    }`
-                                  }
+                                  className={({ isActive }) => getSubItemLinkClass(isActive)}
                                 >
                                   <div className="flex items-center gap-2 min-w-0 truncate">
                                     <DragGripHandle
@@ -1823,7 +1790,7 @@ export default function Layout() {
                               `flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                 isActive
                                   ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
-                                  : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
+                                  : 'text-[#1B2A38] dark:text-[#E1EAF2] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
                               }`
                             }
                           >
@@ -1914,7 +1881,7 @@ export default function Layout() {
                               `flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                 isActive
                                   ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
-                                  : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
+                                  : 'text-[#1B2A38] dark:text-[#E1EAF2] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
                               }`
                             }
                           >
@@ -2005,7 +1972,7 @@ export default function Layout() {
                               `flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                 isActive
                                   ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
-                                  : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
+                                  : 'text-[#1B2A38] dark:text-[#E1EAF2] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
                               }`
                             }
                           >
@@ -2096,7 +2063,7 @@ export default function Layout() {
                               `flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                 isActive
                                   ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
-                                  : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
+                                  : 'text-[#1B2A38] dark:text-[#E1EAF2] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
                               }`
                             }
                           >
