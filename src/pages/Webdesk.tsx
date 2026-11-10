@@ -72,6 +72,8 @@ import {
   createWebdeskTicket,
   updateWebdeskTicket,
   addTicketReply,
+  updateTicketReply,
+  deleteTicketReply,
   getWebdeskAttachmentUrl,
   type WebdeskTicketModel,
   type WebdeskReplyModel,
@@ -79,7 +81,24 @@ import {
   type TicketStatus,
   type TicketCategory,
 } from '@/services/webdesk'
-import { FileText, FileImage, FileArchive, FileSpreadsheet, Download } from 'lucide-react'
+import {
+  FileText,
+  FileImage,
+  FileArchive,
+  FileSpreadsheet,
+  FileCode,
+  Download,
+  Edit2,
+  Share2,
+  Trash2,
+} from 'lucide-react'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu'
 
 const PRIORITIES: TicketPriority[] = ['Baixa', 'Média', 'Alta', 'Urgente']
 const CATEGORIES: TicketCategory[] = [
@@ -211,6 +230,16 @@ export default function Webdesk() {
   const [sendingReply, setSendingReply] = useState(false)
   const [mobileShowChat, setMobileShowChat] = useState(false)
   const [showTicketInfoPanel, setShowTicketInfoPanel] = useState(false)
+
+  // Estados para edição e exclusão de mensagens
+  const [editingReply, setEditingReply] = useState<WebdeskReplyModel | null>(null)
+  const [editingText, setEditingText] = useState('')
+  const [isEditingModalOpen, setIsEditingModalOpen] = useState(false)
+  const [savingEdit, setSavingEdit] = useState(false)
+
+  const [deletingReply, setDeletingReply] = useState<WebdeskReplyModel | null>(null)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [deletingLoading, setDeletingLoading] = useState(false)
 
   // Modal Novo Chamado (Nova Conversa)
   const [isNewTicketOpen, setIsNewTicketOpen] = useState(false)
@@ -372,6 +401,25 @@ export default function Webdesk() {
     }
   }
 
+  // Lista de extensões suportadas (inclui DXF e DWG para desenhos CAD)
+  const ALLOWED_EXTENSIONS = [
+    '.pdf',
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.webp',
+    '.gif',
+    '.doc',
+    '.docx',
+    '.xls',
+    '.xlsx',
+    '.txt',
+    '.zip',
+    '.rar',
+    '.dxf',
+    '.dwg',
+  ]
+
   // Manipulação de arquivos anexos para envio no chat
   const handleFilesChosen = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || [])
@@ -388,9 +436,21 @@ export default function Webdesk() {
       return
     }
 
-    // Valida tamanho individual de 10MB
+    // Valida extensões e tamanho individual de 10MB
     const maxSizeBytes = 10 * 1024 * 1024
     for (const file of files) {
+      const lower = file.name.toLowerCase()
+      const isAllowedExt = ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext))
+      if (!isAllowedExt) {
+        toast({
+          title: 'Formato de arquivo não suportado',
+          description: `O arquivo "${file.name}" não é suportado. Formatos aceitos: imagens, PDF, Word, Excel, ZIP/RAR, texto e desenhos CAD (DXF, DWG).`,
+          variant: 'destructive',
+        })
+        e.target.value = ''
+        return
+      }
+
       if (file.size > maxSizeBytes) {
         toast({
           title: 'Arquivo muito grande',
@@ -430,6 +490,9 @@ export default function Webdesk() {
     }
     if (lower.endsWith('.xls') || lower.endsWith('.xlsx') || lower.endsWith('.csv')) {
       return <FileSpreadsheet className="h-4 w-4 text-emerald-600 shrink-0" />
+    }
+    if (lower.endsWith('.dxf') || lower.endsWith('.dwg')) {
+      return <FileCode className="h-4 w-4 text-violet-600 shrink-0" />
     }
     return <FileText className="h-4 w-4 text-gray-500 shrink-0" />
   }
@@ -524,6 +587,125 @@ export default function Webdesk() {
       if (!sendingReply && (replyMessage.trim() || selectedFiles.length > 0)) {
         handleSendMessage()
       }
+    }
+  }
+
+  // Ações de Context Menu da Mensagem: EDITAR, COMPARTILHAR, EXCLUIR
+  const handleStartEdit = (reply: WebdeskReplyModel) => {
+    setEditingReply(reply)
+    setEditingText(reply.message || '')
+    setIsEditingModalOpen(true)
+  }
+
+  const handleSaveEdit = async () => {
+    if (!editingReply) return
+    const trimmed = editingText.trim()
+    if (!trimmed) {
+      toast({
+        title: 'Mensagem vazia',
+        description: 'O texto da mensagem não pode ficar vazio.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    try {
+      setSavingEdit(true)
+      const updated = await updateTicketReply(editingReply.id, {
+        message: trimmed,
+      })
+
+      setChatReplies((prev) =>
+        prev.map((r) => (r.id === editingReply.id ? { ...r, message: updated.message } : r)),
+      )
+      loadTicketsAndLatestReplies(true)
+      setIsEditingModalOpen(false)
+      setEditingReply(null)
+      toast({
+        title: 'Mensagem atualizada',
+        description: 'A alteração foi salva com sucesso.',
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao editar mensagem',
+        description: err.message || 'Falha ao salvar a alteração.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
+  const handleShareMessage = async (reply: WebdeskReplyModel) => {
+    const textToShare = reply.message || ''
+    if (!textToShare) {
+      toast({
+        title: 'Sem conteúdo para compartilhar',
+        description: 'Esta mensagem não contém texto.',
+      })
+      return
+    }
+
+    // Tenta navigator.share (mobile/suportado) ou copia para clipboard
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `Mensagem de ${reply.author_name || 'Webchat'}`,
+          text: textToShare,
+        })
+        return
+      } catch {
+        // Se o usuário cancelar ou o browser recusar, faz fallback para cópia
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(textToShare)
+      toast({
+        title: 'Mensagem copiada!',
+        description: 'O texto foi copiado para a área de transferência.',
+      })
+    } catch {
+      // Fallback manual se clipboard falhar
+      const textarea = document.createElement('textarea')
+      textarea.value = textToShare
+      document.body.appendChild(textarea)
+      textarea.select()
+      document.execCommand('copy')
+      document.body.removeChild(textarea)
+      toast({
+        title: 'Mensagem copiada!',
+        description: 'O texto foi copiado para a área de transferência.',
+      })
+    }
+  }
+
+  const handleRequestDelete = (reply: WebdeskReplyModel) => {
+    setDeletingReply(reply)
+    setIsDeleteModalOpen(true)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deletingReply) return
+    try {
+      setDeletingLoading(true)
+      await deleteTicketReply(deletingReply.id)
+      setChatReplies((prev) => prev.filter((r) => r.id !== deletingReply.id))
+      loadTicketsAndLatestReplies(true)
+      setIsDeleteModalOpen(false)
+      setDeletingReply(null)
+      toast({
+        title: 'Mensagem excluída',
+        description: 'A mensagem foi removida da conversa.',
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao excluir mensagem',
+        description: err.message || 'Falha ao remover do histórico.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDeletingLoading(false)
     }
   }
 
@@ -1290,109 +1472,176 @@ export default function Webdesk() {
                     if (item.type === 'system') {
                       return (
                         <div key={item.key} className="flex justify-center my-2">
-                          <div className="bg-[#E8EFFB] dark:bg-[#1B2533] text-[#2952A3] dark:text-[#9EC0F7] text-[11px] px-3.5 py-1 rounded-full border border-[#B6D0F7] dark:border-[#2C3E5A] text-center shadow-2xs flex items-center gap-1.5">
-                            <Sparkles className="h-3 w-3 shrink-0" />
-                            <span>{item.reply.message}</span>
-                            <span className="text-[9px] opacity-70 ml-1">
-                              {formatChatTime(item.reply.created)}
-                            </span>
-                          </div>
+                          <ContextMenu>
+                            <ContextMenuTrigger asChild>
+                              <div
+                                className="bg-[#E8EFFB] dark:bg-[#1B2533] text-[#2952A3] dark:text-[#9EC0F7] text-[11px] px-3.5 py-1 rounded-full border border-[#B6D0F7] dark:border-[#2C3E5A] text-center shadow-2xs flex items-center gap-1.5 cursor-context-menu"
+                                title="Clique com o botão direito para opções"
+                              >
+                                <Sparkles className="h-3 w-3 shrink-0" />
+                                <span>{item.reply.message}</span>
+                                <span className="text-[9px] opacity-70 ml-1">
+                                  {formatChatTime(item.reply.created)}
+                                </span>
+                              </div>
+                            </ContextMenuTrigger>
+                            <ContextMenuContent className="w-48 bg-white dark:bg-[#1E251C] border border-[#DCE8D6] dark:border-[#2C3629] shadow-lg rounded-xl text-xs py-1">
+                              <ContextMenuItem
+                                onClick={() => handleShareMessage(item.reply)}
+                                className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-[#F4F8F2] dark:hover:bg-[#2A3428] text-[#22301E] dark:text-[#E2ECE0]"
+                              >
+                                <Share2 className="h-4 w-4 text-[#5B8C51]" />
+                                <span>Compartilhar</span>
+                              </ContextMenuItem>
+                              {isAdmin && (
+                                <>
+                                  <ContextMenuSeparator className="bg-[#E5EFE2] dark:bg-[#2C3629] my-1" />
+                                  <ContextMenuItem
+                                    onClick={() => handleRequestDelete(item.reply)}
+                                    className="flex items-center gap-2 px-3 py-2 cursor-pointer text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                    <span>Excluir</span>
+                                  </ContextMenuItem>
+                                </>
+                              )}
+                            </ContextMenuContent>
+                          </ContextMenu>
                         </div>
                       )
                     }
 
                     // Bolha de Mensagem Padrão
                     const { reply, isMe } = item
+                    const canEdit = isMe || isAdmin
+                    const canDelete = isMe || isAdmin
 
                     return (
                       <div
                         key={item.key}
                         className={`flex w-full ${isMe ? 'justify-end' : 'justify-start'}`}
                       >
-                        <div
-                          className={`max-w-[85%] sm:max-w-[70%] rounded-2xl p-3 shadow-xs transition-all relative ${
-                            isMe
-                              ? 'bg-[#5B8C51] text-white rounded-tr-xs shadow-[0_2px_8px_rgba(91,140,81,0.2)]'
-                              : 'bg-white dark:bg-[#1E251C] text-[#22301E] dark:text-[#E2ECE0] rounded-tl-xs border border-[#DCE8D6] dark:border-[#2C3629]'
-                          }`}
-                        >
-                          {/* Autor da mensagem (exibe para outros usuários ou em grupo) */}
-                          {!isMe && (
-                            <div className="text-[11px] font-bold text-[#5B8C51] dark:text-[#8FC982] mb-0.5">
-                              {reply.author_name}
-                            </div>
-                          )}
-
-                          {/* Conteúdo da mensagem */}
-                          {reply.message && (
-                            <p className="text-xs sm:text-[13px] whitespace-pre-wrap leading-relaxed break-words">
-                              {reply.message}
-                            </p>
-                          )}
-
-                          {/* Se houver arquivos anexados na resposta */}
-                          {(() => {
-                            const atts = getReplyAttachmentsList(reply)
-                            if (!atts.length) return null
-
-                            return (
-                              <div className="mt-2 space-y-1.5 pt-1.5 border-t border-black/10 dark:border-white/10">
-                                {atts.map((filename, attIdx) => {
-                                  const fileUrl = getWebdeskAttachmentUrl(reply, filename)
-                                  const displayName =
-                                    String(filename || '')
-                                      .split('/')
-                                      .pop() || 'Anexo'
-
-                                  return (
-                                    <a
-                                      key={`${reply.id}-att-${attIdx}`}
-                                      href={fileUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      download
-                                      className={`flex items-center gap-2 p-2 rounded-xl text-xs transition-all ${
-                                        isMe
-                                          ? 'bg-black/15 hover:bg-black/25 text-white'
-                                          : 'bg-[#F4F8F2] dark:bg-[#252E22] hover:bg-[#E8F0E4] text-[#22301E] dark:text-[#E2ECE0] border border-[#DCE8D6] dark:border-[#2C3629]'
-                                      }`}
-                                      title={`Baixar ${displayName}`}
-                                    >
-                                      {getAttachmentIcon(displayName)}
-                                      <span className="truncate flex-1 font-medium break-all">
-                                        {displayName}
-                                      </span>
-                                      <Download className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                                    </a>
-                                  )
-                                })}
-                              </div>
-                            )
-                          })()}
-
-                          {/* Se houve mudança de status associada */}
-                          {reply.status_changed_to && (
+                        <ContextMenu>
+                          <ContextMenuTrigger asChild>
                             <div
-                              className={`mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-md inline-block ${
+                              className={`max-w-[85%] sm:max-w-[70%] rounded-2xl p-3 shadow-xs transition-all relative cursor-context-menu select-text ${
                                 isMe
-                                  ? 'bg-black/15 text-white/90'
-                                  : 'bg-[#EDF4E9] dark:bg-[#253022] text-[#3F6B37] dark:text-[#8FC982]'
+                                  ? 'bg-[#5B8C51] text-white rounded-tr-xs shadow-[0_2px_8px_rgba(91,140,81,0.2)]'
+                                  : 'bg-white dark:bg-[#1E251C] text-[#22301E] dark:text-[#E2ECE0] rounded-tl-xs border border-[#DCE8D6] dark:border-[#2C3629]'
                               }`}
+                              title="Clique com o botão direito para opções (Editar, Compartilhar, Excluir)"
                             >
-                              Status: {reply.status_changed_to}
-                            </div>
-                          )}
+                              {/* Autor da mensagem (exibe para outros usuários ou em grupo) */}
+                              {!isMe && (
+                                <div className="text-[11px] font-bold text-[#5B8C51] dark:text-[#8FC982] mb-0.5">
+                                  {reply.author_name}
+                                </div>
+                              )}
 
-                          {/* Rodapé da bolha: Hora + Ticks estilo WhatsApp */}
-                          <div
-                            className={`flex items-center justify-end gap-1 mt-1 text-[10px] ${
-                              isMe ? 'text-white/80' : 'text-[#8C9888] dark:text-[#7A8A77]'
-                            }`}
-                          >
-                            <span>{formatChatTime(reply.created)}</span>
-                            {isMe && <CheckCheck className="h-3.5 w-3.5 text-white/90 inline" />}
-                          </div>
-                        </div>
+                              {/* Conteúdo da mensagem */}
+                              {reply.message && (
+                                <p className="text-xs sm:text-[13px] whitespace-pre-wrap leading-relaxed break-words">
+                                  {reply.message}
+                                </p>
+                              )}
+
+                              {/* Se houver arquivos anexados na resposta */}
+                              {(() => {
+                                const atts = getReplyAttachmentsList(reply)
+                                if (!atts.length) return null
+
+                                return (
+                                  <div className="mt-2 space-y-1.5 pt-1.5 border-t border-black/10 dark:border-white/10">
+                                    {atts.map((filename, attIdx) => {
+                                      const fileUrl = getWebdeskAttachmentUrl(reply, filename)
+                                      const displayName =
+                                        String(filename || '')
+                                          .split('/')
+                                          .pop() || 'Anexo'
+
+                                      return (
+                                        <a
+                                          key={`${reply.id}-att-${attIdx}`}
+                                          href={fileUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          download
+                                          className={`flex items-center gap-2 p-2 rounded-xl text-xs transition-all ${
+                                            isMe
+                                              ? 'bg-black/15 hover:bg-black/25 text-white'
+                                              : 'bg-[#F4F8F2] dark:bg-[#252E22] hover:bg-[#E8F0E4] text-[#22301E] dark:text-[#E2ECE0] border border-[#DCE8D6] dark:border-[#2C3629]'
+                                          }`}
+                                          title={`Baixar ${displayName}`}
+                                        >
+                                          {getAttachmentIcon(displayName)}
+                                          <span className="truncate flex-1 font-medium break-all">
+                                            {displayName}
+                                          </span>
+                                          <Download className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                                        </a>
+                                      )
+                                    })}
+                                  </div>
+                                )
+                              })()}
+
+                              {/* Se houve mudança de status associada */}
+                              {reply.status_changed_to && (
+                                <div
+                                  className={`mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-md inline-block ${
+                                    isMe
+                                      ? 'bg-black/15 text-white/90'
+                                      : 'bg-[#EDF4E9] dark:bg-[#253022] text-[#3F6B37] dark:text-[#8FC982]'
+                                  }`}
+                                >
+                                  Status: {reply.status_changed_to}
+                                </div>
+                              )}
+
+                              {/* Rodapé da bolha: Hora + Ticks estilo WhatsApp */}
+                              <div
+                                className={`flex items-center justify-end gap-1 mt-1 text-[10px] ${
+                                  isMe ? 'text-white/80' : 'text-[#8C9888] dark:text-[#7A8A77]'
+                                }`}
+                              >
+                                <span>{formatChatTime(reply.created)}</span>
+                                {isMe && (
+                                  <CheckCheck className="h-3.5 w-3.5 text-white/90 inline" />
+                                )}
+                              </div>
+                            </div>
+                          </ContextMenuTrigger>
+                          <ContextMenuContent className="w-52 bg-white dark:bg-[#1E251C] border border-[#DCE8D6] dark:border-[#2C3629] shadow-xl rounded-xl text-xs py-1.5 z-50">
+                            {canEdit && (
+                              <ContextMenuItem
+                                onClick={() => handleStartEdit(reply)}
+                                className="flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-[#F4F8F2] dark:hover:bg-[#2A3428] text-[#22301E] dark:text-[#E2ECE0] font-medium"
+                              >
+                                <Edit2 className="h-4 w-4 text-[#5B8C51]" />
+                                <span>Editar mensagem</span>
+                              </ContextMenuItem>
+                            )}
+                            <ContextMenuItem
+                              onClick={() => handleShareMessage(reply)}
+                              className="flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-[#F4F8F2] dark:hover:bg-[#2A3428] text-[#22301E] dark:text-[#E2ECE0] font-medium"
+                            >
+                              <Share2 className="h-4 w-4 text-[#5B8C51]" />
+                              <span>Compartilhar / Copiar</span>
+                            </ContextMenuItem>
+                            {canDelete && (
+                              <>
+                                <ContextMenuSeparator className="bg-[#E5EFE2] dark:bg-[#2C3629] my-1" />
+                                <ContextMenuItem
+                                  onClick={() => handleRequestDelete(reply)}
+                                  className="flex items-center gap-2.5 px-3 py-2 cursor-pointer text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 font-medium"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                  <span>Excluir mensagem</span>
+                                </ContextMenuItem>
+                              </>
+                            )}
+                          </ContextMenuContent>
+                        </ContextMenu>
                       </div>
                     )
                   })
@@ -1439,7 +1688,7 @@ export default function Webdesk() {
                     ref={fileInputRef}
                     type="file"
                     multiple
-                    accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx,.txt,.zip,.rar"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx,.txt,.zip,.rar,.dxf,.dwg"
                     className="hidden"
                     onChange={handleFilesChosen}
                   />
@@ -1455,7 +1704,7 @@ export default function Webdesk() {
                     title={
                       selectedFiles.length >= 5
                         ? 'Limite de 5 anexos atingido'
-                        : 'Anexar documento ou imagem (máx 5 arquivos, 10MB)'
+                        : 'Anexar arquivos (PDF, imagens, planilhas, DXF, DWG... máx 5 arquivos, 10MB cada)'
                     }
                   >
                     <Paperclip className="h-5 w-5" />
@@ -1731,6 +1980,112 @@ export default function Webdesk() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================
+          MODAL DE EDIÇÃO DE MENSAGEM DO CHAT
+      ======================================================== */}
+      <Dialog open={isEditingModalOpen} onOpenChange={setIsEditingModalOpen}>
+        <DialogContent className="max-w-md rounded-2xl p-6 border-[#DCE8D6] dark:border-[#2C3629]">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-2">
+              <Edit2 className="h-4 w-4 text-[#5B8C51]" />
+              Editar Mensagem
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+              Altere o conteúdo do texto da mensagem selecionada no histórico da conversa.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+              Texto da mensagem
+            </Label>
+            <Textarea
+              value={editingText}
+              onChange={(e) => setEditingText(e.target.value)}
+              rows={4}
+              placeholder="Digite a mensagem..."
+              className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs resize-none"
+              autoFocus
+            />
+          </div>
+
+          <DialogFooter className="pt-2 border-t border-[#EDF4E9] dark:border-[#232B21] flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsEditingModalOpen(false)}
+              className="h-8 px-3 rounded-xl text-xs"
+              disabled={savingEdit}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSaveEdit}
+              className="h-8 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs flex items-center gap-1.5"
+              disabled={savingEdit || !editingText.trim()}
+            >
+              {savingEdit ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
+              Salvar Alteração
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================
+          MODAL DE CONFIRMAÇÃO DE EXCLUSÃO DE MENSAGEM
+      ======================================================== */}
+      <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
+        <DialogContent className="max-w-md rounded-2xl p-6 border-[#DCE8D6] dark:border-[#2C3629]">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-lg text-red-600 dark:text-red-400 flex items-center gap-2">
+              <Trash2 className="h-4 w-4" />
+              Excluir Mensagem?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+              Tem certeza de que deseja remover esta mensagem da conversa? Esta ação não pode ser
+              desfeita.
+            </DialogDescription>
+          </DialogHeader>
+
+          {deletingReply && (
+            <div className="my-2 p-3 bg-[#F4F8F2] dark:bg-[#20271E] rounded-xl border border-[#DCE8D6] dark:border-[#2C3629] text-xs text-[#22301E] dark:text-[#E2ECE0] max-h-32 overflow-y-auto italic">
+              &ldquo;{deletingReply.message || 'Arquivo anexado'}&rdquo;
+            </div>
+          )}
+
+          <DialogFooter className="pt-2 border-t border-[#EDF4E9] dark:border-[#232B21] flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsDeleteModalOpen(false)}
+              className="h-8 px-3 rounded-xl text-xs"
+              disabled={deletingLoading}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmDelete}
+              variant="destructive"
+              className="h-8 px-4 rounded-xl font-semibold text-xs flex items-center gap-1.5"
+              disabled={deletingLoading}
+            >
+              {deletingLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
+              Sim, Excluir
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

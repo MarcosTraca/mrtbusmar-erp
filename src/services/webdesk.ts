@@ -234,3 +234,14 @@ export async function getAllRecentReplies(): Promise<WebdeskReplyModel[]> {
     return []
   }
 }
+
+export async function updateTicketReply(
+  id: string,
+  data: Partial<WebdeskReplyModel>,
+): Promise<WebdeskReplyModel> {
+  return await pb.collection('webdesk_replies').update<WebdeskReplyModel>(id, data)
+}
+
+export async function deleteTicketReply(id: string): Promise<boolean> {
+  return await pb.collection('webdesk_replies').delete(id)
+}
