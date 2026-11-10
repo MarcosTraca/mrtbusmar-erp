@@ -1067,6 +1067,15 @@ aside nav div {
   text-transform: none !important;
 }
 
+/* Exceção explícita: Webchat em letras mistas (mensagens, textos e inputs sem uppercase forçado) */
+[data-chat-module],
+.webchat-container,
+.webchat-container *,
+.webchat-bubble,
+.webchat-bubble * {
+  text-transform: none !important;
+}
+
 /* Garante que itens e subitens do menu lateral fiquem sempre legíveis e visíveis sem depender de hover */
 aside nav a span,
 aside nav button span,
