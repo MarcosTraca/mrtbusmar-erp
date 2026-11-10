@@ -10,21 +10,23 @@ import {
   Receipt,
   Edit2,
   Trash2,
-  Paperclip,
   Share2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatOrderOfficialNumber } from '@/services/serviceOrders'
+import { formatProposalOfficialNumber } from '@/services/serviceProposals'
 import {
   FinanceEntryModel,
   FinanceAttachmentMeta,
   FinanceAttachmentCategory,
 } from '@/services/finance'
 import { ServiceOrderModel } from '@/services/serviceOrders'
+import { ClientModel } from '@/services/clients'
 
 export interface FinanceEntryRowProps {
   entry: FinanceEntryModel
   serviceOrders: ServiceOrderModel[]
+  clients?: ClientModel[]
   canViewValues: boolean
   canSettleReceivable: boolean
   canSettlePayable: boolean
@@ -49,6 +51,7 @@ export interface FinanceEntryRowProps {
 export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
   entry,
   serviceOrders,
+  clients = [],
   canViewValues,
   canSettleReceivable,
   canSettlePayable,
@@ -74,11 +77,10 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
 
   return (
     <tr
-      key={entry.id}
       onClick={() => openEditModal(entry)}
       className="cursor-pointer hover:bg-[#F9FCF8] dark:hover:bg-[#1E251B] transition-colors"
     >
-      {/* Tipo */}
+      {/* 1. Tipo */}
       <td className="py-3 px-6 whitespace-nowrap">
         <div className="flex flex-col gap-1">
           <span
@@ -101,7 +103,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
         </div>
       </td>
 
-      {/* Favorecido / Cliente */}
+      {/* 2. Cliente / Favorecido */}
       <td className="py-3 px-4 text-[#22301E] dark:text-[#E2ECE0] max-w-[280px]">
         {isReceivable ? (
           <div className="space-y-0.5">
@@ -141,65 +143,63 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
                 }
               }
 
-              let line2Text = ''
-              if (officialOrder && fallbackRefProp) {
-                line2Text = `OS ${officialOrder} · PROP ${fallbackRefProp}`
+              const officialProposal = fallbackRefProp
+                ? formatProposalOfficialNumber(fallbackRefProp)
+                : ''
+
+              // Cliente com peso maior
+              const clientObj =
+                entry.expand?.client ||
+                (entry.client ? clients.find((c) => c.id === entry.client) : undefined)
+              const clientDisplayName = (
+                clientObj?.name ||
+                clientObj?.trade_name ||
+                entry.provider_name ||
+                'CLIENTE NÃO INFORMADO'
+              ).toUpperCase()
+
+              // Linha 2: Status e referências
+              const statusLabel = isPaid ? 'QUITADO' : isOverdue ? 'VENCIDO' : 'A VENCER'
+              let refText = ''
+              if (officialOrder && officialProposal) {
+                refText = `${officialOrder} (${officialProposal})`
               } else if (officialOrder) {
-                line2Text = `OS ${officialOrder}`
-              } else if (fallbackRefProp) {
-                line2Text = `PROP ${fallbackRefProp}`
+                refText = officialOrder
+              } else if (officialProposal) {
+                refText = `(${officialProposal})`
+              } else if (entry.description) {
+                refText = entry.description.toUpperCase()
               }
 
-              const statusLabel = isPaid ? 'QUITADO' : isOverdue ? 'VENCIDO' : 'EM ABERTO'
+              const line2Text = refText ? `${statusLabel} · ${refText}` : statusLabel
+              const fullTooltip = `${clientDisplayName} — ${line2Text}`
 
               return (
-                <div className="space-y-0.5">
-                  {entry.expand?.client ? (
+                <div className="flex flex-col min-w-0" title={fullTooltip}>
+                  {clientObj ? (
                     <Link
-                      to={`/clientes/${entry.expand.client.id}`}
+                      to={`/clientes/${clientObj.id}`}
                       onClick={(e) => e.stopPropagation()}
-                      title={`IR PARA O CADASTRO DE ${entry.expand.client.name.toUpperCase()}`}
-                      className="font-semibold text-xs text-[#22301E] dark:text-[#E2ECE0] hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group uppercase"
+                      className="font-bold text-xs text-[#22301E] dark:text-[#E2ECE0] hover:text-[#2070A0] dark:hover:text-[#64B5F6] truncate tracking-tight uppercase transition-colors"
                     >
-                      <Building className="h-3.5 w-3.5 text-[#5B8C51] group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] shrink-0 transition-colors" />
-                      <span className="truncate">{entry.expand.client.name}</span>
+                      {clientDisplayName}
                     </Link>
                   ) : (
-                    <span
-                      className="font-semibold text-xs block truncate uppercase"
-                      title={(entry.provider_name || 'CLIENTE NÃO VINCULADO').toUpperCase()}
-                    >
-                      {entry.provider_name || 'CLIENTE NÃO VINCULADO'}
+                    <span className="font-bold text-xs text-[#22301E] dark:text-[#E2ECE0] truncate tracking-tight uppercase">
+                      {clientDisplayName}
                     </span>
                   )}
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span
-                      className={`inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold border uppercase shrink-0 ${
-                        isPaid
-                          ? 'bg-[#E8F5E9] dark:bg-[#1E2E1F] text-[#2E7D32] dark:text-[#81C784] border-[#A5D6A7]'
-                          : isOverdue
-                            ? 'bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border-[#FFCDD2]'
-                            : 'bg-[#E5EFF6] dark:bg-[#162736] text-[#2070A0] dark:text-[#64B5F6] border-[#B2D4E8]'
-                      }`}
-                    >
-                      {statusLabel}
-                    </span>
-
-                    {line2Text && (
-                      <span
-                        className={`text-[11px] font-bold truncate block uppercase ${
-                          isPaid
-                            ? 'text-[#2E7D32] dark:text-[#81C784]'
-                            : isOverdue
-                              ? 'text-[#C62828] dark:text-[#EF9A9A]'
-                              : 'text-[#2070A0] dark:text-[#64B5F6]'
-                        }`}
-                      >
-                        {line2Text}
-                      </span>
-                    )}
-                  </div>
+                  <span
+                    className={`font-semibold text-[11px] truncate tracking-tight uppercase ${
+                      isPaid
+                        ? 'text-[#2E7D32] dark:text-[#81C784]'
+                        : isOverdue
+                          ? 'text-[#C62828] dark:text-[#EF9A9A]'
+                          : 'text-[#2070A0] dark:text-[#64B5F6]'
+                    }`}
+                  >
+                    {line2Text}
+                  </span>
                 </div>
               )
             })()}
@@ -249,7 +249,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
         )}
       </td>
 
-      {/* Vencimento */}
+      {/* 3. Vencimento */}
       <td className="py-3 px-4 text-[#6E7A68] dark:text-[#9AAB96] whitespace-nowrap font-mono text-[11px]">
         <div className="flex items-center gap-1.5">
           <Calendar className="h-3.5 w-3.5 text-[#8FB887]" />
@@ -262,7 +262,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
         )}
       </td>
 
-      {/* Valor */}
+      {/* 4. Valor */}
       <td className="py-3 px-4 text-right font-semibold whitespace-nowrap text-xs">
         <span
           className={
@@ -277,7 +277,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
         </span>
       </td>
 
-      {/* Responsável e Rastreabilidade */}
+      {/* 5. Responsável e Rastreabilidade */}
       <td className="py-3 px-4 text-center whitespace-nowrap text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
         <div className="flex flex-col items-center leading-tight">
           <span
@@ -303,7 +303,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
         </div>
       </td>
 
-      {/* Quitação / Baixa */}
+      {/* 6. Quitação / Baixa */}
       <td className="py-3 px-4 whitespace-nowrap text-center">
         <div className="flex items-center justify-center">
           {isPaid ? (
@@ -348,7 +348,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
         </div>
       </td>
 
-      {/* Ações */}
+      {/* 7. Ações */}
       <td className="py-3 px-6 text-right whitespace-nowrap">
         <div className="flex items-center justify-end gap-1.5">
           <Button

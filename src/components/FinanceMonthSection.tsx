@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Calendar, ChevronDown, ChevronRight, TrendingUp, TrendingDown, Layers } from 'lucide-react'
 import { FinanceEntryModel, FinanceAttachmentCategory } from '@/services/finance'
 import { ServiceOrderModel } from '@/services/serviceOrders'
+import { ClientModel } from '@/services/clients'
 import { MonthFinancialGroup } from '@/lib/financeGrouping'
 import { FinanceEntryRow } from './FinanceEntryRow'
 
@@ -9,6 +10,7 @@ export interface MonthSectionProps {
   group: MonthFinancialGroup
   activeTab: 'receivable' | 'payable' | 'all' | 'paid'
   serviceOrders: ServiceOrderModel[]
+  clients?: ClientModel[]
   canViewValues: boolean
   canSettleReceivable: boolean
   canSettlePayable: boolean
@@ -34,6 +36,7 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
   group,
   activeTab,
   serviceOrders,
+  clients = [],
   canViewValues,
   canSettleReceivable,
   canSettlePayable,
@@ -70,14 +73,16 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-serif italic font-bold text-lg sm:text-xl tracking-wide uppercase text-white">
-                {group.monthName}
+                {group.displayTitle || group.monthName}
               </h3>
               <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white border border-white/30">
                 {group.entries.length} {group.entries.length === 1 ? 'LANÇAMENTO' : 'LANÇAMENTOS'}
               </span>
             </div>
             <p className="text-[11px] text-white/80 uppercase font-medium">
-              MOVIMENTAÇÃO FINANCEIRA DO MÊS DE {group.monthName}
+              {group.key === 'SEM-DATA'
+                ? 'TÍTULOS E LANÇAMENTOS SEM DATA DEFINIDA'
+                : `MOVIMENTAÇÃO FINANCEIRA DE ${group.displayTitle || group.monthName}`}
             </p>
           </div>
         </div>
@@ -129,8 +134,8 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
       {!collapsed && (
         <>
           {!hasEntries ? (
-            <div className="py-8 text-center px-4 text-[#6E7A68] dark:text-[#9AAB96] text-xs uppercase bg-[#FAFBF9] dark:bg-[#161B14]">
-              NENHUM LANÇAMENTO REGISTRADO EM {group.monthName}
+            <div className="py-6 text-center px-4 text-[#6E7A68] dark:text-[#9AAB96] text-xs uppercase bg-[#FAFBF9] dark:bg-[#161B14]">
+              NENHUM LANÇAMENTO REGISTRADO EM {group.displayTitle || group.monthName}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -152,6 +157,7 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
                       key={entry.id}
                       entry={entry}
                       serviceOrders={serviceOrders}
+                      clients={clients}
                       canViewValues={canViewValues}
                       canSettleReceivable={canSettleReceivable}
                       canSettlePayable={canSettlePayable}
@@ -176,7 +182,7 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
               {canViewValues && (
                 <div className="p-3 px-6 bg-[#F4F8FA] dark:bg-[#131D28] border-t border-[#DCE8D6] dark:border-[#2C3629] flex flex-wrap items-center justify-between gap-3 text-xs">
                   <span className="font-bold text-[#2070A0] dark:text-[#64B5F6] uppercase">
-                    SUBTOTAL {group.monthName} ({group.entries.length}{' '}
+                    SUBTOTAL {group.displayTitle || group.monthName} ({group.entries.length}{' '}
                     {group.entries.length === 1 ? 'ITEM' : 'ITENS'})
                   </span>
                   <div className="flex items-center gap-4 flex-wrap font-mono font-bold">
