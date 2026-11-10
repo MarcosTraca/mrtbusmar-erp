@@ -326,7 +326,13 @@ export default function Login() {
           description: 'Acesso realizado com sucesso.',
         })
         const from = (location.state as any)?.from?.pathname || '/painel'
-        navigate(from, { replace: true })
+        // Transição limpa de sessão: garante que guards, tema e rotas inicializem
+        // com o estado completo de autenticação hidratado, eliminando tela branca pós-login.
+        try {
+          window.location.href = from
+        } catch {
+          navigate(from, { replace: true })
+        }
       }
     } else {
       const { error } = await signUp(cleanEmail, password, name.trim())
@@ -343,7 +349,11 @@ export default function Login() {
           title: 'Conta criada com sucesso!',
           description: 'Bem-vindo ao MRT Busmar App.',
         })
-        navigate('/painel', { replace: true })
+        try {
+          window.location.href = '/painel'
+        } catch {
+          navigate('/painel', { replace: true })
+        }
       }
     }
   }

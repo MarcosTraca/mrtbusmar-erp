@@ -91,6 +91,7 @@ import { DragGripHandle } from '@/components/DragGripHandle'
 import { getUserPreference, setUserPreference } from '@/services/userPreferences'
 import { usePendingBadges } from '@/hooks/use-pending-badges'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 
 export interface SidebarItem {
   key: string
@@ -2338,7 +2339,9 @@ export default function Layout() {
             className="flex-1 px-2.5 py-3 sm:px-3.5 sm:py-4 md:px-4 md:py-4 w-full max-w-none animate-fade-in"
             style={{ backgroundColor: 'var(--mrt-custom-bg, #F2F7FA)' }}
           >
-            <Outlet />
+            <ErrorBoundary>
+              <Outlet />
+            </ErrorBoundary>
           </main>
 
           {/* Rodapé Institucional */}

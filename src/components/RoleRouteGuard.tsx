@@ -23,6 +23,10 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
     let active = true
 
     async function checkPermission() {
+      if (isLoading) {
+        return
+      }
+
       if (!user) {
         if (moduleKey === 'ponto_quiosque') {
           // Terminal físico de ponto opera sem usuário logado (modo quiosque compartilhado via PIN)
@@ -40,19 +44,19 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
         return
       }
 
-      // Administrador tem bypass total
-      if (isUserAdmin(user)) {
-        if (active) {
-          setIsAllowed(true)
-          setChecking(false)
-        }
-        return
-      }
-
       try {
+        // Administrador tem bypass total
+        if (isUserAdmin(user)) {
+          if (active) {
+            setIsAllowed(true)
+            setChecking(false)
+          }
+          return
+        }
+
         const canonicalRole = await getUserCanonicalRole(user)
         if (!active) return
-        setUserRoleName(canonicalRole)
+        setUserRoleName(canonicalRole || 'ADMINISTRATIVO')
 
         if (canonicalRole === 'ADMINISTRADOR') {
           setIsAllowed(true)
