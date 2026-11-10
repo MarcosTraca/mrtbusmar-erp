@@ -803,19 +803,21 @@ export default function PropostasServico() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Topo */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
+      {/* Cabeçalho da página — Padrão Azul MRT Busmar (#2070A0) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/40">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white border border-white/30 uppercase">
               Comercial & Vendas
             </span>
-            <span className="text-xs text-[#6E7A68]">Orçamentos e Cotações com Envio WhatsApp</span>
+            <span className="text-xs text-white/80 font-semibold uppercase">
+              Orçamentos e Cotações com Envio WhatsApp
+            </span>
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white uppercase">
             Proposta de serviço
           </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
+          <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-2xl">
             Elabore cotações personalizadas com peças e serviços do catálogo, calcule totais e envie
             diretamente ao WhatsApp do cliente (compras ou financeiro).
           </p>
@@ -870,7 +872,7 @@ export default function PropostasServico() {
           {canAdd && (
             <Button
               onClick={() => navigate('/propostas/nova')}
-              className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-semibold shadow-sm flex items-center gap-2"
+              className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold flex items-center gap-1.5 shadow-md uppercase"
             >
               <Plus className="h-4 w-4" />
               <span>NOVA PROPOSTA DE SERVIÇO</span>
@@ -879,37 +881,37 @@ export default function PropostasServico() {
         </div>
       </div>
 
-      {/* Barra de Filtros: STATUS COMERCIAIS, VENDEDOR, PERÍODO (DATA INICIAL E FINAL) E BUSCA */}
-      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col gap-3">
+      {/* Barra de Filtros e Busca — Estilizada no Azul Oficial #2070A0 padrão Relatório Financeiro */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 flex flex-col gap-3">
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
           {/* 1. BUSCA COMPLETA E MULTI-TERMO (Lado esquerdo - primeiro elemento) */}
-          <div className="flex-1 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6] min-w-[240px]">
-            <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+          <div className="flex-1 min-w-[240px] flex items-center gap-2 bg-white/10 dark:bg-black/20 px-3 py-2 rounded-xl border border-white/20 backdrop-blur-xs">
+            <Search className="h-4 w-4 text-white/80 shrink-0" />
             <Input
               type="text"
               placeholder="BUSCA COMPLETA: CLIENTE, PRODUTO, TEL, VALOR, SOLICITANTE, OC, NF..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent uppercase"
+              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent min-w-0 text-white placeholder:text-white/60 uppercase"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="text-xs font-bold text-[#6E7A68] hover:text-[#22301E] uppercase"
+                className="text-xs font-bold text-amber-200 hover:text-white uppercase"
               >
                 LIMPAR
               </button>
             )}
           </div>
 
-          {/* 2. STATUS COMERCIAIS (Canônico: EM DIGITAÇÃO, ENVIADA, LIDA, APROVADA, NÃO APROVADA, VENCIDA, CANCELADA) */}
+          {/* 2. STATUS COMERCIAIS */}
           <div className="w-full lg:w-56 shrink-0">
             <Select value={commercialFilter} onValueChange={(v: any) => setCommercialFilter(v)}>
-              <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase">
+              <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase">
                 <SelectValue placeholder="STATUS COMERCIAL" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl border-[#DCE8D6]">
+              <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144]">
                 <SelectItem value="all" className="text-xs font-semibold uppercase">
                   TODOS OS STATUS COMERCIAIS
                 </SelectItem>
@@ -941,10 +943,10 @@ export default function PropostasServico() {
           {/* 3. VENDEDOR */}
           <div className="w-full lg:w-56 shrink-0">
             <Select value={sellerFilter} onValueChange={setSellerFilter}>
-              <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase truncate">
+              <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate">
                 <SelectValue placeholder="PESQUISAR POR VENDEDOR" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
+              <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144] max-h-60">
                 <SelectItem value="all" className="text-xs font-semibold uppercase">
                   TODOS OS VENDEDORES
                 </SelectItem>
@@ -958,8 +960,8 @@ export default function PropostasServico() {
           </div>
 
           {/* 4. FILTRO POR DATA E PERÍODO */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-[#F8FAF7] p-1.5 rounded-xl border border-[#DCE8D6]">
-            <div className="flex items-center gap-1 px-1.5 text-[#3F6B37] shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white/10 dark:bg-black/20 p-1.5 rounded-xl border border-white/20 shrink-0">
+            <div className="flex items-center gap-1 px-1.5 text-white shrink-0">
               <Calendar className="h-4 w-4" />
               <span className="text-[11px] font-bold uppercase tracking-wider hidden xl:inline">
                 PERÍODO:
@@ -967,24 +969,24 @@ export default function PropostasServico() {
             </div>
 
             <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
-              <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">DE</span>
+              <span className="text-[10px] font-bold text-white/80 uppercase shrink-0">DE</span>
               <Input
                 type="date"
                 value={startDateFilter}
                 onChange={(e) => setStartDateFilter(e.target.value)}
                 title="DATA INICIAL DO PERÍODO"
-                className="h-8 px-2 rounded-lg border-[#DCE8D6] text-xs bg-white uppercase font-mono"
+                className="h-8 px-2 rounded-lg border-0 bg-transparent text-xs text-white uppercase font-mono focus-visible:ring-0"
               />
             </div>
 
             <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
-              <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">ATÉ</span>
+              <span className="text-[10px] font-bold text-white/80 uppercase shrink-0">ATÉ</span>
               <Input
                 type="date"
                 value={endDateFilter}
                 onChange={(e) => setEndDateFilter(e.target.value)}
                 title="DATA FINAL DO PERÍODO"
-                className="h-8 px-2 rounded-lg border-[#DCE8D6] text-xs bg-white uppercase font-mono"
+                className="h-8 px-2 rounded-lg border-0 bg-transparent text-xs text-white uppercase font-mono focus-visible:ring-0"
               />
             </div>
 
@@ -995,7 +997,7 @@ export default function PropostasServico() {
                   setStartDateFilter('')
                   setEndDateFilter('')
                 }}
-                className="h-8 px-2.5 rounded-lg text-[10px] font-bold text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors uppercase flex items-center gap-1 shrink-0"
+                className="h-8 px-2.5 rounded-lg text-[10px] font-bold text-amber-200 hover:text-white transition-colors uppercase flex items-center gap-1 shrink-0"
                 title="LIMPAR PERÍODO DE DATAS"
               >
                 <X className="h-3 w-3" />
@@ -1007,7 +1009,7 @@ export default function PropostasServico() {
 
         {/* Indicador de Filtro de Período Ativo */}
         {(startDateFilter || endDateFilter) && (
-          <div className="flex items-center justify-between px-3 py-1.5 bg-[#EDF4E9] rounded-xl border border-[#8FB887]/40 text-[11px] text-[#3F6B37]">
+          <div className="flex items-center justify-between px-3 py-1.5 bg-white/10 rounded-xl border border-white/20 text-[11px] text-white">
             <div className="flex items-center gap-2">
               <Calendar className="h-3.5 w-3.5 shrink-0" />
               <span>
@@ -1028,7 +1030,7 @@ export default function PropostasServico() {
                 setStartDateFilter('')
                 setEndDateFilter('')
               }}
-              className="text-[10px] font-bold text-[#3F6B37] hover:underline uppercase"
+              className="text-[10px] font-bold text-amber-200 hover:text-white hover:underline uppercase"
             >
               REMOVER FILTRO DE DATA
             </button>
@@ -1037,25 +1039,27 @@ export default function PropostasServico() {
       </div>
 
       {/* Lista / Tabela */}
-      <div className="bg-white rounded-3xl border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] overflow-hidden">
+      <div className="bg-white dark:bg-[#141E2B] rounded-3xl border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] overflow-hidden">
         {loading ? (
           <div className="py-16 text-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
-            <p className="text-xs text-[#6E7A68]">Carregando propostas comerciais...</p>
+            <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#2070A0] border-t-transparent mx-auto mb-2" />
+            <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0]">
+              Carregando propostas comerciais...
+            </p>
           </div>
         ) : proposals.length === 0 ? (
           <div className="py-16 text-center px-4">
-            <FileText className="h-10 w-10 text-[#8FB887] mx-auto mb-3" />
-            <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+            <FileText className="h-10 w-10 text-[#2070A0] opacity-60 mx-auto mb-3" />
+            <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-white">
               Nenhuma proposta encontrada
             </h3>
-            <p className="text-xs text-[#6E7A68] max-w-sm mx-auto mt-1 mb-4">
+            <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] max-w-sm mx-auto mt-1 mb-4">
               Crie orçamentos para cotações de corte a laser, plasma e dobra de chapas industriais.
             </p>
             {canAdd && (
               <Button
                 onClick={() => navigate('/propostas/nova')}
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+                className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185B84] text-white text-xs font-semibold"
               >
                 + Criar Primeira Proposta
               </Button>
@@ -1065,7 +1069,7 @@ export default function PropostasServico() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
+                <tr className="bg-[#2070A0] text-white font-bold tracking-wider text-[11px] uppercase">
                   <th className="py-4 px-6 font-semibold uppercase">N.º DA PROPOSTA</th>
                   <th className="py-4 px-4 font-semibold uppercase">N.º OS</th>
                   <th className="py-4 px-4 font-semibold uppercase">CLIENTE</th>
@@ -1466,11 +1470,11 @@ export default function PropostasServico() {
       <Dialog open={postPrintDialogOpen} onOpenChange={setPostPrintDialogOpen}>
         <DialogContent className="w-[95vw] sm:max-w-2xl rounded-3xl border-[#DCE8D6] p-4 sm:p-6 max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
-              <Printer className="h-5 w-5 text-[#5B8C51]" />
+            <DialogTitle className="font-serif italic text-xl text-[#1B2A38] dark:text-white flex items-center gap-2">
+              <Printer className="h-5 w-5 text-[#2070A0]" />
               Impressão da Proposta
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
+            <DialogDescription className="text-xs text-[#5A6D80] dark:text-[#8EABC0]">
               Você acabou de imprimir a proposta com valor. Deseja realizar a impressão da versão
               técnica <strong>sem valor</strong> em seguida para a equipe de fábrica?
             </DialogDescription>
@@ -1480,7 +1484,7 @@ export default function PropostasServico() {
               type="button"
               variant="outline"
               onClick={() => setPostPrintDialogOpen(false)}
-              className="rounded-xl border-[#DCE8D6]"
+              className="rounded-xl border-[#D6E3EE]"
             >
               Não, apenas com valor
             </Button>
@@ -1496,7 +1500,7 @@ export default function PropostasServico() {
                     }, 150)
                   }
                 }}
-                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+                className="rounded-xl bg-[#2070A0] hover:bg-[#185B84] text-white font-semibold"
               >
                 Sim, Imprimir Sem Valor
               </Button>
@@ -1730,7 +1734,7 @@ export default function PropostasServico() {
               type="button"
               disabled={uploadingResendFiles || resendSelectedFiles.length === 0}
               onClick={() => handleProceedResend(true)}
-              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold h-10 px-4"
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185B84] text-white text-xs font-semibold h-10 px-4"
             >
               {uploadingResendFiles ? (
                 <>
@@ -1781,7 +1785,7 @@ export default function PropostasServico() {
                   promptResendWithAttachments(action.proposal, action.channel)
                 }
               }}
-              className="h-9 px-4 rounded-xl font-semibold bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
+              className="h-9 px-4 rounded-xl font-semibold bg-[#2070A0] hover:bg-[#185B84] text-white"
             >
               Sim, Reenviar
             </Button>

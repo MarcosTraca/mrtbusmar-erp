@@ -863,19 +863,21 @@ export default function OrdensServico() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Topo */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
+      {/* Topo — Cabeçalho Azul Oficial MRT Busmar #2070A0 */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/40">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white border border-white/30 uppercase">
               Operacional & Fábrica
             </span>
-            <span className="text-xs text-[#6E7A68]">Corte a Laser, Plasma e Dobra CNC</span>
+            <span className="text-xs text-white/80 font-semibold uppercase">
+              Corte a Laser, Plasma e Dobra CNC
+            </span>
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white uppercase">
             Ordem de serviço
           </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
+          <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-2xl">
             Acompanhe a produção de peças e serviços, consulte status operacionais e notifique a
             conclusão diretamente ao WhatsApp do cliente.
           </p>
@@ -932,7 +934,7 @@ export default function OrdensServico() {
           {canAdd && (
             <Button
               onClick={() => navigate('/ordens-servico/novo')}
-              className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-semibold shadow-sm flex items-center gap-2"
+              className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold flex items-center gap-1.5 shadow-md uppercase"
             >
               <Plus className="h-4 w-4" />
               <span>NOVA ORDEM DE SERVIÇO</span>
@@ -941,13 +943,13 @@ export default function OrdensServico() {
         </div>
       </div>
 
-      {/* Barra de Filtros: STATUS DA OS, VENDEDOR/RESPONSÁVEL, PERÍODO (DATA INICIAL E FINAL) E BUSCA */}
-      <div className="bg-white rounded-2xl border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] overflow-hidden">
+      {/* Barra de Filtros e Busca — Estilizada no Azul Oficial #2070A0 padrão Relatório Financeiro */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 overflow-hidden flex flex-col gap-3">
         {/* Cabeçalho do Painel de Filtros (Sempre Visível com Botão Minimizar / Maximizar) */}
-        <div className="px-4 py-3 bg-[#F8FAF7] border-b border-[#DCE8D6]/60 flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 pb-1 border-b border-white/20">
           <div className="flex items-center gap-2">
-            <Filter className="h-4 w-4 text-[#2070A0]" />
-            <span className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+            <Filter className="h-4 w-4 text-white" />
+            <span className="text-xs font-bold text-white uppercase tracking-wider">
               FILTROS E PESQUISA
             </span>
             {(statusFilter !== 'all' ||
@@ -955,7 +957,7 @@ export default function OrdensServico() {
               startDateFilter ||
               endDateFilter ||
               search) && (
-              <span className="text-[10px] font-mono font-bold bg-[#2070A0]/10 text-[#2070A0] px-2 py-0.5 rounded-full uppercase">
+              <span className="text-[10px] font-mono font-bold bg-white/20 text-white px-2 py-0.5 rounded-full uppercase border border-white/30">
                 FILTRO ATIVO
               </span>
             )}
@@ -966,7 +968,7 @@ export default function OrdensServico() {
             variant="ghost"
             size="sm"
             onClick={() => setFiltersOpen((prev) => !prev)}
-            className="h-8 px-2.5 rounded-xl text-xs font-bold text-[#2070A0] hover:text-[#175377] hover:bg-[#2070A0]/10 uppercase flex items-center gap-1.5 transition-colors"
+            className="h-8 px-2.5 rounded-xl text-xs font-bold text-white hover:bg-white/20 uppercase flex items-center gap-1.5 transition-colors"
             title={filtersOpen ? 'MINIMIZAR PAINEL DE FILTROS' : 'MAXIMIZAR PAINEL DE FILTROS'}
             aria-label={filtersOpen ? 'MINIMIZAR PAINEL DE FILTROS' : 'MAXIMIZAR PAINEL DE FILTROS'}
           >
@@ -977,23 +979,23 @@ export default function OrdensServico() {
 
         {/* Conteúdo Expandido dos Filtros */}
         {filtersOpen && (
-          <div className="p-4 flex flex-col gap-3">
+          <div className="flex flex-col gap-3 pt-1">
             <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
               {/* 1. BUSCA COMPLETA E MULTI-TERMO (Lado esquerdo - primeiro elemento) */}
-              <div className="flex-1 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6] min-w-[240px]">
-                <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+              <div className="flex-1 min-w-[240px] flex items-center gap-2 bg-white/10 dark:bg-black/20 px-3 py-2 rounded-xl border border-white/20 backdrop-blur-xs">
+                <Search className="h-4 w-4 text-white/80 shrink-0" />
                 <Input
                   type="text"
                   placeholder="BUSCA COMPLETA: CLIENTE, PRODUTO, TEL, VALOR, SOLICITANTE, OC, NF..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent uppercase"
+                  className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent min-w-0 text-white placeholder:text-white/60 uppercase"
                 />
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch('')}
-                    className="text-xs font-bold text-[#6E7A68] hover:text-[#22301E] uppercase"
+                    className="text-xs font-bold text-amber-200 hover:text-white uppercase"
                   >
                     LIMPAR
                   </button>
@@ -1003,10 +1005,10 @@ export default function OrdensServico() {
               {/* 2. STATUS DA OS */}
               <div className="w-full lg:w-56 shrink-0">
                 <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase">
+                  <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase">
                     <SelectValue placeholder="STATUS DA OS" />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144]">
                     <SelectItem value="all" className="text-xs font-semibold uppercase">
                       TODOS OS STATUS DA OS
                     </SelectItem>
@@ -1035,10 +1037,10 @@ export default function OrdensServico() {
               {/* 3. VENDEDOR / RESPONSÁVEL DO COMERCIAL */}
               <div className="w-full lg:w-56 shrink-0">
                 <Select value={sellerFilter} onValueChange={setSellerFilter}>
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase truncate">
+                  <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate">
                     <SelectValue placeholder="PESQUISAR POR VENDEDOR" />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
+                  <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144] max-h-60">
                     <SelectItem value="all" className="text-xs font-semibold uppercase">
                       TODOS OS VENDEDORES
                     </SelectItem>
@@ -1056,8 +1058,8 @@ export default function OrdensServico() {
               </div>
 
               {/* 4. FILTRO POR DATA E PERÍODO */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-[#F8FAF7] p-1.5 rounded-xl border border-[#DCE8D6]">
-                <div className="flex items-center gap-1 px-1.5 text-[#3F6B37] shrink-0">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white/10 dark:bg-black/20 p-1.5 rounded-xl border border-white/20 shrink-0">
+                <div className="flex items-center gap-1 px-1.5 text-white shrink-0">
                   <Calendar className="h-4 w-4" />
                   <span className="text-[11px] font-bold uppercase tracking-wider hidden xl:inline">
                     PERÍODO:
@@ -1065,20 +1067,18 @@ export default function OrdensServico() {
                 </div>
 
                 <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
-                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">
-                    DE
-                  </span>
+                  <span className="text-[10px] font-bold text-white/80 uppercase shrink-0">DE</span>
                   <Input
                     type="date"
                     value={startDateFilter}
                     onChange={(e) => setStartDateFilter(e.target.value)}
                     title="DATA INICIAL DO PERÍODO"
-                    className="h-8 px-2 rounded-lg border-[#DCE8D6] text-xs bg-white uppercase font-mono"
+                    className="h-8 px-2 rounded-lg border-0 bg-transparent text-xs text-white uppercase font-mono focus-visible:ring-0"
                   />
                 </div>
 
                 <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
-                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">
+                  <span className="text-[10px] font-bold text-white/80 uppercase shrink-0">
                     ATÉ
                   </span>
                   <Input
@@ -1086,7 +1086,7 @@ export default function OrdensServico() {
                     value={endDateFilter}
                     onChange={(e) => setEndDateFilter(e.target.value)}
                     title="DATA FINAL DO PERÍODO"
-                    className="h-8 px-2 rounded-lg border-[#DCE8D6] text-xs bg-white uppercase font-mono"
+                    className="h-8 px-2 rounded-lg border-0 bg-transparent text-xs text-white uppercase font-mono focus-visible:ring-0"
                   />
                 </div>
 
@@ -1097,7 +1097,7 @@ export default function OrdensServico() {
                       setStartDateFilter('')
                       setEndDateFilter('')
                     }}
-                    className="h-8 px-2.5 rounded-lg text-[10px] font-bold text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors uppercase flex items-center gap-1 shrink-0"
+                    className="h-8 px-2.5 rounded-lg text-[10px] font-bold text-amber-200 hover:text-white transition-colors uppercase flex items-center gap-1 shrink-0"
                     title="LIMPAR PERÍODO DE DATAS"
                   >
                     <X className="h-3 w-3" />
@@ -1109,7 +1109,7 @@ export default function OrdensServico() {
 
             {/* Indicador de Filtro de Período Ativo */}
             {(startDateFilter || endDateFilter) && (
-              <div className="flex items-center justify-between px-3 py-1.5 bg-[#EDF4E9] rounded-xl border border-[#8FB887]/40 text-[11px] text-[#3F6B37]">
+              <div className="flex items-center justify-between px-3 py-1.5 bg-white/10 rounded-xl border border-white/20 text-[11px] text-white">
                 <div className="flex items-center gap-2">
                   <Calendar className="h-3.5 w-3.5 shrink-0" />
                   <span>
@@ -1130,7 +1130,7 @@ export default function OrdensServico() {
                     setStartDateFilter('')
                     setEndDateFilter('')
                   }}
-                  className="text-[10px] font-bold text-[#3F6B37] hover:underline uppercase"
+                  className="text-[10px] font-bold text-amber-200 hover:text-white hover:underline uppercase"
                 >
                   REMOVER FILTRO DE DATA
                 </button>
@@ -1349,26 +1349,28 @@ export default function OrdensServico() {
       </div>
 
       {/* Lista / Tabela */}
-      <div className="bg-white rounded-3xl border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] overflow-hidden">
+      <div className="bg-white dark:bg-[#141E2B] rounded-3xl border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] overflow-hidden">
         {loading ? (
           <div className="py-16 text-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
-            <p className="text-xs text-[#6E7A68]">Carregando ordens de serviço...</p>
+            <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#2070A0] border-t-transparent mx-auto mb-2" />
+            <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0]">
+              Carregando ordens de serviço...
+            </p>
           </div>
         ) : orders.length === 0 ? (
           <div className="py-16 text-center px-4">
-            <FileCheck2 className="h-10 w-10 text-[#8FB887] mx-auto mb-3" />
-            <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+            <FileCheck2 className="h-10 w-10 text-[#2070A0] opacity-60 mx-auto mb-3" />
+            <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-white">
               Nenhuma ordem de serviço encontrada
             </h3>
-            <p className="text-xs text-[#6E7A68] max-w-sm mx-auto mt-1 mb-4">
+            <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] max-w-sm mx-auto mt-1 mb-4">
               Crie ordens de serviço para iniciar a produção de corte a laser, plasma e dobra de
               chapas industriais.
             </p>
             {canAdd && (
               <Button
                 onClick={() => navigate('/ordens-servico/novo')}
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+                className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185B84] text-white text-xs font-semibold"
               >
                 + Gerar Primeira Ordem de Serviço
               </Button>
@@ -1378,7 +1380,7 @@ export default function OrdensServico() {
           <div className="overflow-x-auto w-full">
             <table className="w-full text-left text-xs table-auto">
               <thead>
-                <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
+                <tr className="bg-[#2070A0] text-white font-bold tracking-wider text-[11px] uppercase">
                   <th className="py-3 px-3 font-semibold uppercase whitespace-nowrap w-[110px]">
                     N.º DA OS
                   </th>
@@ -1425,7 +1427,7 @@ export default function OrdensServico() {
                       {/* 1. Nº da OS (padronizado no formato do PS nº: rótulo + número) */}
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <span
-                          className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6] inline-block uppercase"
+                          className="font-mono font-bold text-xs text-[#2070A0] bg-[#2070A0]/10 px-2 py-0.5 rounded-md border border-[#2070A0]/30 inline-block uppercase"
                           title={`ORDEM DE SERVIÇO: ${offOrdFormatted}`}
                         >
                           {offOrdFormatted}
@@ -1505,7 +1507,7 @@ export default function OrdensServico() {
                             <Link
                               to={`/clientes/${ord.expand.client.id}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="p-1 rounded-md text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors shrink-0"
+                              className="p-1 rounded-md text-[#2070A0] hover:text-[#185B84] hover:bg-[#2070A0]/10 transition-colors shrink-0"
                               title={`ABRIR FICHA DO CLIENTE ${ord.expand.client.name.toUpperCase()}`}
                               aria-label={`Abrir ficha do cliente ${ord.expand.client.name}`}
                             >
