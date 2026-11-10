@@ -92,6 +92,15 @@ import { getUserPreference, setUserPreference } from '@/services/userPreferences
 import { usePendingBadges } from '@/hooks/use-pending-badges'
 import { useIsMobile } from '@/hooks/use-mobile'
 
+export interface SidebarItem {
+  key: string
+  name: string
+  path: string
+  icon: React.ComponentType<{ className?: string }>
+  visible?: boolean
+  end?: boolean
+}
+
 interface SidebarOrderPreference {
   main?: string[]
   crm?: string[]
@@ -383,7 +392,7 @@ export default function Layout() {
   }
 
   // Itens principais (fora da pasta Sistema)
-  const rawMainNavItems: (SidebarItem & { badge?: number; hasPending?: boolean })[] = [
+  const rawMainNavItems: (SidebarItem & { badge?: string | number; hasPending?: boolean })[] = [
     { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard, visible: true },
     {
       key: 'ponto_quiosque',
@@ -521,7 +530,9 @@ export default function Layout() {
       path: '/sugestoes-ideias',
       icon: Lightbulb,
     },
-  ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
+  ].filter((item: SidebarItem) =>
+    item.visible !== undefined ? item.visible : isMenuVisible(item.key),
+  )
 
   // Ordem personalizada salva pelo usuário no backend
   const [sidebarOrder, setSidebarOrder] = useState<SidebarOrderPreference>({})
@@ -583,7 +594,9 @@ export default function Layout() {
     },
     { key: 'etiquetas', name: 'Etiquetas', path: '/etiquetas', icon: Printer },
     { key: 'dizeres', name: 'Notas do Sistema', path: '/dizeres', icon: MessageSquareQuote },
-  ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
+  ].filter((item: SidebarItem) =>
+    item.visible !== undefined ? item.visible : isMenuVisible(item.key),
+  )
 
   const rawSenhasSubItems: SidebarItem[] = [
     {
@@ -606,7 +619,9 @@ export default function Layout() {
       icon: Database,
       visible: isAdmin,
     },
-  ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
+  ].filter((item: SidebarItem) =>
+    item.visible !== undefined ? item.visible : isMenuVisible(item.key),
+  )
 
   const rawFinanceiroConfigSubItems: SidebarItem[] = [
     {
@@ -616,7 +631,9 @@ export default function Layout() {
       icon: Coins,
     },
     { key: 'bancos', name: 'Bancos', path: '/bancos', icon: Landmark },
-  ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
+  ].filter((item: SidebarItem) =>
+    item.visible !== undefined ? item.visible : isMenuVisible(item.key),
+  )
 
   const comercialSubItems = applyCustomOrder(rawComercialSubItems, sidebarOrder.comercial)
   const senhasSubItems = applyCustomOrder(rawSenhasSubItems, sidebarOrder.senhas)
@@ -926,30 +943,22 @@ export default function Layout() {
     }
   }
 
-  // Largura visual da sidebar no desktop
-  // Se estiver visualmente expandida (ou em hover flutuante): w-[260px], senão w-[72px]
-  const sidebarWidthClass = isVisuallyExpanded ? 'w-[260px]' : 'w-[72px]'
+  // Largura visual da sidebar no desktop (dinâmica quando expandida)
+  const currentSidebarWidth = isVisuallyExpanded ? sidebarWidth : 72
 
   // Padding do conteúdo principal (NÃO empurra layout quando em hover flutuante!)
   // Quando isCompactMode for true, o conteúdo sempre fica recuado a 72px no desktop, mantendo o layout fixo
-  const contentPaddingClass = isTopNav
-    ? 'md:pl-0'
-    : isCompactMode
-      ? 'md:pl-[72px]'
-      : 'md:pl-[260px]'
+  const contentPaddingLeft = isTopNav ? 0 : isCompactMode ? 72 : sidebarWidth
 
-  // Helper para envolver itens com Tooltip quando a sidebar estiver estritamente recolhida e NÃO em hover
+  // Helper para envolver itens com Tooltip ao passar o mouse sobre o item do menu
   const renderWithTooltip = (label: string, children: React.ReactNode) => {
-    if (!isCompactMode || isSidebarHovered) {
-      return children
-    }
     return (
       <Tooltip>
         <TooltipTrigger asChild>{children}</TooltipTrigger>
         <TooltipContent
           side="right"
           sideOffset={10}
-          className="bg-[#1E291B] text-white text-xs font-semibold px-2.5 py-1 rounded-lg shadow-lg border border-[#3E4F39] z-50 animate-in fade-in-0 zoom-in-95"
+          className="bg-[#1B2A38] text-white text-xs font-semibold px-2.5 py-1 rounded-lg shadow-lg border border-[#203144] z-50 animate-in fade-in-0 zoom-in-95"
         >
           {label}
         </TooltipContent>
@@ -978,7 +987,10 @@ export default function Layout() {
         <aside
           onMouseEnter={handleSidebarMouseEnter}
           onMouseLeave={handleSidebarMouseLeave}
-          className={`print-hide fixed top-0 bottom-0 left-0 z-50 ${sidebarWidthClass} bg-white dark:bg-[#141E2B] border-r border-[#D6E3EE] dark:border-[#203144] flex flex-col justify-between transition-all duration-300 ease-in-out md:translate-x-0 overflow-x-hidden ${
+          style={{
+            width: isMobileScreen ? undefined : `${currentSidebarWidth}px`,
+          }}
+          className={`print-hide fixed top-0 bottom-0 left-0 z-50 bg-white dark:bg-[#141E2B] border-r border-[#D6E3EE] dark:border-[#203144] flex flex-col justify-between transition-[width,transform] duration-200 ease-in-out md:translate-x-0 overflow-x-hidden select-none ${
             isFloatingHover
               ? 'shadow-[8px_0_30px_rgba(0,0,0,0.18)] dark:shadow-[8px_0_30px_rgba(0,0,0,0.65)] ring-1 ring-black/5 dark:ring-white/10'
               : ''
@@ -1752,6 +1764,279 @@ export default function Layout() {
                 return renderWithTooltip(item.name, navLink)
               })}
 
+              {/* PASTA COMERCIAL (Tipo de Serviço, Status Comercial, Formas de Pagamento, Etiquetas, Notas do Sistema) */}
+              {comercialSubItems.length > 0 && (
+                <div className="pt-2">
+                  {renderWithTooltip(
+                    'Comercial',
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isVisuallyExpanded) {
+                          navigate('/status-comercial')
+                          setMobileMenuOpen(false)
+                        } else {
+                          setComercialFolderOpen(!comercialFolderOpen)
+                        }
+                      }}
+                      className={`w-full flex items-center ${
+                        !isVisuallyExpanded ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
+                      } text-[11px] font-semibold text-[#1B5E86] dark:text-[#6DB8E8] tracking-wider hover:bg-[#D6E3EE]/60 dark:hover:bg-[#1B2838] rounded-xl transition-colors`}
+                    >
+                      <div
+                        className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2'}`}
+                      >
+                        <Briefcase className="h-4 w-4 text-[#2070A0]" />
+                        <span className={!isVisuallyExpanded ? 'hidden' : ''}>Comercial</span>
+                      </div>
+                      {isVisuallyExpanded &&
+                        (comercialFolderOpen ? (
+                          <ChevronDown className="h-3.5 w-3.5 text-[#5A6D80] dark:text-[#8EABC0]" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 text-[#5A6D80] dark:text-[#8EABC0]" />
+                        ))}
+                    </button>,
+                  )}
+
+                  {isVisuallyExpanded && comercialFolderOpen && (
+                    <div className="pl-2 pr-1 pt-1 space-y-1 border-l-2 border-[#2070A0]/30 ml-3.5">
+                      {comercialSubItems.map((item) => {
+                        const Icon = item.icon
+                        const itemDndProps = getComercialItemProps(item.key)
+                        const isOver = itemDndProps['data-drag-over'] === 'true'
+                        const dropPos = itemDndProps['data-drop-position']
+                        const isDragging = itemDndProps['data-dragging'] === 'true'
+                        const dropIndicator = isOver
+                          ? dropPos === 'before'
+                            ? 'border-t-2 border-[#2070A0]'
+                            : 'border-b-2 border-[#2070A0]'
+                          : ''
+
+                        const linkContent = (
+                          <NavLink
+                            to={item.path}
+                            onClick={() => {
+                              setMobileMenuOpen(false)
+                              setComercialFolderOpen(false)
+                            }}
+                            className={({ isActive }) =>
+                              `flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                isActive
+                                  ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+                                  : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
+                              }`
+                            }
+                          >
+                            <div className="flex items-center gap-2 min-w-0 truncate">
+                              <DragGripHandle
+                                className="opacity-0 group-hover/com:opacity-80"
+                                title="Arrastar para reordenar"
+                              />
+                              <Icon className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">{item.name}</span>
+                            </div>
+                          </NavLink>
+                        )
+
+                        return (
+                          <div
+                            key={item.key}
+                            {...itemDndProps}
+                            className={`group/com transition-all ${dropIndicator} ${
+                              isDragging ? 'opacity-40' : ''
+                            }`}
+                          >
+                            {renderWithTooltip(item.name, linkContent)}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* PASTA SENHAS (Credenciais de Colaboradores, Permissões, Zeragem de Dados) */}
+              {senhasSubItems.length > 0 && (
+                <div className="pt-2">
+                  {renderWithTooltip(
+                    'Senhas',
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isVisuallyExpanded) {
+                          navigate('/credenciais-colaboradores')
+                          setMobileMenuOpen(false)
+                        } else {
+                          setSenhasFolderOpen(!senhasFolderOpen)
+                        }
+                      }}
+                      className={`w-full flex items-center ${
+                        !isVisuallyExpanded ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
+                      } text-[11px] font-semibold text-[#1B5E86] dark:text-[#6DB8E8] tracking-wider hover:bg-[#D6E3EE]/60 dark:hover:bg-[#1B2838] rounded-xl transition-colors`}
+                    >
+                      <div
+                        className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2'}`}
+                      >
+                        <KeyRoundIcon className="h-4 w-4 text-[#2070A0]" />
+                        <span className={!isVisuallyExpanded ? 'hidden' : ''}>Senhas</span>
+                      </div>
+                      {isVisuallyExpanded &&
+                        (senhasFolderOpen ? (
+                          <ChevronDown className="h-3.5 w-3.5 text-[#5A6D80] dark:text-[#8EABC0]" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 text-[#5A6D80] dark:text-[#8EABC0]" />
+                        ))}
+                    </button>,
+                  )}
+
+                  {isVisuallyExpanded && senhasFolderOpen && (
+                    <div className="pl-2 pr-1 pt-1 space-y-1 border-l-2 border-[#2070A0]/30 ml-3.5">
+                      {senhasSubItems.map((item) => {
+                        const Icon = item.icon
+                        const itemDndProps = getSenhasItemProps(item.key)
+                        const isOver = itemDndProps['data-drag-over'] === 'true'
+                        const dropPos = itemDndProps['data-drop-position']
+                        const isDragging = itemDndProps['data-dragging'] === 'true'
+                        const dropIndicator = isOver
+                          ? dropPos === 'before'
+                            ? 'border-t-2 border-[#2070A0]'
+                            : 'border-b-2 border-[#2070A0]'
+                          : ''
+
+                        const linkContent = (
+                          <NavLink
+                            to={item.path}
+                            onClick={() => {
+                              setMobileMenuOpen(false)
+                              setSenhasFolderOpen(false)
+                            }}
+                            className={({ isActive }) =>
+                              `flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                isActive
+                                  ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+                                  : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
+                              }`
+                            }
+                          >
+                            <div className="flex items-center gap-2 min-w-0 truncate">
+                              <DragGripHandle
+                                className="opacity-0 group-hover/sen:opacity-80"
+                                title="Arrastar para reordenar"
+                              />
+                              <Icon className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">{item.name}</span>
+                            </div>
+                          </NavLink>
+                        )
+
+                        return (
+                          <div
+                            key={item.key}
+                            {...itemDndProps}
+                            className={`group/sen transition-all ${dropIndicator} ${
+                              isDragging ? 'opacity-40' : ''
+                            }`}
+                          >
+                            {renderWithTooltip(item.name, linkContent)}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* PASTA FINANCEIRO (Configurações: Tipo de Categoria, Bancos) */}
+              {financeiroConfigSubItems.length > 0 && (
+                <div className="pt-2">
+                  {renderWithTooltip(
+                    'Financeiro (Config)',
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isVisuallyExpanded) {
+                          navigate('/bancos')
+                          setMobileMenuOpen(false)
+                        } else {
+                          setFinanceiroConfigFolderOpen(!financeiroConfigFolderOpen)
+                        }
+                      }}
+                      className={`w-full flex items-center ${
+                        !isVisuallyExpanded ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
+                      } text-[11px] font-semibold text-[#1B5E86] dark:text-[#6DB8E8] tracking-wider hover:bg-[#D6E3EE]/60 dark:hover:bg-[#1B2838] rounded-xl transition-colors`}
+                    >
+                      <div
+                        className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2'}`}
+                      >
+                        <Wallet className="h-4 w-4 text-[#2070A0]" />
+                        <span className={!isVisuallyExpanded ? 'hidden' : ''}>Financeiro</span>
+                      </div>
+                      {isVisuallyExpanded &&
+                        (financeiroConfigFolderOpen ? (
+                          <ChevronDown className="h-3.5 w-3.5 text-[#5A6D80] dark:text-[#8EABC0]" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 text-[#5A6D80] dark:text-[#8EABC0]" />
+                        ))}
+                    </button>,
+                  )}
+
+                  {isVisuallyExpanded && financeiroConfigFolderOpen && (
+                    <div className="pl-2 pr-1 pt-1 space-y-1 border-l-2 border-[#2070A0]/30 ml-3.5">
+                      {financeiroConfigSubItems.map((item) => {
+                        const Icon = item.icon
+                        const itemDndProps = getFinanceiroConfigItemProps(item.key)
+                        const isOver = itemDndProps['data-drag-over'] === 'true'
+                        const dropPos = itemDndProps['data-drop-position']
+                        const isDragging = itemDndProps['data-dragging'] === 'true'
+                        const dropIndicator = isOver
+                          ? dropPos === 'before'
+                            ? 'border-t-2 border-[#2070A0]'
+                            : 'border-b-2 border-[#2070A0]'
+                          : ''
+
+                        const linkContent = (
+                          <NavLink
+                            to={item.path}
+                            onClick={() => {
+                              setMobileMenuOpen(false)
+                              setFinanceiroConfigFolderOpen(false)
+                            }}
+                            className={({ isActive }) =>
+                              `flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                isActive
+                                  ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+                                  : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
+                              }`
+                            }
+                          >
+                            <div className="flex items-center gap-2 min-w-0 truncate">
+                              <DragGripHandle
+                                className="opacity-0 group-hover/fincfg:opacity-80"
+                                title="Arrastar para reordenar"
+                              />
+                              <Icon className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">{item.name}</span>
+                            </div>
+                          </NavLink>
+                        )
+
+                        return (
+                          <div
+                            key={item.key}
+                            {...itemDndProps}
+                            className={`group/fincfg transition-all ${dropIndicator} ${
+                              isDragging ? 'opacity-40' : ''
+                            }`}
+                          >
+                            {renderWithTooltip(item.name, linkContent)}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* PASTA SISTEMA (Grupo colapsável contendo cadastros administrativos) — só exibe se houver subitens permitidos */}
               {sistemaNavItems.length > 0 && (
                 <div className="pt-2">
@@ -1800,6 +2085,32 @@ export default function Layout() {
                             : 'border-b-2 border-[#2070A0]'
                           : ''
 
+                        const linkContent = (
+                          <NavLink
+                            to={item.path}
+                            onClick={() => {
+                              setMobileMenuOpen(false)
+                              setSistemaFolderOpen(false)
+                            }}
+                            className={({ isActive }) =>
+                              `flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                isActive
+                                  ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+                                  : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
+                              }`
+                            }
+                          >
+                            <div className="flex items-center gap-2 min-w-0 truncate">
+                              <DragGripHandle
+                                className="opacity-0 group-hover/sis:opacity-80"
+                                title="Arrastar para reordenar"
+                              />
+                              <Icon className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">{item.name}</span>
+                            </div>
+                          </NavLink>
+                        )
+
                         return (
                           <div
                             key={item.key}
@@ -1808,29 +2119,7 @@ export default function Layout() {
                               isDragging ? 'opacity-40' : ''
                             }`}
                           >
-                            <NavLink
-                              to={item.path}
-                              onClick={() => {
-                                setMobileMenuOpen(false)
-                                setSistemaFolderOpen(false)
-                              }}
-                              className={({ isActive }) =>
-                                `flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                  isActive
-                                    ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
-                                    : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
-                                }`
-                              }
-                            >
-                              <div className="flex items-center gap-2 min-w-0 truncate">
-                                <DragGripHandle
-                                  className="opacity-0 group-hover/sis:opacity-80"
-                                  title="Arrastar para reordenar"
-                                />
-                                <Icon className="h-3.5 w-3.5 shrink-0" />
-                                <span className="truncate">{item.name}</span>
-                              </div>
-                            </NavLink>
+                            {renderWithTooltip(item.name, linkContent)}
                           </div>
                         )
                       })}
@@ -1840,6 +2129,17 @@ export default function Layout() {
               )}
             </nav>
           </div>
+
+          {/* Resizer da borda direita da sidebar (desktop apenas, quando não compacta) */}
+          {!isMobileScreen && !isCompactMode && (
+            <div
+              onMouseDown={handleResizeStart}
+              className="hidden md:block absolute top-0 right-0 bottom-0 w-2 cursor-col-resize hover:bg-[#2070A0]/30 active:bg-[#2070A0]/60 transition-colors z-50 group"
+              title="Arrastar para redimensionar largura do menu"
+            >
+              <div className="w-[2px] h-8 bg-[#A8C5DA] dark:bg-[#3B526A] rounded-full mx-auto my-auto relative top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity" />
+            </div>
+          )}
         </aside>
 
         {/* Modal de Personalização de Cores e Tema do Usuário Logado */}
@@ -1852,7 +2152,12 @@ export default function Layout() {
         <SuggestionsModal open={suggestionsModalOpen} onOpenChange={setSuggestionsModalOpen} />
 
         {/* Área Principal de Conteúdo */}
-        <div className={`flex-1 flex flex-col min-w-0 transition-all ${contentPaddingClass}`}>
+        <div
+          style={{
+            paddingLeft: isMobileScreen ? undefined : `${contentPaddingLeft}px`,
+          }}
+          className="flex-1 flex flex-col min-w-0 transition-[padding] duration-200"
+        >
           {/* Header Superior Fixo */}
           <header className="print-hide sticky top-0 z-30 bg-white dark:bg-[#111A24] shadow-xs border-b border-[#D6E3EE] dark:border-[#203144] print:hidden">
             {/* Linha Principal do Header */}

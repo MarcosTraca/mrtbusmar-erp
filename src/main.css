@@ -1008,6 +1008,15 @@ button:not(.normal-case):not(.lowercase),
   text-transform: uppercase;
 }
 
+/* Exceção explícita: rótulos do menu lateral em letras mistas (conforme pedido do usuário) */
+aside nav,
+aside nav a,
+aside nav button,
+aside nav span,
+aside nav div {
+  text-transform: none !important;
+}
+
 /* ==========================================================================
    IMPRESSÃO DA PROPOSTA COMERCIAL (SEM CABEÇALHO/CHROME DO SISTEMA)
    Garante que ao imprimir a proposta comercial o documento inicie direto na
