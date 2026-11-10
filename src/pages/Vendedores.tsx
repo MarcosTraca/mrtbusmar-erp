@@ -1930,7 +1930,7 @@ export default function Vendedores() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-6 max-w-[1520px] mx-auto">
       {/* Cabeçalho do Módulo de Colaboradores & RH — Padrão Azul MRT Busmar (#2070A0) (Compacto) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 sm:p-5 text-white shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40">
         <div>
@@ -2417,7 +2417,7 @@ export default function Vendedores() {
       {/* MODAL PRINCIPAL: FICHA DO COLABORADOR ORGANIZADA EM ABAS (RH COMPLETO)    */}
       {/* ========================================================================= */}
       <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[96vw] sm:max-w-4xl max-h-[94vh] overflow-y-auto p-3 sm:p-6">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[96vw] sm:max-w-6xl lg:max-w-7xl max-h-[94vh] overflow-y-auto p-3 sm:p-6">
           <DialogHeader className="pb-3 border-b border-[#EDF4E9] print:hidden">
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start sm:justify-between gap-3">
               {/* Bloco de Identificação: Nome SEMPRE na horizontal no topo e badges abaixo */}
@@ -5406,7 +5406,7 @@ export default function Vendedores() {
                 <div className="pt-2">
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#DCE8D6] print:hidden">
                     <div>
-                      <span className="text-xs font-bold text-[#22301E] uppercase block">
+                      <span className="text-xs font-bold text-[#2D5A27] uppercase block">
                         ESPELHO DE PONTO INDIVIDUAL (MÊS {pontoMonth})
                       </span>
                       <span className="text-[11px] text-[#6E7A68] uppercase block">
@@ -5417,7 +5417,7 @@ export default function Vendedores() {
                       type="button"
                       size="sm"
                       onClick={() => setModalEspelhoPontoOpen(true)}
-                      className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-xs"
+                      className="h-9 px-4 rounded-xl bg-[#2D5A27] hover:bg-[#20401C] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-xs"
                       title="IMPRIMIR ESPELHO DE PONTO"
                     >
                       <Printer className="h-4 w-4" />
@@ -6230,7 +6230,7 @@ export default function Vendedores() {
           <DialogHeader className="print:hidden">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+                <DialogTitle className="font-serif italic text-xl text-[#2D5A27] uppercase">
                   ESPELHO DE PONTO INDIVIDUAL (MÊS {pontoMonth})
                 </DialogTitle>
                 <DialogDescription className="text-xs text-[#6E7A68] uppercase">
@@ -6240,7 +6240,7 @@ export default function Vendedores() {
               <Button
                 type="button"
                 onClick={() => window.print()}
-                className="h-10 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-[0_4px_14px_rgba(91,140,81,0.25)] shrink-0"
+                className="h-10 px-4 rounded-2xl bg-[#2D5A27] hover:bg-[#20401C] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-[0_4px_14px_rgba(45,90,39,0.25)] shrink-0"
               >
                 <Printer className="h-4 w-4" />
                 <span>IMPRIMIR AGORA</span>
@@ -6269,7 +6269,7 @@ export default function Vendedores() {
             </Button>
             <Button
               onClick={() => window.print()}
-              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-bold uppercase flex items-center gap-1.5"
+              className="rounded-xl bg-[#2D5A27] hover:bg-[#20401C] text-white font-bold uppercase flex items-center gap-1.5"
             >
               <Printer className="h-4 w-4" />
               <span>IMPRIMIR AGORA</span>

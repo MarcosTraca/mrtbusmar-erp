@@ -72,12 +72,14 @@ import {
   createWebdeskTicket,
   updateWebdeskTicket,
   addTicketReply,
+  getWebdeskAttachmentUrl,
   type WebdeskTicketModel,
   type WebdeskReplyModel,
   type TicketPriority,
   type TicketStatus,
   type TicketCategory,
 } from '@/services/webdesk'
+import { FileText, FileImage, FileArchive, FileSpreadsheet, Download } from 'lucide-react'
 
 const PRIORITIES: TicketPriority[] = ['Baixa', 'Média', 'Alta', 'Urgente']
 const CATEGORIES: TicketCategory[] = [
@@ -204,6 +206,8 @@ export default function Webdesk() {
   const [chatReplies, setChatReplies] = useState<WebdeskReplyModel[]>([])
   const [loadingChat, setLoadingChat] = useState(false)
   const [replyMessage, setReplyMessage] = useState('')
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [sendingReply, setSendingReply] = useState(false)
   const [mobileShowChat, setMobileShowChat] = useState(false)
   const [showTicketInfoPanel, setShowTicketInfoPanel] = useState(false)
@@ -368,12 +372,101 @@ export default function Webdesk() {
     }
   }
 
-  // Enviar mensagem no chat
+  // Manipulação de arquivos anexos para envio no chat
+  const handleFilesChosen = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || [])
+    if (!files.length) return
+
+    const combined = [...selectedFiles, ...files]
+    if (combined.length > 5) {
+      toast({
+        title: 'Limite de anexos excedido',
+        description: 'Você pode anexar no máximo 5 arquivos por mensagem.',
+        variant: 'destructive',
+      })
+      e.target.value = ''
+      return
+    }
+
+    // Valida tamanho individual de 10MB
+    const maxSizeBytes = 10 * 1024 * 1024
+    for (const file of files) {
+      if (file.size > maxSizeBytes) {
+        toast({
+          title: 'Arquivo muito grande',
+          description: `O arquivo "${file.name}" excede o limite máximo de 10MB.`,
+          variant: 'destructive',
+        })
+        e.target.value = ''
+        return
+      }
+    }
+
+    setSelectedFiles(combined.slice(0, 5))
+    e.target.value = ''
+  }
+
+  const handleRemoveSelectedFile = (index: number) => {
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  // Helper para identificar ícone do anexo por extensão
+  const getAttachmentIcon = (filename: string) => {
+    const lower = String(filename || '').toLowerCase()
+    if (lower.endsWith('.pdf')) {
+      return <FileText className="h-4 w-4 text-red-500 shrink-0" />
+    }
+    if (
+      lower.endsWith('.png') ||
+      lower.endsWith('.jpg') ||
+      lower.endsWith('.jpeg') ||
+      lower.endsWith('.webp') ||
+      lower.endsWith('.gif')
+    ) {
+      return <FileImage className="h-4 w-4 text-blue-500 shrink-0" />
+    }
+    if (lower.endsWith('.zip') || lower.endsWith('.rar')) {
+      return <FileArchive className="h-4 w-4 text-amber-500 shrink-0" />
+    }
+    if (lower.endsWith('.xls') || lower.endsWith('.xlsx') || lower.endsWith('.csv')) {
+      return <FileSpreadsheet className="h-4 w-4 text-emerald-600 shrink-0" />
+    }
+    return <FileText className="h-4 w-4 text-gray-500 shrink-0" />
+  }
+
+  // Normaliza lista de anexos (string única ou array de strings) vinda do PocketBase
+  const getReplyAttachmentsList = (reply: WebdeskReplyModel): string[] => {
+    const raw = reply.attachments
+    if (!raw) return []
+    if (Array.isArray(raw)) {
+      return raw.map((a) => String(a || '')).filter(Boolean)
+    }
+    if (typeof raw === 'string') {
+      const trimmed = String(raw).trim()
+      if (!trimmed) return []
+      // Se for JSON array serializado em string
+      if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+        try {
+          const parsed = JSON.parse(trimmed)
+          if (Array.isArray(parsed)) {
+            return parsed.map((a) => String(a || '')).filter(Boolean)
+          }
+        } catch {
+          // fallback string única
+        }
+      }
+      return [trimmed]
+    }
+    return []
+  }
+
+  // Enviar mensagem no chat (com ou sem arquivos)
   const handleSendMessage = async (customMessage?: string, statusChange?: string) => {
     const textToSend = (customMessage !== undefined ? customMessage : replyMessage).trim()
     if (!activeTicket) return
 
-    if (!textToSend && !statusChange) return
+    const hasFiles = selectedFiles.length > 0
+    if (!textToSend && !statusChange && !hasFiles) return
 
     try {
       setSendingReply(true)
@@ -381,18 +474,28 @@ export default function Webdesk() {
       const authorEmail = user?.email || ''
       const authorUser = user?.id
 
+      const finalMessage =
+        textToSend ||
+        (statusChange
+          ? `Status alterado para "${statusChange}".`
+          : hasFiles
+            ? 'Arquivo(s) anexado(s).'
+            : '')
+
       const createdReply = await addTicketReply({
         ticket: activeTicket.id,
-        message: textToSend || `Status alterado para "${statusChange}".`,
+        message: finalMessage,
         author_name: authorName,
         author_email: authorEmail,
         author_user: authorUser,
         status_changed_to: statusChange,
+        files: selectedFiles.length > 0 ? selectedFiles : undefined,
       })
 
       // Atualização otimista imediata na conversa
       setChatReplies((prev) => [...prev, createdReply])
       setReplyMessage('')
+      setSelectedFiles([])
       if (textareaRef.current) {
         textareaRef.current.style.height = 'auto'
       }
@@ -418,7 +521,7 @@ export default function Webdesk() {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      if (!sendingReply && replyMessage.trim()) {
+      if (!sendingReply && (replyMessage.trim() || selectedFiles.length > 0)) {
         handleSendMessage()
       }
     }
@@ -1221,9 +1324,51 @@ export default function Webdesk() {
                           )}
 
                           {/* Conteúdo da mensagem */}
-                          <p className="text-xs sm:text-[13px] whitespace-pre-wrap leading-relaxed break-words">
-                            {reply.message}
-                          </p>
+                          {reply.message && (
+                            <p className="text-xs sm:text-[13px] whitespace-pre-wrap leading-relaxed break-words">
+                              {reply.message}
+                            </p>
+                          )}
+
+                          {/* Se houver arquivos anexados na resposta */}
+                          {(() => {
+                            const atts = getReplyAttachmentsList(reply)
+                            if (!atts.length) return null
+
+                            return (
+                              <div className="mt-2 space-y-1.5 pt-1.5 border-t border-black/10 dark:border-white/10">
+                                {atts.map((filename, attIdx) => {
+                                  const fileUrl = getWebdeskAttachmentUrl(reply, filename)
+                                  const displayName =
+                                    String(filename || '')
+                                      .split('/')
+                                      .pop() || 'Anexo'
+
+                                  return (
+                                    <a
+                                      key={`${reply.id}-att-${attIdx}`}
+                                      href={fileUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      download
+                                      className={`flex items-center gap-2 p-2 rounded-xl text-xs transition-all ${
+                                        isMe
+                                          ? 'bg-black/15 hover:bg-black/25 text-white'
+                                          : 'bg-[#F4F8F2] dark:bg-[#252E22] hover:bg-[#E8F0E4] text-[#22301E] dark:text-[#E2ECE0] border border-[#DCE8D6] dark:border-[#2C3629]'
+                                      }`}
+                                      title={`Baixar ${displayName}`}
+                                    >
+                                      {getAttachmentIcon(displayName)}
+                                      <span className="truncate flex-1 font-medium break-all">
+                                        {displayName}
+                                      </span>
+                                      <Download className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                                    </a>
+                                  )
+                                })}
+                              </div>
+                            )
+                          })()}
 
                           {/* Se houve mudança de status associada */}
                           {reply.status_changed_to && (
@@ -1259,8 +1404,63 @@ export default function Webdesk() {
               {/* ====================================================
                   BARRA FIXA EMBAIXO: CAMPO DE MENSAGEM ESTILO WHATSAPP
               ==================================================== */}
-              <div className="p-3 bg-white/95 dark:bg-[#161D15]/95 backdrop-blur-md border-t border-[#DCE8D6] dark:border-[#2C3629] shrink-0 z-10">
+              <div className="p-3 bg-white/95 dark:bg-[#161D15]/95 backdrop-blur-md border-t border-[#DCE8D6] dark:border-[#2C3629] shrink-0 z-10 space-y-2">
+                {/* Preview de arquivos selecionados antes do envio */}
+                {selectedFiles.length > 0 && (
+                  <div className="max-w-5xl mx-auto flex flex-wrap gap-2 p-2 bg-[#F4F8F2] dark:bg-[#20271E] rounded-xl border border-[#DCE8D6] dark:border-[#2C3629]">
+                    {selectedFiles.map((file, idx) => (
+                      <div
+                        key={`sel-${idx}-${file.name}`}
+                        className="flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-[#2A3428] rounded-lg border border-[#DCE8D6] dark:border-[#384635] text-xs max-w-xs shadow-2xs"
+                      >
+                        {getAttachmentIcon(file.name)}
+                        <span className="truncate max-w-[150px] font-medium text-[#22301E] dark:text-[#E2ECE0]">
+                          {file.name}
+                        </span>
+                        <span className="text-[10px] text-gray-500 font-mono">
+                          ({(file.size / 1024).toFixed(0)}KB)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSelectedFile(idx)}
+                          className="text-gray-400 hover:text-red-500 ml-1 p-0.5"
+                          title="Remover anexo"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <div className="flex items-end gap-2 max-w-5xl mx-auto">
+                  {/* Input de arquivo invisível ativado pelo botão de clipe */}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx,.txt,.zip,.rar"
+                    className="hidden"
+                    onChange={handleFilesChosen}
+                  />
+
+                  {/* Botão Clipe para Anexar Arquivos */}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={sendingReply || selectedFiles.length >= 5}
+                    className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] dark:hover:bg-[#253022] shrink-0"
+                    title={
+                      selectedFiles.length >= 5
+                        ? 'Limite de 5 anexos atingido'
+                        : 'Anexar documento ou imagem (máx 5 arquivos, 10MB)'
+                    }
+                  >
+                    <Paperclip className="h-5 w-5" />
+                  </Button>
+
                   {/* Textarea que cresce de 1 a 3 linhas */}
                   <div className="flex-1 relative bg-[#F4F8F2] dark:bg-[#20271E] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629] focus-within:border-[#5B8C51] focus-within:ring-2 focus-within:ring-[#5B8C51]/20 transition-all p-1.5 flex items-end">
                     <textarea
@@ -1268,7 +1468,11 @@ export default function Webdesk() {
                       value={replyMessage}
                       onChange={handleTextareaChange}
                       onKeyDown={handleKeyDown}
-                      placeholder="Mensagem (Enter para enviar, Shift+Enter quebra linha)..."
+                      placeholder={
+                        selectedFiles.length > 0
+                          ? 'Adicione uma legenda ou envie os arquivos (Enter para enviar)...'
+                          : 'Mensagem (Enter para enviar, Shift+Enter quebra linha)...'
+                      }
                       rows={1}
                       disabled={sendingReply}
                       className="w-full bg-transparent border-none focus:outline-none resize-none text-xs sm:text-[13px] text-[#22301E] dark:text-[#E2ECE0] max-h-28 px-2 py-1 leading-relaxed placeholder:text-[#8C9888]"
@@ -1279,7 +1483,7 @@ export default function Webdesk() {
                   <Button
                     type="button"
                     onClick={() => handleSendMessage()}
-                    disabled={sendingReply || !replyMessage.trim()}
+                    disabled={sendingReply || (!replyMessage.trim() && selectedFiles.length === 0)}
                     className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white flex items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(91,140,81,0.3)] transition-all disabled:opacity-40 disabled:shadow-none"
                     title="Enviar mensagem (Enter)"
                   >

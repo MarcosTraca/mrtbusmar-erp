@@ -12,6 +12,7 @@ interface ReportHeaderLogoProps {
   rightInfo?: React.ReactNode
   className?: string
   originalColors?: boolean
+  accentColor?: string
 }
 
 export function ReportHeaderLogo({
@@ -20,6 +21,7 @@ export function ReportHeaderLogo({
   rightInfo,
   className = '',
   originalColors = false,
+  accentColor,
 }: ReportHeaderLogoProps) {
   const [profile, setProfile] = useState<CompanyProfileModel | null>(null)
   const [logoFailed, setLogoFailed] = useState(false)
@@ -59,7 +61,10 @@ export function ReportHeaderLogo({
             />
           </div>
         ) : (
-          <div className="h-12 w-12 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-lg shadow-sm shrink-0">
+          <div
+            className="h-12 w-12 rounded-xl text-white flex items-center justify-center font-serif italic font-bold text-lg shadow-sm shrink-0"
+            style={{ backgroundColor: accentColor || '#2D5A27' }}
+          >
             MB
           </div>
         )}
@@ -79,7 +84,12 @@ export function ReportHeaderLogo({
             </p>
           )}
           <div className="mt-0.5 flex items-center gap-2">
-            <span className="font-semibold text-xs text-[#3F6B37] uppercase">{title}</span>
+            <span
+              className="font-semibold text-xs uppercase"
+              style={{ color: accentColor || '#2D5A27' }}
+            >
+              {title}
+            </span>
             {subtitle && <span className="text-[11px] text-gray-500 uppercase">· {subtitle}</span>}
           </div>
           {cityState && (
