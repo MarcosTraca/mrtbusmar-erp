@@ -10,7 +10,6 @@ import { useSystemLock } from '@/hooks/use-system-lock'
 import {
   Eye,
   EyeOff,
-  ShieldCheck,
   ArrowRight,
   AlertTriangle,
   Mail,
@@ -43,8 +42,8 @@ export default function Login() {
   const { toast } = useToast()
 
   const [mode, setMode] = useState<'login' | 'signup'>('login')
-  const [email, setEmail] = useState('marcostraca@icloud.com')
-  const [password, setPassword] = useState('Skip@Pass')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -390,12 +389,6 @@ export default function Login() {
     }
   }
 
-  const fillDemoCredentials = () => {
-    setEmail('marcostraca@icloud.com')
-    setPassword('Skip@Pass')
-    setMode('login')
-  }
-
   // Permite ao usuário tentar novamente limpando a trava do dispositivo
   const handleManualResetAttempts = () => {
     const clean = normalizeEmail(email)
@@ -737,16 +730,6 @@ export default function Login() {
               </button>
             </p>
           )}
-
-          {/* Atalho para credenciais de demonstração */}
-          <button
-            type="button"
-            onClick={fillDemoCredentials}
-            className="mt-4 inline-flex max-w-full items-center justify-center gap-1.5 text-[11px] font-medium text-[#2070A0] bg-[#E5EFF6] hover:bg-[#D6E3EE] px-3 py-1.5 rounded-full transition-colors text-center break-words"
-          >
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-            <span>Usar usuário de demonstração (marcostraca@icloud.com)</span>
-          </button>
 
           {/* Atalho para Terminal de PONTO DA PRODUÇÃO (Computador compartilhado) */}
           <div className="mt-4 pt-3 border-t border-[#E5EFF6]">
