@@ -244,7 +244,7 @@ export default function Layout() {
   })
 
   // Subitens da pasta CRM (Leads e Atividades)
-  const rawCrmSubItems = [
+  const rawCrmSubItems: SidebarItem[] = [
     {
       key: 'crm_leads',
       name: 'Leads',
@@ -269,7 +269,7 @@ export default function Layout() {
   ].filter((item) => item.visible)
 
   // Subitens da pasta Produção (Unidades, Distribuição e Transferência de Materiais)
-  const rawProducaoSubItems = [
+  const rawProducaoSubItems: SidebarItem[] = [
     {
       key: 'producao_unidades',
       name: 'Unidades',
@@ -294,7 +294,7 @@ export default function Layout() {
   ].filter((item) => item.visible)
 
   // Subitens da pasta Fornecedores (Cadastro)
-  const rawFornecedoresSubItems = [
+  const rawFornecedoresSubItems: SidebarItem[] = [
     {
       key: 'fornecedores_cadastro',
       name: 'Cadastro',
@@ -305,7 +305,7 @@ export default function Layout() {
   ].filter((item) => item.visible)
 
   // Subitens da pasta Financeiro base
-  const rawFinanceiroSubItems = [
+  const rawFinanceiroSubItems: SidebarItem[] = [
     {
       key: 'financeiro_contas',
       name: 'Contas & Caixa',
@@ -331,7 +331,7 @@ export default function Layout() {
   ].filter((item) => item.visible)
 
   // Subitens da pasta Relatórios (Propostas, Ordens de Serviço, Financeiro, Compras, Manutenção, Patrimônio)
-  const rawRelatoriosSubItems = [
+  const rawRelatoriosSubItems: SidebarItem[] = [
     {
       key: 'relatorios_propostas',
       name: 'PROPOSTAS',
@@ -383,7 +383,7 @@ export default function Layout() {
   }
 
   // Itens principais (fora da pasta Sistema)
-  const rawMainNavItems = [
+  const rawMainNavItems: (SidebarItem & { badge?: number; hasPending?: boolean })[] = [
     { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard, visible: true },
     {
       key: 'ponto_quiosque',
@@ -493,7 +493,7 @@ export default function Layout() {
   // Itens movidos para novas pastas: Comercial (Tipo de Serviço/Status Comercial/Formas de
   // Pagamento/Etiquetas/Notas do Sistema), Senhas (Credenciais/Permissões/Zeragem) e
   // Financeiro > Configurações (Tipo de Categoria/Bancos).
-  const rawSistemaNavItems = [
+  const rawSistemaNavItems: SidebarItem[] = [
     { key: 'departamentos', name: 'Departamentos', path: '/departamentos', icon: FolderTree },
     { key: 'grupos', name: 'Grupos', path: '/grupos', icon: Users2 },
     {
@@ -526,57 +526,7 @@ export default function Layout() {
   // Ordem personalizada salva pelo usuário no backend
   const [sidebarOrder, setSidebarOrder] = useState<SidebarOrderPreference>({})
 
-  // Carrega preferências salvas no login/abertura (ordem + largura da sidebar)
-  useEffect(() => {
-    let cancelled = false
-    getUserPreference(SIDEBAR_WIDTH_PREF_KEY)
-      .then((v) => {
-        if (cancelled) return
-        const n = parseInt(String(v), 10)
-        if (!Number.isNaN(n)) {
-          setSidebarWidth(Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, n)))
-        }
-      })
-      .catch(() => {})
-    // eslint-disable-next-line no-return-assign
-    return () => (cancelled = true)
-  }, [])
-
-  const handleResizeStart = (e: React.MouseEvent) => {
-    e.preventDefault()
-    resizeState.current = { startX: e.clientX, startWidth: sidebarWidth }
-    document.body.style.cursor = 'col-resize'
-    document.body.style.userSelect = 'none'
-  }
-
-  useEffect(() => {
-    if (!resizeState.current) return
-    const onMove = (e: MouseEvent) => {
-      const { startX, startWidth } = resizeState.current!
-      const w = Math.min(
-        SIDEBAR_WIDTH_MAX,
-        Math.max(SIDEBAR_WIDTH_MIN, startWidth + (e.clientX - startX)),
-      )
-      setSidebarWidth(w)
-    }
-    const onUp = () => {
-      resizeState.current = null
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-      setSidebarWidth((current) => {
-        setUserPreference(SIDEBAR_WIDTH_PREF_KEY, String(current)).catch(() => {})
-        return current
-      })
-    }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
-    return () => {
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
-    }
-  })
-
-  // Carrega preferências salvas no login/abertura
+  // Carrega preferência de ordem do menu salva no login/abertura
   useEffect(() => {
     let active = true
     getUserPreference<SidebarOrderPreference>(SIDEBAR_ORDER_PREF_KEY, {}).then((pref) => {
@@ -622,7 +572,7 @@ export default function Layout() {
   const sistemaNavItems = applyCustomOrder(rawSistemaNavItems, sidebarOrder.sistema)
 
   // Pastas novas (Comercial, Senhas, Financeiro > Configurações) — itens saem da pasta Sistema
-  const rawComercialSubItems = [
+  const rawComercialSubItems: SidebarItem[] = [
     { key: 'tipos_producao', name: 'Tipo de Serviço', path: '/tipos-producao', icon: Wrench },
     { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
     {
@@ -635,7 +585,7 @@ export default function Layout() {
     { key: 'dizeres', name: 'Notas do Sistema', path: '/dizeres', icon: MessageSquareQuote },
   ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
-  const rawSenhasSubItems = [
+  const rawSenhasSubItems: SidebarItem[] = [
     {
       key: 'credenciais_colaboradores',
       name: 'Credenciais de Colaboradores',
@@ -658,7 +608,7 @@ export default function Layout() {
     },
   ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
-  const rawFinanceiroConfigSubItems = [
+  const rawFinanceiroConfigSubItems: SidebarItem[] = [
     {
       key: 'cost_categories',
       name: 'Tipo de Categoria',
