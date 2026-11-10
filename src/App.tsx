@@ -35,10 +35,7 @@ import MovimentacaoForm from '@/pages/MovimentacaoForm'
 import Vendedores from '@/pages/Vendedores'
 import Departamentos from '@/pages/Departamentos'
 import TipoCategoriaCusto from '@/pages/TipoCategoriaCusto'
-import CustosFixosVariaveis from '@/pages/CustosFixosVariaveis'
-import ComposicaoCustos from '@/pages/ComposicaoCustos'
-import TabelaPrecos from '@/pages/TabelaPrecos'
-import SimuladorPreco from '@/pages/SimuladorPreco'
+
 import FormasPagamento from '@/pages/FormasPagamento'
 import CondicaoFaturamento from '@/pages/CondicaoFaturamento'
 import Financeiro from '@/pages/Financeiro'
@@ -343,42 +340,14 @@ function AppRoutes() {
                 </RoleRouteGuard>
               }
             />
+            {/* Módulos de precificação (Tabela de Preços, Custos Fixos e Variáveis, Simulador de Preço)
+                foram removidos do sistema — rotas antigas redirecionam para o painel */}
+            <Route path="/sistema/tabela-precos" element={<Navigate to="/painel" replace />} />
             <Route
               path="/sistema/custos-fixos-variaveis"
-              element={
-                <RoleRouteGuard
-                  moduleKey="custos_fixos_variaveis"
-                  moduleName="CUSTOS FIXOS E VARIÁVEIS"
-                >
-                  <CustosFixosVariaveis />
-                </RoleRouteGuard>
-              }
+              element={<Navigate to="/painel" replace />}
             />
-            {/* Módulo Composição de Custos (Tabela de Preço de Venda) */}
-            <Route
-              path="/sistema/composicao-custos"
-              element={
-                <RoleRouteGuard moduleKey="composicao_custos" moduleName="COMPOSIÇÃO DE CUSTOS">
-                  <ComposicaoCustos />
-                </RoleRouteGuard>
-              }
-            />
-            <Route
-              path="/sistema/tabela-precos"
-              element={
-                <RoleRouteGuard moduleKey="tabela_precos" moduleName="TABELA DE PREÇOS">
-                  <TabelaPrecos />
-                </RoleRouteGuard>
-              }
-            />
-            <Route
-              path="/sistema/simulador-preco"
-              element={
-                <RoleRouteGuard moduleKey="simulador_preco" moduleName="SIMULADOR DE PREÇO">
-                  <SimuladorPreco />
-                </RoleRouteGuard>
-              }
-            />
+            <Route path="/sistema/simulador-preco" element={<Navigate to="/painel" replace />} />
             <Route
               path="/formas-pagamento"
               element={

@@ -242,27 +242,6 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     description: 'ESTÁGIOS E STATUS DO FUNIL DE PROPOSTAS',
   },
   {
-    key: 'composicao_custos',
-    name: 'COMPOSIÇÃO DE CUSTOS',
-    path: '/sistema/composicao-custos',
-    category: 'SISTEMA',
-    description: 'CONFIGURAÇÃO DOS PERCENTUAIS E VALORES DA TABELA DE PREÇO DE VENDA',
-  },
-  {
-    key: 'tabela_precos',
-    name: 'TABELA DE PREÇOS',
-    path: '/sistema/tabela-precos',
-    category: 'SISTEMA',
-    description: 'PREÇO DE VENDA POR MATERIAL E ESPESSURA',
-  },
-  {
-    key: 'simulador_preco',
-    name: 'SIMULADOR DE PREÇO',
-    path: '/sistema/simulador-preco',
-    category: 'SISTEMA',
-    description: 'SIMULAÇÃO DE PREÇO DE VENDA COM SERVIÇOS, HH E MARGEM',
-  },
-  {
     key: 'credenciais_colaboradores',
     name: 'CREDENCIAIS DE COLABORADORES',
     path: '/credenciais-colaboradores',
