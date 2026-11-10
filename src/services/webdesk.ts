@@ -17,6 +17,12 @@ export type TicketCategory =
   | 'Produção'
   | 'Outros'
 
+export type TicketOrigin = 'interno' | 'whatsapp' | 'email' | 'sistema'
+
+export type ReplyType = 'text' | 'audio' | 'file' | 'system' | 'whatsapp_in' | 'whatsapp_out'
+
+export type DeliveryStatus = 'sending' | 'sent' | 'delivered' | 'read'
+
 export interface WebdeskTicketModel extends RecordModel {
   ticket_number: string
   ticket_seq?: number
@@ -25,6 +31,9 @@ export interface WebdeskTicketModel extends RecordModel {
   priority: TicketPriority
   category: TicketCategory
   status: TicketStatus
+  origin?: TicketOrigin
+  whatsapp_contact_phone?: string
+  whatsapp_contact_name?: string
   target_type?: 'collaborator' | 'department' | 'group'
   target_collaborator?: string
   target_department?: string
@@ -55,6 +64,22 @@ export interface WebdeskReplyModel extends RecordModel {
   is_internal_note?: boolean
   status_changed_to?: string
   attachments?: string | string[]
+  reply_type?: ReplyType
+  message_type?: string
+  audio_file?: string
+  audio_duration?: number
+  quote_reply_id?: string
+  quote_author?: string
+  quote_message?: string
+  reply_to_id?: string
+  reply_to_author?: string
+  reply_to_text?: string
+  is_forwarded?: boolean
+  forwarded?: boolean
+  forwarded_from?: string
+  delivery_status?: DeliveryStatus
+  read_at?: string
+  origin?: string
 }
 
 export interface WebdeskTicketInput {
@@ -62,6 +87,9 @@ export interface WebdeskTicketInput {
   description?: string
   priority: TicketPriority
   category: TicketCategory
+  origin?: TicketOrigin
+  whatsapp_contact_phone?: string
+  whatsapp_contact_name?: string
   target_type?: 'collaborator' | 'department' | 'group'
   target_collaborator?: string
   target_department?: string
@@ -114,7 +142,7 @@ export async function getWebdeskTicketById(id: string): Promise<WebdeskTicketMod
 
 export async function createWebdeskTicket(input: WebdeskTicketInput): Promise<WebdeskTicketModel> {
   const { number, seq } = await getNextTicketNumber()
-  const data = {
+  const data: Record<string, any> = {
     ticket_number: number,
     ticket_seq: seq,
     title: input.title,
@@ -122,6 +150,9 @@ export async function createWebdeskTicket(input: WebdeskTicketInput): Promise<We
     priority: input.priority,
     category: input.category,
     status: 'Aberto',
+    origin: input.origin || 'interno',
+    whatsapp_contact_phone: input.whatsapp_contact_phone || '',
+    whatsapp_contact_name: input.whatsapp_contact_name || '',
     target_type: input.target_type,
     target_collaborator: input.target_collaborator || null,
     target_department: input.target_department || null,
@@ -155,7 +186,7 @@ export async function getTicketReplies(ticketId: string): Promise<WebdeskReplyMo
   }
 }
 
-export async function addTicketReply(data: {
+export interface AddTicketReplyParams {
   ticket: string
   message: string
   author_name: string
@@ -163,13 +194,41 @@ export async function addTicketReply(data: {
   author_user?: string
   status_changed_to?: string
   is_internal_note?: boolean
+  reply_type?: ReplyType
+  message_type?: string
+  audio_duration?: number
+  quote_reply_id?: string
+  quote_author?: string
+  quote_message?: string
+  reply_to_id?: string
+  reply_to_author?: string
+  reply_to_text?: string
+  is_forwarded?: boolean
+  forwarded?: boolean
+  forwarded_from?: string
+  delivery_status?: DeliveryStatus
   files?: File[]
-}): Promise<WebdeskReplyModel> {
+  audioFile?: File
+}
+
+export async function addTicketReply(data: AddTicketReplyParams): Promise<WebdeskReplyModel> {
   let reply: WebdeskReplyModel
-  if (data.files && data.files.length > 0) {
+  const deliveryStatus = data.delivery_status || 'delivered'
+  const isForwarded =
+    typeof data.is_forwarded === 'boolean' ? data.is_forwarded : Boolean(data.forwarded)
+  const quoteId = data.quote_reply_id || data.reply_to_id
+  const quoteAuthor = data.quote_author || data.reply_to_author
+  const quoteText = data.quote_message || data.reply_to_text
+
+  const allFiles = [...(data.files || [])]
+  if (data.audioFile) {
+    allFiles.push(data.audioFile)
+  }
+
+  if (allFiles.length > 0) {
     const formData = new FormData()
     formData.append('ticket', data.ticket)
-    formData.append('message', data.message)
+    formData.append('message', data.message || '')
     formData.append('author_name', data.author_name)
     if (data.author_email) formData.append('author_email', data.author_email)
     if (data.author_user) formData.append('author_user', data.author_user)
@@ -177,7 +236,30 @@ export async function addTicketReply(data: {
     if (typeof data.is_internal_note === 'boolean') {
       formData.append('is_internal_note', String(data.is_internal_note))
     }
-    data.files.forEach((file) => {
+    const rType = data.reply_type || (data.message_type === 'audio' ? 'audio' : 'text')
+    formData.append('reply_type', rType)
+    if (data.message_type) formData.append('message_type', data.message_type)
+    if (data.audio_duration !== undefined) {
+      formData.append('audio_duration', String(data.audio_duration))
+    }
+    if (quoteId) {
+      formData.append('quote_reply_id', quoteId)
+      formData.append('reply_to_id', quoteId)
+    }
+    if (quoteAuthor) {
+      formData.append('quote_author', quoteAuthor)
+      formData.append('reply_to_author', quoteAuthor)
+    }
+    if (quoteText) {
+      formData.append('quote_message', quoteText)
+      formData.append('reply_to_text', quoteText)
+    }
+    formData.append('is_forwarded', String(isForwarded))
+    formData.append('forwarded', String(isForwarded))
+    if (data.forwarded_from) formData.append('forwarded_from', data.forwarded_from)
+    formData.append('delivery_status', deliveryStatus)
+
+    allFiles.forEach((file) => {
       formData.append('attachments', file)
     })
     reply = await pb.collection('webdesk_replies').create<WebdeskReplyModel>(formData)
@@ -190,6 +272,19 @@ export async function addTicketReply(data: {
       author_user: data.author_user,
       status_changed_to: data.status_changed_to,
       is_internal_note: data.is_internal_note,
+      reply_type: data.reply_type || (data.message_type === 'audio' ? 'audio' : 'text'),
+      message_type: data.message_type || data.reply_type || 'text',
+      audio_duration: data.audio_duration,
+      quote_reply_id: quoteId,
+      quote_author: quoteAuthor,
+      quote_message: quoteText,
+      reply_to_id: quoteId,
+      reply_to_author: quoteAuthor,
+      reply_to_text: quoteText,
+      is_forwarded: isForwarded,
+      forwarded: isForwarded,
+      forwarded_from: data.forwarded_from,
+      delivery_status: deliveryStatus,
     })
   }
 
@@ -232,6 +327,38 @@ export async function getAllRecentReplies(): Promise<WebdeskReplyModel[]> {
   } catch (err) {
     console.error('Erro ao buscar respostas gerais:', err)
     return []
+  }
+}
+
+export async function markTicketRepliesAsRead(
+  ticketId: string,
+  currentUserEmail?: string,
+  currentUserId?: string,
+): Promise<void> {
+  try {
+    const unread = await pb.collection('webdesk_replies').getFullList<WebdeskReplyModel>({
+      filter: `ticket = '${ticketId}' && delivery_status != 'read'`,
+      sort: 'created',
+      requestKey: null,
+    })
+
+    const now = new Date().toISOString()
+    for (const item of unread) {
+      const isFromMe =
+        (currentUserId && item.author_user === currentUserId) ||
+        (currentUserEmail &&
+          item.author_email &&
+          item.author_email.toLowerCase() === currentUserEmail.toLowerCase())
+      // Se não foi enviada por mim, marca como lida
+      if (!isFromMe) {
+        await pb.collection('webdesk_replies').update(item.id, {
+          delivery_status: 'read',
+          read_at: now,
+        })
+      }
+    }
+  } catch (err) {
+    console.warn('Erro ao marcar mensagens como lidas:', err)
   }
 }
 

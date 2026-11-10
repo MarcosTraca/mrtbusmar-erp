@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-10T22:08:20.968Z",
+  "generatedAt": "2026-11-10T22:28:22.116Z",
   "collections": [
     {
       "name": "users",
@@ -3503,6 +3503,25 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "origin",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["interno", "whatsapp", "email", "sistema"]
+        },
+        {
+          "name": "whatsapp_contact_phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "whatsapp_contact_name",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -3584,6 +3603,62 @@
         {
           "name": "attachments",
           "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reply_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["text", "audio", "file", "system", "whatsapp_in", "whatsapp_out"]
+        },
+        {
+          "name": "audio_duration",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quote_reply_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quote_author",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quote_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_forwarded",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "forwarded_from",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "delivery_status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["sending", "sent", "delivered", "read"]
+        },
+        {
+          "name": "read_at",
+          "type": "date",
           "required": false,
           "system": false
         }
