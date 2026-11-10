@@ -92,6 +92,7 @@ import { getUserPreference, setUserPreference } from '@/services/userPreferences
 import { usePendingBadges } from '@/hooks/use-pending-badges'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { APP_VERSION } from '@/version'
 
 export interface SidebarItem {
   key: string
@@ -2350,7 +2351,7 @@ export default function Layout() {
             style={{ backgroundColor: 'var(--mrt-custom-bg, #F2F7FA)' }}
           >
             <p className="break-words uppercase">
-              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V0.0.461
+              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V{APP_VERSION}
             </p>
           </footer>
         </div>
