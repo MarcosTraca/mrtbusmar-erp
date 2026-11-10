@@ -606,40 +606,49 @@ export default function CredenciaisColaboradores() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Cabeçalho do Módulo de Credenciais */}
-      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center border border-[#8FB887]/40 shadow-xs">
+      {/* Cabeçalho do Módulo de Credenciais — Padrão Azul MRT Busmar (#2070A0) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
+        <div className="flex items-center gap-4">
+          <div className="h-12 w-12 rounded-2xl bg-white/15 text-white flex items-center justify-center border border-white/30 shadow-xs shrink-0">
             <KeyRound className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] uppercase">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white border border-white/30 uppercase">
+                Segurança & Acesso
+              </span>
+              <span className="text-xs text-white/80 font-semibold uppercase">
+                {collaborators.length}{' '}
+                {collaborators.length === 1 ? 'colaborador' : 'colaboradores'}
+              </span>
+            </div>
+            <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white uppercase">
               CREDENCIAIS DE COLABORADORES
             </h1>
-            <p className="text-xs text-[#6E7A68] uppercase font-medium">
+            <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-2xl uppercase">
               GESTÃO DE ACESSO AO SISTEMA, E-MAILS DE LOGIN, REDEFINIÇÃO DE SENHAS E LIBERAÇÕES
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isAdmin ? (
-            <span className="text-[11px] uppercase font-bold text-[#5B8C51] bg-[#EDF4E9] px-3 py-1 rounded-full border border-[#DCE8D6] flex items-center gap-1.5 shadow-2xs">
-              <ShieldCheck className="h-3.5 w-3.5" />
+            <span className="text-[11px] uppercase font-bold text-white bg-white/20 px-3 py-1.5 rounded-full border border-white/30 flex items-center gap-1.5 shadow-2xs">
+              <ShieldCheck className="h-3.5 w-3.5 text-white" />
               ADMINISTRADOR — CONTROLE TOTAL
             </span>
           ) : currentUserDelegated ? (
-            <span className="text-[11px] uppercase font-bold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-300 flex items-center gap-1.5">
-              <UserCog className="h-3.5 w-3.5 text-emerald-600" />
+            <span className="text-[11px] uppercase font-bold text-white bg-white/20 px-3 py-1.5 rounded-full border border-white/30 flex items-center gap-1.5">
+              <UserCog className="h-3.5 w-3.5 text-white" />
               PERMISSÃO DELEGADA — REDEFINIÇÃO DE SENHAS
             </span>
           ) : canReleaseSystem ? (
-            <span className="text-[11px] uppercase font-bold text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200 flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5" />
+            <span className="text-[11px] uppercase font-bold text-white bg-white/20 px-3 py-1.5 rounded-full border border-white/30 flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-white" />
               AUTORIZADO PARA LIBERAÇÃO
             </span>
           ) : (
-            <span className="text-[11px] uppercase font-bold text-gray-600 bg-gray-100 px-3 py-1 rounded-full border border-gray-300">
+            <span className="text-[11px] uppercase font-bold text-white/80 bg-white/10 px-3 py-1.5 rounded-full border border-white/20">
               MODO SOMENTE LEITURA
             </span>
           )}
@@ -648,7 +657,7 @@ export default function CredenciaisColaboradores() {
             variant="outline"
             size="sm"
             onClick={() => loadData(search)}
-            className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold uppercase flex items-center gap-1.5 shadow-2xs"
+            className="h-9 px-3 rounded-xl border-white/30 bg-white/10 hover:bg-white/20 text-white text-xs font-bold uppercase flex items-center gap-1.5 shadow-2xs"
             title="ATUALIZAR DADOS"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -657,26 +666,24 @@ export default function CredenciaisColaboradores() {
         </div>
       </div>
 
-      {/* Barra de Busca */}
-      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex items-center gap-3">
-        <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+      {/* Barra de Busca — Padrão Azul MRT Busmar */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 flex items-center gap-3">
+        <Search className="h-4 w-4 text-white/80 shrink-0" />
         <Input
           type="text"
           placeholder="BUSCAR COLABORADOR POR NOME, CARGO, DEPARTAMENTO, CPF OU E-MAIL..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent uppercase"
+          className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-white/60 text-white uppercase bg-transparent"
         />
         {search && (
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
             onClick={() => setSearch('')}
-            className="text-xs text-[#6E7A68] hover:text-[#22301E] h-7 px-2 uppercase font-bold"
+            className="text-xs font-bold text-amber-200 hover:text-white px-2 py-1 rounded-md uppercase"
           >
             LIMPAR
-          </Button>
+          </button>
         )}
       </div>
 

@@ -100,7 +100,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         style={{ minHeight: '297mm' }}
       >
         {/* CABEÇALHO */}
-        <div className="flex justify-between items-start border-b-2 border-emerald-800 pb-3 mb-4">
+        <div className="flex justify-between items-start border-b-2 border-[#2070A0] pb-3 mb-4">
           <div className="flex items-start gap-4 flex-1 min-w-0">
             {(() => {
               const logoUrl = getCompanyLogoUrl(companyProfile)
@@ -117,7 +117,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 )
               }
               return (
-                <div className="h-16 w-16 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl print:border print:border-black shrink-0 shadow-2xs">
+                <div className="h-16 w-16 rounded-xl bg-[#2070A0] text-white flex items-center justify-center font-serif italic font-bold text-2xl print:border print:border-black shrink-0 shadow-2xs">
                   MB
                 </div>
               )
@@ -131,7 +131,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 MRT BUSMAR
               </h1>
               <p
-                className="text-sm text-[#3F6B37] leading-tight font-medium"
+                className="text-sm text-[#2070A0] leading-tight font-medium"
                 style={{
                   fontFamily:
                     "'Monotype Corsiva', 'Apple Chancery', 'URW Chancery L', cursive, italic",
@@ -172,10 +172,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
           </div>
 
           <div className="text-right shrink-0">
-            <div className="text-xl font-bold font-mono text-emerald-900 leading-tight">
+            <div className="text-xl font-bold font-mono text-[#154C6D] leading-tight">
               {officialNumber}
             </div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 mt-0.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mt-0.5">
               Ordem de Serviço (OS)
             </div>
             <div className="text-[10px] text-gray-500 mt-1 font-medium">Data: {formattedDate}</div>
@@ -191,7 +191,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         <div className="grid grid-cols-2 gap-4 mb-5">
           {/* Cliente */}
           <div className="border border-gray-200 rounded-lg p-3 bg-gray-50/50">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1 border-b border-gray-200 pb-1">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1 border-b border-gray-200 pb-1">
               Dados do Cliente
             </div>
             <div className="space-y-0.5">
@@ -222,7 +222,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
 
           {/* Dados da OS */}
           <div className="border border-gray-200 rounded-lg p-3 bg-gray-50/50">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1 border-b border-gray-200 pb-1">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1 border-b border-gray-200 pb-1">
               Condições & Prazos da OS
             </div>
             <div className="space-y-0.5">
@@ -290,7 +290,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
 
         {/* TABELA DE ITENS */}
         <div className="mb-5 break-inside-avoid">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1.5 flex justify-between items-center border-b border-gray-300 pb-1">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1.5 flex justify-between items-center border-b border-gray-300 pb-1">
             <span>ITENS E SERVIÇOS DISCRIMINADOS</span>
             <span className="text-gray-500 text-[9px] font-normal font-mono">
               {items.length} {items.length === 1 ? 'item' : 'itens'}
@@ -384,10 +384,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                               <div className="flex flex-wrap items-center gap-1 mt-1">
                                 {allServices.map((svc) => (
                                   <span
-                                    key={svc}
-                                    className="inline-block px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-300 text-[9px] font-semibold"
+                                    key={sIdx}
+                                    className="inline-block px-1.5 py-0.2 rounded bg-[#EBF3F8] text-[#2070A0] border border-[#2070A0]/30 text-[9px] font-semibold"
                                   >
-                                    #{svc}
+                                    {srv}
                                   </span>
                                 ))}
                               </div>
@@ -396,9 +396,9 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                             {/* Detalhamento da Composição de Valores (Material + Serviços com Qtd/Valores/Subtotais) */}
                             {hasDetailedComp && (
                               <div className="text-[9.5px] text-gray-700 mt-1.5 bg-gray-50/80 p-2 rounded border border-gray-200 space-y-1">
-                                <div className="font-bold text-[9px] uppercase tracking-wider text-emerald-800 border-b border-gray-200 pb-0.5">
-                                  Composição de Valores do Item
-                                </div>
+                                <div className="font-bold text-[9px] uppercase tracking-wider text-[#2070A0] border-b border-gray-200 pb-0.5">
+                                  Composição de Custos do Item (Interno)
+                                </div>{' '}
                                 <div className="space-y-0.5">
                                   <div className="flex items-center justify-between text-gray-700">
                                     <span>• Material (Matéria-prima):</span>
@@ -427,7 +427,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                                   })}
                                   <div className="flex items-center justify-between pt-1 border-t border-gray-200 font-bold text-gray-900 text-[9.5px]">
                                     <span>Total Composição (Unitário):</span>
-                                    <span className="font-mono text-emerald-800">
+                                    <span className="font-mono text-[#2070A0]">
                                       {formatCurrencyBRL(materialVal + servicesTotal)}
                                     </span>
                                   </div>
@@ -481,7 +481,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         {/* PARCELAMENTO / FATURAMENTO (exibido tanto com valor quanto sem valor se houver parcelas configuradas) */}
         {!hidePaymentTerms && installments.length > 0 && order.payment_term && (
           <div className="mb-5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1.5">
               Programação de Pagamento {!hidePrices ? '& Recibos' : ''}
             </div>
             <div className="border border-gray-200 rounded-lg overflow-hidden">
@@ -537,7 +537,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         {/* OBSERVAÇÕES */}
         {order.notes && (
           <div className="mb-6 border border-gray-200 rounded-lg p-3 bg-gray-50/30">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1">
               Observações Técnicas e de Produção
             </div>
             <p className="text-gray-700 whitespace-pre-line text-[11px] leading-relaxed">

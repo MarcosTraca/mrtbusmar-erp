@@ -1931,14 +1931,32 @@ export default function Vendedores() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Barra de Ações Superior do Módulo de Colaboradores & RH */}
-      <div className="bg-white rounded-2xl p-3 sm:p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-wrap items-center justify-between gap-2.5">
+      {/* Cabeçalho do Módulo de Colaboradores & RH — Padrão Azul MRT Busmar (#2070A0) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white border border-white/30 uppercase">
+              Recursos Humanos & Equipe
+            </span>
+            <span className="text-xs text-white/80 font-semibold uppercase">
+              {collaborators.length} {collaborators.length === 1 ? 'colaborador' : 'colaboradores'}
+            </span>
+          </div>
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white uppercase">
+            Gestão de Colaboradores
+          </h1>
+          <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-2xl uppercase">
+            Quadro de funcionários, gestão de contratos, folha de pagamento, ponto eletrônico e
+            comissões.
+          </p>
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
           {/* Botão de Impressão da Relação Geral de Colaboradores */}
           <Button
             variant="outline"
             onClick={() => setModalRelatorioListaOpen(true)}
-            className="h-10 sm:h-11 px-3.5 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
+            className="h-10 px-3.5 rounded-xl border-white/30 bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
             title="IMPRIMIR RELATÓRIO COMPLETO DE COLABORADORES"
           >
             <Printer className="h-4 w-4" />
@@ -1960,7 +1978,7 @@ export default function Vendedores() {
                     setSheetOpen(true)
                   }
                 }}
-                className="h-10 sm:h-11 px-3.5 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase"
+                className="h-10 px-3.5 rounded-xl border-white/30 bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
                 title="APURAÇÃO E RELATÓRIO DE COMISSÕES DE VENDAS"
               >
                 <TrendingUp className="h-4 w-4" />
@@ -1969,7 +1987,7 @@ export default function Vendedores() {
               <Button
                 variant="outline"
                 onClick={() => setModalRelatorioFolhaOpen(true)}
-                className="h-10 sm:h-11 px-3.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5 uppercase"
+                className="h-10 px-3.5 rounded-xl border-white/30 bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
                 title="RELATÓRIO CONSOLIDADO DE FOLHA DE PAGAMENTO"
               >
                 <FileSpreadsheet className="h-4 w-4" />
@@ -1978,47 +1996,45 @@ export default function Vendedores() {
               <Button
                 variant="outline"
                 onClick={() => setModalRelatorioPontoGeralOpen(true)}
-                className="h-10 sm:h-11 px-3.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5 uppercase"
+                className="h-10 px-3.5 rounded-xl border-white/30 bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
                 title="RELATÓRIO CONSOLIDADO DE BANCO DE HORAS DE TODA A EQUIPE"
               >
                 <Clock className="h-4 w-4" />
-                <span>BANCO DE HORAS GERAL</span>
+                <span>BANCO DE HORAS</span>
               </Button>
             </>
           )}
-        </div>
 
-        {canAdd && (
-          <Button
-            onClick={openCreateModal}
-            className="h-10 sm:h-11 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 uppercase ml-auto"
-          >
-            <Plus className="h-4 w-4" />
-            NOVO COLABORADOR
-          </Button>
-        )}
+          {canAdd && (
+            <Button
+              onClick={openCreateModal}
+              className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold flex items-center gap-1.5 shadow-md uppercase"
+            >
+              <Plus className="h-4 w-4" />
+              <span>NOVO COLABORADOR</span>
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Barra de Filtro / Busca */}
-      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex items-center gap-3">
-        <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+      {/* Barra de Filtro / Busca — Padrão Azul MRT Busmar */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 flex items-center gap-3">
+        <Search className="h-4 w-4 text-white/80 shrink-0" />
         <Input
           type="text"
-          placeholder="Buscar colaborador por nome, cargo, departamento, CPF, CTPS ou e-mail..."
+          placeholder="BUSCAR COLABORADOR POR NOME, CARGO, DEPARTAMENTO, CPF, CTPS OU E-MAIL..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent"
+          className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-white/60 text-white uppercase bg-transparent"
         />
         {search && (
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
             onClick={() => setSearch('')}
-            className="text-xs text-[#6E7A68] hover:text-[#22301E] h-7 px-2"
+            className="text-xs font-bold text-amber-200 hover:text-white px-2 py-1 rounded-md uppercase"
           >
-            Limpar
-          </Button>
+            LIMPAR
+          </button>
         )}
       </div>
 
