@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="bgGlow" cx="30%" cy="25%" r="75%">
+      <stop offset="0%" stop-color="#2D8BC7" />
+      <stop offset="100%" stop-color="#1B5B84" />
+    </radialGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1" flood-opacity="0.3" flood-color="#000000" />
+    </filter>
+  </defs>
+
+  <!-- Fundo circular na cor azul da marca MRT Busmar (#2070A0) -->
+  <circle cx="32" cy="32" r="30" fill="url(#bgGlow)" />
+  <circle cx="32" cy="32" r="29.5" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
+
+  <!-- Monograma MB em serifa itálica com letras brancas -->
+  <text
+    x="32"
+    y="41"
+    font-family="Georgia, Cambria, 'Times New Roman', Times, serif"
+    font-size="28"
+    font-weight="bold"
+    font-style="italic"
+    fill="#FFFFFF"
+    text-anchor="middle"
+    letter-spacing="-1.5"
+    filter="url(#softShadow)"
+  >MB</text>
+</svg>

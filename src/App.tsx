@@ -14,6 +14,7 @@ import { CollaboratorBlockedScreen } from '@/components/CollaboratorBlockedScree
 import { InactivityLockScreen } from '@/components/InactivityLockScreen'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { useAuth } from '@/hooks/use-auth'
+import { useAppBrandFavicon } from '@/hooks/use-app-brand-favicon'
 import Layout from '@/components/Layout'
 
 // Páginas Públicas
@@ -90,6 +91,9 @@ function AppRoutes() {
   const { isLocked } = useSystemLock()
   const { user, isScreenLocked } = useAuth()
   const location = useLocation()
+
+  // Sincroniza o favicon com a marca MRT Busmar (monograma MB azul #2070A0 e logo se cadastrada)
+  useAppBrandFavicon()
 
   // O terminal de Ponto da Produção (/ponto) opera em modo quiosque contínuo:
   // NUNCA bloqueia a tela por inatividade ou bloqueio de usuário logado
