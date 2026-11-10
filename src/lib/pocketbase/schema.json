@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-10T15:36:15.474Z",
+  "generatedAt": "2026-11-10T16:19:18.717Z",
   "collections": [
     {
       "name": "users",
@@ -3580,6 +3580,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "attachments",
+          "type": "file",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_replies_ticket ON webdesk_replies (ticket, created ASC)"]

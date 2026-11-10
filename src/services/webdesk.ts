@@ -54,6 +54,7 @@ export interface WebdeskReplyModel extends RecordModel {
   author_email?: string
   is_internal_note?: boolean
   status_changed_to?: string
+  attachments?: string | string[]
 }
 
 export interface WebdeskTicketInput {
@@ -162,8 +163,35 @@ export async function addTicketReply(data: {
   author_user?: string
   status_changed_to?: string
   is_internal_note?: boolean
+  files?: File[]
 }): Promise<WebdeskReplyModel> {
-  const reply = await pb.collection('webdesk_replies').create<WebdeskReplyModel>(data)
+  let reply: WebdeskReplyModel
+  if (data.files && data.files.length > 0) {
+    const formData = new FormData()
+    formData.append('ticket', data.ticket)
+    formData.append('message', data.message)
+    formData.append('author_name', data.author_name)
+    if (data.author_email) formData.append('author_email', data.author_email)
+    if (data.author_user) formData.append('author_user', data.author_user)
+    if (data.status_changed_to) formData.append('status_changed_to', data.status_changed_to)
+    if (typeof data.is_internal_note === 'boolean') {
+      formData.append('is_internal_note', String(data.is_internal_note))
+    }
+    data.files.forEach((file) => {
+      formData.append('attachments', file)
+    })
+    reply = await pb.collection('webdesk_replies').create<WebdeskReplyModel>(formData)
+  } else {
+    reply = await pb.collection('webdesk_replies').create<WebdeskReplyModel>({
+      ticket: data.ticket,
+      message: data.message,
+      author_name: data.author_name,
+      author_email: data.author_email,
+      author_user: data.author_user,
+      status_changed_to: data.status_changed_to,
+      is_internal_note: data.is_internal_note,
+    })
+  }
 
   // Atualiza timestamp ou status do ticket
   const updatePayload: Record<string, any> = {
@@ -184,6 +212,15 @@ export async function addTicketReply(data: {
     console.error('Erro ao atualizar ticket com status da resposta:', err)
   }
   return reply
+}
+
+export function getWebdeskAttachmentUrl(reply: WebdeskReplyModel, filename: string): string {
+  if (!reply?.id || !filename) return ''
+  try {
+    return pb.files.getUrl(reply, filename)
+  } catch {
+    return `/api/files/webdesk_replies/${reply.id}/${encodeURIComponent(filename)}`
+  }
 }
 
 export async function getAllRecentReplies(): Promise<WebdeskReplyModel[]> {
