@@ -65,13 +65,13 @@ export default function Itens() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Topo / Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
+      {/* Topo / Cabeçalho — Padrão Azul MRT Busmar (#2070A0) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
         <div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white uppercase">
             Produtos e Serviços
           </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1">
+          <p className="text-xs sm:text-sm text-white/90 mt-1 uppercase">
             Controle de estoque de matérias-primas (chapas, tubos), produtos e catálogo de serviços
             de corte & dobra.
           </p>
@@ -188,7 +188,7 @@ export default function Itens() {
 
           {(isAdmin || canAdd) && (
             <Link to="/itens/novo">
-              <Button className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-semibold shadow-sm flex items-center gap-2">
+              <Button className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold shadow-md flex items-center gap-2 uppercase">
                 <Plus className="h-4 w-4" />
                 <span>NOVO PRODUTO/SERVIÇO</span>
               </Button>
@@ -197,21 +197,21 @@ export default function Itens() {
         </div>
       </div>
 
-      {/* Barra de Filtro e Busca (BUSCA COMPLETA primeiro à esquerda) */}
-      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col md:flex-row gap-4 justify-between items-center">
+      {/* Barra de Filtro e Busca — Padrão Azul MRT Busmar */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 flex flex-col md:flex-row gap-4 justify-between items-center">
         <div className="flex items-center gap-2 w-full md:max-w-md">
-          <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+          <Search className="h-4 w-4 text-white/80 shrink-0" />
           <Input
             type="text"
             placeholder="BUSCA COMPLETA: NOME DO PRODUTO/SERVIÇO OU OBSERVAÇÕES..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-[#6E7A68] uppercase"
+            className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-white/60 text-white uppercase bg-transparent"
           />
           {search && (
             <button
               onClick={() => setSearch('')}
-              className="text-xs font-bold text-[#6E7A68] hover:text-[#22301E] uppercase"
+              className="text-xs font-bold text-amber-200 hover:text-white uppercase"
             >
               LIMPAR
             </button>
@@ -226,8 +226,8 @@ export default function Itens() {
               onClick={() => setCategoryFilter(cat)}
               className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase transition-all whitespace-nowrap ${
                 categoryFilter === cat
-                  ? 'bg-[#5B8C51] text-white shadow-[0_2px_8px_rgba(91,140,81,0.25)]'
-                  : 'bg-[#F4F8F2] text-[#6E7A68] hover:bg-[#EDF4E9] hover:text-[#22301E]'
+                  ? 'bg-white text-[#2070A0] shadow-[0_2px_8px_rgba(0,0,0,0.25)]'
+                  : 'bg-white/10 text-white/80 hover:bg-white/20 hover:text-white'
               }`}
             >
               {cat.toUpperCase()}
@@ -237,25 +237,25 @@ export default function Itens() {
       </div>
 
       {/* Lista / Tabela de Itens */}
-      <div className="bg-white rounded-3xl border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] overflow-hidden">
+      <div className="bg-white rounded-3xl border border-[#D6E3EE] shadow-[0_4px_20px_rgba(32,112,160,0.06)] overflow-hidden">
         {loading ? (
           <div className="py-16 text-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
-            <p className="text-xs text-[#6E7A68]">Carregando catálogo...</p>
+            <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#2070A0] border-t-transparent mx-auto mb-2" />
+            <p className="text-xs text-[#5A6D80]">Carregando catálogo...</p>
           </div>
         ) : items.length === 0 ? (
           <div className="py-16 text-center px-4">
-            <Package className="h-10 w-10 text-[#8FB887] mx-auto mb-3" />
-            <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+            <Package className="h-10 w-10 text-[#8EABC0] mx-auto mb-3" />
+            <h3 className="font-serif italic font-bold text-lg text-[#1B2A38]">
               Nenhum produto ou serviço encontrado
             </h3>
-            <p className="text-xs text-[#6E7A68] max-w-sm mx-auto mt-1 mb-4">
+            <p className="text-xs text-[#5A6D80] max-w-sm mx-auto mt-1 mb-4">
               {search || categoryFilter !== 'Todos'
                 ? 'Nenhum produto ou serviço corresponde aos filtros selecionados.'
                 : 'Cadastre sua primeira chapa, tubo, produto ou serviço de corte & dobra.'}
             </p>
             <Link to="/itens/novo">
-              <Button className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold">
+              <Button className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-semibold uppercase">
                 + Cadastrar Primeiro Produto/Serviço
               </Button>
             </Link>
@@ -266,15 +266,19 @@ export default function Itens() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                    <th className="py-4 px-6 font-semibold">Nome do Produto/Serviço</th>
-                    <th className="py-4 px-4 font-semibold">Categoria</th>
-                    <th className="py-4 px-4 font-semibold">Estoque Atual</th>
-                    <th className="py-4 px-4 font-semibold">Preço Unitário</th>
-                    <th className="py-4 px-6 font-semibold text-right">Ações</th>
+                  <tr className="bg-[#2070A0] text-white border-b border-[#2070A0]">
+                    <th className="py-4 px-6 font-bold uppercase tracking-wider">
+                      Nome do Produto/Serviço
+                    </th>
+                    <th className="py-4 px-4 font-bold uppercase tracking-wider">Categoria</th>
+                    <th className="py-4 px-4 font-bold uppercase tracking-wider">Estoque Atual</th>
+                    <th className="py-4 px-4 font-bold uppercase tracking-wider">Preço Unitário</th>
+                    <th className="py-4 px-6 font-bold uppercase tracking-wider text-right">
+                      Ações
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F0F5EE]">
+                <tbody className="divide-y divide-[#E5EFF6]">
                   {items.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((item) => {
                     const isOutOfStock = (item.quantity ?? 0) <= 0 && item.category !== 'Serviço'
 
@@ -282,18 +286,18 @@ export default function Itens() {
                       <tr
                         key={item.id}
                         onClick={() => navigate(`/itens/${item.id}`)}
-                        className="hover:bg-[#F9FCF8] transition-colors cursor-pointer group"
+                        className="hover:bg-[#F2F7FA] transition-colors cursor-pointer group"
                       >
                         <td className="py-4 px-6">
                           <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-bold text-xs shrink-0 border border-[#DCE8D6]">
+                            <div className="h-9 w-9 rounded-xl bg-[#E5EFF6] text-[#2070A0] flex items-center justify-center font-bold text-xs shrink-0 border border-[#D6E3EE]">
                               <Tag className="h-4 w-4" />
                             </div>
                             <div>
-                              <p className="font-semibold text-[#22301E] group-hover:text-[#3F6B37] transition-colors">
+                              <p className="font-semibold text-[#1B2A38] group-hover:text-[#2070A0] transition-colors uppercase">
                                 {item.name}
                               </p>
-                              <p className="text-[11px] text-[#6E7A68] line-clamp-1">
+                              <p className="text-[11px] text-[#5A6D80] line-clamp-1 uppercase">
                                 {item.notes || 'Sem especificações'}
                               </p>
                             </div>
@@ -301,30 +305,32 @@ export default function Itens() {
                         </td>
 
                         <td className="py-4 px-4">
-                          <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#EDF4E9] text-[#3F6B37] border border-[#DCE8D6]">
+                          <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#E5EFF6] text-[#1B5E86] border border-[#D6E3EE] uppercase">
                             {item.category || 'Outro'}
                           </span>
                         </td>
 
                         <td className="py-4 px-4">
                           {item.category === 'Serviço' ? (
-                            <span className="text-[#6E7A68] italic text-[11px]">Sob demanda</span>
+                            <span className="text-[#5A6D80] italic text-[11px] uppercase">
+                              Sob demanda
+                            </span>
                           ) : isOutOfStock ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0]">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0] uppercase">
                               <AlertTriangle className="h-3 w-3" />
                               {item.quantity} {item.unit || 'un'} (Esgotado)
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#E2F0DE] text-[#2E6B24] border border-[#BBDCB4]">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#E5EFF6] text-[#1B5E86] border border-[#D6E3EE] uppercase">
                               {item.quantity} {item.unit || 'un'}
                             </span>
                           )}
                         </td>
 
-                        <td className="py-4 px-4 font-semibold text-[#22301E]">
+                        <td className="py-4 px-4 font-semibold text-[#1B2A38]">
                           {formatCurrency(item.price)}
                           {item.unit && item.category !== 'Serviço' && (
-                            <span className="text-[11px] font-normal text-[#6E7A68]">
+                            <span className="text-[11px] font-normal text-[#5A6D80]">
                               {' '}
                               / {item.unit}
                             </span>
@@ -339,7 +345,7 @@ export default function Itens() {
                               e.stopPropagation()
                               navigate(`/itens/${item.id}`)
                             }}
-                            className="h-8 px-3 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] font-medium"
+                            className="h-8 px-3 rounded-lg text-[#2070A0] hover:bg-[#E5EFF6] font-medium uppercase"
                           >
                             <Edit2 className="h-3.5 w-3.5 mr-1" />
                             {isAdmin || canUpdate ? 'Editar' : 'Visualizar'}
@@ -353,7 +359,7 @@ export default function Itens() {
             </div>
 
             {/* Cards Mobile */}
-            <div className="md:hidden divide-y divide-[#F0F5EE]">
+            <div className="md:hidden divide-y divide-[#E5EFF6]">
               {items.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((item) => {
                 const isOutOfStock = (item.quantity ?? 0) <= 0 && item.category !== 'Serviço'
 
@@ -361,34 +367,38 @@ export default function Itens() {
                   <div
                     key={item.id}
                     onClick={() => navigate(`/itens/${item.id}`)}
-                    className="p-4 hover:bg-[#F9FCF8] transition-colors cursor-pointer space-y-2.5"
+                    className="p-4 hover:bg-[#F2F7FA] transition-colors cursor-pointer space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-semibold text-sm text-[#22301E]">{item.name}</h3>
-                        <p className="text-xs text-[#6E7A68]">{item.category || 'Outro'}</p>
+                        <h3 className="font-semibold text-sm text-[#1B2A38] uppercase">
+                          {item.name}
+                        </h3>
+                        <p className="text-xs text-[#5A6D80] uppercase">
+                          {item.category || 'Outro'}
+                        </p>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-[#8FB887] shrink-0 mt-1" />
+                      <ChevronRight className="h-4 w-4 text-[#2070A0] shrink-0 mt-1" />
                     </div>
 
                     <div className="flex items-center justify-between text-xs pt-1">
                       <div>
                         {item.category === 'Serviço' ? (
-                          <span className="text-[#6E7A68] italic text-[11px]">
+                          <span className="text-[#5A6D80] italic text-[11px] uppercase">
                             Serviço / sob demanda
                           </span>
                         ) : isOutOfStock ? (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FDF0EE] text-[#C76A5A]">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FDF0EE] text-[#C76A5A] uppercase">
                             Estoque 00 {item.unit}
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E2F0DE] text-[#2E6B24]">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E5EFF6] text-[#1B5E86] uppercase">
                             {item.quantity} {item.unit}
                           </span>
                         )}
                       </div>
 
-                      <span className="font-semibold text-sm text-[#22301E]">
+                      <span className="font-semibold text-sm text-[#1B2A38]">
                         {formatCurrency(item.price)}
                       </span>
                     </div>

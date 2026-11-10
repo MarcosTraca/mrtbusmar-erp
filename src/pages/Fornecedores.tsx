@@ -164,17 +164,17 @@ export function Fornecedores() {
 
   return (
     <div className="space-y-6 p-4 sm:p-6 max-w-[1600px] mx-auto animate-in fade-in-50 duration-200">
-      {/* Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
+      {/* Cabeçalho — Padrão Azul MRT Busmar (#2070A0) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
         <div className="flex items-center gap-3">
-          <div className="h-12 w-12 rounded-2xl bg-[#2070A0] text-white flex items-center justify-center shadow-sm">
+          <div className="h-12 w-12 rounded-2xl bg-white/20 text-white flex items-center justify-center shadow-sm border border-white/30">
             <Building2 className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="font-serif italic font-bold text-2xl text-slate-800 dark:text-slate-100 uppercase tracking-tight">
+            <h1 className="font-serif italic font-bold text-2xl text-white uppercase tracking-tight">
               FORNECEDORES
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 uppercase">
+            <p className="text-xs text-white/90 uppercase">
               CADASTRO COMPLETO DE FORNECEDORES, MATERIAIS FORNECIDOS, CLASSIFICAÇÃO E CONTATOS
             </p>
           </div>
@@ -321,7 +321,7 @@ export function Fornecedores() {
             <Button
               type="button"
               onClick={() => navigate('/fornecedores/novo')}
-              className="rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white font-bold uppercase text-xs h-10 px-4 shadow-sm flex items-center gap-2"
+              className="rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] font-bold uppercase text-xs h-10 px-4 shadow-md flex items-center gap-2"
             >
               <Plus className="h-4 w-4" />
               <span>+ NOVO FORNECEDOR</span>
@@ -331,7 +331,7 @@ export function Fornecedores() {
       </div>
 
       {/* Barra de Filtros e Busca */}
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] p-4 rounded-2xl text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 space-y-3">
         <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />

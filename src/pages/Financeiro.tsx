@@ -2386,21 +2386,21 @@ export default function Financeiro() {
         )}
       </div>
 
-      {/* Topo / Apresentação do Módulo */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#1A2018] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
+      {/* Topo / Apresentação do Módulo — Padrão Azul MRT Busmar (#2070A0) idêntico a Relatórios */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF4E9] dark:bg-[#232E20] text-[#3F6B37] dark:text-[#8FC982] border border-[#8FB887]/40 dark:border-[#3E4F39]">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white border border-white/30 uppercase">
               Contas a Pagar & Contas a Receber
             </span>
-            <span className="text-xs text-[#6E7A68] dark:text-[#9AAB96] uppercase">
-              GESTÃO FINANCEIRA
+            <span className="text-xs text-white/80 uppercase font-semibold">
+              GESTÃO FINANCEIRA · MRT BUSMAR
             </span>
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-white mt-1">
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white mt-1 uppercase">
             {selectedClient ? `Financeiro · ${selectedClient.name}` : 'Módulo Financeiro'}
           </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] dark:text-[#9AAB96] mt-1 max-w-2xl">
+          <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-2xl">
             {selectedClient
               ? `Títulos a receber do cliente ${selectedClient.name}. Acompanhe os débitos em atraso (vencidos) e as faturas que ainda vão vencer.`
               : 'Controle integrado de contas a pagar (fornecedores, terceirizados, custos e folha) e contas a receber vinculadas às Ordens de Serviço autorizadas.'}
@@ -2472,15 +2472,15 @@ export default function Financeiro() {
                 <Button
                   onClick={() => openNewEntryModal('payable')}
                   variant="outline"
-                  className="h-10 px-4 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21] text-[#22301E] dark:text-white text-xs font-bold uppercase flex items-center gap-2"
+                  className="h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/30 text-xs font-bold uppercase flex items-center gap-2 backdrop-blur-xs"
                 >
-                  <ArrowDownRight className="h-4 w-4 text-[#C76A5A]" />
+                  <ArrowDownRight className="h-4 w-4 text-white" />
                   <span>NOVA CONTA A PAGAR</span>
                 </Button>
 
                 <Button
                   onClick={() => openNewEntryModal('receivable')}
-                  className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-bold uppercase shadow-sm flex items-center gap-2"
+                  className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold uppercase shadow-md flex items-center gap-2"
                 >
                   <Plus className="h-4 w-4" />
                   <span>NOVA CONTA A RECEBER</span>
@@ -2493,14 +2493,14 @@ export default function Financeiro() {
 
       {/* NAVEGAÇÃO EM ABAS PRINCIPAIS: CONTAS A RECEBER / CONTAS A PAGAR / VISÃO CONSOLIDADA / PAGO */}
       {!selectedClient && (
-        <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#1A2018] border border-[#DCE8D6] dark:border-[#2C3629] shadow-xs">
+        <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#141E2B] border border-[#D6E3EE] dark:border-[#203144] shadow-xs">
           <button
             type="button"
             onClick={() => handleSwitchTab('receivable')}
             className={`flex-1 min-w-[160px] py-2.5 px-4 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-center gap-2 ${
               activeTab === 'receivable'
-                ? 'bg-[#5B8C51] text-white shadow-xs'
-                : 'text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21]'
+                ? 'bg-[#2070A0] text-white shadow-xs'
+                : 'text-[#5A6D80] dark:text-[#8EABC0] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838]'
             }`}
           >
             <ArrowUpRight className="h-4 w-4" />
@@ -2512,8 +2512,8 @@ export default function Financeiro() {
             onClick={() => handleSwitchTab('payable')}
             className={`flex-1 min-w-[160px] py-2.5 px-4 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-center gap-2 ${
               activeTab === 'payable'
-                ? 'bg-[#5B8C51] text-white shadow-xs'
-                : 'text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21]'
+                ? 'bg-[#2070A0] text-white shadow-xs'
+                : 'text-[#5A6D80] dark:text-[#8EABC0] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838]'
             }`}
           >
             <ArrowDownRight className="h-4 w-4" />
@@ -2525,8 +2525,8 @@ export default function Financeiro() {
             onClick={() => handleSwitchTab('all')}
             className={`py-2.5 px-4 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-center gap-2 ${
               activeTab === 'all'
-                ? 'bg-[#22301E] dark:bg-[#2E3B2A] text-white shadow-xs'
-                : 'text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21]'
+                ? 'bg-[#154C6D] dark:bg-[#203144] text-white shadow-xs'
+                : 'text-[#5A6D80] dark:text-[#8EABC0] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838]'
             }`}
           >
             <Layers className="h-4 w-4" />
@@ -2818,12 +2818,12 @@ export default function Financeiro() {
         </div>
       </div>
 
-      {/* Barra de Filtros e Busca */}
-      <div className="bg-white dark:bg-[#1A2018] rounded-2xl p-4 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_2px_12px_rgba(91,140,81,0.04)] space-y-3">
+      {/* Barra de Filtros e Busca — Estilizada no Azul Oficial #2070A0 padrão Relatório Financeiro */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           {/* Busca textual */}
-          <div className="flex-1 min-w-0 flex items-center gap-2 bg-[#F8FAF7] dark:bg-[#161B14] px-3 py-2 rounded-xl border border-[#DCE8D6] dark:border-[#2C3629]">
-            <Search className="h-4 w-4 text-[#6E7A68] dark:text-[#9AAB96] shrink-0" />
+          <div className="flex-1 min-w-0 flex items-center gap-2 bg-white/10 dark:bg-black/20 px-3 py-2 rounded-xl border border-white/20 backdrop-blur-xs">
+            <Search className="h-4 w-4 text-white/80 shrink-0" />
             <Input
               type="text"
               placeholder={
@@ -2837,12 +2837,12 @@ export default function Financeiro() {
               }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent min-w-0 text-[#22301E] dark:text-white uppercase placeholder:normal-case"
+              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent min-w-0 text-white placeholder:text-white/60 uppercase placeholder:normal-case"
             />
             {search && (
               <button
                 onClick={() => setSearch('')}
-                className="text-xs text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-white"
+                className="text-xs text-white/80 hover:text-white underline font-semibold"
               >
                 Limpar
               </button>
@@ -2850,30 +2850,26 @@ export default function Financeiro() {
           </div>
 
           {/* Filtro por Período de Vencimento */}
-          <div className="flex items-center gap-1.5 bg-[#F8FAF7] dark:bg-[#161B14] px-2.5 py-1.5 rounded-xl border border-[#DCE8D6] dark:border-[#2C3629] shrink-0">
-            <Calendar className="h-4 w-4 text-[#2070A0] shrink-0" />
+          <div className="flex items-center gap-1.5 bg-white/10 dark:bg-black/20 px-2.5 py-1.5 rounded-xl border border-white/20 shrink-0">
+            <Calendar className="h-4 w-4 text-white shrink-0" />
             <div className="flex items-center gap-1">
-              <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase shrink-0">
-                DE:
-              </span>
+              <span className="text-[10px] font-bold text-white/80 uppercase shrink-0">DE:</span>
               <Input
                 type="date"
                 value={startDateFilter}
                 onChange={(e) => setStartDateFilter(e.target.value)}
-                className="h-7 w-28 sm:w-32 border-0 bg-transparent p-0 text-xs font-semibold text-[#22301E] dark:text-white uppercase focus-visible:ring-0"
+                className="h-7 w-28 sm:w-32 border-0 bg-transparent p-0 text-xs font-semibold text-white uppercase focus-visible:ring-0"
                 title="Data inicial de vencimento"
               />
             </div>
-            <span className="text-[#6E7A68] dark:text-[#9AAB96] text-xs">·</span>
+            <span className="text-white/60 text-xs">·</span>
             <div className="flex items-center gap-1">
-              <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase shrink-0">
-                ATÉ:
-              </span>
+              <span className="text-[10px] font-bold text-white/80 uppercase shrink-0">ATÉ:</span>
               <Input
                 type="date"
                 value={endDateFilter}
                 onChange={(e) => setEndDateFilter(e.target.value)}
-                className="h-7 w-28 sm:w-32 border-0 bg-transparent p-0 text-xs font-semibold text-[#22301E] dark:text-white uppercase focus-visible:ring-0"
+                className="h-7 w-28 sm:w-32 border-0 bg-transparent p-0 text-xs font-semibold text-white uppercase focus-visible:ring-0"
                 title="Data final de vencimento"
               />
             </div>
@@ -2884,7 +2880,7 @@ export default function Financeiro() {
                   setStartDateFilter('')
                   setEndDateFilter('')
                 }}
-                className="text-[10px] font-bold text-[#C76A5A] hover:underline uppercase ml-1"
+                className="text-[10px] font-bold text-amber-200 hover:text-white hover:underline uppercase ml-1"
                 title="Limpar período"
               >
                 LIMPAR
@@ -2896,7 +2892,7 @@ export default function Financeiro() {
           {(activeTab === 'payable' || activeTab === 'all' || activeTab === 'paid') && (
             <div className="w-full md:w-52">
               <Select value={categoryFilter} onValueChange={(v: any) => setCategoryFilter(v)}>
-                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase">
+                <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs uppercase">
                   <SelectValue placeholder="CATEGORIA / DESPESA" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
@@ -2917,7 +2913,7 @@ export default function Financeiro() {
           {activeTab !== 'paid' && (
             <div className="w-full md:w-48">
               <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
-                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase">
+                <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs uppercase">
                   <SelectValue placeholder="STATUS" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
@@ -2943,21 +2939,19 @@ export default function Financeiro() {
 
           {/* Filtro por Cliente */}
           {selectedClient ? (
-            <div className="flex items-center gap-2 h-10 px-3 rounded-xl bg-[#EDF4E9] dark:bg-[#20291D] border border-[#8FB887]/50 md:w-72 min-w-0">
-              <Building className="h-4 w-4 text-[#5B8C51] shrink-0" />
+            <div className="flex items-center gap-2 h-10 px-3 rounded-xl bg-white/20 border border-white/30 text-white md:w-72 min-w-0">
+              <Building className="h-4 w-4 text-white shrink-0" />
               <div className="flex flex-col min-w-0 leading-tight">
-                <span className="text-[9px] font-bold uppercase tracking-wide text-[#6E7A68] dark:text-[#9AAB96] truncate">
+                <span className="text-[9px] font-bold uppercase tracking-wide text-white/80 truncate">
                   Consulta restrita
                 </span>
-                <span className="text-xs font-bold text-[#3F6B37] dark:text-[#8FC982] truncate">
-                  {selectedClient.name}
-                </span>
+                <span className="text-xs font-bold text-white truncate">{selectedClient.name}</span>
               </div>
             </div>
           ) : (
             <div className="w-full md:w-60">
               <Select value={clientFilter} onValueChange={handleSelectClientFilter}>
-                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs truncate">
+                <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs truncate">
                   <SelectValue placeholder="Filtrar por cliente" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] max-h-60">
@@ -2982,11 +2976,11 @@ export default function Financeiro() {
                   size="icon"
                   disabled={generatingPdf || entries.length === 0}
                   onClick={handlePrintFilteredList}
-                  className="h-10 w-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-[#2070A0] hover:bg-[#EAF3FA] dark:hover:bg-[#1A2633] shrink-0 font-bold uppercase ml-auto transition-all"
+                  className="h-10 w-10 rounded-xl bg-white/10 border-white/20 text-white hover:bg-white/20 shrink-0 font-bold uppercase ml-auto transition-all"
                   aria-label="IMPRIMIR BUSCA"
                 >
                   {generatingPdf ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                    <Loader2 className="h-4 w-4 animate-spin text-white" />
                   ) : (
                     <Printer className="h-4 w-4" />
                   )}

@@ -473,21 +473,19 @@ export function Bancos() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto animate-fade-in pb-12">
-      {/* Cabeçalho / Banner Superior */}
-      <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-6 sm:p-8 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Cabeçalho / Banner Superior — Padrão Azul MRT Busmar (#2070A0) */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E5EFF6] dark:bg-[#1B2838] text-[#1B5E86] dark:text-[#6DB8E8] border border-[#2070A0]/30 uppercase">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white border border-white/30 uppercase">
               MÓDULO FINANCEIRO & CONTAS
             </span>
-            <span className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase">
-              MRT BUSMAR RJ
-            </span>
+            <span className="text-xs text-white/80 uppercase font-semibold">MRT BUSMAR RJ</span>
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#1B2A38] dark:text-white mt-1 uppercase">
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white mt-1 uppercase">
             CADASTRO DE BANCOS
           </h1>
-          <p className="text-xs sm:text-sm text-[#5A6D80] dark:text-[#8EABC0] mt-1 max-w-2xl uppercase">
+          <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-2xl uppercase">
             GERENCIE AS CONTAS BANCÁRIAS OFICIAIS, AGÊNCIAS, CONTAS CORRENTES E CHAVES PIX DA
             EMPRESA PARA RECEBIMENTOS, EMISSÃO DE BOLETOS E DADOS DE FATURAMENTO.
           </p>
@@ -498,7 +496,7 @@ export function Bancos() {
             <Button
               type="button"
               onClick={openCreateModal}
-              className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm uppercase"
+              className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold flex items-center gap-1.5 shadow-md uppercase"
             >
               <Plus className="h-4 w-4" /> NOVO BANCO
             </Button>
@@ -506,19 +504,19 @@ export function Bancos() {
         </div>
       </div>
 
-      {/* Barra de Busca e Filtros */}
-      <div className="bg-white dark:bg-[#141E2B] rounded-2xl p-4 border border-[#D6E3EE] dark:border-[#203144] flex items-center gap-3">
+      {/* Barra de Busca e Filtros — Padrão Azul MRT Busmar */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 flex items-center gap-3">
         <div className="relative flex-1">
-          <Search className="h-4 w-4 text-[#2070A0] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-white/80 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <Input
             type="text"
             placeholder="BUSCAR POR NOME DO BANCO, NÚMERO, AGÊNCIA, CONTA OU CHAVE PIX..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-10 pl-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] text-xs bg-[#F2F7FA] dark:bg-[#111A24] uppercase"
+            className="h-10 pl-10 rounded-xl bg-white/10 border-white/20 text-white placeholder:text-white/60 text-xs uppercase"
           />
         </div>
-        <span className="text-xs text-[#5A6D80] dark:text-[#8EABC0] whitespace-nowrap hidden sm:inline uppercase">
+        <span className="text-xs text-white/90 font-semibold whitespace-nowrap hidden sm:inline uppercase">
           {banks.length} {banks.length === 1 ? 'BANCO CADASTRADO' : 'BANCOS CADASTRADOS'}
         </span>
       </div>

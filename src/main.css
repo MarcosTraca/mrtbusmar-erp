@@ -556,6 +556,56 @@ body,
 .bg-\[\#2d5a27\] {
   background-color: var(--mrt-theme-primary, #2070a0) !important;
 }
+
+/* ========================================================================= */
+/* CABEÇALHOS DE TABELAS GLOBAIS NO PADRÃO OFICIAL MRT BUSMAR AZUL (#2070A0) */
+/* Garante que todas as tabelas do sistema tenham o thead em azul com texto  */
+/* branco, exatamente igual ao cabeçalho da tabela de /relatorios/financeiro */
+/* ========================================================================= */
+table thead tr {
+  background-color: #2070a0 !important;
+  color: #ffffff !important;
+}
+
+table thead th,
+table thead th span,
+table thead th button,
+table thead th div {
+  color: #ffffff !important;
+}
+
+table thead th svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* Classe utilitária do cabeçalho oficial azul MRT Busmar */
+.mrt-page-header {
+  background: linear-gradient(135deg, #2070a0 0%, #1b5e86 50%, #154c6d 100%) !important;
+  color: #ffffff !important;
+  border-color: rgba(32, 112, 160, 0.4) !important;
+}
+.mrt-page-header h1,
+.mrt-page-header h2,
+.mrt-page-header h3 {
+  color: #ffffff !important;
+}
+.mrt-page-header p,
+.mrt-page-header span.subtitle {
+  color: #e5eff6 !important;
+}
+
+/* Classe utilitária da barra de filtros azul MRT Busmar */
+.mrt-filter-bar {
+  background: linear-gradient(
+    135deg,
+    rgba(32, 112, 160, 0.95) 0%,
+    rgba(27, 94, 134, 0.95) 50%,
+    rgba(21, 76, 109, 0.95) 100%
+  ) !important;
+  color: #ffffff !important;
+  border-color: rgba(32, 112, 160, 0.4) !important;
+}
 .hover\:bg-\[\#3F6B37\]:hover,
 .hover\:bg-\[\#3f6b37\]:hover,
 .hover\:bg-\[\#4D7644\]:hover,

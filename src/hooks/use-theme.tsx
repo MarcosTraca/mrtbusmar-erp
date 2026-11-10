@@ -49,8 +49,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const [primaryColor, setPrimaryColorState] = useState<string>(() => {
     const saved = localStorage.getItem(LOCAL_STORAGE_COLOR_KEY)
-    // Se o usuário tinha o verde antigo em cache, migra automaticamente para o azul da logo
-    if (!saved || saved.toUpperCase() === '#5B8C51' || saved.toUpperCase() === '#3F6B37') {
+    // Se o usuário tinha verde antigo ou variação não padronizada em cache, migra automaticamente para o azul #2070A0
+    if (
+      !saved ||
+      saved.toUpperCase() === '#5B8C51' ||
+      saved.toUpperCase() === '#3F6B37' ||
+      saved.toUpperCase() === '#2B5E86'
+    ) {
       return DEFAULT_PRIMARY_COLOR
     }
     return saved
@@ -138,11 +143,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         setLayoutStyleState(user.layout_style)
       }
 
-      // - Se o usuário logado tem cor salva, usa a dele
-      if (user?.primary_color) {
-        setPrimaryColorState(user.primary_color)
+      // - Se o usuário logado tem cor salva, usa a dele (se não for verde antigo)
+      if (
+        user?.primary_color &&
+        user.primary_color !== '#5B8C51' &&
+        user.primary_color !== '#3F6B37'
+      ) {
+        const resolvedColor =
+          user.primary_color === '#2B5E86' ? DEFAULT_PRIMARY_COLOR : user.primary_color
+        setPrimaryColorState(resolvedColor)
         setColorSource(user.color_source || 'custom')
-        applyThemePrimaryColor(user.primary_color)
+        applyThemePrimaryColor(resolvedColor)
         return
       }
 

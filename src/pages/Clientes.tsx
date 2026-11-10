@@ -460,14 +460,23 @@ export default function Clientes() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Cabeçalho da página (o cabeçalho global com título + atalhos é ocultado pelo Layout nesta tela) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Cabeçalho da página — Padrão Azul MRT Busmar (#2070A0) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
         <div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#1B2A38] dark:text-white">
-            Cadastro de Cliente
+          <div className="flex items-center gap-2 mb-1">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white border border-white/30 uppercase">
+              Módulo de Cadastros
+            </span>
+            <span className="text-xs text-white/80 font-semibold uppercase">
+              {clients.length} {clients.length === 1 ? 'cliente' : 'clientes'}
+            </span>
+          </div>
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white uppercase">
+            Cadastro de Clientes
           </h1>
-          <p className="text-xs sm:text-sm text-[#5A6D80] dark:text-[#8EABC0] mt-1">
-            Empresas e Parceiros.
+          <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-2xl">
+            Base centralizada de clientes ativos, bloqueados e prospectos. Gestão de Pessoas
+            Físicas, Empresas e Parceiros.
           </p>
         </div>
 
@@ -511,7 +520,7 @@ export default function Clientes() {
 
           {(isAdmin || canAdd) && (
             <Link to="/clientes/novo">
-              <Button className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+              <Button className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold flex items-center gap-1.5 shadow-md uppercase">
                 <Plus className="h-4 w-4" />
                 <span>NOVO CLIENTE</span>
               </Button>
@@ -520,20 +529,20 @@ export default function Clientes() {
         </div>
       </div>
 
-      {/* Barra de Busca Rápida (BUSCA COMPLETA à esquerda) */}
-      <div className="bg-white dark:bg-[#141E2B] rounded-2xl p-4 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_2px_12px_rgba(32,112,160,0.04)] flex items-center gap-3">
-        <Search className="h-4 w-4 text-[#5A6D80] dark:text-[#8EABC0] shrink-0" />
+      {/* Barra de Busca Rápida — Padrão Azul MRT Busmar */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 flex items-center gap-3">
+        <Search className="h-4 w-4 text-white/80 shrink-0" />
         <Input
           type="text"
           placeholder="BUSCA COMPLETA: RAZÃO SOCIAL, NOME FANTASIA, CNPJ, E-MAIL OU TELEFONE..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-[#5A6D80] text-[#1B2A38] dark:text-white uppercase"
+          className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-white/60 text-white uppercase bg-transparent"
         />
         {search && (
           <button
             onClick={() => setSearch('')}
-            className="text-xs font-bold text-[#5A6D80] hover:text-[#1B2A38] dark:text-[#8EABC0] dark:hover:text-white px-2 py-1 rounded-md uppercase"
+            className="text-xs font-bold text-amber-200 hover:text-white px-2 py-1 rounded-md uppercase"
           >
             LIMPAR
           </button>
