@@ -75,15 +75,15 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      {/* Cabeçalho do Relatório */}
-      <div className="bg-[#2070A0] text-white p-4 sm:p-5 rounded-xl shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      {/* Cabeçalho do Relatório (Compacto) */}
+      <div className="bg-[#2070A0] text-white p-3 sm:p-4 rounded-xl shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
         <div>
-          <div className="text-xs uppercase tracking-wider opacity-80 font-medium">
+          <div className="text-[10px] sm:text-xs uppercase tracking-wider opacity-80 font-medium">
             RELATÓRIOS DO SISTEMA
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight uppercase">{title}</h1>
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight uppercase">{title}</h1>
           {description && (
-            <p className="text-xs sm:text-sm text-blue-100 mt-1 uppercase">{description}</p>
+            <p className="text-[11px] sm:text-xs text-blue-100 mt-0.5 uppercase">{description}</p>
           )}
         </div>
 
@@ -124,8 +124,8 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
         </div>
       </div>
 
-      {/* Barra de Filtros */}
-      <div className="bg-white dark:bg-[#1E293B] border border-[#D6E3EE] dark:border-[#334155] rounded-xl p-4 shadow-xs space-y-3">
+      {/* Barra de Filtros (Compacto) */}
+      <div className="bg-white dark:bg-[#1E293B] border border-[#D6E3EE] dark:border-[#334155] rounded-xl p-3 sm:p-3.5 shadow-xs space-y-2.5">
         <div className="flex items-center gap-2 text-xs font-bold text-[#2070A0] dark:text-[#6DB8E8] uppercase">
           <Filter className="h-3.5 w-3.5" />
           <span>FILTROS DE PERÍODO E REFINAMENTO</span>

@@ -365,14 +365,14 @@ export default function Transportadoras() {
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Top Header (Compacto) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-serif italic font-bold text-2xl text-[#22301E] flex items-center gap-2">
-            <Truck className="h-6 w-6 text-[#5B8C51]" />
+          <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-[#22301E] flex items-center gap-2">
+            <Truck className="h-5 w-5 text-[#5B8C51]" />
             Transportadoras e Motoristas
           </h1>
-          <p className="text-xs text-[#6E7A68]">
+          <p className="text-[11px] sm:text-xs text-[#6E7A68]">
             Cadastro de transportadoras e motoristas terceirizados para frete das propostas
           </p>
         </div>
@@ -380,7 +380,7 @@ export default function Transportadoras() {
         {canAdd && (
           <Button
             onClick={handleOpenCreate}
-            className="h-10 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs flex items-center gap-2 shadow-[0_4px_12px_rgba(91,140,81,0.2)]"
+            className="h-9 px-3.5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs flex items-center gap-1.5 shadow-[0_4px_12px_rgba(91,140,81,0.2)]"
           >
             <Plus className="h-4 w-4" />
             Nova Transportadora
@@ -388,8 +388,8 @@ export default function Transportadoras() {
         )}
       </div>
 
-      {/* Barra de Busca e Filtros */}
-      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-sm flex items-center gap-3">
+      {/* Barra de Busca e Filtros (Compacto) */}
+      <div className="bg-white rounded-2xl p-3 sm:p-3.5 border border-[#DCE8D6] shadow-sm flex items-center gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8FA38A]" />
           <Input

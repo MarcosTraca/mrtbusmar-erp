@@ -65,13 +65,13 @@ export default function Itens() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Topo / Cabeçalho — Padrão Azul MRT Busmar (#2070A0) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
+      {/* Topo / Cabeçalho — Padrão Azul MRT Busmar (#2070A0) (Compacto) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 sm:p-5 text-white shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40">
         <div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white uppercase">
+          <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-white uppercase">
             Produtos e Serviços
           </h1>
-          <p className="text-xs sm:text-sm text-white/90 mt-1 uppercase">
+          <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 uppercase">
             Controle de estoque de matérias-primas (chapas, tubos), produtos e catálogo de serviços
             de corte & dobra.
           </p>
@@ -197,8 +197,8 @@ export default function Itens() {
         </div>
       </div>
 
-      {/* Barra de Filtro e Busca — Padrão Azul MRT Busmar */}
-      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 flex flex-col md:flex-row gap-4 justify-between items-center">
+      {/* Barra de Filtro e Busca — Padrão Azul MRT Busmar (Compacto) */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-3 sm:p-3.5 text-white shadow-[0_4px_18px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 flex flex-col md:flex-row gap-3 justify-between items-center">
         <div className="flex items-center gap-2 w-full md:max-w-md">
           <Search className="h-4 w-4 text-white/80 shrink-0" />
           <Input

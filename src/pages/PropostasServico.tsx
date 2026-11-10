@@ -803,21 +803,21 @@ export default function PropostasServico() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Cabeçalho da página — Padrão Azul MRT Busmar (#2070A0) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
+      {/* Cabeçalho da página — Padrão Azul MRT Busmar (#2070A0) (Compacto) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 sm:p-5 text-white shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white border border-white/30 uppercase">
+          <div className="flex items-center gap-2 mb-0.5">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white border border-white/30 uppercase">
               Comercial & Vendas
             </span>
-            <span className="text-xs text-white/80 font-semibold uppercase">
+            <span className="text-[11px] text-white/80 font-semibold uppercase">
               Orçamentos e Cotações com Envio WhatsApp
             </span>
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white uppercase">
+          <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-white uppercase">
             Proposta de serviço
           </h1>
-          <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-2xl">
+          <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-2xl">
             Elabore cotações personalizadas com peças e serviços do catálogo, calcule totais e envie
             diretamente ao WhatsApp do cliente (compras ou financeiro).
           </p>
@@ -881,8 +881,8 @@ export default function PropostasServico() {
         </div>
       </div>
 
-      {/* Barra de Filtros e Busca — Estilizada no Azul Oficial #2070A0 padrão Relatório Financeiro */}
-      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 flex flex-col gap-3">
+      {/* Barra de Filtros e Busca — Estilizada no Azul Oficial #2070A0 padrão Relatório Financeiro (Compacto) */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-3 sm:p-3.5 text-white shadow-[0_4px_18px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 flex flex-col gap-2.5">
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
           {/* 1. BUSCA COMPLETA E MULTI-TERMO (Lado esquerdo - primeiro elemento) */}
           <div className="flex-1 min-w-[240px] flex items-center gap-2 bg-white/10 dark:bg-black/20 px-3 py-2 rounded-xl border border-white/20 backdrop-blur-xs">

@@ -2407,21 +2407,21 @@ export default function Financeiro() {
         )}
       </div>
 
-      {/* Topo / Apresentação do Módulo — Padrão Azul MRT Busmar (#2070A0) idêntico a Relatórios */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
+      {/* Topo / Apresentação do Módulo — Padrão Azul MRT Busmar (#2070A0) idêntico a Relatórios (Compacto) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 sm:p-5 text-white shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white border border-white/30 uppercase">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white border border-white/30 uppercase">
               Contas a Pagar & Contas a Receber
             </span>
-            <span className="text-xs text-white/80 uppercase font-semibold">
+            <span className="text-[11px] text-white/80 uppercase font-semibold">
               GESTÃO FINANCEIRA · MRT BUSMAR
             </span>
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white mt-1 uppercase">
+          <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-white mt-0.5 uppercase">
             {selectedClient ? `Financeiro · ${selectedClient.name}` : 'Módulo Financeiro'}
           </h1>
-          <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-2xl">
+          <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-2xl">
             {selectedClient
               ? `Títulos a receber do cliente ${selectedClient.name}. Acompanhe os débitos em atraso (vencidos) e as faturas que ainda vão vencer.`
               : 'Controle integrado de contas a pagar (fornecedores, terceirizados, custos e folha) e contas a receber vinculadas às Ordens de Serviço autorizadas.'}
@@ -2839,9 +2839,9 @@ export default function Financeiro() {
         </div>
       </div>
 
-      {/* Barra de Filtros e Busca — Estilizada no Azul Oficial #2070A0 padrão Relatório Financeiro */}
-      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 space-y-3">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
+      {/* Barra de Filtros e Busca — Estilizada no Azul Oficial #2070A0 padrão Relatório Financeiro (Compacto) */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-3 sm:p-3.5 text-white shadow-[0_4px_18px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 space-y-2.5">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
           {/* Busca textual */}
           <div className="flex-1 min-w-0 flex items-center gap-2 bg-white/10 dark:bg-black/20 px-3 py-2 rounded-xl border border-white/20 backdrop-blur-xs">
             <Search className="h-4 w-4 text-white/80 shrink-0" />
@@ -3092,7 +3092,7 @@ export default function Financeiro() {
 
       {/* Modal Criar / Editar Lançamento */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6">
+        <DialogContent className="w-[96vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-7">
           <form onSubmit={handleSaveEntry} className="space-y-4">
             <DialogHeader>
               <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white uppercase">
@@ -3344,8 +3344,27 @@ export default function Financeiro() {
                 </div>
               </div>
 
-              {/* Valor e Data de Vencimento */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Linha 1: Forma de Pagamento e Valor (R$) lado a lado */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                <div className="space-y-1.5">
+                  <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
+                    FORMA DE PAGAMENTO
+                  </Label>
+                  <Select value={formPaymentMethodId} onValueChange={setFormPaymentMethodId}>
+                    <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]">
+                      <SelectValue placeholder="SELECIONE..." />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                      <SelectItem value="">NÃO INFORMADA</SelectItem>
+                      {paymentMethods.map((pm) => (
+                        <SelectItem key={pm.id} value={pm.id}>
+                          {formatPaymentMethodLabel(pm)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 <div className="space-y-1.5">
                   <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
                     VALOR (R$) *
@@ -3384,7 +3403,10 @@ export default function Financeiro() {
                     />
                   </div>
                 </div>
+              </div>
 
+              {/* Linha 2 (Abaixo): Data de Vencimento e Data de Pagamento (Quitação) lado a lado */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div className="space-y-1.5">
                   <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
                     DATA DE VENCIMENTO *
@@ -3406,13 +3428,10 @@ export default function Financeiro() {
                     required
                   />
                 </div>
-              </div>
 
-              {/* Data de Pagamento & Forma de Pagamento + Botão Reverter Quitação */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label className="font-semibold text-[#22301E] dark:text-white">
+                    <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
                       DATA DE PAGAMENTO (QUITAÇÃO)
                     </Label>
                     {editingEntry && (formPaidAt || editingEntry.paid_at) && (
@@ -3436,29 +3455,10 @@ export default function Financeiro() {
                     onChange={(e) => setFormPaidAt(e.target.value)}
                     className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
                   />
-                  <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                  <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
                     REGRA AUTOMÁTICA: COM DATA DE PAGAMENTO PREENCHIDA → QUITADO; SEM DATA → A
                     VENCER / VENCIDO.
                   </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E] dark:text-white">
-                    FORMA DE PAGAMENTO
-                  </Label>
-                  <Select value={formPaymentMethodId} onValueChange={setFormPaymentMethodId}>
-                    <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]">
-                      <SelectValue placeholder="SELECIONE..." />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
-                      <SelectItem value="">NÃO INFORMADA</SelectItem>
-                      {paymentMethods.map((pm) => (
-                        <SelectItem key={pm.id} value={pm.id}>
-                          {formatPaymentMethodLabel(pm)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 </div>
               </div>
 

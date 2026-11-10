@@ -164,17 +164,17 @@ export function Fornecedores() {
 
   return (
     <div className="space-y-6 p-4 sm:p-6 max-w-[1600px] mx-auto animate-in fade-in-50 duration-200">
-      {/* Cabeçalho — Padrão Azul MRT Busmar (#2070A0) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-3xl p-6 sm:p-8 text-white shadow-[0_8px_30px_rgba(32,112,160,0.22)] border border-[#2070A0]/40">
+      {/* Cabeçalho — Padrão Azul MRT Busmar (#2070A0) (Compacto) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 sm:p-5 text-white shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40">
         <div className="flex items-center gap-3">
-          <div className="h-12 w-12 rounded-2xl bg-white/20 text-white flex items-center justify-center shadow-sm border border-white/30">
-            <Building2 className="h-6 w-6" />
+          <div className="h-10 w-10 rounded-xl bg-white/20 text-white flex items-center justify-center shadow-sm border border-white/30">
+            <Building2 className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="font-serif italic font-bold text-2xl text-white uppercase tracking-tight">
+            <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-white uppercase tracking-tight">
               FORNECEDORES
             </h1>
-            <p className="text-xs text-white/90 uppercase">
+            <p className="text-[11px] sm:text-xs text-white/90 uppercase">
               CADASTRO COMPLETO DE FORNECEDORES, MATERIAIS FORNECIDOS, CLASSIFICAÇÃO E CONTATOS
             </p>
           </div>
@@ -330,8 +330,8 @@ export function Fornecedores() {
         </div>
       </div>
 
-      {/* Barra de Filtros e Busca */}
-      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] p-4 rounded-2xl text-white shadow-[0_6px_20px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 space-y-3">
+      {/* Barra de Filtros e Busca (Compacto) */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] p-3 sm:p-3.5 rounded-2xl text-white shadow-[0_4px_18px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 space-y-2.5">
         <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
