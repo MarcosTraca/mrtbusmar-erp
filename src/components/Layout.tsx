@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth, formatDisplayName } from '@/hooks/use-auth'
 import { useTheme } from '@/hooks/use-theme'
@@ -62,6 +62,8 @@ import {
   ShoppingCart,
   BarChart3,
   Coins,
+  FolderCog,
+  Lock,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -73,6 +75,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Folder as FolderIcon, Briefcase, KeyRound as KeyRoundIcon, Wallet } from 'lucide-react'
 import {
   isUserAdmin,
   resolveUserPermissions,
@@ -87,6 +90,7 @@ import { useDragReorder } from '@/hooks/useDragReorder'
 import { DragGripHandle } from '@/components/DragGripHandle'
 import { getUserPreference, setUserPreference } from '@/services/userPreferences'
 import { usePendingBadges } from '@/hooks/use-pending-badges'
+import { useIsMobile } from '@/hooks/use-mobile'
 
 interface SidebarOrderPreference {
   main?: string[]
@@ -96,9 +100,16 @@ interface SidebarOrderPreference {
   financeiro?: string[]
   relatorios?: string[]
   sistema?: string[]
+  comercial?: string[]
+  senhas?: string[]
+  financeiro_config?: string[]
 }
 
 const SIDEBAR_ORDER_PREF_KEY = 'sidebar_order'
+const SIDEBAR_WIDTH_PREF_KEY = 'sidebar_width'
+const SIDEBAR_WIDTH_MIN = 220
+const SIDEBAR_WIDTH_MAX = 400
+const SIDEBAR_WIDTH_DEFAULT = 260
 
 export default function Layout() {
   const { user, signOut } = useAuth()
@@ -112,6 +123,10 @@ export default function Layout() {
   const [financeiroFolderOpen, setFinanceiroFolderOpen] = useState(false)
   const [relatoriosFolderOpen, setRelatoriosFolderOpen] = useState(false)
   const [sistemaFolderOpen, setSistemaFolderOpen] = useState(false)
+  const [comercialFolderOpen, setComercialFolderOpen] = useState(false)
+  const [senhasFolderOpen, setSenhasFolderOpen] = useState(false)
+  const [financeiroConfigFolderOpen, setFinanceiroConfigFolderOpen] = useState(false)
+  const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_WIDTH_DEFAULT)
   const [currentUserRole, setCurrentUserRole] = useState<string>('')
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
   const [pendingWebdeskCount, setPendingWebdeskCount] = useState<number>(0)
@@ -474,42 +489,18 @@ export default function Layout() {
     },
   ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
-  // Pasta Sistema (itens administrativos agrupados)
-  // "Dizeres" movido para dentro da pasta Sistema, além de Grupos e Alterações do Sistema
+  // Pasta Sistema (itens administrativos agrupados).
+  // Itens movidos para novas pastas: Comercial (Tipo de Serviço/Status Comercial/Formas de
+  // Pagamento/Etiquetas/Notas do Sistema), Senhas (Credenciais/Permissões/Zeragem) e
+  // Financeiro > Configurações (Tipo de Categoria/Bancos).
   const rawSistemaNavItems = [
-    { key: 'tipos_producao', name: 'Tipo de Serviço', path: '/tipos-producao', icon: Wrench },
-    { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
-    {
-      key: 'credenciais_colaboradores',
-      name: 'Credenciais de Colaboradores',
-      path: '/credenciais-colaboradores',
-      icon: KeyRound,
-    },
     { key: 'departamentos', name: 'Departamentos', path: '/departamentos', icon: FolderTree },
-    {
-      key: 'cost_categories',
-      name: 'Tipo Categoria de Custo',
-      path: '/sistema/tipo-categoria-custo',
-      icon: Coins,
-    },
     { key: 'grupos', name: 'Grupos', path: '/grupos', icon: Users2 },
-    {
-      key: 'formas_pagamento',
-      name: 'Formas de Pagamento',
-      path: '/formas-pagamento',
-      icon: CreditCard,
-    },
     {
       key: 'condicao_faturamento',
       name: 'Condição de Faturamento',
       path: '/condicao-faturamento',
       icon: FileText,
-    },
-    {
-      key: 'bancos',
-      name: 'Bancos e Contas',
-      path: '/bancos',
-      icon: Landmark,
     },
     {
       key: 'linhas_whatsapp',
@@ -518,7 +509,6 @@ export default function Layout() {
       icon: MessageSquare,
     },
     { key: 'minha_empresa', name: 'Minha Empresa', path: '/minha-empresa', icon: Building2 },
-    { key: 'dizeres', name: 'Notas do Sistema', path: '/dizeres', icon: MessageSquareQuote },
     {
       key: 'alteracoes_sistema',
       name: 'Alterações do Sistema',
@@ -531,24 +521,60 @@ export default function Layout() {
       path: '/sugestoes-ideias',
       icon: Lightbulb,
     },
-    {
-      key: 'permissoes',
-      name: 'Permissões',
-      path: '/permissoes',
-      icon: ShieldCheck,
-      visible: isAdmin,
-    },
-    {
-      key: 'zerar_dados',
-      name: 'Zeragem de Dados',
-      path: '/zerar-dados',
-      icon: Database,
-      visible: isAdmin,
-    },
   ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
   // Ordem personalizada salva pelo usuário no backend
   const [sidebarOrder, setSidebarOrder] = useState<SidebarOrderPreference>({})
+
+  // Carrega preferências salvas no login/abertura (ordem + largura da sidebar)
+  useEffect(() => {
+    let cancelled = false
+    getUserPreference(SIDEBAR_WIDTH_PREF_KEY)
+      .then((v) => {
+        if (cancelled) return
+        const n = parseInt(String(v), 10)
+        if (!Number.isNaN(n)) {
+          setSidebarWidth(Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, n)))
+        }
+      })
+      .catch(() => {})
+    // eslint-disable-next-line no-return-assign
+    return () => (cancelled = true)
+  }, [])
+
+  const handleResizeStart = (e: React.MouseEvent) => {
+    e.preventDefault()
+    resizeState.current = { startX: e.clientX, startWidth: sidebarWidth }
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+  }
+
+  useEffect(() => {
+    if (!resizeState.current) return
+    const onMove = (e: MouseEvent) => {
+      const { startX, startWidth } = resizeState.current!
+      const w = Math.min(
+        SIDEBAR_WIDTH_MAX,
+        Math.max(SIDEBAR_WIDTH_MIN, startWidth + (e.clientX - startX)),
+      )
+      setSidebarWidth(w)
+    }
+    const onUp = () => {
+      resizeState.current = null
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      setSidebarWidth((current) => {
+        setUserPreference(SIDEBAR_WIDTH_PREF_KEY, String(current)).catch(() => {})
+        return current
+      })
+    }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+    return () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+  })
 
   // Carrega preferências salvas no login/abertura
   useEffect(() => {
@@ -594,6 +620,60 @@ export default function Layout() {
   const financeiroSubItems = applyCustomOrder(rawFinanceiroSubItems, sidebarOrder.financeiro)
   const relatoriosSubItems = applyCustomOrder(rawRelatoriosSubItems, sidebarOrder.relatorios)
   const sistemaNavItems = applyCustomOrder(rawSistemaNavItems, sidebarOrder.sistema)
+
+  // Pastas novas (Comercial, Senhas, Financeiro > Configurações) — itens saem da pasta Sistema
+  const rawComercialSubItems = [
+    { key: 'tipos_producao', name: 'Tipo de Serviço', path: '/tipos-producao', icon: Wrench },
+    { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
+    {
+      key: 'formas_pagamento',
+      name: 'Formas de Pagamento',
+      path: '/formas-pagamento',
+      icon: CreditCard,
+    },
+    { key: 'etiquetas', name: 'Etiquetas', path: '/etiquetas', icon: Printer },
+    { key: 'dizeres', name: 'Notas do Sistema', path: '/dizeres', icon: MessageSquareQuote },
+  ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
+
+  const rawSenhasSubItems = [
+    {
+      key: 'credenciais_colaboradores',
+      name: 'Credenciais de Colaboradores',
+      path: '/credenciais-colaboradores',
+      icon: KeyRound,
+    },
+    {
+      key: 'permissoes',
+      name: 'Permissões',
+      path: '/permissoes',
+      icon: ShieldCheck,
+      visible: isAdmin,
+    },
+    {
+      key: 'zerar_dados',
+      name: 'Zeragem de Dados',
+      path: '/zerar-dados',
+      icon: Database,
+      visible: isAdmin,
+    },
+  ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
+
+  const rawFinanceiroConfigSubItems = [
+    {
+      key: 'cost_categories',
+      name: 'Tipo de Categoria',
+      path: '/sistema/tipo-categoria-custo',
+      icon: Coins,
+    },
+    { key: 'bancos', name: 'Bancos', path: '/bancos', icon: Landmark },
+  ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
+
+  const comercialSubItems = applyCustomOrder(rawComercialSubItems, sidebarOrder.comercial)
+  const senhasSubItems = applyCustomOrder(rawSenhasSubItems, sidebarOrder.senhas)
+  const financeiroConfigSubItems = applyCustomOrder(
+    rawFinanceiroConfigSubItems,
+    sidebarOrder.financeiro_config,
+  )
 
   // Hooks de DnD nativo para cada nível de pastas e subitens
   const { getItemProps: getMainItemProps } = useDragReorder({
@@ -679,6 +759,93 @@ export default function Layout() {
       })
     },
   })
+
+  const { getItemProps: getComercialItemProps } = useDragReorder({
+    getId: (item: (typeof rawComercialSubItems)[number]) => item.key,
+    items: comercialSubItems,
+    onReorder: (_newItems, newOrderIds) => {
+      setSidebarOrder((prev) => {
+        const next = { ...prev, comercial: newOrderIds }
+        setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
+        return next
+      })
+    },
+  })
+
+  const { getItemProps: getSenhasItemProps } = useDragReorder({
+    getId: (item: (typeof rawSenhasSubItems)[number]) => item.key,
+    items: senhasSubItems,
+    onReorder: (_newItems, newOrderIds) => {
+      setSidebarOrder((prev) => {
+        const next = { ...prev, senhas: newOrderIds }
+        setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
+        return next
+      })
+    },
+  })
+
+  const { getItemProps: getFinanceiroConfigItemProps } = useDragReorder({
+    getId: (item: (typeof rawFinanceiroConfigSubItems)[number]) => item.key,
+    items: financeiroConfigSubItems,
+    onReorder: (_newItems, newOrderIds) => {
+      setSidebarOrder((prev) => {
+        const next = { ...prev, financeiro_config: newOrderIds }
+        setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
+        return next
+      })
+    },
+  })
+
+  // ===== Largura ajustável da sidebar (persistida em user_preferences) =====
+  const isMobileScreen = useIsMobile()
+  const isResizingRef = useRef(false)
+
+  useEffect(() => {
+    if (!user?.id) return
+    let active = true
+    getUserPreference<number>(SIDEBAR_WIDTH_PREF_KEY, SIDEBAR_WIDTH_DEFAULT).then((w) => {
+      if (active && typeof w === 'number' && w >= SIDEBAR_WIDTH_MIN && w <= SIDEBAR_WIDTH_MAX) {
+        setSidebarWidth(w)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [user?.id])
+
+  useEffect(() => {
+    if (isMobileScreen) return
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isResizingRef.current) return
+      e.preventDefault()
+      const next = Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, e.clientX))
+      setSidebarWidth(next)
+    }
+    const handleMouseUp = () => {
+      if (!isResizingRef.current) return
+      isResizingRef.current = false
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      setSidebarWidth((finalWidth) => {
+        setUserPreference(SIDEBAR_WIDTH_PREF_KEY, finalWidth)
+        return finalWidth
+      })
+    }
+    window.addEventListener('mousemove', handleMouseMove)
+    window.addEventListener('mouseup', handleMouseUp)
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove)
+      window.removeEventListener('mouseup', handleMouseUp)
+    }
+  }, [isMobileScreen])
+
+  const handleResizeStart = (e: React.MouseEvent) => {
+    if (isMobileScreen || isCompactMode) return
+    e.preventDefault()
+    isResizingRef.current = true
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+  }
 
   // Título dinâmico da página atual
   const getPageTitle = () => {
