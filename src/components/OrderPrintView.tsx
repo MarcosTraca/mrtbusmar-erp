@@ -382,12 +382,12 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                           <>
                             {allServices.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1 mt-1">
-                                {allServices.map((svc) => (
+                                {allServices.map((svc, sIdx) => (
                                   <span
                                     key={sIdx}
                                     className="inline-block px-1.5 py-0.2 rounded bg-[#EBF3F8] text-[#2070A0] border border-[#2070A0]/30 text-[9px] font-semibold"
                                   >
-                                    {srv}
+                                    {svc}
                                   </span>
                                 ))}
                               </div>

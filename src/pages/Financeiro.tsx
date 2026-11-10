@@ -121,6 +121,8 @@ import type { ExportColumn } from '@/lib/exportUtils'
 import { getFinanceHistory, type FinanceHistoryModel } from '@/services/financeHistory'
 import { TablePagination } from '@/components/TablePagination'
 import { getActiveCostCategories, DEFAULT_COST_CATEGORIES } from '@/services/costCategories'
+import { groupFinanceEntriesByMonth } from '@/lib/financeGrouping'
+import { MonthSection } from '@/components/FinanceMonthSection'
 
 const ATTACHMENT_CATEGORIES: FinanceAttachmentCategory[] = [
   'Nota Fiscal',
@@ -282,6 +284,20 @@ export default function Financeiro() {
   const [reciboModalOpen, setReciboModalOpen] = useState(false)
   const [reciboTargetEntry, setReciboTargetEntry] = useState<FinanceEntryModel | null>(null)
   const [reciboRelatedEntries, setReciboRelatedEntries] = useState<FinanceEntryModel[]>([])
+
+  const handleOpenSendAttachmentModal = (
+    entry: FinanceEntryModel,
+    fileName: string,
+    category: FinanceAttachmentCategory,
+  ) => {
+    setSendAttachmentTarget({
+      entry,
+      fileName,
+      category,
+    })
+    setFinanceCustomNotes('')
+    setSendAttachmentModalOpen(true)
+  }
 
   // Permissões de exclusão: respeita matriz de permissões canDelete + admin + regras de faturamento
   const canDeleteEntries =
@@ -470,6 +486,11 @@ export default function Financeiro() {
   const authorizedOrders = useMemo(() => {
     return serviceOrders.filter((so) => isOrderAuthorized(so))
   }, [serviceOrders])
+
+  // Agrupamento dos lançamentos por mês (Janeiro a Dezembro) em todas as visões
+  const monthlyGroups = useMemo(() => {
+    return groupFinanceEntriesByMonth(entries)
+  }, [entries])
 
   const loadEntryHistory = async (entryId: string) => {
     if (!entryId) {
