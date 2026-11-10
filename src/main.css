@@ -550,11 +550,12 @@ body,
 /* Mapeamento de Fundo Principal e Botões */
 .bg-\[\#5B8C51\],
 .bg-\[\#5b8c51\],
+.bg-\[\#3F6B37\],
+.bg-\[\#3f6b37\],
 .bg-\[\#2D5A27\],
 .bg-\[\#2d5a27\] {
   background-color: var(--mrt-theme-primary, #2070a0) !important;
 }
-
 .hover\:bg-\[\#3F6B37\]:hover,
 .hover\:bg-\[\#3f6b37\]:hover,
 .hover\:bg-\[\#4D7644\]:hover,
@@ -689,7 +690,6 @@ body,
 .shadow-\[0_10px_40px_rgba\(91\,140\,81\,0\.1\)\] {
   box-shadow: 0 4px 20px rgba(32, 112, 160, 0.08) !important;
 }
-
 /* Ícones e Preenchimentos */
 .fill-\[\#5B8C51\],
 .fill-\[\#5b8c51\] {

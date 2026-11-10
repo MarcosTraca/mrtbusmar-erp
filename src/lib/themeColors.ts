@@ -638,3 +638,24 @@ export function applyThemePrimaryColor(hex: string) {
       box-shadow: 0 4px 20px hsl(${hsl.h} ${hsl.s}% ${hsl.l}% / 0.08) !important;
     }  `
 }
+
+/**
+ * Tokens de tema padrão da identidade visual MRT Busmar
+ * Baseados na tela de referência /relatorios/financeiro (azul #2070A0)
+ */
+export const MRT_THEME = {
+  primary: '#2070A0',
+  primaryHover: '#185B84',
+  primaryDark: '#144B6D',
+  primarySoft: '#EBF3F8',
+  primarySoftBorder: '#BBD5E8',
+  textMain: '#1B2A38',
+  textMuted: '#5A6D80',
+  cardBorder: '#D6E3EE',
+  tableHeaderBg: 'bg-[#2070A0] text-white',
+  tableRowHover: 'hover:bg-[#F1F6FA] dark:hover:bg-[#0F172A]',
+  badgeOutline: 'bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30',
+  summaryCardBorder: 'border-[#2070A0]/30',
+  summaryCardTitle: 'text-[#2070A0] dark:text-[#6DB8E8]',
+  filterBarBg: 'bg-gradient-to-r from-[#2070A0] to-[#185B84]',
+} as const
