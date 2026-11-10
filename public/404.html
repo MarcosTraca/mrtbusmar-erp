@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MRT Busmar ERP</title>
+    <script>
+      // Redireciona qualquer rota não encontrada para a raiz preservando o caminho da SPA
+      ;(function () {
+        var path = window.location.pathname
+        var search = window.location.search || ''
+        var hash = window.location.hash || ''
+        // Preserva o deep link navegando para a raiz ou recarregando via index
+        if (path && path !== '/' && path !== '/index.html' && path !== '/404.html') {
+          sessionStorage.setItem('spa_redirect_path', path + search + hash)
+          window.location.replace('/' + (search ? search : '') + (hash ? hash : ''))
+        } else {
+          window.location.replace('/')
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <p>Carregando MRT Busmar ERP...</p>
+  </body>
+</html>
