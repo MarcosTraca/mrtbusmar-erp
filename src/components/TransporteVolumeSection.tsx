@@ -261,15 +261,15 @@ export function TransporteVolumeSection({
               }
             }}
           >
-            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase">
+            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-[#0F172A] text-xs uppercase">
               <SelectValue placeholder="SELECIONE..." />
             </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60 uppercase">
-              <SelectItem value="none" className="text-xs font-medium">
+            <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60 uppercase bg-white text-[#0F172A]">
+              <SelectItem value="none" className="text-xs font-medium text-[#0F172A]">
                 NENHUMA SELECIONADA
               </SelectItem>
               {transportadoras.map((t) => (
-                <SelectItem key={t.id} value={t.id} className="text-xs">
+                <SelectItem key={t.id} value={t.id} className="text-xs text-[#0F172A]">
                   {t.nome} {t.placa ? `(${t.placa})` : ''}
                 </SelectItem>
               ))}

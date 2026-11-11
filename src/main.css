@@ -1230,6 +1230,36 @@ aside nav button {
   color: #ffffff !important;
 }
 
+/* Botões dentro de cabeçalhos/barras azuis com fundo BRANCO e texto temático
+   (NOVA PROPOSTA / NOVA OS / NOVO CLIENTE / NOVO FORNECEDOR / NOVA CONTA):
+   o texto do botão e do span interno JAMAIS pode virar branco — as regras a
+   seguir têm especificidade maior que os seletores de span acima. */
+[class*='from-[#2070A0]'] button[class*='bg-white'],
+.bg-\[\#2070A0\] button[class*='bg-white'],
+[class*='from-[#2070A0]'] button[class*='bg-white'] span,
+.bg-\[\#2070A0\] button[class*='bg-white'] span {
+  color: #2070a0 !important;
+}
+[class*='from-[#2070A0]'] button[class*='bg-white']:hover span,
+.bg-\[\#2070A0\] button[class*='bg-white']:hover span {
+  color: #144b6d !important;
+}
+
+/* Botões dentro de cabeçalhos/barras azuis com fundo BRANCO e texto temático
+   (NOVA PROPOSTA / NOVA OS / NOVO CLIENTE / NOVO FORNECEDOR / NOVA CONTA):
+   o texto do botão e do span interno JAMAIS pode virar branco — as regras a
+   seguir têm especificidade maior que os seletores de span acima. */
+[class*='from-[#2070A0]'] button[class*='bg-white'],
+.bg-\[\#2070A0\] button[class*='bg-white'],
+[class*='from-[#2070A0]'] button[class*='bg-white'] span,
+.bg-\[\#2070A0\] button[class*='bg-white'] span {
+  color: #2070a0 !important;
+}
+[class*='from-[#2070A0]'] button[class*='bg-white']:hover span,
+.bg-\[\#2070A0\] button[class*='bg-white']:hover span {
+  color: #144b6d !important;
+}
+
 /* 2. Cabeçalhos de tabela com fundo azul: texto rigorosamente branco */
 table thead tr[class*='bg-[#2070A0]'],
 table thead tr.bg-\[\#2070A0\] {
@@ -1424,6 +1454,25 @@ button[class*='bg-transparent']:not([class*='text-white']):not([class*='text-[#'
 }
 [role='listbox'] [role='option'][data-disabled] {
   color: #94a3b8 !important;
+}
+
+/* Native <select> (non-Radix): white background and dark text in the closed
+   trigger and in every <option> of the open list — never inherited. */
+select {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+select option,
+select optgroup {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+/* Exception: dark mode keeps a dark surface with light text */
+.dark select,
+.dark select option,
+.dark select optgroup {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
 }
 
 /* Abas INATIVAS: sempre texto escuro legível sobre o fundo claro do TabsList.

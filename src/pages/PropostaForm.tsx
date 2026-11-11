@@ -6886,11 +6886,18 @@ export default function PropostaForm() {
                                   e.target.value = ''
                                 }}
                               >
-                                <option value="">
+                                <option
+                                  value=""
+                                  className="bg-white text-[#0F172A] font-semibold uppercase"
+                                >
                                   SELECIONE UMA TRANSPORTADORA PARA PREENCHER...
                                 </option>
                                 {transportadorasList.map((t) => (
-                                  <option key={t.id} value={t.id} className="uppercase">
+                                  <option
+                                    key={t.id}
+                                    value={t.id}
+                                    className="bg-white text-[#0F172A] uppercase"
+                                  >
                                     {t.nome.toUpperCase()} — PLACA {t.placa.toUpperCase()} — CPF{' '}
                                     {t.cpf.toUpperCase()}
                                   </option>

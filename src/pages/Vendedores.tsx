@@ -3285,13 +3285,16 @@ export default function Vendedores() {
                       </Button>
                     </div>
 
-                    {/* Tabela de Vendas / Clientes da Competência — cabeçalho no azul oficial com letras brancas (pedido do usuário) */}
+                    {/* Tabela de Vendas / Clientes da Competência — cabeçalho no azul oficial com letras brancas FIXAS (pedido do usuário) */}
                     <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden bg-white">
-                      <div className="p-3 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] border-b border-[#2070A0]/40 flex items-center justify-between">
-                        <span className="text-xs font-bold text-white">
+                      <div
+                        className="p-3 border-b border-[#A5CBE3] text-white flex items-center justify-between"
+                        style={{ backgroundColor: '#2070A0' }}
+                      >
+                        <span className="text-xs font-bold" style={{ color: '#FFFFFF' }}>
                           Vendas Apuradas da Competência ({commissionSummary.items.length})
                         </span>
-                        <span className="text-[11px] text-white/90">
+                        <span className="text-[11px]" style={{ color: '#FFFFFF' }}>
                           Varredura automática de inadimplência ativa
                         </span>
                       </div>
