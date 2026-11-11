@@ -110,6 +110,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { ExportDataButton } from '@/components/ExportDataButton'
 import type { ExportColumn } from '@/lib/exportUtils'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 
 // Badge verde PRONTA / FINALIZADO — mesmo padrão visual dos chips da unidade de execução
 const CHIP_READY_CLASS =

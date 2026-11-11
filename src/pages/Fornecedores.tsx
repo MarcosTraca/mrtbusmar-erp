@@ -51,6 +51,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { TablePagination } from '@/components/TablePagination'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 
 export function Fornecedores() {
   const navigate = useNavigate()

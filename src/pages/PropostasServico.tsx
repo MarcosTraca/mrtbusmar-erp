@@ -109,6 +109,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { ExportDataButton } from '@/components/ExportDataButton'
 import type { ExportColumn } from '@/lib/exportUtils'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 
 export default function PropostasServico() {
   const { user } = useAuth()
