@@ -5159,7 +5159,10 @@ export default function Vendedores() {
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3 print:hidden">
                 <div
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border"
-                  style={{ backgroundColor: '#2070A0', borderColor: '#2070A0' }}
+                  style={{
+                    background: 'linear-gradient(90deg, #2070A0 0%, #1B5E86 50%, #154C6D 100%)',
+                    borderColor: 'rgba(32, 112, 160, 0.4)',
+                  }}
                 >
                   <div>
                     <h3 className="text-xs font-bold uppercase" style={{ color: '#FFFFFF' }}>
