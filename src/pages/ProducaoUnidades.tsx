@@ -17,6 +17,7 @@ import {
   User,
   Power,
   RotateCcw,
+  Share2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -40,6 +41,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
+import { LocationShareModal, buildUnitFullAddress } from '@/components/LocationShareModal'
 import {
   getProductionUnits,
   createProductionUnit,
@@ -77,6 +79,10 @@ export default function ProducaoUnidades() {
   // Modal confirmação exclusão
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [unitToDelete, setUnitToDelete] = useState<ProductionUnitModel | null>(null)
+
+  // Modal compartilhar localização
+  const [locationShareOpen, setLocationShareOpen] = useState(false)
+  const [unitToShare, setUnitToShare] = useState<ProductionUnitModel | null>(null)
 
   const loadData = async () => {
     try {
@@ -453,21 +459,47 @@ export default function ProducaoUnidades() {
 
                   {/* Ações do Card */}
                   <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-between gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleToggleAtivo(unit)}
-                      className={`h-8 px-2.5 rounded-xl text-[11px] font-semibold uppercase flex items-center gap-1 border ${
-                        unit.ativo
-                          ? 'border-[#DCE8D6] text-[#6E7A68] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
-                          : 'border-[#8FB887] text-[#2E7D32] hover:bg-[#DCFCE7]'
-                      }`}
-                      title={unit.ativo ? 'DESATIVAR UNIDADE' : 'ATIVAR UNIDADE'}
-                    >
-                      <Power className="h-3 w-3" />
-                      {unit.ativo ? 'DESATIVAR' : 'ATIVAR'}
-                    </Button>
+                    <div className="flex items-center gap-1 min-w-0">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleToggleAtivo(unit)}
+                        className={`h-8 px-2.5 rounded-xl text-[11px] font-semibold uppercase flex items-center gap-1 border shrink-0 ${
+                          unit.ativo
+                            ? 'border-[#DCE8D6] text-[#6E7A68] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
+                            : 'border-[#8FB887] text-[#2E7D32] hover:bg-[#DCFCE7]'
+                        }`}
+                        title={unit.ativo ? 'DESATIVAR UNIDADE' : 'ATIVAR UNIDADE'}
+                      >
+                        <Power className="h-3 w-3" />
+                        {unit.ativo ? 'DESATIVAR' : 'ATIVAR'}
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const addr = buildUnitFullAddress(unit.endereco, unit.cidade, unit.uf)
+                          if (!addr) {
+                            toast({
+                              title: 'ENDEREÇO NÃO CADASTRADO',
+                              description: `CADASTRE O ENDEREÇO DA UNIDADE "${unit.nome}" (CAMPOS ENDEREÇO, CIDADE E UF) PARA COMPARTILHAR A LOCALIZAÇÃO.`,
+                              variant: 'destructive',
+                            })
+                            return
+                          }
+                          setUnitToShare(unit)
+                          setLocationShareOpen(true)
+                        }}
+                        className="h-8 px-2.5 rounded-xl border-[#CFE5EE] text-[#2070A0] hover:bg-[#E0F2FE] hover:text-[#155E75] text-[11px] font-semibold uppercase flex items-center gap-1"
+                        title="COMPARTILHAR LOCALIZAÇÃO DA UNIDADE"
+                      >
+                        <Share2 className="h-3 w-3" />
+                        COMPARTILHAR LOCALIZAÇÃO
+                      </Button>
+                    </div>
 
                     <div className="flex items-center gap-1">
                       <Button
@@ -705,6 +737,18 @@ export default function ProducaoUnidades() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal Compartilhar Localização (WAZE × GOOGLE MAPS) */}
+      <LocationShareModal
+        open={locationShareOpen}
+        onOpenChange={setLocationShareOpen}
+        unitName={unitToShare?.nome || ''}
+        fullAddress={
+          unitToShare
+            ? buildUnitFullAddress(unitToShare.endereco, unitToShare.cidade, unitToShare.uf)
+            : ''
+        }
+      />
     </div>
   )
 }

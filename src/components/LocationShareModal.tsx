@@ -1,0 +1,150 @@
+import React from 'react'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Navigation, Map, MessageCircle, MapPin, X } from 'lucide-react'
+
+export type MapsAppOption = 'waze' | 'google_maps'
+
+/** Monta o endereço completo da unidade a partir dos campos existentes. */
+export function buildUnitFullAddress(endereco?: string, cidade?: string, uf?: string): string {
+  return [endereco, cidade, uf]
+    .map((p) => (p || '').trim())
+    .filter(Boolean)
+    .join(', ')
+}
+
+export function buildMapsUrl(app: MapsAppOption, address: string): string {
+  const q = encodeURIComponent(address)
+  if (app === 'waze') {
+    return `https://waze.com/ul?q=${q}`
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${q}`
+}
+
+interface LocationShareModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  unitName: string
+  fullAddress: string
+}
+
+/**
+ * Modal de escolha do app de navegação (WAZE × GOOGLE MAPS) para abrir a
+ * localização da unidade em nova aba, com opção de compartilhar por WhatsApp.
+ */
+export const LocationShareModal: React.FC<LocationShareModalProps> = ({
+  open,
+  onOpenChange,
+  unitName,
+  fullAddress,
+}) => {
+  const openInNewTab = (url: string) => {
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
+  const handleSelectApp = (app: MapsAppOption) => {
+    openInNewTab(buildMapsUrl(app, fullAddress))
+    onOpenChange(false)
+  }
+
+  const handleShareWhatsApp = () => {
+    const mapsUrl = buildMapsUrl('google_maps', fullAddress)
+    const text = `Localização da unidade ${unitName}: ${fullAddress} — ${mapsUrl}`
+    openInNewTab(`https://wa.me/?text=${encodeURIComponent(text)}`)
+    onOpenChange(false)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-0 bg-white shadow-2xl overflow-hidden">
+        {/* Cabeçalho azul padrão do sistema */}
+        <DialogHeader className="bg-[#2070A0] px-5 py-4 space-y-1 text-left relative">
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="absolute top-3 right-3 h-8 w-8 rounded-xl bg-transparent border border-white text-white flex items-center justify-center hover:bg-[rgba(255,255,255,0.12)]"
+            title="FECHAR"
+            aria-label="FECHAR"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <DialogTitle className="font-serif italic font-bold text-lg text-white uppercase flex items-center gap-2">
+            <MapPin className="h-5 w-5 text-white" />
+            COMPARTILHAR LOCALIZAÇÃO
+          </DialogTitle>
+          <DialogDescription className="text-[11px] text-white/90 uppercase font-mono">
+            {unitName} — ESCOLHA POR QUAL APP ABRIR
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="px-5 py-4 space-y-2.5">
+          {/* Endereço que será aberto */}
+          <div className="p-3 rounded-xl bg-[#EDF4E9] border border-[#C5DEC0] text-[11px] uppercase text-[#2D5A27] flex items-start gap-2">
+            <MapPin className="h-4 w-4 text-[#3F6B37] shrink-0 mt-0.5" />
+            <span className="font-semibold leading-snug">{fullAddress}</span>
+          </div>
+
+          {/* Opção: Waze */}
+          <button
+            type="button"
+            onClick={() => handleSelectApp('waze')}
+            className="w-full text-left p-3.5 rounded-2xl border border-[#DCE8D6] bg-white hover:bg-[#F4F9F2] hover:border-[#5B8C51] transition-all flex items-center gap-3.5"
+          >
+            <div className="p-2 rounded-xl bg-[#E8F5E9] text-[#2E7D32] shrink-0">
+              <Navigation className="h-5 w-5" />
+            </div>
+            <div className="space-y-0.5">
+              <span className="text-xs font-bold text-[#22301E] uppercase">WAZE</span>
+              <p className="text-[11px] text-[#6E7A68] leading-tight uppercase">
+                ABRIR A LOCALIZAÇÃO DA UNIDADE NO WAZE (NOVA ABA)
+              </p>
+            </div>
+          </button>
+
+          {/* Opção: Google Maps */}
+          <button
+            type="button"
+            onClick={() => handleSelectApp('google_maps')}
+            className="w-full text-left p-3.5 rounded-2xl border border-[#DCE8D6] bg-white hover:bg-[#F4F9F2] hover:border-[#5B8C51] transition-all flex items-center gap-3.5"
+          >
+            <div className="p-2 rounded-xl bg-[#E8F5E9] text-[#2E7D32] shrink-0">
+              <Map className="h-5 w-5" />
+            </div>
+            <div className="space-y-0.5">
+              <span className="text-xs font-bold text-[#22301E] uppercase">GOOGLE MAPS</span>
+              <p className="text-[11px] text-[#6E7A68] leading-tight uppercase">
+                ABRIR A LOCALIZAÇÃO DA UNIDADE NO GOOGLE MAPS (NOVA ABA)
+              </p>
+            </div>
+          </button>
+        </div>
+
+        <DialogFooter className="px-5 pb-5 pt-1 gap-2 sm:gap-0">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase text-[#6E7A68]"
+          >
+            CANCELAR
+          </Button>
+          <Button
+            type="button"
+            onClick={handleShareWhatsApp}
+            className="h-10 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-1.5"
+          >
+            <MessageCircle className="h-4 w-4" />
+            COMPARTILHAR NO WHATSAPP
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
