@@ -5178,6 +5178,7 @@ export default function Vendedores() {
                       value={pontoMonth}
                       onChange={(e) => setPontoMonth(e.target.value)}
                       className="h-9 w-36 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold"
+                      style={{ backgroundColor: '#FFFFFF', color: '#0f172a' }}
                     />
                   </div>
                 </div>
@@ -5265,48 +5266,63 @@ export default function Vendedores() {
                     </span>
                     <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
                       <div className="sm:col-span-2 space-y-1">
-                        <Label className="text-[10px] text-gray-500">Data *</Label>
+                        <Label className="text-[10px] font-semibold" style={{ color: '#0f172a' }}>
+                          Data *
+                        </Label>
                         <Input
                           type="date"
                           value={newPontoDate}
                           onChange={(e) => setNewPontoDate(e.target.value)}
                           className="h-8 text-xs rounded-lg"
+                          style={{ backgroundColor: '#FFFFFF', color: '#0f172a' }}
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-[10px] text-gray-500">Entr. 1</Label>
+                        <Label className="text-[10px] font-semibold" style={{ color: '#0f172a' }}>
+                          Entr. 1
+                        </Label>
                         <Input
                           type="time"
                           value={newPontoE1}
                           onChange={(e) => setNewPontoE1(e.target.value)}
                           className="h-8 text-xs font-mono rounded-lg"
+                          style={{ backgroundColor: '#FFFFFF', color: '#0f172a' }}
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-[10px] text-gray-500">Saída Alm.</Label>
+                        <Label className="text-[10px] font-semibold" style={{ color: '#0f172a' }}>
+                          Saída Alm.
+                        </Label>
                         <Input
                           type="time"
                           value={newPontoS1}
                           onChange={(e) => setNewPontoS1(e.target.value)}
                           className="h-8 text-xs font-mono rounded-lg"
+                          style={{ backgroundColor: '#FFFFFF', color: '#0f172a' }}
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-[10px] text-gray-500">Retorno Alm.</Label>
+                        <Label className="text-[10px] font-semibold" style={{ color: '#0f172a' }}>
+                          Retorno Alm.
+                        </Label>
                         <Input
                           type="time"
                           value={newPontoE2}
                           onChange={(e) => setNewPontoE2(e.target.value)}
                           className="h-8 text-xs font-mono rounded-lg"
+                          style={{ backgroundColor: '#FFFFFF', color: '#0f172a' }}
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-[10px] text-gray-500">Saída Final</Label>
+                        <Label className="text-[10px] font-semibold" style={{ color: '#0f172a' }}>
+                          Saída Final
+                        </Label>
                         <Input
                           type="time"
                           value={newPontoS2}
                           onChange={(e) => setNewPontoS2(e.target.value)}
                           className="h-8 text-xs font-mono rounded-lg"
+                          style={{ backgroundColor: '#FFFFFF', color: '#0f172a' }}
                         />
                       </div>
                     </div>
@@ -5318,12 +5334,14 @@ export default function Vendedores() {
                         value={newPontoNotes}
                         onChange={(e) => setNewPontoNotes(e.target.value)}
                         className="h-8 text-xs rounded-lg flex-1"
+                        style={{ backgroundColor: '#FFFFFF', color: '#0f172a' }}
                       />
                       <Button
                         type="button"
                         disabled={savingPontoEntry}
                         onClick={handleAddPontoEntry}
-                        className="h-8 px-3 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shrink-0"
+                        className="h-8 px-3 rounded-lg text-white text-xs font-semibold shrink-0"
+                        style={{ backgroundColor: '#2070A0', color: '#FFFFFF' }}
                       >
                         {savingPontoEntry ? 'Salvando...' : 'Gravar Ponto'}
                       </Button>
@@ -5341,16 +5359,42 @@ export default function Vendedores() {
                     <div className="overflow-x-auto border border-gray-200 rounded-xl bg-white print:hidden">
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
-                          <tr className="bg-gray-50 text-[10px] uppercase font-bold text-gray-700 border-b">
-                            <th className="py-2 px-2">Data</th>
-                            <th className="py-2 px-2 text-center">Entr. 1</th>
-                            <th className="py-2 px-2 text-center">Saída Alm.</th>
-                            <th className="py-2 px-2 text-center">Retorno Alm.</th>
-                            <th className="py-2 px-2 text-center">Saída 2</th>
-                            <th className="py-2 px-2 text-right">Total Trabalhado</th>
-                            <th className="py-2 px-2">Obs.</th>
+                          <tr
+                            className="text-[10px] uppercase font-bold border-b"
+                            style={{
+                              backgroundColor: '#2070A0',
+                              color: '#FFFFFF',
+                              borderColor: '#2070A0',
+                            }}
+                          >
+                            <th className="py-2 px-2" style={{ color: '#FFFFFF' }}>
+                              Data
+                            </th>
+                            <th className="py-2 px-2 text-center" style={{ color: '#FFFFFF' }}>
+                              Entr. 1
+                            </th>
+                            <th className="py-2 px-2 text-center" style={{ color: '#FFFFFF' }}>
+                              Saída Alm.
+                            </th>
+                            <th className="py-2 px-2 text-center" style={{ color: '#FFFFFF' }}>
+                              Retorno Alm.
+                            </th>
+                            <th className="py-2 px-2 text-center" style={{ color: '#FFFFFF' }}>
+                              Saída 2
+                            </th>
+                            <th className="py-2 px-2 text-right" style={{ color: '#FFFFFF' }}>
+                              Total Trabalhado
+                            </th>
+                            <th className="py-2 px-2" style={{ color: '#FFFFFF' }}>
+                              Obs.
+                            </th>
                             {(isAdmin || isFinance) && (
-                              <th className="py-2 px-2 text-center w-10">Ação</th>
+                              <th
+                                className="py-2 px-2 text-center w-10"
+                                style={{ color: '#FFFFFF' }}
+                              >
+                                Ação
+                              </th>
                             )}
                           </tr>
                         </thead>
