@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   Bell,
   Check,
@@ -14,6 +14,8 @@ import {
   CreditCard,
   Clock,
   ShieldAlert,
+  Volume2,
+  VolumeX,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -33,6 +35,8 @@ import {
   markAllNotificationsAsRead,
   type NotificationModel,
 } from '@/services/notifications'
+import { getUserPreference, setUserPreference } from '@/services/userPreferences'
+import pb from '@/lib/pocketbase/client'
 
 function playNotificationAudio(type: string) {
   try {
@@ -127,12 +131,143 @@ function playNotificationAudio(type: string) {
   }
 }
 
+// Chave da preferência por usuário para silenciar o SOM de aprovação de proposta
+// (apenas GERENTE e ADMINISTRADOR podem silenciar; o vendedor responsável sempre ouve)
+const APPROVAL_SOUND_MUTE_KEY = 'proposal_approval_sound_muted'
+
+/**
+ * SOM de sino para APROVAÇÃO DE PROPOSTA pelo cliente (Web Audio API, sem arquivos externos).
+ * Dois toques ascendentes de sino (ding-ding), distintos dos beeps de crédito.
+ */
+function playApprovalAudio() {
+  try {
+    const AudioContextClass =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    if (!AudioContextClass) return
+
+    const ctx = new AudioContextClass()
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => null)
+    }
+
+    const now = ctx.currentTime
+    const tones: Array<{ f1: number; f2: number; t: number }> = [
+      { f1: 880, f2: 1174.7, t: 0 },
+      { f1: 1174.7, f2: 1568, t: 0.16 },
+    ]
+
+    for (const tone of tones) {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(tone.f1, now + tone.t)
+      osc.frequency.exponentialRampToValueAtTime(tone.f2, now + tone.t + 0.12)
+
+      gain.gain.setValueAtTime(0.001, now + tone.t)
+      gain.gain.exponentialRampToValueAtTime(0.25, now + tone.t + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + tone.t + 0.25)
+
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now + tone.t)
+      osc.stop(now + tone.t + 0.26)
+    }
+
+    setTimeout(() => ctx.close().catch(() => null), 800)
+  } catch (err) {
+    console.warn('Erro ao emitir som de aprovação de proposta:', err)
+  }
+}
+
 export function NotificationBell() {
   const { user } = useAuth()
   const [notifications, setNotifications] = useState<NotificationModel[]>([])
   const [userRole, setUserRole] = useState<string>('ADMINISTRADOR')
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
+
+  // SOM DE APROVAÇÃO: identificação do vendedor responsável e do perfil gerente/admin
+  const sellerNameRef = useRef<string>('')
+  const isManagerOrAdminRef = useRef(false)
+  const [isManagerOrAdminUser, setIsManagerOrAdminUser] = useState(false)
+  const [approvalSoundMuted, setApprovalSoundMuted] = useState(false)
+  const approvalSoundMutedRef = useRef(false)
+
+  // Carrega: (1) nome do colaborador/vendedor vinculado ao usuário logado,
+  // (2) se o usuário é GERENTE/ADMINISTRADOR, (3) preferência de silenciar o som
+  useEffect(() => {
+    let active = true
+    if (!user) {
+      sellerNameRef.current = ''
+      isManagerOrAdminRef.current = false
+      setIsManagerOrAdminUser(false)
+      return
+    }
+
+    const email = String(user?.email || '')
+      .trim()
+      .toLowerCase()
+    const roleStr = String((user as unknown as { role?: string })?.role || '')
+      .trim()
+      .toLowerCase()
+
+    const admin =
+      roleStr === 'admin' ||
+      (user as unknown as { is_admin?: boolean })?.is_admin === true ||
+      email.includes('admin') ||
+      email === 'marcostraca@icloud.com'
+
+    const gerente =
+      roleStr === 'gerente' ||
+      roleStr === 'manager' ||
+      email.includes('gerente') ||
+      email.includes('financeiro') ||
+      email === 'marcos@mrtbusmar.com.br'
+
+    const managerOrAdmin = admin || gerente
+    isManagerOrAdminRef.current = managerOrAdmin
+    setIsManagerOrAdminUser(managerOrAdmin)
+
+    if (email) {
+      // Nome do vendedor/colaborador vinculado (para casar com metadata.responsibleName)
+      pb.collection('sellers')
+        .getFirstListItem(`email = "${email}"`, { requestKey: null })
+        .then((rec) => {
+          if (active) {
+            sellerNameRef.current = String(rec?.name || '')
+              .trim()
+              .toUpperCase()
+          }
+        })
+        .catch(() => {
+          if (active) sellerNameRef.current = ''
+        })
+    }
+
+    if (managerOrAdmin) {
+      getUserPreference<boolean>(APPROVAL_SOUND_MUTE_KEY, false)
+        .then((muted) => {
+          if (active) {
+            const safeMuted = muted === true
+            setApprovalSoundMuted(safeMuted)
+            approvalSoundMutedRef.current = safeMuted
+          }
+        })
+        .catch(() => null)
+    }
+
+    return () => {
+      active = false
+    }
+  }, [user])
+
+  const toggleApprovalSound = useCallback(() => {
+    const next = !approvalSoundMutedRef.current
+    approvalSoundMutedRef.current = next
+    setApprovalSoundMuted(next)
+    setUserPreference<boolean>(APPROVAL_SOUND_MUTE_KEY, next).catch(() => null)
+  }, [])
 
   // Identifica o cargo do usuário para aplicação das regras de entrega de notificações comerciais
   useEffect(() => {
@@ -207,6 +342,34 @@ export function NotificationBell() {
                 item.type === 'credit_release_requested'
               ) {
                 playNotificationAudio(item.type)
+                break
+              }
+
+              // SOM DE APROVAÇÃO DE PROPOSTA PELO CLIENTE:
+              // - Vendedor responsável: sempre toca;
+              // - Gerente/Administrador: toca somente se não silenciou na preferência própria.
+              if (item.type === 'proposal_approved') {
+                const responsible = String(item.metadata?.responsibleName || '')
+                  .trim()
+                  .toUpperCase()
+                const sellerName = sellerNameRef.current
+                const isResponsibleSeller =
+                  responsible.length > 0 && sellerName.length > 0 && responsible === sellerName
+                const loggedName = String(user?.name || '')
+                  .trim()
+                  .toUpperCase()
+                const loggedEmail = String(user?.email || '')
+                  .trim()
+                  .toLowerCase()
+                const isResponsibleLogged =
+                  responsible.length > 0 &&
+                  (responsible === loggedName || responsible === loggedEmail)
+
+                if (isResponsibleSeller || isResponsibleLogged) {
+                  playApprovalAudio()
+                } else if (isManagerOrAdminRef.current && !approvalSoundMutedRef.current) {
+                  playApprovalAudio()
+                }
                 break
               }
             }
@@ -577,6 +740,32 @@ export function NotificationBell() {
 
         <DropdownMenuSeparator className="m-0 bg-[var(--mrt-theme-border)]" />
         <div className="p-2 text-center bg-[var(--mrt-theme-soft)]/50">
+          {isManagerOrAdminUser && (
+            <button
+              type="button"
+              onClick={toggleApprovalSound}
+              title={
+                approvalSoundMuted
+                  ? 'SOM DE APROVAÇÃO SILENCIADO — CLIQUE PARA ATIVAR'
+                  : 'SOM DE APROVAÇÃO ATIVO — CLIQUE PARA SILENCIAR'
+              }
+              style={
+                approvalSoundMuted
+                  ? { backgroundColor: '#6E7A68', color: '#FFFFFF', borderColor: '#6E7A68' }
+                  : { backgroundColor: '#2070A0', color: '#FFFFFF', borderColor: '#2070A0' }
+              }
+              className="mb-1.5 mx-auto flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border text-[10px] font-bold uppercase tracking-wide transition-all hover:opacity-90"
+            >
+              {approvalSoundMuted ? (
+                <VolumeX className="h-3 w-3" />
+              ) : (
+                <Volume2 className="h-3 w-3" />
+              )}
+              <span style={{ color: '#FFFFFF' }}>
+                SOM APROVAÇÃO: {approvalSoundMuted ? 'SILENCIADO' : 'ATIVO'}
+              </span>
+            </button>
+          )}
           <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
             MRT Busmar · Notificações do Vendedor & Pedidos
           </p>

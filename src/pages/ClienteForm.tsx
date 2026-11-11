@@ -1974,6 +1974,27 @@ export default function ClienteForm() {
       >
         {isEditing && (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#DCE8D6] pb-2">
+            {/* NOME DO CLIENTE SENDO EDITADO — CABEÇALHO AZUL OFICIAL (#2070A0) COM TEXTO BRANCO */}
+            {isEditing && String(name || '').trim().length > 0 && (
+              <div
+                style={{
+                  backgroundColor: '#2070A0',
+                  color: '#FFFFFF',
+                  padding: '10px 16px',
+                  borderRadius: 14,
+                  boxShadow: '0 2px 8px rgba(32,112,160,0.25)',
+                }}
+                className="flex items-center gap-2 w-full sm:w-auto"
+              >
+                <User className="h-4 w-4 shrink-0" style={{ color: '#FFFFFF' }} />
+                <span
+                  style={{ color: '#FFFFFF', fontSize: 13 }}
+                  className="font-bold uppercase tracking-wide truncate"
+                >
+                  {String(name).trim()}
+                </span>
+              </div>
+            )}
             <TabsList className="bg-[#EDF4E9] p-1 rounded-xl h-auto border border-[#DCE8D6] flex flex-wrap sm:flex-nowrap gap-1 overflow-x-auto">
               <TabsTrigger
                 value="dados"
@@ -2159,6 +2180,15 @@ export default function ClienteForm() {
                   <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
                     Classificação Cadastral do Cliente
                   </h3>
+                  {/* NOME DO CLIENTE SENDO EDITADO — FIXADO INLINE NO CARTÃO DE CLASSIFICAÇÃO */}
+                  {isEditing && String(name || '').trim().length > 0 && (
+                    <p
+                      style={{ color: '#2070A0', fontSize: 13 }}
+                      className="font-bold uppercase tracking-wide mt-1"
+                    >
+                      {String(name).trim()}
+                    </p>
+                  )}
                   <p className="text-xs text-[#6E7A68]">
                     Selecione se o cliente é Pessoa Jurídica (empresa/CNPJ) ou Pessoa Física (CPF).
                   </p>
