@@ -385,9 +385,8 @@ export default function PropostaForm() {
   const canDelete = effectiveReadOnly ? false : isAdmin || rawCanDelete
 
   // 2. Novos campos solicitados pelo Marcos
-  const [orderResponsible, setOrderResponsible] = useState(
-    () => user?.name || user?.email?.split('@')[0] || '',
-  )
+  // VENDEDOR inicia EM BRANCO em nova proposta (sem auto-preenchimento com o usuário logado)
+  const [orderResponsible, setOrderResponsible] = useState('')
   const [purchaseOrderNumber, setPurchaseOrderNumber] = useState('')
   const [requesterName, setRequesterName] = useState('')
   const [requesterContact, setRequesterContact] = useState('')
@@ -1023,9 +1022,8 @@ export default function PropostaForm() {
             }
             setAuthorizationStatus(initialAuth)
 
-            // Novos campos
-            const loggedUserName = user?.name || user?.email?.split('@')[0] || ''
-            setOrderResponsible(prop.order_responsible || loggedUserName)
+            // Novos campos (edição preserva o valor salvo; sem fallback para usuário logado)
+            setOrderResponsible(prop.order_responsible || '')
             setPurchaseOrderNumber(prop.purchase_order_number || '')
             setRequesterName(prop.requester_name || '')
             setRequesterContact(prop.requester_contact || '')
@@ -1227,7 +1225,7 @@ export default function PropostaForm() {
             dimensao: '',
           },
         ])
-        setOrderResponsible(user?.name || user?.email?.split('@')[0] || '')
+        setOrderResponsible('')
         setRequesterName('')
         setRequesterContact('')
         setRequesterPhone('')
@@ -2655,13 +2653,13 @@ export default function PropostaForm() {
         payment_modality: paymentModality,
         card_brand: cardBrand,
         authorization_status: authorizationStatus,
-        order_responsible: orderResponsible || user?.name || user?.email?.split('@')[0] || '',
+        order_responsible: (orderResponsible || '').trim(),
         purchase_order_number: purchaseOrderNumber,
         requester_name: requesterName,
         requester_contact: requesterWhatsapp || requesterContact,
         requester_phone: requesterPhone,
         requester_email: requesterEmail,
-        invoice_number: '',
+        invoice_number: invoiceNumber,
         invoice_type: invoiceType,
         invoice_notes: invoiceNotes,
         frete,
@@ -3163,12 +3161,7 @@ export default function PropostaForm() {
         authorization_status: effectiveAuthStatus,
         show_installments_on_print: true,
         showInstallmentsOnPrint: true,
-        order_responsible: (
-          orderResponsible ||
-          user?.name ||
-          user?.email?.split('@')[0] ||
-          ''
-        ).trim(),
+        order_responsible: (orderResponsible || '').trim(),
         purchase_order_number: purchaseOrderNumber.trim(),
         requester_name: requesterName.trim(),
         requester_contact: (requesterWhatsapp || requesterContact).trim(),
@@ -3999,7 +3992,7 @@ export default function PropostaForm() {
       payment_modality: paymentModality,
       card_brand: cardBrand,
       service_type: serviceType,
-      order_responsible: orderResponsible || user?.name || user?.email?.split('@')[0] || '',
+      order_responsible: (orderResponsible || '').trim(),
       purchase_order_number: purchaseOrderNumber,
       frete,
       notes,
@@ -4438,7 +4431,7 @@ export default function PropostaForm() {
             card_brand: cardBrand,
             ref_order_number: refOrderNumber,
             purchase_order_number: purchaseOrderNumber,
-            order_responsible: orderResponsible || user?.name || user?.email?.split('@')[0] || '',
+            order_responsible: (orderResponsible || '').trim(),
             requester_name: requesterName,
             requester_contact: requesterWhatsapp || requesterContact,
             requester_phone: requesterPhone,
@@ -5604,10 +5597,9 @@ export default function PropostaForm() {
                           id="order_resp"
                           type="text"
                           placeholder="VENDEDOR"
-                          value={orderResponsible || user?.name || user?.email?.split('@')[0] || ''}
-                          readOnly
-                          disabled
-                          className="h-11 rounded-xl border-[#DCE8D6] text-xs bg-[#F8FAF7] text-[#22301E] font-semibold cursor-not-allowed uppercase"
+                          value={orderResponsible}
+                          onChange={(e) => setOrderResponsible(e.target.value.toUpperCase())}
+                          className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
                         />
                       </div>
 
@@ -8851,18 +8843,7 @@ export default function PropostaForm() {
             return [newClient, ...prev]
           })
           setClientId(newClient.id)
-          if (newClient.name) {
-            setRequesterName(newClient.name.toUpperCase())
-          }
-          if (newClient.phone || newClient.whatsapp) {
-            setRequesterPhone((newClient.phone || newClient.whatsapp || '').toUpperCase())
-          }
-          if (newClient.whatsapp || newClient.phone) {
-            setRequesterWhatsapp((newClient.whatsapp || newClient.phone || '').toUpperCase())
-          }
-          if (newClient.email) {
-            setRequesterEmail(newClient.email)
-          }
+          // Solicitante fica EM BRANCO ao criar cliente novo — preenchimento manual ou via "BUSCAR NO CLIENTE"
         }}
       />
 
