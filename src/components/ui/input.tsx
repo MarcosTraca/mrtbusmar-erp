@@ -47,11 +47,19 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<'input'>>(
       }
     }
 
+    const hasExplicitWhiteBg =
+      className?.includes('bg-white') ||
+      className?.includes('bg-slate-50') ||
+      className?.includes('bg-gray-50') ||
+      className?.includes('bg-[#F8FAF7]') ||
+      className?.includes('bg-[#F0F5EE]')
+
     const isOnBlue =
-      className?.includes('text-white') ||
-      className?.includes('bg-transparent') ||
-      className?.includes('placeholder:text-white') ||
-      className?.includes('placeholder:text-blue')
+      !hasExplicitWhiteBg &&
+      (className?.includes('text-white') ||
+        className?.includes('bg-transparent') ||
+        className?.includes('placeholder:text-white') ||
+        className?.includes('placeholder:text-blue'))
 
     return (
       <input

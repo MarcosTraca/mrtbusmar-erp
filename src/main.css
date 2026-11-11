@@ -1305,3 +1305,64 @@ header.bg-white span.font-serif {
 .dark header span.font-serif {
   color: #e1eaf2 !important;
 }
+
+/* 6. Regra raiz de contraste: Modais e caixas de diálogo sempre com texto escuro sobre fundo claro */
+[role='dialog'],
+[data-slot='dialog-content'],
+[data-state='open'] > [role='dialog'] {
+  color: #0f172a !important;
+}
+
+/* Títulos, labels e textos gerais dentro de modais claros */
+[role='dialog'] label,
+[role='dialog'] .text-foreground,
+[role='dialog']
+  p:not([class*='text-white']):not([class*='text-amber-']):not([class*='text-emerald-']):not(
+    [class*='text-red-']
+  ):not([class*='text-blue-']):not([class*='text-slate-']):not([class*='text-gray-']):not(
+    [class*='text-[#']
+  ) {
+  color: #1e293b !important;
+}
+
+/* 7. Elementos com fundo branco em qualquer lugar: NUNCA herdar texto branco */
+.bg-white,
+[class*='bg-white']:not([class*='bg-white/']) {
+  color: #0f172a;
+}
+
+/* Inputs, textareas e selects: garantir texto escuro legível quando em fundo branco/claro */
+input:not([class*='bg-transparent']):not([class*='text-white']),
+textarea:not([class*='bg-transparent']):not([class*='text-white']),
+select:not([class*='bg-transparent']):not([class*='text-white']),
+[data-slot='select-trigger']:not([class*='bg-transparent']):not([class*='text-white']) {
+  color: #0f172a !important;
+}
+
+input:not([class*='bg-transparent']):not([class*='text-white'])::placeholder,
+textarea:not([class*='bg-transparent']):not([class*='text-white'])::placeholder {
+  color: #64748b !important;
+}
+
+/* Preservar botões e badges azuis/verdes/vermelhos dentro de modais ou áreas claras */
+button[class*='bg-[#2070A0]'],
+button.bg-\[\#2070A0\],
+[class*='bg-[#2070A0]'] > button,
+[class*='bg-[#2070A0]'] [class*='text-white'],
+button[class*='bg-[#25D366]'],
+button[class*='bg-[#C76A5A]'],
+button[class*='bg-[#C62828]'],
+button[class*='bg-[#5B8C51]'],
+button[class*='bg-[#164867]'],
+button.bg-primary,
+.badge-primary,
+[class*='bg-gradient-to-r from-[#2070A0]'],
+[class*='bg-[#2070A0]'] {
+  color: #ffffff !important;
+}
+
+/* Preservar textos com classes explícitas de cor branca intencional (em botões, headers azuis, etc) */
+.text-white,
+[class*='text-white'] {
+  color: #ffffff !important;
+}
