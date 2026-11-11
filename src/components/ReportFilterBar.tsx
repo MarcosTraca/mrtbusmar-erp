@@ -15,6 +15,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 
 export type PeriodPreset = 'hoje' | 'ontem' | 'semana' | 'mes' | 'ano' | 'personalizado' | 'todos'
 
@@ -92,11 +93,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
           {canExport && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="bg-white/10 hover:bg-white/20 text-white border-white/30 uppercase text-xs font-semibold gap-1.5 shadow-xs"
-                  style={{ color: '#FFFFFF' }}
-                >
+                <Button variant="outline" className={HEADER_BTN_CLASS} style={HEADER_BTN_STYLE}>
                   <Download className="h-4 w-4" style={{ color: '#FFFFFF' }} />
                   <span style={{ color: '#FFFFFF' }}>EXPORTAR</span>
                 </Button>

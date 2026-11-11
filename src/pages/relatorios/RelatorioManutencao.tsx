@@ -201,31 +201,36 @@ export const RelatorioManutencao: React.FC = () => {
             <button
               type="button"
               onClick={() => setTypeFilter('TODOS')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
-                typeFilter === 'TODOS' ? 'bg-white text-[#2070A0]' : 'text-white hover:bg-white/10'
-              }`}
+              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+              style={
+                typeFilter === 'TODOS'
+                  ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
+                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
+              }
             >
               TODOS
             </button>
             <button
               type="button"
               onClick={() => setTypeFilter('PREVENTIVA')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
+              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+              style={
                 typeFilter === 'PREVENTIVA'
-                  ? 'bg-emerald-500 text-white'
-                  : 'text-white hover:bg-white/10'
-              }`}
+                  ? { backgroundColor: '#059669', color: '#FFFFFF' }
+                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
+              }
             >
               PREVENTIVA
             </button>
             <button
               type="button"
               onClick={() => setTypeFilter('CORRETIVA')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
+              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+              style={
                 typeFilter === 'CORRETIVA'
-                  ? 'bg-amber-500 text-white'
-                  : 'text-white hover:bg-white/10'
-              }`}
+                  ? { backgroundColor: '#D97706', color: '#FFFFFF' }
+                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
+              }
             >
               CORRETIVA
             </button>

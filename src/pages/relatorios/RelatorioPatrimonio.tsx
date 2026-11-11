@@ -195,44 +195,48 @@ export const RelatorioPatrimonio: React.FC = () => {
             <button
               type="button"
               onClick={() => setCategoryFilter('TODOS')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
+              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+              style={
                 categoryFilter === 'TODOS'
-                  ? 'bg-white text-[#2070A0]'
-                  : 'text-white hover:bg-white/10'
-              }`}
+                  ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
+                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
+              }
             >
               TODOS
             </button>
             <button
               type="button"
               onClick={() => setCategoryFilter('MAQUINA OPERACIONAL')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
+              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+              style={
                 categoryFilter === 'MAQUINA OPERACIONAL'
-                  ? 'bg-white text-[#2070A0]'
-                  : 'text-white hover:bg-white/10'
-              }`}
+                  ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
+                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
+              }
             >
               MÁQUINAS
             </button>
             <button
               type="button"
               onClick={() => setCategoryFilter('CARRO')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
+              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+              style={
                 categoryFilter === 'CARRO'
-                  ? 'bg-white text-[#2070A0]'
-                  : 'text-white hover:bg-white/10'
-              }`}
+                  ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
+                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
+              }
             >
               CARROS
             </button>
             <button
               type="button"
               onClick={() => setCategoryFilter('IMÓVEL')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
+              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+              style={
                 categoryFilter === 'IMÓVEL'
-                  ? 'bg-white text-[#2070A0]'
-                  : 'text-white hover:bg-white/10'
-              }`}
+                  ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
+                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
+              }
             >
               IMÓVEIS
             </button>
