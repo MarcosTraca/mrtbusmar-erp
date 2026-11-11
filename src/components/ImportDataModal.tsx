@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useToast } from '@/hooks/use-toast'
+import { HEADER_BTN_STYLE, HEADER_ICON_BTN_CLASS } from '@/lib/headerActionStyles'
 import {
   downloadCSVTemplate,
   parseImportFile,
@@ -42,6 +43,8 @@ export interface ImportDataModalProps {
   buttonTooltip?: string
   buttonClassName?: string
   disabled?: boolean
+  /** Usa o padrão de botão do cabeçalho azul (transparente, contorno branco). */
+  headerAction?: boolean
 }
 
 export function ImportDataModal({
@@ -54,6 +57,7 @@ export function ImportDataModal({
   buttonTooltip = 'IMPORTAR DADOS (CSV / EXCEL)',
   buttonClassName = '',
   disabled = false,
+  headerAction = false,
 }: ImportDataModalProps) {
   const { toast } = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -186,7 +190,12 @@ export function ImportDataModal({
               size="icon"
               disabled={disabled}
               onClick={handleOpen}
-              className={`border-blue-200 text-[#2070A0] hover:bg-blue-50 hover:text-[#185b84] transition-all shadow-sm ${buttonClassName}`}
+              className={
+                headerAction
+                  ? `${HEADER_ICON_BTN_CLASS} ${buttonClassName}`
+                  : `border-blue-200 text-[#2070A0] hover:bg-blue-50 hover:text-[#185b84] transition-all shadow-sm ${buttonClassName}`
+              }
+              style={headerAction ? HEADER_BTN_STYLE : undefined}
               aria-label={buttonTooltip}
             >
               <Upload className="h-4 w-4" />

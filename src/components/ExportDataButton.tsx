@@ -12,6 +12,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
 import { useToast } from '@/hooks/use-toast'
+import { HEADER_BTN_STYLE, HEADER_ICON_BTN_CLASS } from '@/lib/headerActionStyles'
 
 export interface ExportDataButtonProps<T = any> {
   filename: string
@@ -22,6 +23,8 @@ export interface ExportDataButtonProps<T = any> {
   className?: string
   size?: 'default' | 'sm' | 'lg' | 'icon'
   variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link'
+  /** Usa o padrão de botão do cabeçalho azul (transparente, contorno branco). */
+  headerAction?: boolean
 }
 
 /**
@@ -37,6 +40,7 @@ export function ExportDataButton<T = any>({
   className = '',
   size = 'icon',
   variant = 'outline',
+  headerAction = false,
 }: ExportDataButtonProps<T>) {
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
@@ -83,7 +87,12 @@ export function ExportDataButton<T = any>({
       variant={variant}
       size={size}
       disabled={disabled}
-      className={`border-blue-200 text-[#2070A0] hover:bg-blue-50 hover:text-[#185b84] transition-all shadow-sm ${className}`}
+      className={
+        headerAction
+          ? `${HEADER_ICON_BTN_CLASS} ${className}`
+          : `border-blue-200 text-[#2070A0] hover:bg-blue-50 hover:text-[#185b84] transition-all shadow-sm ${className}`
+      }
+      style={headerAction ? HEADER_BTN_STYLE : undefined}
       aria-label={tooltipText}
     >
       <Download className="h-4 w-4" />

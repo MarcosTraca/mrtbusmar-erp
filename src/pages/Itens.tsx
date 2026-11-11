@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Package, Plus, Search, AlertTriangle, ChevronRight, Edit2, Tag } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -98,12 +99,14 @@ export default function Itens() {
               ]}
               data={items}
               tooltipText="EXPORTAR PRODUTOS/SERVIÇOS (CSV / EXCEL)"
+              headerAction
             />
           )}
 
           {(isAdmin || canExport) && (
             <ImportDataModal
               title="IMPORTAÇÃO DE PRODUTOS E SERVIÇOS"
+              headerAction
               templateFilename="MODELO_IMPORTACAO_PRODUTOS_SERVICOS"
               columns={[
                 {
@@ -188,10 +191,7 @@ export default function Itens() {
 
           {(isAdmin || canAdd) && (
             <Link to="/itens/novo">
-              <Button
-                className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold shadow-md flex items-center gap-2 uppercase border border-[#E5EFF6]/40"
-                style={{ backgroundColor: '#2070A0', color: '#FFFFFF' }}
-              >
+              <Button variant="outline" className={HEADER_BTN_CLASS} style={HEADER_BTN_STYLE}>
                 <Plus className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                 <span style={{ color: '#FFFFFF' }}>NOVO PRODUTO/SERVIÇO</span>
               </Button>

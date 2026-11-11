@@ -487,12 +487,14 @@ export default function Clientes() {
               columns={clientExportColumns}
               data={clients}
               tooltipText="EXPORTAR CLIENTES (CSV / EXCEL)"
+              headerAction
             />
           )}
 
           {(isAdmin || canExport) && (
             <ImportDataModal
               title="IMPORTAÇÃO DE CLIENTES"
+              headerAction
               templateFilename="MODELO_IMPORTACAO_CLIENTES"
               columns={clientImportColumns}
               examples={[
@@ -520,9 +522,9 @@ export default function Clientes() {
 
           {(isAdmin || canAdd) && (
             <Link to="/clientes/novo">
-              <Button className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold flex items-center gap-1.5 shadow-md uppercase">
-                <Plus className="h-4 w-4 text-[#2070A0]" />
-                <span className="text-[#2070A0]">NOVO CLIENTE</span>
+              <Button variant="outline" className={HEADER_BTN_CLASS} style={HEADER_BTN_STYLE}>
+                <Plus className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
+                <span style={{ color: '#FFFFFF' }}>NOVO CLIENTE</span>
               </Button>
             </Link>
           )}

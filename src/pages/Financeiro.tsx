@@ -35,6 +35,7 @@ import {
   Filter,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -2432,6 +2433,7 @@ export default function Financeiro() {
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {(isAdmin || canExport) && (
               <ExportDataButton
+                headerAction
                 filename="FINANCEIRO_MRT_BUSMAR"
                 columns={[
                   {
@@ -2493,7 +2495,8 @@ export default function Financeiro() {
                 <Button
                   onClick={() => openNewEntryModal('payable')}
                   variant="outline"
-                  className="h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/30 text-xs font-bold uppercase flex items-center gap-2 backdrop-blur-xs"
+                  className={HEADER_BTN_CLASS}
+                  style={HEADER_BTN_STYLE}
                 >
                   <ArrowDownRight className="h-4 w-4 text-white" />
                   <span>NOVA CONTA A PAGAR</span>
@@ -2501,10 +2504,12 @@ export default function Financeiro() {
 
                 <Button
                   onClick={() => openNewEntryModal('receivable')}
-                  className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold uppercase shadow-md flex items-center gap-2"
+                  variant="outline"
+                  className={HEADER_BTN_CLASS}
+                  style={HEADER_BTN_STYLE}
                 >
-                  <Plus className="h-4 w-4 text-[#2070A0]" />
-                  <span className="text-[#2070A0]">NOVA CONTA A RECEBER</span>
+                  <Plus className="h-4 w-4 text-white" />
+                  <span className="text-white">NOVA CONTA A RECEBER</span>
                 </Button>
               </>
             )}
