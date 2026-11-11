@@ -5157,17 +5157,22 @@ export default function Vendedores() {
             <TabsContent value="ponto" className="space-y-4 py-3">
               {/* Painel de Controle de Ponto (apenas na tela — print:hidden) */}
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3 print:hidden">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border"
+                  style={{ backgroundColor: '#2070A0', borderColor: '#2070A0' }}
+                >
                   <div>
-                    <h3 className="text-xs font-bold text-[#22301E] uppercase">
+                    <h3 className="text-xs font-bold uppercase" style={{ color: '#FFFFFF' }}>
                       CARTÃO DE PONTO ELETRÔNICO & GESTÃO DE FREQUÊNCIA
                     </h3>
-                    <p className="text-[11px] text-[#6E7A68] uppercase">
+                    <p className="text-[11px] uppercase" style={{ color: '#FFFFFF' }}>
                       CONTROLE DAS BATIDAS DE PONTO, PAUSAS DE ALMOÇO E BANCO DE HORAS.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Label className="text-xs font-semibold text-[#22301E] uppercase">MÊS:</Label>
+                    <Label className="text-xs font-semibold uppercase" style={{ color: '#FFFFFF' }}>
+                      MÊS:
+                    </Label>
                     <Input
                       type="month"
                       value={pontoMonth}

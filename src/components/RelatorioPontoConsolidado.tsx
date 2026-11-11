@@ -107,7 +107,12 @@ export function RelatorioPontoConsolidado({
         <table className="w-full border-collapse report-print-table max-w-[194mm]">
           <thead className="print:table-header-group report-master-thead">
             <tr>
-              <td className="p-0 border-none pb-4">
+              {/* Bloco de topo em fundo CLARO (igual ao holerite). O td cobre o tr do cabeçalho,
+                  cuja cor azul global (main.css "table thead tr") não é sobrescrita por inline sem !important. */}
+              <td
+                className="p-0 border-none pb-4"
+                style={{ backgroundColor: HOLERITE.white, color: HOLERITE.title }}
+              >
                 <ReportHeaderLogo
                   title="ESPELHO DE PONTO ELETRÔNICO"
                   subtitle="FOLHA DE FREQUÊNCIA INDIVIDUAL (CLT)"
