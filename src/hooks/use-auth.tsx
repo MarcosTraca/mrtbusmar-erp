@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { RecordModel } from 'pocketbase'
 import pb from '@/lib/pocketbase/client'
+import { clearTabClosedMark, shouldRestoreStoredSession } from '@/lib/sessionGrace'
 import {
   checkCollaboratorSchedule,
   resolveEffectiveSchedule,
@@ -117,8 +118,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })
 
-    // Checa se o token atual é válido
-    if (pb.authStore.isValid && pb.authStore.record) {
+    // Checa se o token atual é válido.
+    // Carência de 10 min ao fechar a aba (0.0.584 refinado): se a aba foi fechada há
+    // mais de 10 minutos, a sessão armazenada é descartada ANTES da checagem (pede login);
+    // dentro da carência (ou sem marca de fechamento, ex. F5), a sessão é restaurada.
+    if (shouldRestoreStoredSession(pb) && pb.authStore.isValid && pb.authStore.record) {
       setUser(normalizeUserRecord(pb.authStore.record))
       setToken(pb.authStore.token)
     } else {
@@ -236,6 +240,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem('pocketbase_auth')
       localStorage.removeItem('pb_auth')
       localStorage.removeItem('mrt_busmar_auth_session')
+      // Sair nunca deve aproveitar a carência de 10 min: limpa a marca de fechamento
+      clearTabClosedMark()
     } catch {
       /* intentionally ignored */
     }
