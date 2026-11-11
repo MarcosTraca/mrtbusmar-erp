@@ -83,6 +83,7 @@ import { AudioRecorderButton } from '@/components/webdesk/AudioChat'
 import { EmojiPickerPopover } from '@/components/webdesk/EmojiPickerPopover'
 import { ForwardModal } from '@/components/webdesk/WhatsAppTransferModals'
 import { WebdeskChatBubble, getAttachmentIcon } from '@/components/webdesk/WebdeskChatBubble'
+import { getCollaborators, type CollaboratorModel } from '@/services/sellers'
 import pb from '@/lib/pocketbase/client'
 
 const STATUSES: TicketStatus[] = [
@@ -296,17 +297,21 @@ export default function Webdesk() {
     async function loadAuxiliaryData() {
       try {
         const [collabsRes, deptsRes, groupsRes] = await Promise.allSettled([
-          pb.collection('collaborators').getFullList({ sort: 'name' }),
+          getCollaborators(),
           pb.collection('departments').getFullList({ sort: 'name' }),
           pb.collection('collaborator_groups').getFullList({ sort: 'name' }),
         ])
 
         if (collabsRes.status === 'fulfilled') {
+          const list: CollaboratorModel[] = collabsRes.value || []
           setCollaborators(
-            collabsRes.value.map((c: any) => ({
+            list.map((c) => ({
               id: c.id,
               name: c.name || c.email || 'Sem nome',
-              department: c.department,
+              department:
+                c.expand?.department?.name ||
+                (typeof c.department === 'string' ? c.department : '') ||
+                '',
               whatsapp: c.whatsapp || c.phone,
             })),
           )
@@ -1670,11 +1675,30 @@ export default function Webdesk() {
                     <SelectValue placeholder="Selecione o colaborador" />
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
-                    {collaborators.map((c) => (
-                      <SelectItem key={c.id} value={c.id} className="text-xs">
-                        {c.name} {c.department ? `(${c.department})` : ''}
-                      </SelectItem>
-                    ))}
+                    {collaborators.length === 0 ? (
+                      <div className="p-2 text-center text-xs text-slate-400">
+                        Nenhum colaborador encontrado
+                      </div>
+                    ) : (
+                      collaborators.map((c) => (
+                        <SelectItem
+                          key={c.id}
+                          value={c.id}
+                          className="text-xs text-slate-800 dark:text-slate-100 font-medium cursor-pointer py-2 focus:bg-slate-100 dark:focus:bg-slate-800"
+                        >
+                          <div className="flex items-center justify-between w-full gap-2">
+                            <span className="font-semibold text-slate-800 dark:text-slate-100">
+                              {c.name}
+                            </span>
+                            {c.department && (
+                              <span className="text-[10px] text-slate-500 font-normal">
+                                ({c.department})
+                              </span>
+                            )}
+                          </div>
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
               )}
@@ -1684,12 +1708,24 @@ export default function Webdesk() {
                   <SelectTrigger className="h-9 text-xs">
                     <SelectValue placeholder="Selecione o departamento" />
                   </SelectTrigger>
-                  <SelectContent>
-                    {departments.map((d) => (
-                      <SelectItem key={d.id} value={d.id} className="text-xs">
-                        {d.name}
-                      </SelectItem>
-                    ))}
+                  <SelectContent className="max-h-60">
+                    {departments.length === 0 ? (
+                      <div className="p-2 text-center text-xs text-slate-400">
+                        Nenhum departamento encontrado
+                      </div>
+                    ) : (
+                      departments.map((d) => (
+                        <SelectItem
+                          key={d.id}
+                          value={d.id}
+                          className="text-xs text-slate-800 dark:text-slate-100 font-medium cursor-pointer py-2 focus:bg-slate-100 dark:focus:bg-slate-800"
+                        >
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">
+                            {d.name}
+                          </span>
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
               )}
@@ -1699,12 +1735,24 @@ export default function Webdesk() {
                   <SelectTrigger className="h-9 text-xs">
                     <SelectValue placeholder="Selecione o grupo" />
                   </SelectTrigger>
-                  <SelectContent>
-                    {groups.map((g) => (
-                      <SelectItem key={g.id} value={g.id} className="text-xs">
-                        {g.name}
-                      </SelectItem>
-                    ))}
+                  <SelectContent className="max-h-60">
+                    {groups.length === 0 ? (
+                      <div className="p-2 text-center text-xs text-slate-400">
+                        Nenhum grupo encontrado
+                      </div>
+                    ) : (
+                      groups.map((g) => (
+                        <SelectItem
+                          key={g.id}
+                          value={g.id}
+                          className="text-xs text-slate-800 dark:text-slate-100 font-medium cursor-pointer py-2 focus:bg-slate-100 dark:focus:bg-slate-800"
+                        >
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">
+                            {g.name}
+                          </span>
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
               )}
