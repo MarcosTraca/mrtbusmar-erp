@@ -19,6 +19,9 @@ import {
   AlertCircle,
   Copy,
   Maximize2,
+  Send,
+  ClipboardCopy,
+  Mail,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -60,6 +63,15 @@ import {
   validatePixKey,
   type BrazilianBankOption,
 } from '@/services/bankDirectory'
+import { getClients, type ClientModel } from '@/services/clients'
+import { getLoggedCollaboratorSignature } from '@/services/documentTexts'
+import {
+  EmailClientChoiceModal,
+  getPreferredEmailClient,
+  setPreferredEmailClient,
+  openEmailComposer,
+} from '@/components/EmailClientChoiceModal'
+import type { EmailClientOption } from '@/components/EmailClientChoiceModal'
 
 const PIX_KEY_TYPES: PixKeyType[] = ['CPF', 'CNPJ', 'Telefone', 'E-mail', 'Aleatória']
 
@@ -97,6 +109,26 @@ export function Bancos() {
 
   // Estado para definir banco padrão a partir do card
   const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null)
+
+  // ===== Tarefa 2: Envio de dados bancários ao cliente =====
+  const [sendModalOpen, setSendModalOpen] = useState(false)
+  const [sendBank, setSendBank] = useState<BankModel | null>(null)
+  const [clients, setClients] = useState<ClientModel[]>([])
+  const [clientsLoading, setClientsLoading] = useState(false)
+  const [sendClientId, setSendClientId] = useState('')
+  const [sendChannel, setSendChannel] = useState<'whatsapp' | 'email'>('whatsapp')
+  const [sending, setSending] = useState(false)
+  const [sendingLabel, setSendingLabel] = useState('')
+
+  // Modal de escolha de cliente de e-mail (padrão proposta/OS)
+  const [emailChoiceOpen, setEmailChoiceOpen] = useState(false)
+  const [pendingEmailContext, setPendingEmailContext] = useState<{
+    client: ClientModel
+    bank: BankModel
+  } | null>(null)
+  const [sendingPreview, setSendingPreview] = useState('')
+  const [copiedPreview, setCopiedPreview] = useState(false)
+  const [collaboratorSignature, setCollaboratorSignature] = useState('Equipe MRT Busmar')
 
   // Drag and drop do logotipo
   const [logoFile, setLogoFile] = useState<File | null>(null)
@@ -162,6 +194,13 @@ export function Bancos() {
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
+
+  // Carrega assinatura do colaborador logado (para a mensagem de envio)
+  useEffect(() => {
+    getLoggedCollaboratorSignature(user)
+      .then((sig) => setCollaboratorSignature(sig || 'Equipe MRT Busmar'))
+      .catch(() => setCollaboratorSignature('Equipe MRT Busmar'))
+  }, [user])
 
   // Valida chave Pix sempre que muda tipo ou valor
   useEffect(() => {
@@ -363,6 +402,203 @@ export function Bancos() {
         description: 'Copie manualmente selecionando o texto da chave.',
         variant: 'destructive',
       })
+    }
+  }
+
+  // ===== Tarefa 2: Envio de dados bancários ao cliente =====
+
+  // Monta a mensagem de dados bancários (whatsapp com asteriscos, e-mail sem)
+  const buildBankDataMessage = (
+    bank: BankModel,
+    client: ClientModel,
+    channel: 'whatsapp' | 'email',
+  ) => {
+    const cleanKey = (bank.pix_key || '').trim()
+    const cleanAgency = (bank.agency || '').trim()
+    const cleanAccount = (bank.account || '').trim()
+    const bankNumber = (bank.bank_number || '').trim()
+    const clientName = client.trade_name || client.name || 'CLIENTE'
+
+    let msg = ''
+    msg +=
+      channel === 'whatsapp'
+        ? '*DADOS BANCÁRIOS PARA PAGAMENTO*\n\n'
+        : 'DADOS BANCÁRIOS PARA PAGAMENTO\n\n'
+    msg += `Olá, ${clientName}!\n\nSeguem os dados bancários da MRT Busmar para pagamento:\n\n`
+    msg += `*Banco:* ${bank.name}${bankNumber ? ` (${bankNumber})` : ''}\n`
+    if (cleanAgency) msg += `*Agência:* ${cleanAgency}\n`
+    if (cleanAccount) msg += `*Conta:* ${cleanAccount}\n`
+    if (cleanKey) msg += `*Chave PIX (${bank.pix_key_type || 'CNPJ'}):* ${cleanKey}\n`
+    if (cleanKey) msg += `\n_chave PIX copiável_ (toque para copiar):\n${cleanKey}\n`
+    if (getBankPixQrUrl(bank)) {
+      msg += `\nO QR Code PIX está anexado a esta mensagem / disponível no sistema.\n`
+    }
+    msg += `\nQualquer dúvida, estamos à disposição.\n\nAtenciosamente,\n${collaboratorSignature}`
+    return channel === 'whatsapp' ? msg : msg.replace(/\*/g, '')
+  }
+
+  const openSendModal = async (bank: BankModel) => {
+    if (!bank.pix_key && !getBankPixQrUrl(bank)) {
+      toast({
+        title: 'Banco sem dados PIX',
+        description: `O banco "${bank.name}" não possui chave PIX nem QR Code cadastrados. Edite o cadastro antes de enviar.`,
+        variant: 'destructive',
+      })
+      return
+    }
+    setSendBank(bank)
+    setSendClientId('')
+    setSendChannel('whatsapp')
+    setSendModalOpen(true)
+    setSendingPreview('')
+
+    if (clients.length === 0) {
+      setClientsLoading(true)
+      try {
+        const list = await getClients()
+        setClients(list)
+      } catch (err) {
+        console.error(err)
+        toast({
+          title: 'Erro ao carregar clientes',
+          description: 'Não foi possível carregar a lista de clientes.',
+          variant: 'destructive',
+        })
+      } finally {
+        setClientsLoading(false)
+      }
+    }
+  }
+
+  const closeSendModal = () => {
+    setSendModalOpen(false)
+    setSendBank(null)
+    setSendClientId('')
+    setSending(false)
+    setSendingLabel('')
+  }
+
+  const getSendTargetPhone = (client: ClientModel): string => {
+    const raw = client.purchase_whatsapp || client.finance_whatsapp || client.whatsapp || ''
+    const clean = raw.replace(/\D/g, '')
+    return clean ? (clean.length <= 11 ? `55${clean}` : clean) : ''
+  }
+
+  const getSendTargetEmail = (client: ClientModel): string => {
+    return client.finance_email || client.invoice_email || client.email || ''
+  }
+
+  const executeSend = async (
+    client: ClientModel,
+    bank: BankModel,
+    channel: 'whatsapp' | 'email',
+  ) => {
+    setSending(true)
+    setSendingLabel(channel === 'whatsapp' ? 'WHATSAPP' : 'E-MAIL')
+    try {
+      const msg = buildBankDataMessage(bank, client, channel)
+      if (channel === 'whatsapp') {
+        const phone = getSendTargetPhone(client)
+        const waUrl = phone
+          ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+          : `https://wa.me/?text=${encodeURIComponent(msg)}`
+        window.open(waUrl, '_blank')
+        toast({
+          title: 'WhatsApp aberto!',
+          description: `Dados bancários do banco "${bank.name}" prontos para envio ao WhatsApp do cliente.`,
+        })
+      } else {
+        openEmailComposer(
+          'desktop',
+          getSendTargetEmail(client),
+          `Dados Bancários MRT Busmar — ${bank.name}`,
+          msg,
+        )
+        toast({
+          title: 'E-mail preparado!',
+          description: `Dados bancários do banco "${bank.name}" prontos para envio ao cliente.`,
+        })
+      }
+      closeSendModal()
+    } catch (err) {
+      console.error(err)
+      toast({
+        title: 'Erro ao preparar envio',
+        description: 'Tente novamente ou copie os dados manualmente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSending(false)
+      setSendingLabel('')
+    }
+  }
+
+  const handleSendConfirm = async () => {
+    const bank = sendBank
+    if (!bank) return
+    const client = clients.find((c) => c.id === sendClientId)
+    if (!client) {
+      toast({
+        title: 'Selecione um cliente',
+        description: 'Escolha para qual cliente serão enviados os dados bancários.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (sendChannel === 'whatsapp') {
+      await executeSend(client, bank, 'whatsapp')
+    } else {
+      // E-mail: usa o mesmo modal de escolha de cliente de e-mail usado na proposta/OS
+      if (getPreferredEmailClient()) {
+        await executeSend(client, bank, 'email')
+      } else {
+        setPendingEmailContext({ client, bank })
+        setEmailChoiceOpen(true)
+      }
+    }
+  }
+
+  // Callback do modal de escolha de cliente de e-mail (padrão proposta/OS)
+  const handleEmailChoice = async (option: EmailClientOption, remember: boolean) => {
+    if (remember) setPreferredEmailClient(option)
+    const ctx = pendingEmailContext
+    setPendingEmailContext(null)
+    if (!ctx) return
+    const msg = buildBankDataMessage(ctx.bank, ctx.client, 'email')
+    openEmailComposer(
+      option,
+      getSendTargetEmail(ctx.client),
+      `Dados Bancários MRT Busmar — ${ctx.bank.name}`,
+      msg,
+    )
+    toast({
+      title: 'E-mail preparado!',
+      description: `Dados bancários do banco "${ctx.bank.name}" prontos para envio ao cliente.`,
+    })
+    closeSendModal()
+  }
+
+  // Copia a pré-visualização da mensagem para a área de transferência
+  const handleCopyPreview = async () => {
+    if (!sendingPreview) return
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(sendingPreview)
+      } else {
+        const ta = document.createElement('textarea')
+        ta.value = sendingPreview
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        document.body.removeChild(ta)
+      }
+      setCopiedPreview(true)
+      setTimeout(() => setCopiedPreview(false), 2000)
+    } catch (err) {
+      console.error(err)
     }
   }
 
@@ -744,6 +980,17 @@ export function Bancos() {
                                 }`}
                               />
                             )}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openSendModal(bank)}
+                            className="h-8 w-8 p-0 rounded-lg text-[#1B5E86] dark:text-[#6DB8E8] hover:text-[#2070A0] hover:bg-white dark:hover:bg-[#141E2B] transition-colors flex items-center justify-center"
+                            title="ENVIAR DADOS BANCÁRIOS AO CLIENTE"
+                            aria-label="ENVIAR DADOS BANCÁRIOS AO CLIENTE"
+                          >
+                            <Send className="h-4 w-4" />
                           </Button>
                           <Button
                             type="button"
@@ -1402,6 +1649,165 @@ export function Bancos() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* MODAL ENVIO DE DADOS BANCÁRIOS AO CLIENTE (Tarefa 2) */}
+      <Dialog open={sendModalOpen} onOpenChange={(open) => !open && closeSendModal()}>
+        <DialogContent className="sm:max-w-lg rounded-3xl border-[#D6E3EE] dark:border-[#203144] dark:bg-[#141E2B]">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#2070A0] dark:text-[#6DB8E8] flex items-center gap-2 uppercase">
+              <Send className="h-5 w-5" /> ENVIAR DADOS BANCÁRIOS
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+              SELECIONE O CLIENTE E O CANAL. OS DADOS SERÃO MONTADOS COM CHAVE PIX COPIÁVEL
+              {sendBank && getBankPixQrUrl(sendBank) ? ' E QR CODE ANEXADO' : ''}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            {/* Cliente */}
+            <div className="space-y-1.5">
+              <Label className="font-semibold text-[#1B2A38] dark:text-white uppercase text-xs">
+                CLIENTE *
+              </Label>
+              {clientsLoading ? (
+                <div className="h-10 rounded-xl border border-[#D6E3EE] dark:border-[#203144] flex items-center px-3 text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" /> CARREGANDO CLIENTES...
+                </div>
+              ) : (
+                <Select value={sendClientId} onValueChange={setSendClientId}>
+                  <SelectTrigger className="h-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] bg-white dark:bg-[#111A24] text-xs uppercase">
+                    <SelectValue placeholder="SELECIONE O CLIENTE" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-64">
+                    {clients.map((c) => (
+                      <SelectItem key={c.id} value={c.id} className="text-xs uppercase">
+                        {c.trade_name || c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            {/* Canal */}
+            <div className="space-y-1.5">
+              <Label className="font-semibold text-[#1B2A38] dark:text-white uppercase text-xs">
+                CANAL DE ENVIO *
+              </Label>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSendChannel('whatsapp')}
+                  className={`h-10 rounded-xl text-xs font-bold uppercase border ${
+                    sendChannel === 'whatsapp'
+                      ? 'bg-[#2070A0] text-white border-[#2070A0] hover:bg-[#1B5E86]'
+                      : 'bg-white dark:bg-[#111A24] text-[#1B2A38] dark:text-white border-[#D6E3EE] dark:border-[#203144]'
+                  }`}
+                >
+                  <Send className="h-4 w-4 mr-1.5" /> WHATSAPP
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSendChannel('email')}
+                  className={`h-10 rounded-xl text-xs font-bold uppercase border ${
+                    sendChannel === 'email'
+                      ? 'bg-[#2070A0] text-white border-[#2070A0] hover:bg-[#1B5E86]'
+                      : 'bg-white dark:bg-[#111A24] text-[#1B2A38] dark:text-white border-[#D6E3EE] dark:border-[#203144]'
+                  }`}
+                >
+                  <Mail className="h-4 w-4 mr-1.5" /> E-MAIL
+                </Button>
+              </div>
+            </div>
+
+            {/* Pré-visualização da mensagem */}
+            {sendBank &&
+              sendClientId &&
+              (() => {
+                const selectedClient = clients.find((c) => c.id === sendClientId)
+                if (!selectedClient) return null
+                const preview = buildBankDataMessage(sendBank, selectedClient, sendChannel)
+                if (preview !== sendingPreview) {
+                  // Atualiza sem disparar re-render infinito (setState durante render controlado)
+                  setTimeout(() => setSendingPreview(preview), 0)
+                }
+                return (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label className="font-semibold text-[#1B2A38] dark:text-white uppercase text-xs">
+                        PRÉ-VISUALIZAÇÃO DA MENSAGEM
+                      </Label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleCopyPreview}
+                        className="h-6 px-2 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-[#2070A0] hover:bg-[#1B5E86] text-white"
+                      >
+                        {copiedPreview ? (
+                          <>
+                            <Check className="h-3 w-3 mr-1" /> COPIADO
+                          </>
+                        ) : (
+                          <>
+                            <ClipboardCopy className="h-3 w-3 mr-1" /> COPIAR
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                    <pre className="p-3 rounded-xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144] text-[10px] whitespace-pre-wrap text-[#1B2A38] dark:text-white font-mono max-h-40 overflow-y-auto">
+                      {preview}
+                    </pre>
+                  </div>
+                )
+              })()}
+          </div>
+
+          <DialogFooter className="pt-3 border-t border-[#D6E3EE] dark:border-[#203144] gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={closeSendModal}
+              disabled={sending}
+              className="h-9 rounded-xl border-[#D6E3EE] dark:border-[#203144] uppercase"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSendConfirm}
+              disabled={sending || !sendClientId || clientsLoading}
+              className="h-9 px-4 rounded-xl font-semibold bg-[#2070A0] hover:bg-[#1B5E86] text-white uppercase"
+            >
+              {sending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> {sendingLabel}...
+                </>
+              ) : sendChannel === 'whatsapp' ? (
+                <>
+                  <Send className="h-4 w-4 mr-1.5" /> ENVIAR POR WHATSAPP
+                </>
+              ) : (
+                <>
+                  <Mail className="h-4 w-4 mr-1.5" /> ENVIAR POR E-MAIL
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL ESCOLHA DO CLIENTE DE E-MAIL (padrão proposta/OS) */}
+      <EmailClientChoiceModal
+        open={emailChoiceOpen}
+        onOpenChange={(open) => {
+          setEmailChoiceOpen(open)
+          if (!open) setPendingEmailContext(null)
+        }}
+        onSelect={handleEmailChoice}
+      />
     </div>
   )
 }
