@@ -1047,16 +1047,7 @@ export async function approveProposalByClient(
     }
   }
 
-  // Normaliza canal se vier como query param whatsapp/email
-  let normalizedChannel = channel ? channel.trim() : ''
-  if (normalizedChannel.toLowerCase() === 'whatsapp') {
-    normalizedChannel = 'WhatsApp'
-  } else if (
-    normalizedChannel.toLowerCase() === 'email' ||
-    normalizedChannel.toLowerCase() === 'e-mail'
-  ) {
-    normalizedChannel = 'E-mail'
-  }
+  const normalizedChannel = normalizeResponseChannel(channel)
 
   const updatedProposal = await updateServiceProposal(proposal.id, {
     client_response: 'Aprovado',
@@ -1103,6 +1094,7 @@ export async function approveProposalByClient(
 export async function rejectProposalByClient(
   proposalIdOrToken: string,
   reason: string,
+  channel?: string,
 ): Promise<{ proposal: ServiceProposalModel }> {
   const cleanReason = (reason || '').trim()
   if (!cleanReason) {
@@ -1119,6 +1111,7 @@ export async function rejectProposalByClient(
   const updatedProposal = await updateServiceProposal(proposal.id, {
     client_response: 'Não Aprovado',
     client_response_date: nowIso,
+    client_response_channel: normalizeResponseChannel(channel),
     rejection_reason: cleanReason,
     commercial_status: 'Não Aprovada',
     status: 'recusada',

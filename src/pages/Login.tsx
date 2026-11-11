@@ -32,6 +32,7 @@ import {
 } from '@/services/authAttempts'
 import { checkEmailIsBlocked } from '@/services/collaboratorLock'
 import { checkCollaboratorSchedule } from '@/services/accessControl'
+import { registrarPontoLogin } from '@/services/timeTracking'
 import pb from '@/lib/pocketbase/client'
 
 export default function Login() {
@@ -320,6 +321,11 @@ export default function Login() {
           isLocked: false,
           remainingAttempts: MAX_ALLOWED_ATTEMPTS,
         })
+
+        // PONTO AUTOMÁTICO NO LOGIN (silencioso): registra entrada etc. com as
+        // regras do cartão de ponto; colaborador identificado pelo e-mail do login.
+        // Disparado ANTES da navegação (window.location.href recarrega a página).
+        registrarPontoLogin().catch(() => null)
 
         toast({
           title: 'Bem-vindo(a)!',

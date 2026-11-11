@@ -263,6 +263,38 @@ export interface KioskRegistrarPontoResult {
   }
 }
 
+/**
+ * PONTO AUTOMÁTICO NO LOGIN (0.0.605+): chama o endpoint login-registrar-ponto
+ * com o token do usuário autenticado — o colaborador é identificado pelo e-mail
+ * do login (sem PIN) e as MESMAS regras do quiosque são aplicadas no servidor.
+ * Silencioso por design: qualquer falha/recusa só é logada no console.
+ */
+export async function registrarPontoLogin(): Promise<void> {
+  try {
+    const token = pb.authStore.token
+    if (!token) return
+    const url = `${pb.baseUrl}/backend/v1/mrt/login-registrar-ponto`
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: token,
+      },
+      body: JSON.stringify({}),
+    })
+    const data = await res.json().catch(() => null)
+    if (res.ok && data?.registered) {
+      console.info(
+        `[PONTO LOGIN] ${String(data.eventLabel || data.event || 'REGISTRO')} às ${String(data.time || '')}`,
+      )
+    } else if (!res.ok) {
+      console.info(`[PONTO LOGIN] Ponto não registrado (${res.status}).`)
+    }
+  } catch (err) {
+    console.info('[PONTO LOGIN] Ponto automático indisponível.', err)
+  }
+}
+
 export async function registrarPontoKiosk(params: {
   sellerId: string
   pin: string
