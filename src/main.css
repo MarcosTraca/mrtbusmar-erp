@@ -1344,42 +1344,84 @@ textarea:not([class*='bg-transparent']):not([class*='text-white'])::placeholder 
   color: #64748b !important;
 }
 
-/* Preservar botões e badges azuis/verdes/vermelhos dentro de modais ou áreas claras.
-   ATENÇÃO: o casamento por substring [class*='bg-[#2070A0]'] TAMBÉM casa com classes
-   de VARIANTE (hover:bg-[#2070A0]/10, group-hover:bg-[#2070A0],
-   data-[state=active]:bg-[#2070A0]), o que forçava texto branco PERMANENTE em abas
-   inativas, ícones e botões outline (branco sobre branco). Os :not(...) abaixo
-   excluem qualquer ocorrência que exista apenas dentro de uma variante. */
-[class*='bg-[#2070A0]']:not([class*='hover:bg-[#2070A0]']):not(
-    [class*='group-hover:bg-[#2070A0]']
-  ):not([class*='focus:bg-[#2070A0]']):not([class*='focus-visible:bg-[#2070A0]']):not(
-    [class*='active:bg-[#2070A0]']
-  ):not([class*='data-[state=active]:bg-[#2070A0]']),
-button.bg-\[\#2070A0\],
-[class*='bg-[#2070A0]'] > button,
-[class*='bg-[#2070A0]'] [class*='text-white'],
-button[class*='bg-[#25D366]'],
-button[class*='bg-[#C76A5A]'],
-button[class*='bg-[#C62828]'],
-button[class*='bg-[#5B8C51]'],
-button[class*='bg-[#164867]'],
+/* Texto branco SÓ quando o elemento tem fundo azul/gradiente/colorido DE FATO.
+   ATENÇÃO (0.0.6xx): aqui NÃO se usa casamento por substring [class*='bg-[#2070A0]'] nem
+   [class*='text-white'] — isso casava com VARIANTES (hover:bg-[#2070A0], hover:text-white,
+   placeholder:text-white/60, data-[state=active]:bg-[#2070A0], group-hover:...) e forçava
+   texto branco PERMANENTE em botões outline/ghost e inputs sobre fundo branco
+   (Proposta de Serviço, OS, Financeiro, Clientes, Fornecedores). Seletores exatos apenas. */
+.bg-\[\#2070A0\],
+[class*='from-[#2070A0]'],
+[class*='via-[#1B5E86]'][class*='to-[#154C6D]'],
+button.bg-\[\#25D366\],
+button.bg-\[\#C76A5A\],
+button.bg-\[\#C62828\],
+button.bg-\[\#5B8C51\],
+button.bg-\[\#3F6B37\],
+button.bg-\[\#164867\],
 button.bg-primary,
-.badge-primary,
-[class*='bg-gradient-to-r from-[#2070A0]'] {
+button.bg-destructive,
+.badge-primary {
   color: #ffffff !important;
 }
 
-/* Preservar textos com classes explícitas de cor branca intencional (em botões, headers azuis, etc).
-   Ocorrências de text-white apenas em VARIANTES (hover:text-white, group-hover:text-white,
-   data-[state=active]:text-white, dark:text-white) NÃO são forçadas para branco —
-   era isso que deixava abas inativas e botões outline com letra branca invisível. */
-.text-white,
-[class*='text-white']:not([class*='hover:text-white']):not([class*='group-hover:text-white']):not(
-    [class*='focus:text-white']
-  ):not([class*='active:text-white']):not([class*='data-[state=active]:text-white']):not(
-    [class*='dark:text-white']
-  ) {
+/* Texto branco explícito: força APENAS a classe exata .text-white (nunca variantes
+   hover:text-white, placeholder:text-white, data-[state=active]:text-white etc.). */
+.text-white {
   color: #ffffff !important;
+}
+
+/* Botões com fundo claro/transparente (variantes outline, ghost e bg-white):
+   texto ESCURO legível. Só entra aqui quem NÃO tem fundo colorido nem texto
+   claro/temático explícito — quem tem text-white explícito continua branco
+   (a regra acima usa !important e vence este seletor sem !important). */
+button:not([class*='bg-[#2070A0]']):not([class*='bg-gradient']):not([class*='bg-blue']):not(
+    [class*='bg-[#']
+  ):not([class*='bg-primary']):not([class*='bg-destructive']):not([class*='bg-secondary']):not(
+    [class*='bg-green']
+  ):not([class*='bg-emerald']):not([class*='bg-red']):not([class*='bg-amber']):not(
+    [class*='bg-black']
+  ):not([class*='bg-slate-']):not([class*='bg-gray-']):not([class*='text-white']):not(
+    [class*='text-[#']
+  ):not([class*='text-amber-']):not([class*='text-red-']):not([class*='text-emerald-']):not(
+    [class*='text-green-']
+  ):not([class*='text-blue-']):not([class*='text-primary-foreground']):not(
+    [class*='text-destructive']
+  ):not([class*='text-white/']),
+button[class*='bg-transparent']:not([class*='text-white']):not([class*='text-[#']):not(
+    [class*='text-amber-']
+  ):not([class*='text-red-']):not([class*='text-emerald-']):not([class*='text-green-']):not(
+    [class*='text-blue-']
+  ):not([class*='text-primary-foreground']):not([class*='text-destructive']):not(
+    [class*='text-white/']
+  ) {
+  color: #1e293b;
+}
+
+/* ==========================================================================
+   LISTAS SUSPENSAS (SELECT / DROPDOWN): fundo BRANCO e texto ESCURO sempre.
+   Corrige o caso relatado em TRANSPORTADORAS (itens com fundo azul claro e
+   letra branca, ilegíveis). Item destacado (hover/foco/selecionado): fundo
+   azul claro suave com texto azul escuro. Especificidade maior que as regras
+   do tema dinâmico (themeColors.ts) e que qualquer text-white herdado.
+   ========================================================================== */
+[role='listbox'] {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+[role='listbox'] [role='option'],
+[role='listbox'] [role='option'] span {
+  color: #0f172a !important;
+}
+[role='listbox'] [role='option'][data-highlighted],
+[role='listbox'] [role='option']:hover,
+[role='listbox'] [role='option']:focus,
+[role='listbox'] [role='option'][data-state='checked'] {
+  background-color: #e5eff6 !important;
+  color: #144b6d !important;
+}
+[role='listbox'] [role='option'][data-disabled] {
+  color: #94a3b8 !important;
 }
 
 /* Abas INATIVAS: sempre texto escuro legível sobre o fundo claro do TabsList.
