@@ -392,12 +392,30 @@ export function HoleriteVisual({
       <div>
         <table className="w-full text-left text-[9.5px] border-collapse">
           <thead>
-            <tr className="border-b border-gray-400 text-[8.5px] uppercase font-bold text-gray-700 bg-gray-50">
-              <th className="py-1 px-1.5 w-10">CÓD.</th>
-              <th className="py-1 px-1.5">DESCRIÇÃO</th>
-              <th className="py-1 px-1.5 text-center w-20">REF.</th>
-              <th className="py-1 px-1.5 text-right w-24">PROVENTOS (R$)</th>
-              <th className="py-1 px-1.5 text-right w-24">DESCONTOS (R$)</th>
+            <tr
+              className="border-b border-gray-400 text-[8.5px] uppercase font-bold"
+              style={{
+                backgroundColor: '#2070A0',
+                color: '#FFFFFF',
+                printColorAdjust: 'exact',
+                WebkitPrintColorAdjust: 'exact',
+              }}
+            >
+              <th className="py-1 px-1.5 w-10" style={{ color: '#FFFFFF' }}>
+                CÓD.
+              </th>
+              <th className="py-1 px-1.5" style={{ color: '#FFFFFF' }}>
+                DESCRIÇÃO
+              </th>
+              <th className="py-1 px-1.5 text-center w-20" style={{ color: '#FFFFFF' }}>
+                REF.
+              </th>
+              <th className="py-1 px-1.5 text-right w-24" style={{ color: '#FFFFFF' }}>
+                PROVENTOS (R$)
+              </th>
+              <th className="py-1 px-1.5 text-right w-24" style={{ color: '#FFFFFF' }}>
+                DESCONTOS (R$)
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 uppercase">
