@@ -874,8 +874,8 @@ export default function PropostasServico() {
               onClick={() => navigate('/propostas/nova')}
               className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold flex items-center gap-1.5 shadow-md uppercase"
             >
-              <Plus className="h-4 w-4" />
-              <span>NOVA PROPOSTA DE SERVIÇO</span>
+              <Plus className="h-4 w-4 text-[#2070A0]" />
+              <span className="text-[#2070A0]">NOVA PROPOSTA DE SERVIÇO</span>
             </Button>
           )}
         </div>

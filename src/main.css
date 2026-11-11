@@ -1222,9 +1222,11 @@ aside nav button {
 }
 
 .bg-\[\#2070A0\] p,
-.bg-\[\#2070A0\] span:not([class*='bg-']),
+.bg-\[\#2070A0\] span:not([class*='bg-']):not([class*='text-']),
 [class*='from-[#2070A0]'] p,
-[class*='from-[#2070A0]'] span:not([class*='bg-']):not([class*='text-']) {
+[class*='from-[#2070A0]'] span:not([class*='bg-']):not([class*='text-']),
+.bg-\[\#2070A0\] span:not([class*='bg-']):not([class*='text-']) *:not([class*='text-']),
+[class*='from-[#2070A0]'] span:not([class*='bg-']):not([class*='text-']) *:not([class*='text-']) {
   color: #ffffff !important;
 }
 

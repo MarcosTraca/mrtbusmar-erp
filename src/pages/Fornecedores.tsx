@@ -323,8 +323,8 @@ export function Fornecedores() {
               onClick={() => navigate('/fornecedores/novo')}
               className="rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] font-bold uppercase text-xs h-10 px-4 shadow-md flex items-center gap-2"
             >
-              <Plus className="h-4 w-4" />
-              <span>+ NOVO FORNECEDOR</span>
+              <Plus className="h-4 w-4 text-[#2070A0]" />
+              <span className="text-[#2070A0]">+ NOVO FORNECEDOR</span>
             </Button>
           )}
         </div>

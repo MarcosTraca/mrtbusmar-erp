@@ -936,8 +936,8 @@ export default function OrdensServico() {
               onClick={() => navigate('/ordens-servico/novo')}
               className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold flex items-center gap-1.5 shadow-md uppercase"
             >
-              <Plus className="h-4 w-4" />
-              <span>NOVA ORDEM DE SERVIÇO</span>
+              <Plus className="h-4 w-4 text-[#2070A0]" />
+              <span className="text-[#2070A0]">NOVA ORDEM DE SERVIÇO</span>
             </Button>
           )}
         </div>
