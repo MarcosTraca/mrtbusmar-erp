@@ -393,16 +393,22 @@ export default function Layout() {
     navigate(target)
   }
 
-  // Itens principais (fora da pasta Sistema)
+  // Itens principais (fora da pasta Sistema) — ordem padrão do menu lateral
+  // (itens não citados pelo usuário — Transportadoras e Agenda — ficam ao final)
   const rawMainNavItems: (SidebarItem & { badge?: string | number; hasPending?: boolean })[] = [
     { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard, visible: true },
+    { key: 'busca', name: 'Busca', path: '/busca', icon: Search },
     {
-      key: 'ponto_quiosque',
-      name: 'Ponto da Produção',
-      path: '/ponto',
-      icon: Clock,
-      visible: isMenuVisible('ponto_quiosque'),
+      key: 'webdesk',
+      name: 'Webchat MRT',
+      path: '/webdesk',
+      icon: LifeBuoy,
+      badge: pendingWebdeskCount > 0 ? pendingWebdeskCount : undefined,
     },
+    { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
+    { key: 'propostas', name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
+    { key: 'ordens_servico', name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
+    { key: 'etiquetas', name: 'Etiquetas', path: '/etiquetas', icon: Printer },
     {
       key: 'crm',
       name: 'Crm',
@@ -425,20 +431,7 @@ export default function Layout() {
         isMenuVisible('producao_unidades') ||
         isMenuVisible('transferencia_materiais'),
     },
-    {
-      key: 'fornecedores',
-      name: 'Fornecedores',
-      path: '/fornecedores',
-      icon: Store,
-      visible: isMenuVisible('fornecedores'),
-    },
-    {
-      key: 'patrimonio',
-      name: 'Patrimônio',
-      path: '/patrimonio',
-      icon: Landmark,
-      visible: isMenuVisible('patrimonio'),
-    },
+    { key: 'movimentacoes', name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
     {
       key: 'manutencao',
       name: 'Controle de Manutenção',
@@ -449,6 +442,22 @@ export default function Layout() {
       hasPending: pendingBadges.manutencao > 0,
     },
     {
+      key: 'ponto_quiosque',
+      name: 'Ponto da Produção',
+      path: '/ponto',
+      icon: Clock,
+      visible: isMenuVisible('ponto_quiosque'),
+    },
+    {
+      key: 'fornecedores',
+      name: 'Fornecedores',
+      path: '/fornecedores',
+      icon: Store,
+      visible: isMenuVisible('fornecedores'),
+    },
+    { key: 'itens', name: 'Produtos e Serviços', path: '/itens', icon: Package },
+    { key: 'chapas_estoque', name: 'Estoque de Chapas', path: '/estoque/chapas', icon: Layers },
+    {
       key: 'compras',
       name: 'Compras',
       path: '/compras',
@@ -457,7 +466,6 @@ export default function Layout() {
       badge: pendingBadges.formatted.compras,
       hasPending: pendingBadges.compras > 0,
     },
-    { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
     {
       key: 'financeiro',
       name: 'Financeiro',
@@ -469,8 +477,6 @@ export default function Layout() {
         isMenuVisible('analise_credito') ||
         isMenuVisible('colaboradores'),
     },
-    { key: 'ordens_servico', name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
-    { key: 'propostas', name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
     {
       key: 'relatorios',
       name: 'Relatórios',
@@ -478,25 +484,20 @@ export default function Layout() {
       icon: BarChart3,
       visible: rawRelatoriosSubItems.length > 0,
     },
-    { key: 'itens', name: 'Produtos e Serviços', path: '/itens', icon: Package },
-    { key: 'chapas_estoque', name: 'Estoque de Chapas', path: '/estoque/chapas', icon: Layers },
-    { key: 'etiquetas', name: 'Etiquetas', path: '/etiquetas', icon: Printer },
+    {
+      key: 'patrimonio',
+      name: 'Patrimônio',
+      path: '/patrimonio',
+      icon: Landmark,
+      visible: isMenuVisible('patrimonio'),
+    },
     { key: 'transportadoras', name: 'Transportadoras', path: '/transportadoras', icon: Truck },
-    { key: 'movimentacoes', name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
-    { key: 'busca', name: 'Busca', path: '/busca', icon: Search },
     {
       key: 'agenda',
       name: 'Agenda',
       path: '/agenda',
       icon: Calendar,
       visible: isMenuVisible('agenda'),
-    },
-    {
-      key: 'webdesk',
-      name: 'Webchat MRT',
-      path: '/webdesk',
-      icon: LifeBuoy,
-      badge: pendingWebdeskCount > 0 ? pendingWebdeskCount : undefined,
     },
   ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
