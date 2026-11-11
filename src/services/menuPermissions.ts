@@ -229,6 +229,79 @@ export const MODULE_MENUS: ModuleDefinition[] = [
     description:
       'Permite solicitar, aprovar, cotar, comprar e receber compras e insumos para Matriz e Filial.',
   },
+  {
+    key: 'departamentos',
+    name: 'Departamentos (Sistema)',
+    path: '/departamentos',
+    description:
+      'Permite cadastrar e gerenciar os departamentos da empresa e sua vinculação com colaboradores.',
+  },
+  {
+    key: 'grupos',
+    name: 'Grupos de Colaboradores (Sistema)',
+    path: '/grupos',
+    description:
+      'Permite criar e gerenciar grupos de colaboradores e as permissões aplicadas por grupo.',
+  },
+  {
+    key: 'cost_categories',
+    name: 'Tipo Categoria de Custo (Sistema)',
+    path: '/sistema/tipo-categoria-custo',
+    description:
+      'Permite gerenciar os tipos de categoria de custo utilizados nos lançamentos financeiros.',
+  },
+  {
+    key: 'formas_pagamento',
+    name: 'Formas de Pagamento (Sistema)',
+    path: '/formas-pagamento',
+    description: 'Permite cadastrar e gerenciar as formas de pagamento aceitas pelo sistema.',
+  },
+  {
+    key: 'condicao_faturamento',
+    name: 'Condição de Faturamento (Sistema)',
+    path: '/condicao-faturamento',
+    description:
+      'Permite cadastrar e gerenciar as condições de faturamento aplicadas a clientes e propostas.',
+  },
+  {
+    key: 'linhas_whatsapp',
+    name: 'Linhas de WhatsApp (Sistema)',
+    path: '/linhas-whatsapp',
+    description:
+      'Permite cadastrar e gerenciar as linhas de WhatsApp utilizadas nos envios do sistema.',
+  },
+  {
+    key: 'bancos',
+    name: 'Cadastro de Bancos (Sistema)',
+    path: '/bancos',
+    description: 'Permite cadastrar e gerenciar bancos e contas para uso nos módulos financeiros.',
+  },
+  {
+    key: 'minha_empresa',
+    name: 'Minha Empresa (Sistema)',
+    path: '/minha-empresa',
+    description:
+      'Permite visualizar e editar os dados cadastrais da empresa (CNPJ, endereço, contatos e logotipo).',
+  },
+  {
+    key: 'alteracoes_sistema',
+    name: 'Alterações do Sistema (Sistema)',
+    path: '/alteracoes-sistema',
+    description: 'Permite consultar o histórico de alterações e versões aplicadas ao sistema.',
+  },
+  {
+    key: 'permissoes',
+    name: 'Permissões de Acesso (Sistema)',
+    path: '/permissoes',
+    description:
+      'ÁREA EXCLUSIVA DO ADMINISTRADOR PARA CONFIGURAR A MATRIZ DE PERMISSÕES POR CARGO E DEPARTAMENTO.',
+  },
+  {
+    key: 'zerar_dados',
+    name: 'Zeragem de Dados (Sistema)',
+    path: '/zerar-dados',
+    description: 'ÁREA EXCLUSIVA DO ADMINISTRADOR PARA LIMPEZA E ZERAGEM DE DADOS',
+  },
 ]
 
 export const APP_MENUS = [
