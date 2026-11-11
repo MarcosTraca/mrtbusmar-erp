@@ -2007,8 +2007,9 @@ export default function Vendedores() {
 
           {canAdd && (
             <Button
+              variant="outline"
               onClick={openCreateModal}
-              className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold flex items-center gap-1.5 shadow-md uppercase"
+              className="h-10 px-3.5 rounded-xl border-white/30 bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
             >
               <Plus className="h-4 w-4" />
               <span>NOVO COLABORADOR</span>
@@ -2058,7 +2059,7 @@ export default function Vendedores() {
           {canAdd && (
             <Button
               onClick={openCreateModal}
-              className="h-10 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+              className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold"
             >
               <Plus className="h-4 w-4 mr-1.5" />
               Cadastrar Colaborador
@@ -2523,7 +2524,7 @@ export default function Vendedores() {
                   size="sm"
                   disabled={saving}
                   onClick={handleSaveCollaborator}
-                  className="h-9 px-3 sm:px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold flex items-center gap-1 uppercase shadow-xs"
+                  className="h-9 px-3 sm:px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-bold flex items-center gap-1 uppercase shadow-xs"
                   title="SALVAR FICHA SEM SAIR DA TELA"
                 >
                   <Save className="h-4 w-4" />
@@ -2536,7 +2537,7 @@ export default function Vendedores() {
                     variant="outline"
                     size="sm"
                     onClick={() => setModalFichaImpressaoOpen(true)}
-                    className="h-9 px-2.5 sm:px-3 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1 uppercase shadow-xs"
+                    className="h-9 px-2.5 sm:px-3 rounded-xl border-[#A5CBE3] bg-[#EFF6FA] text-[#2070A0] hover:bg-[#DCE8F5] text-xs font-bold flex items-center gap-1 uppercase shadow-xs"
                     title="IMPRIMIR FICHA COMPLETA DO COLABORADOR"
                   >
                     <Printer className="h-4 w-4" />
@@ -2550,42 +2551,42 @@ export default function Vendedores() {
           {/* Abas Clicáveis dentro da Ficha do Colaborador com suporte a scroll horizontal e sem truncamento */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-3 min-w-0">
             <div className="overflow-x-auto pb-1.5 scrollbar-thin max-w-full print:hidden">
-              <TabsList className="inline-flex min-w-max lg:min-w-full lg:grid lg:grid-cols-6 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
+              <TabsList className="inline-flex min-w-max lg:min-w-full lg:grid lg:grid-cols-6 h-auto p-1 bg-[#EFF6FA] border border-[#A5CBE3]/60 rounded-2xl gap-1">
                 <TabsTrigger
                   value="dados"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0 text-slate-700 hover:text-[#2070A0]"
                 >
                   1. DADOS
                 </TabsTrigger>
                 <TabsTrigger
                   value="comissao"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#3F6B37] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0 text-slate-700 hover:text-[#2070A0]"
                 >
                   <TrendingUp className="h-3.5 w-3.5 mr-1 inline" />
                   2. COMISSÃO
                 </TabsTrigger>
                 <TabsTrigger
                   value="holerite"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0 text-slate-700 hover:text-[#2070A0]"
                 >
                   3. HOLERITE
                 </TabsTrigger>
                 <TabsTrigger
                   value="documentos"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#2D5A27] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0 text-slate-700 hover:text-[#2070A0]"
                 >
                   <FolderOpen className="h-3.5 w-3.5 mr-1 inline" />
                   4. DOCUMENTOS
                 </TabsTrigger>
                 <TabsTrigger
                   value="horarios"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0 text-slate-700 hover:text-[#2070A0]"
                 >
                   5. HORÁRIOS
                 </TabsTrigger>
                 <TabsTrigger
                   value="ponto"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0 text-slate-700 hover:text-[#2070A0]"
                 >
                   6. PONTO
                 </TabsTrigger>
@@ -5415,14 +5416,14 @@ export default function Vendedores() {
                     </div>
                     <Button
                       type="button"
-                      size="sm"
                       onClick={() => setModalEspelhoPontoOpen(true)}
-                      className="h-9 px-4 rounded-xl bg-[#2D5A27] hover:bg-[#20401C] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-xs"
+                      size="sm"
+                      className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-xs"
                       title="IMPRIMIR ESPELHO DE PONTO"
                     >
                       <Printer className="h-4 w-4" />
                       <span>IMPRIMIR ESPELHO DE PONTO</span>
-                    </Button>
+                    </Button>{' '}
                   </div>
                   <RelatorioPontoConsolidado
                     collaborator={editingCollaborator}
@@ -5449,7 +5450,7 @@ export default function Vendedores() {
               type="button"
               disabled={saving}
               onClick={handleSaveCollaborator}
-              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold flex items-center justify-center gap-1.5 uppercase shadow-xs"
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-bold flex items-center justify-center gap-1.5 uppercase shadow-xs"
             >
               <Save className="h-4 w-4" />
               <span>
@@ -6230,7 +6231,7 @@ export default function Vendedores() {
           <DialogHeader className="print:hidden">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <DialogTitle className="font-serif italic text-xl text-[#2D5A27] uppercase">
+                <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
                   ESPELHO DE PONTO INDIVIDUAL (MÊS {pontoMonth})
                 </DialogTitle>
                 <DialogDescription className="text-xs text-[#6E7A68] uppercase">
@@ -6240,7 +6241,7 @@ export default function Vendedores() {
               <Button
                 type="button"
                 onClick={() => window.print()}
-                className="h-10 px-4 rounded-2xl bg-[#2D5A27] hover:bg-[#20401C] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-[0_4px_14px_rgba(45,90,39,0.25)] shrink-0"
+                className="h-10 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-[0_4px_14px_rgba(91,140,81,0.25)] shrink-0"
               >
                 <Printer className="h-4 w-4" />
                 <span>IMPRIMIR AGORA</span>
@@ -6269,7 +6270,7 @@ export default function Vendedores() {
             </Button>
             <Button
               onClick={() => window.print()}
-              className="rounded-xl bg-[#2D5A27] hover:bg-[#20401C] text-white font-bold uppercase flex items-center gap-1.5"
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-bold uppercase flex items-center gap-1.5"
             >
               <Printer className="h-4 w-4" />
               <span>IMPRIMIR AGORA</span>

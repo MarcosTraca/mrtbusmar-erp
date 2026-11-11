@@ -62,12 +62,12 @@ export function RelatorioPontoConsolidado({
       {showTopBar && (
         <div className="flex items-center justify-between gap-3 bg-[#F4F8F2] p-3 rounded-2xl border border-[#DCE8D6] print:hidden">
           <div>
-            <h4 className="text-xs font-bold text-[#2D5A27] uppercase">
+            <h4 className="text-xs font-bold text-[#22301E] uppercase">
               ESPELHO DE PONTO INDIVIDUAL — {collaborator.name.toUpperCase()}
             </h4>
             <p className="text-[11px] text-[#6E7A68] uppercase">
               COMPETÊNCIA {monthLabel.toUpperCase()} / {year} · TOTAL REGISTRADO:{' '}
-              <strong className="text-[#2D5A27]">{minutesToDisplay(totalWorked)}</strong>
+              <strong className="text-black">{minutesToDisplay(totalWorked)}</strong>
             </p>
           </div>
           {onPrint && (
@@ -75,7 +75,7 @@ export function RelatorioPontoConsolidado({
               type="button"
               onClick={onPrint}
               size="sm"
-              className="h-9 px-4 rounded-xl bg-[#2D5A27] hover:bg-[#20401C] text-white text-xs font-semibold flex items-center gap-2 uppercase shadow-xs"
+              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-2 uppercase shadow-xs"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>IMPRIMIR ESPELHO DE PONTO</span>
@@ -92,10 +92,10 @@ export function RelatorioPontoConsolidado({
                 <ReportHeaderLogo
                   title="ESPELHO DE PONTO ELETRÔNICO"
                   subtitle="FOLHA DE FREQUÊNCIA INDIVIDUAL (CLT)"
-                  accentColor="#2D5A27"
+                  accentColor="#5B8C51"
                   rightInfo={
                     <div className="text-right uppercase">
-                      <span className="inline-block px-2.5 py-1 bg-[#F4F8F2] border border-[#BCD4B4] rounded font-bold text-xs uppercase tracking-wider text-[#2D5A27]">
+                      <span className="inline-block px-2.5 py-1 bg-gray-100 border border-gray-300 rounded font-bold text-xs uppercase tracking-wider text-gray-800">
                         ESPELHO DE PONTO
                       </span>
                       <p className="text-[11px] font-semibold text-gray-700 mt-0.5 uppercase">
