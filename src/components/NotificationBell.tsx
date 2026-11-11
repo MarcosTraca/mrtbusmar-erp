@@ -438,6 +438,9 @@ export function NotificationBell() {
       // NOVO CHAMADO EM CONTROLE DE MANUTENÇÃO (visual, sem som)
       case 'maintenance_request':
         return <Wrench className="h-4 w-4 text-[#2070A0] shrink-0" />
+      case 'credit_analysis_requested':
+      case 'credit_release_requested':
+        return <CreditCard className="h-4 w-4 text-[#2070A0] shrink-0" />
       case 'proposal_rated':
         return <Star className="h-4 w-4 text-[#F59E0B] fill-[#F59E0B] shrink-0" />
       case 'proposal_sent_whatsapp':
@@ -446,9 +449,6 @@ export function NotificationBell() {
       case 'proposal_sent_email':
       case 'order_sent_email':
         return <Mail className="h-4 w-4 text-[#3B82F6] shrink-0" />
-      case 'credit_analysis_requested':
-      case 'credit_release_requested':
-        return <Clock className="h-4 w-4 text-[#B45309] shrink-0" />
       case 'credit_analysis_completed':
         return <Check className="h-4 w-4 text-[#16A34A] stroke-[3] shrink-0" />
       default:
