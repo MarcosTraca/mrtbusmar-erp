@@ -73,6 +73,8 @@ import {
   deleteTicketReply,
   getWebdeskAttachmentUrl,
   markTicketRepliesAsRead,
+  getWebdeskStats,
+  deleteAllWebdeskConversations,
   type WebdeskTicketModel,
   type WebdeskReplyModel,
   type TicketStatus,
@@ -262,6 +264,17 @@ export default function Webdesk() {
   const [deletingReply, setDeletingReply] = useState<WebdeskReplyModel | null>(null)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [deletingLoading, setDeletingLoading] = useState(false)
+
+  // Modal de apagar todas as conversas (dupla confirmação - Admin)
+  const [isDeleteAllModalOpen, setIsDeleteAllModalOpen] = useState(false)
+  const [deleteAllStep, setDeleteAllStep] = useState<1 | 2>(1)
+  const [deleteAllConfirmText, setDeleteAllConfirmText] = useState('')
+  const [deletingAllLoading, setDeletingAllLoading] = useState(false)
+  const [loadingWebdeskStats, setLoadingWebdeskStats] = useState(false)
+  const [webdeskStats, setWebdeskStats] = useState<{ ticketsCount: number; repliesCount: number }>({
+    ticketsCount: 0,
+    repliesCount: 0,
+  })
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -717,6 +730,66 @@ export default function Webdesk() {
     }
   }
 
+  // Abrir modal de apagar todas as conversas (Admin)
+  const handleOpenDeleteAllModal = async () => {
+    setDeleteAllStep(1)
+    setDeleteAllConfirmText('')
+    setIsDeleteAllModalOpen(true)
+    setLoadingWebdeskStats(true)
+    try {
+      const stats = await getWebdeskStats()
+      setWebdeskStats(stats)
+    } catch {
+      setWebdeskStats({
+        ticketsCount: tickets.length,
+        repliesCount: 0,
+      })
+    } finally {
+      setLoadingWebdeskStats(false)
+    }
+  }
+
+  // Executa exclusão de todas as conversas e mensagens
+  const handleConfirmDeleteAll = async () => {
+    if (deleteAllConfirmText.trim().toUpperCase() !== 'APAGAR') {
+      toast({
+        title: 'Palavra de confirmação incorreta',
+        description: 'Digite exatamente APAGAR para confirmar.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    try {
+      setDeletingAllLoading(true)
+      const result = await deleteAllWebdeskConversations()
+
+      // Limpar estado local sem precisar de F5
+      setTickets([])
+      setRepliesMap({})
+      setSelectedTicketId(null)
+      setActiveTicket(null)
+      setChatReplies([])
+      setMobileShowChat(false)
+      setIsDeleteAllModalOpen(false)
+      setDeleteAllConfirmText('')
+      setDeleteAllStep(1)
+
+      toast({
+        title: 'Todas as conversas foram apagadas!',
+        description: `${result.deletedTickets} conversa(s) e ${result.deletedReplies} mensagem(ns) com anexos foram excluídas.`,
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao apagar conversas',
+        description: err.message || 'Falha ao excluir os registros do chat.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDeletingAllLoading(false)
+    }
+  }
+
   // Mudança rápida de status do chamado
   const handleQuickStatusChange = async (newStatus: TicketStatus) => {
     if (!activeTicket || activeTicket.status === newStatus) return
@@ -994,6 +1067,20 @@ export default function Webdesk() {
             </div>
 
             <div className="flex items-center gap-1">
+              {/* Botão Apagar Todas as Conversas (Apenas Administrador) */}
+              {isAdmin && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleOpenDeleteAllModal}
+                  className="h-8 px-2 rounded-lg border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-semibold flex items-center gap-1 shadow-xs"
+                  title="Apagar todas as conversas do chat (Ação de Administrador)"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span className="hidden lg:inline text-[11px]">Apagar Tudo</span>
+                </Button>
+              )}
+
               {/* Botão Nova Conversa */}
               {(isAdmin || canAdd) && (
                 <Button
@@ -1941,6 +2028,165 @@ export default function Webdesk() {
               {deletingLoading ? 'Excluindo...' : 'Sim, Excluir'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 7: Apagar Todas as Conversas (Dupla Confirmação - Administrador) */}
+      <Dialog
+        open={isDeleteAllModalOpen}
+        onOpenChange={(open) => {
+          if (!deletingAllLoading) {
+            setIsDeleteAllModalOpen(open)
+            if (!open) {
+              setDeleteAllStep(1)
+              setDeleteAllConfirmText('')
+            }
+          }
+        }}
+      >
+        <DialogContent className="max-w-md rounded-2xl p-6">
+          {deleteAllStep === 1 ? (
+            <>
+              <DialogHeader>
+                <div className="flex items-center gap-2.5 mb-1 text-red-600">
+                  <div className="p-2 rounded-xl bg-red-100 dark:bg-red-950/50">
+                    <Trash2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <DialogTitle className="font-bold text-base text-red-600">
+                      Apagar Todas as Conversas?
+                    </DialogTitle>
+                    <span className="text-[11px] font-semibold tracking-wider text-red-500 uppercase">
+                      Passo 1 de 2 • Confirmação de Administrador
+                    </span>
+                  </div>
+                </div>
+                <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 pt-1 leading-relaxed">
+                  Esta ação é{' '}
+                  <strong className="text-red-600 dark:text-red-400">IRREVERSÍVEL</strong> e
+                  excluirá definitivamente do banco de dados:
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="my-3 p-3.5 bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 rounded-xl space-y-2 text-xs text-red-900 dark:text-red-200">
+                <div className="flex items-center justify-between font-semibold border-b border-red-200/60 dark:border-red-900/40 pb-2">
+                  <span>Conversas / Chamados:</span>
+                  <span className="font-bold text-sm">
+                    {loadingWebdeskStats ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin inline" />
+                    ) : (
+                      webdeskStats.ticketsCount
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between font-semibold border-b border-red-200/60 dark:border-red-900/40 pb-2">
+                  <span>Mensagens no Histórico:</span>
+                  <span className="font-bold text-sm">
+                    {loadingWebdeskStats ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin inline" />
+                    ) : (
+                      webdeskStats.repliesCount
+                    )}
+                  </span>
+                </div>
+                <p className="text-[11px] text-red-700 dark:text-red-300 pt-1">
+                  • Todos os anexos (áudios, imagens, PDFs, DXF/DWG e arquivos) serão excluídos
+                  fisicamente.
+                  <br />• Nenhum outro dado do ERP (clientes, leads, propostas, OS ou financeiro)
+                  será afetado.
+                </p>
+              </div>
+
+              <DialogFooter className="pt-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsDeleteAllModalOpen(false)}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setDeleteAllStep(2)}
+                  className="bg-red-600 hover:bg-red-700 text-white font-semibold"
+                >
+                  Continuar para Confirmação
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <div className="flex items-center gap-2.5 mb-1 text-red-600">
+                  <div className="p-2 rounded-xl bg-red-100 dark:bg-red-950/50">
+                    <Trash2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <DialogTitle className="font-bold text-base text-red-600">
+                      Confirmação Final de Exclusão
+                    </DialogTitle>
+                    <span className="text-[11px] font-semibold tracking-wider text-red-500 uppercase">
+                      Passo 2 de 2 • Digite para Confirmar
+                    </span>
+                  </div>
+                </div>
+                <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 pt-1 leading-relaxed">
+                  Para autorizar a exclusão permanente de todas as conversas e mensagens do chat,
+                  digite{' '}
+                  <strong className="text-red-600 dark:text-red-400 font-bold select-all">
+                    APAGAR
+                  </strong>{' '}
+                  no campo abaixo:
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-2 py-3">
+                <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Palavra de confirmação:
+                </Label>
+                <Input
+                  value={deleteAllConfirmText}
+                  onChange={(e) => setDeleteAllConfirmText(e.target.value)}
+                  placeholder="Digite APAGAR"
+                  className="text-center font-bold tracking-widest text-sm uppercase border-red-300 dark:border-red-900 focus-visible:ring-red-500"
+                  autoFocus
+                  disabled={deletingAllLoading}
+                />
+              </div>
+
+              <DialogFooter className="pt-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDeleteAllStep(1)}
+                  disabled={deletingAllLoading}
+                >
+                  Voltar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleConfirmDeleteAll}
+                  disabled={
+                    deletingAllLoading || deleteAllConfirmText.trim().toUpperCase() !== 'APAGAR'
+                  }
+                  className="bg-red-600 hover:bg-red-700 text-white font-semibold"
+                >
+                  {deletingAllLoading ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                      Apagando Conversas...
+                    </>
+                  ) : (
+                    'CONFIRMAR E APAGAR TUDO'
+                  )}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>

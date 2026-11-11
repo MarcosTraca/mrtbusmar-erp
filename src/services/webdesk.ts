@@ -372,3 +372,100 @@ export async function updateTicketReply(
 export async function deleteTicketReply(id: string): Promise<boolean> {
   return await pb.collection('webdesk_replies').delete(id)
 }
+
+export interface WebdeskStats {
+  ticketsCount: number
+  repliesCount: number
+}
+
+/**
+ * Obtém contagem total de conversas (tickets) e mensagens (replies) do webdesk
+ */
+export async function getWebdeskStats(): Promise<WebdeskStats> {
+  try {
+    const [ticketsRes, repliesRes] = await Promise.all([
+      pb.collection('webdesk_tickets').getList(1, 1),
+      pb.collection('webdesk_replies').getList(1, 1),
+    ])
+    return {
+      ticketsCount: ticketsRes.totalItems || 0,
+      repliesCount: repliesRes.totalItems || 0,
+    }
+  } catch (err) {
+    console.error('Erro ao obter estatísticas do webdesk:', err)
+    return { ticketsCount: 0, repliesCount: 0 }
+  }
+}
+
+export interface DeleteAllWebdeskResult {
+  deletedTickets: number
+  deletedReplies: number
+}
+
+/**
+ * Apaga TODAS as conversas (webdesk_tickets) e mensagens com seus anexos (webdesk_replies).
+ * O PocketBase remove automaticamente os arquivos físicos armazenados em campos de arquivo ao deletar os registros.
+ */
+export async function deleteAllWebdeskConversations(): Promise<DeleteAllWebdeskResult> {
+  let deletedReplies = 0
+  let deletedTickets = 0
+
+  // 1. Excluir todas as mensagens e anexos em webdesk_replies
+  try {
+    const allReplies = await pb.collection('webdesk_replies').getFullList<{ id: string }>({
+      fields: 'id',
+      sort: '-created',
+      requestKey: null,
+    })
+
+    const chunkSize = 20
+    for (let i = 0; i < allReplies.length; i += chunkSize) {
+      const chunk = allReplies.slice(i, i + chunkSize)
+      await Promise.all(
+        chunk.map(async (reply) => {
+          try {
+            await pb.collection('webdesk_replies').delete(reply.id)
+            deletedReplies++
+          } catch (e) {
+            console.warn(`Erro ao excluir mensagem ${reply.id}:`, e)
+          }
+        }),
+      )
+    }
+  } catch (err) {
+    console.error('Erro ao listar/excluir webdesk_replies:', err)
+    throw new Error('Falha ao excluir as mensagens do chat.')
+  }
+
+  // 2. Excluir todas as conversas/tickets em webdesk_tickets
+  try {
+    const allTickets = await pb.collection('webdesk_tickets').getFullList<{ id: string }>({
+      fields: 'id',
+      sort: '-created',
+      requestKey: null,
+    })
+
+    const chunkSize = 20
+    for (let i = 0; i < allTickets.length; i += chunkSize) {
+      const chunk = allTickets.slice(i, i + chunkSize)
+      await Promise.all(
+        chunk.map(async (ticket) => {
+          try {
+            await pb.collection('webdesk_tickets').delete(ticket.id)
+            deletedTickets++
+          } catch (e) {
+            console.warn(`Erro ao excluir conversa ${ticket.id}:`, e)
+          }
+        }),
+      )
+    }
+  } catch (err) {
+    console.error('Erro ao listar/excluir webdesk_tickets:', err)
+    throw new Error('Falha ao excluir as conversas do chat.')
+  }
+
+  return {
+    deletedTickets,
+    deletedReplies,
+  }
+}
