@@ -232,6 +232,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsScreenLocked(false)
     try {
       sessionStorage.removeItem('mrt_screen_locked')
+      sessionStorage.removeItem('mrt_busmar_auth_session')
+      localStorage.removeItem('pocketbase_auth')
+      localStorage.removeItem('pb_auth')
+      localStorage.removeItem('mrt_busmar_auth_session')
     } catch {
       /* intentionally ignored */
     }
