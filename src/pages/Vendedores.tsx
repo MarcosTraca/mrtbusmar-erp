@@ -3285,13 +3285,13 @@ export default function Vendedores() {
                       </Button>
                     </div>
 
-                    {/* Tabela de Vendas / Clientes da Competência */}
+                    {/* Tabela de Vendas / Clientes da Competência — cabeçalho no azul oficial com letras brancas (pedido do usuário) */}
                     <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden bg-white">
-                      <div className="p-3 bg-[#F7FAF5] border-b border-[#DCE8D6] flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#22301E]">
+                      <div className="p-3 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] border-b border-[#2070A0]/40 flex items-center justify-between">
+                        <span className="text-xs font-bold text-white">
                           Vendas Apuradas da Competência ({commissionSummary.items.length})
                         </span>
-                        <span className="text-[11px] text-[#6E7A68]">
+                        <span className="text-[11px] text-white/90">
                           Varredura automática de inadimplência ativa
                         </span>
                       </div>
@@ -3299,7 +3299,7 @@ export default function Vendedores() {
                       <div className="overflow-x-auto max-h-64">
                         <table className="w-full text-left text-xs border-collapse">
                           <thead>
-                            <tr className="border-b border-gray-200 bg-gray-50 text-[10px] uppercase font-bold text-gray-700">
+                            <tr className="border-b border-[#A5CBE3] bg-[#E5EFF6] text-[10px] uppercase font-bold text-[#154C6D]">
                               <th className="py-2 px-3">OS / Documento</th>
                               <th className="py-2 px-3">Cliente</th>
                               <th className="py-2 px-3 text-right">Valor Venda</th>

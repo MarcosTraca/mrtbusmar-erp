@@ -1344,8 +1344,17 @@ textarea:not([class*='bg-transparent']):not([class*='text-white'])::placeholder 
   color: #64748b !important;
 }
 
-/* Preservar botões e badges azuis/verdes/vermelhos dentro de modais ou áreas claras */
-button[class*='bg-[#2070A0]'],
+/* Preservar botões e badges azuis/verdes/vermelhos dentro de modais ou áreas claras.
+   ATENÇÃO: o casamento por substring [class*='bg-[#2070A0]'] TAMBÉM casa com classes
+   de VARIANTE (hover:bg-[#2070A0]/10, group-hover:bg-[#2070A0],
+   data-[state=active]:bg-[#2070A0]), o que forçava texto branco PERMANENTE em abas
+   inativas, ícones e botões outline (branco sobre branco). Os :not(...) abaixo
+   excluem qualquer ocorrência que exista apenas dentro de uma variante. */
+[class*='bg-[#2070A0]']:not([class*='hover:bg-[#2070A0]']):not(
+    [class*='group-hover:bg-[#2070A0]']
+  ):not([class*='focus:bg-[#2070A0]']):not([class*='focus-visible:bg-[#2070A0]']):not(
+    [class*='active:bg-[#2070A0]']
+  ):not([class*='data-[state=active]:bg-[#2070A0]']),
 button.bg-\[\#2070A0\],
 [class*='bg-[#2070A0]'] > button,
 [class*='bg-[#2070A0]'] [class*='text-white'],
@@ -1356,13 +1365,29 @@ button[class*='bg-[#5B8C51]'],
 button[class*='bg-[#164867]'],
 button.bg-primary,
 .badge-primary,
-[class*='bg-gradient-to-r from-[#2070A0]'],
-[class*='bg-[#2070A0]'] {
+[class*='bg-gradient-to-r from-[#2070A0]'] {
   color: #ffffff !important;
 }
 
-/* Preservar textos com classes explícitas de cor branca intencional (em botões, headers azuis, etc) */
+/* Preservar textos com classes explícitas de cor branca intencional (em botões, headers azuis, etc).
+   Ocorrências de text-white apenas em VARIANTES (hover:text-white, group-hover:text-white,
+   data-[state=active]:text-white, dark:text-white) NÃO são forçadas para branco —
+   era isso que deixava abas inativas e botões outline com letra branca invisível. */
 .text-white,
-[class*='text-white'] {
+[class*='text-white']:not([class*='hover:text-white']):not([class*='group-hover:text-white']):not(
+    [class*='focus:text-white']
+  ):not([class*='active:text-white']):not([class*='data-[state=active]:text-white']):not(
+    [class*='dark:text-white']
+  ) {
   color: #ffffff !important;
+}
+
+/* Abas INATIVAS: sempre texto escuro legível sobre o fundo claro do TabsList.
+   A aba ATIVA mantém o padrão da 0.0.586: fundo azul #2070A0 com texto branco. */
+[role='tablist'] [role='tab'][data-state='inactive'],
+[role='tablist'] [role='tab'][data-state='inactive'] svg {
+  color: #334155 !important;
+}
+[role='tablist'] [role='tab'][data-state='inactive']:hover {
+  color: #2070a0 !important;
 }
