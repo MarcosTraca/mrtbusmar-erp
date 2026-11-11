@@ -17,6 +17,8 @@ import {
   Star,
   CheckCircle2,
   AlertCircle,
+  Copy,
+  Maximize2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -48,6 +50,7 @@ import {
   deleteBank,
   setDefaultBank,
   getBankLogoUrl,
+  getBankPixQrUrl,
   type BankModel,
   type PixKeyType,
 } from '@/services/banks'
@@ -98,6 +101,19 @@ export function Bancos() {
   // Drag and drop do logotipo
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
+
+  // QR Code PIX (imagem anexa)
+  const [pixQrFile, setPixQrFile] = useState<File | null>(null)
+  const [pixQrPreview, setPixQrPreview] = useState<string | null>(null)
+  const [removeExistingPixQr, setRemoveExistingPixQr] = useState(false)
+  const [isDraggingPixQr, setIsDraggingPixQr] = useState(false)
+  const pixQrInputRef = useRef<HTMLInputElement>(null)
+
+  // Visualização ampliada do QR Code
+  const [qrViewerUrl, setQrViewerUrl] = useState<string | null>(null)
+
+  // Copiar chave PIX (feedback "copiado")
+  const [copiedId, setCopiedId] = useState<string | null>(null)
   const [removeExistingLogo, setRemoveExistingLogo] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -185,6 +201,9 @@ export function Bancos() {
     setLogoFile(null)
     setLogoPreview(null)
     setRemoveExistingLogo(false)
+    setPixQrFile(null)
+    setPixQrPreview(null)
+    setRemoveExistingPixQr(false)
     setModalOpen(true)
   }
 
@@ -212,6 +231,9 @@ export function Bancos() {
     setLogoFile(null)
     setLogoPreview(getBankLogoUrl(bank))
     setRemoveExistingLogo(false)
+    setPixQrFile(null)
+    setPixQrPreview(getBankPixQrUrl(bank))
+    setRemoveExistingPixQr(false)
     setModalOpen(true)
   }
 
@@ -262,6 +284,86 @@ export function Bancos() {
     setLogoPreview(null)
     setRemoveExistingLogo(true)
     if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  // Manipulação do QR Code PIX (upload / drag and drop)
+  const handlePixQrFile = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: 'Arquivo inválido',
+        description: 'Por favor, selecione uma imagem válida (PNG, JPG, WEBP ou SVG).',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        title: 'Arquivo muito grande',
+        description: 'A imagem do QR Code deve ter no máximo 5MB.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setPixQrFile(file)
+    setRemoveExistingPixQr(false)
+    setPixQrPreview(URL.createObjectURL(file))
+  }
+
+  const handlePixQrDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDraggingPixQr(true)
+  }
+
+  const handlePixQrDragLeave = (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDraggingPixQr(false)
+  }
+
+  const handlePixQrDrop = (e: React.DragEvent) => {
+    e.preventDefault()
+    setIsDraggingPixQr(false)
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handlePixQrFile(e.dataTransfer.files[0])
+    }
+  }
+
+  const handleRemovePixQr = () => {
+    setPixQrFile(null)
+    setPixQrPreview(null)
+    setRemoveExistingPixQr(true)
+    if (pixQrInputRef.current) pixQrInputRef.current.value = ''
+  }
+
+  // Copia a chave PIX para a área de transferência com feedback visual
+  const handleCopyPixKey = async (bank: BankModel) => {
+    if (!bank.pix_key) return
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(bank.pix_key)
+      } else {
+        const ta = document.createElement('textarea')
+        ta.value = bank.pix_key
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        document.body.removeChild(ta)
+      }
+      setCopiedId(bank.id)
+      toast({
+        title: 'Chave PIX copiada!',
+        description: `A chave PIX do banco "${bank.name}" foi copiada para a área de transferência.`,
+      })
+      setTimeout(() => setCopiedId((cur) => (cur === bank.id ? null : cur)), 2500)
+    } catch (err) {
+      console.error(err)
+      toast({
+        title: 'Não foi possível copiar',
+        description: 'Copie manualmente selecionando o texto da chave.',
+        variant: 'destructive',
+      })
+    }
   }
 
   // Manipulação da digitação do Nome do Banco com busca de sugestões
@@ -408,13 +510,20 @@ export function Bancos() {
       }
 
       if (editingBank) {
-        await updateBank(editingBank.id, payload, logoFile, removeExistingLogo)
+        await updateBank(
+          editingBank.id,
+          payload,
+          logoFile,
+          removeExistingLogo,
+          pixQrFile,
+          removeExistingPixQr,
+        )
         toast({
           title: 'Banco atualizado com sucesso!',
           description: `Os dados de "${name}" foram salvos.${isDefault ? ' Definido como padrão.' : ''}`,
         })
       } else {
-        await createBank(payload, logoFile)
+        await createBank(payload, logoFile, pixQrFile)
         toast({
           title: 'Banco cadastrado com sucesso!',
           description: `"${name}" foi adicionado ao sistema.${isDefault ? ' Definido como padrão.' : ''}`,
@@ -685,21 +794,66 @@ export function Bancos() {
                     </div>
                   </div>
 
-                  {/* Chave Pix */}
-                  {bank.pix_key && (
-                    <div className="p-3 rounded-2xl bg-[#E5EFF6]/60 dark:bg-[#1B2838]/60 border border-[#D6E3EE] dark:border-[#203144] space-y-1">
+                  {/* Chave Pix (com botão COPIAR e QR Code salvo) */}
+                  {(bank.pix_key || getBankPixQrUrl(bank)) && (
+                    <div className="p-3 rounded-2xl bg-[#E5EFF6]/60 dark:bg-[#1B2838]/60 border border-[#D6E3EE] dark:border-[#203144] space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-bold text-[#1B5E86] dark:text-[#6DB8E8] uppercase tracking-wider flex items-center gap-1">
                           <QrCode className="h-3 w-3" /> CHAVE PIX ({bank.pix_key_type || 'CNPJ'})
                         </span>
+                        {bank.pix_key && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleCopyPixKey(bank)}
+                            title="COPIAR CHAVE PIX"
+                            aria-label="COPIAR CHAVE PIX"
+                            className="h-6 px-2 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors bg-[#2070A0] hover:bg-[#1B5E86] text-white shadow-2xs"
+                          >
+                            {copiedId === bank.id ? (
+                              <>
+                                <Check className="h-3 w-3" /> COPIADO
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" /> COPIAR
+                              </>
+                            )}
+                          </Button>
+                        )}
                       </div>
-                      <p className="text-xs font-mono font-bold text-[#1B2A38] dark:text-white break-all select-all">
-                        <span
-                          className={bank.pix_key_type === 'E-mail' ? 'normal-case' : 'uppercase'}
-                        >
-                          {bank.pix_key}
-                        </span>
-                      </p>
+                      {bank.pix_key && (
+                        <p className="text-xs font-mono font-bold text-[#1B2A38] dark:text-white break-all select-all">
+                          <span
+                            className={bank.pix_key_type === 'E-mail' ? 'normal-case' : 'uppercase'}
+                          >
+                            {bank.pix_key}
+                          </span>
+                        </p>
+                      )}
+                      {getBankPixQrUrl(bank) && (
+                        <div className="flex items-center gap-2.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setQrViewerUrl(getBankPixQrUrl(bank))}
+                            title="AMPLIAR QR CODE PIX"
+                            aria-label="AMPLIAR QR CODE PIX"
+                            className="h-16 w-16 rounded-xl bg-white dark:bg-[#141E2B] border border-[#D6E3EE] dark:border-[#203144] p-1.5 shadow-2xs hover:border-[#2070A0] hover:shadow-md transition-all cursor-zoom-in flex items-center justify-center overflow-hidden shrink-0"
+                          >
+                            <img
+                              src={getBankPixQrUrl(bank) || undefined}
+                              alt={`QR Code PIX ${bank.name}`}
+                              className="max-h-full max-w-full object-contain"
+                            />
+                          </button>
+                          <span className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] uppercase leading-tight">
+                            QR CODE PIX SALVO
+                            <br />
+                            CLIQUE PARA AMPLIAR
+                          </span>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1018,6 +1172,85 @@ export function Bancos() {
                     <span>{pixError}</span>
                   </div>
                 )}
+
+                {/* UPLOAD DO QR CODE PIX (ARRASTAR E SOLTAR OU PROCURAR) — MESMO PADRÃO DO LOGOTIPO */}
+                <div className="space-y-1.5">
+                  <Label className="font-semibold text-[#1B2A38] dark:text-[#E1EAF2] uppercase flex items-center gap-1.5">
+                    <QrCode className="h-3.5 w-3.5 text-[#2070A0]" />
+                    IMAGEM DO QR CODE PIX (ARRASTAR E SOLTAR OU PROCURAR)
+                  </Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                    <div
+                      onDragOver={handlePixQrDragOver}
+                      onDragLeave={handlePixQrDragLeave}
+                      onDrop={handlePixQrDrop}
+                      onClick={() => pixQrInputRef.current?.click()}
+                      className={`sm:col-span-8 border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer transition-colors ${
+                        isDraggingPixQr
+                          ? 'border-[#2070A0] bg-[#E5EFF6] dark:bg-[#1B2838]'
+                          : 'border-[#D6E3EE] dark:border-[#203144] bg-[#F2F7FA] dark:bg-[#111A24] hover:bg-[#E5EFF6]/50 dark:hover:bg-[#1B2838]'
+                      }`}
+                    >
+                      <input
+                        ref={pixQrInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            handlePixQrFile(e.target.files[0])
+                          }
+                        }}
+                      />
+                      <div className="flex flex-col items-center justify-center space-y-1.5">
+                        <div className="h-9 w-9 rounded-xl bg-white dark:bg-[#141E2B] border border-[#D6E3EE] dark:border-[#203144] flex items-center justify-center text-[#2070A0] shadow-2xs">
+                          <Upload className="h-4 w-4" />
+                        </div>
+                        <p className="font-semibold text-xs text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                          ARRASTE O QR CODE AQUI, OU{' '}
+                          <span className="text-[#1B5E86] dark:text-[#6DB8E8] underline">
+                            CLIQUE PARA PROCURAR
+                          </span>
+                        </p>
+                        <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                          FORMATOS: PNG, JPG, WEBP OU SVG (MÁX. 5MB)
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Pré-visualização do QR Code */}
+                    <div className="sm:col-span-4 flex flex-col items-center justify-center p-3 bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144] min-h-[110px]">
+                      <span className="text-[10px] font-bold text-[#5A6D80] dark:text-[#8EABC0] uppercase tracking-wider mb-1">
+                        PRÉ-VISUALIZAÇÃO
+                      </span>
+                      {pixQrPreview ? (
+                        <div className="flex flex-col items-center">
+                          <div className="h-16 w-16 flex items-center justify-center p-1.5 bg-white dark:bg-[#141E2B] rounded-xl border border-[#D6E3EE] dark:border-[#203144] shadow-2xs overflow-hidden">
+                            <img
+                              src={pixQrPreview}
+                              alt="QR Code PIX"
+                              className="max-h-full max-w-full object-contain"
+                            />
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleRemovePixQr}
+                            className="h-6 px-2 text-[10px] text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#2F1F1D] rounded-lg mt-1 uppercase"
+                          >
+                            <Trash2 className="h-3 w-3 mr-1" /> REMOVER
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center text-[#8EABC0]">
+                          <QrCode className="h-7 w-7 stroke-[1.5] mb-0.5" />
+                          <span className="text-[10px] uppercase">SEM QR CODE</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* OPÇÃO DE MARCAR COMO BANCO PADRÃO */}
@@ -1077,6 +1310,40 @@ export function Bancos() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL VISUALIZAÇÃO AMPLIADA DO QR CODE PIX */}
+      <Dialog open={Boolean(qrViewerUrl)} onOpenChange={(open) => !open && setQrViewerUrl(null)}>
+        <DialogContent className="sm:max-w-sm rounded-3xl border-[#D6E3EE] dark:border-[#203144] dark:bg-[#141E2B]">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-white flex items-center gap-2 uppercase">
+              <QrCode className="h-5 w-5 text-[#2070A0]" />
+              QR CODE PIX
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+              IMAGEM AMPLIADA DO QR CODE PIX SALVO NO CADASTRO DO BANCO.
+            </DialogDescription>
+          </DialogHeader>
+          {qrViewerUrl && (
+            <div className="flex items-center justify-center p-3 bg-white dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
+              <img
+                src={qrViewerUrl}
+                alt="QR Code PIX ampliado"
+                className="max-h-[60vh] max-w-full object-contain"
+              />
+            </div>
+          )}
+          <DialogFooter className="pt-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setQrViewerUrl(null)}
+              className="h-9 rounded-xl border-[#D6E3EE] dark:border-[#203144] uppercase"
+            >
+              FECHAR
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

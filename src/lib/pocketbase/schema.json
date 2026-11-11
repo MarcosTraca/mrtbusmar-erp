@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-11T23:02:13.787Z",
+  "generatedAt": "2026-11-11T23:12:18.661Z",
   "collections": [
     {
       "name": "users",
@@ -4595,6 +4595,12 @@
         {
           "name": "is_default",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pix_qrcode",
+          "type": "file",
           "required": false,
           "system": false
         }

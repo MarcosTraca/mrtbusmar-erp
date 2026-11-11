@@ -11,6 +11,7 @@ export interface BankModel extends RecordModel {
   account?: string
   pix_key_type?: PixKeyType
   pix_key?: string
+  pix_qrcode?: string
   is_default?: boolean
 }
 
@@ -50,13 +51,17 @@ export async function getBankById(id: string): Promise<BankModel | null> {
   }
 }
 
-export async function createBank(data: BankInput, logoFile?: File | null): Promise<BankModel> {
+export async function createBank(
+  data: BankInput,
+  logoFile?: File | null,
+  pixQrFile?: File | null,
+): Promise<BankModel> {
   // Se for marcado como padrão, desmarca os demais antes ou logo após
   if (data.is_default) {
     await unsetOtherDefaultBanks()
   }
 
-  if (logoFile) {
+  if (logoFile || pixQrFile) {
     const formData = new FormData()
     formData.append('name', data.name)
     if (data.bank_number) formData.append('bank_number', data.bank_number)
@@ -65,7 +70,8 @@ export async function createBank(data: BankInput, logoFile?: File | null): Promi
     if (data.pix_key_type) formData.append('pix_key_type', data.pix_key_type)
     if (data.pix_key) formData.append('pix_key', data.pix_key)
     if (data.is_default !== undefined) formData.append('is_default', String(data.is_default))
-    formData.append('logo', logoFile)
+    if (logoFile) formData.append('logo', logoFile)
+    if (pixQrFile) formData.append('pix_qrcode', pixQrFile)
     return await pb.collection('banks').create<BankModel>(formData)
   }
 
@@ -77,30 +83,26 @@ export async function updateBank(
   data: Partial<BankInput>,
   logoFile?: File | null,
   removeLogo?: boolean,
+  pixQrFile?: File | null,
+  removePixQr?: boolean,
 ): Promise<BankModel> {
   if (data.is_default) {
     await unsetOtherDefaultBanks(id)
   }
 
-  if (logoFile) {
-    const formData = new FormData()
-    Object.entries(data).forEach(([k, v]) => {
-      if (v !== undefined && v !== null) {
-        formData.append(k, String(v))
-      }
-    })
-    formData.append('logo', logoFile)
-    return await pb.collection('banks').update<BankModel>(id, formData)
-  }
+  const needsFormData = Boolean(logoFile || removeLogo || pixQrFile || removePixQr)
 
-  if (removeLogo) {
+  if (needsFormData) {
     const formData = new FormData()
     Object.entries(data).forEach(([k, v]) => {
       if (v !== undefined && v !== null) {
         formData.append(k, String(v))
       }
     })
-    formData.append('logo', '')
+    if (logoFile) formData.append('logo', logoFile)
+    if (removeLogo) formData.append('logo', '')
+    if (pixQrFile) formData.append('pix_qrcode', pixQrFile)
+    if (removePixQr) formData.append('pix_qrcode', '')
     return await pb.collection('banks').update<BankModel>(id, formData)
   }
 
@@ -140,4 +142,9 @@ export async function deleteBank(id: string): Promise<boolean> {
 export function getBankLogoUrl(bank: BankModel | null | undefined): string | null {
   if (!bank || !bank.logo) return null
   return pb.files.getURL(bank, bank.logo)
+}
+
+export function getBankPixQrUrl(bank: BankModel | null | undefined): string | null {
+  if (!bank || !bank.pix_qrcode) return null
+  return pb.files.getURL(bank, bank.pix_qrcode, { thumb: '300x300' })
 }
