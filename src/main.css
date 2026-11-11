@@ -1391,3 +1391,36 @@ button.bg-primary,
 [role='tablist'] [role='tab'][data-state='inactive']:hover {
   color: #2070a0 !important;
 }
+
+/* 8. Aba ATIVA (data-state=active): fundo azul oficial com texto branco SEMPRE,
+   sem depender de hover (usuário via "caixa azul claro com letra em branca só
+   no hover"). Vence as classes de variante data-[state=active]:bg/text. */
+[role='tablist'] [role='tab'][data-state='active'],
+[role='tablist'] [role='tab'][data-state='active'] svg {
+  background-color: #2070a0 !important;
+  color: #ffffff !important;
+}
+
+/* 9. Qualquer elemento (aba ou botão pill) em estado ATIVO que declara
+   data-[state=active]:text-white fica com texto BRANCO quando ativo — a regra 7
+   acima exclui variantes do casamento, o que deixava o estado ativo com letra
+   escura sobre fundo colorido (Comissões, Compras, Manutenção, OS, Propostas). */
+[class*='data-[state=active]:text-white'][data-state='active'],
+[class*='data-[state=active]:text-white'][data-state='active'] svg {
+  color: #ffffff !important;
+}
+[class*='data-[state=active]:bg-[#3F6B37]'][data-state='active'],
+[class*='data-[state=active]:bg-[#2070A0]'][data-state='active'] {
+  color: #ffffff !important;
+}
+
+/* 10. Caixa VENDAS APURADAS DA COMPETÊNCIA (ficha do colaborador, aba COMISSÃO):
+   cabeçalho com gradiente azul oficial dentro do modal da ficha deve ter texto
+   BRANCO sem precisar de hover — [role=dialog] força texto escuro na raiz e pode
+   vencer a herança; aqui o gradiente azul sempre ganha texto branco. */
+[role='dialog'] div[class*='from-[#2070A0]'],
+[role='dialog'] div[class*='from-[#2070A0]'] span,
+[role='dialog'] div[class*='from-[#2070A0]'] strong,
+[role='dialog'] div[class*='from-[#2070A0]'] p {
+  color: #ffffff !important;
+}
