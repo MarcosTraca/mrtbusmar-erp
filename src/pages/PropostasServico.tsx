@@ -1124,10 +1124,9 @@ export default function PropostasServico() {
                       key={prop.id}
                       onClick={() => navigate(`/propostas/${prop.id}`)}
                       className={`transition-colors cursor-pointer ${
-                        isApprovedRow
-                          ? 'bg-[#F2FAF4] hover:bg-[#E8F5EB] border-l-4 border-l-[#16A34A]'
-                          : 'hover:bg-[#F9FCF8]'
+                        isApprovedRow ? 'bg-[#F2FAF4] hover:bg-[#E8F5EB]' : 'hover:bg-[#F9FCF8]'
                       }`}
+                      style={isApprovedRow ? { boxShadow: 'inset 3mm 0 0 0 #16A34A' } : undefined}
                     >
                       {/* 1. Nº da Proposta (padronizado com rótulo + número) */}
                       <td className="py-3 px-4 whitespace-nowrap">

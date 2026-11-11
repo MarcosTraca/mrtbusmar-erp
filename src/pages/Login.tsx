@@ -324,8 +324,12 @@ export default function Login() {
 
         // PONTO AUTOMÁTICO NO LOGIN (silencioso): registra entrada etc. com as
         // regras do cartão de ponto; colaborador identificado pelo e-mail do login.
-        // Disparado ANTES da navegação (window.location.href recarrega a página).
-        registrarPontoLogin().catch(() => null)
+        // Aguardado com teto de 2,5s ANTES da navegação (window.location.href
+        // recarrega a página e cancelaria a requisição em voo).
+        await Promise.race([
+          registrarPontoLogin(),
+          new Promise((resolve) => setTimeout(resolve, 2500)),
+        ])
 
         toast({
           title: 'Bem-vindo(a)!',

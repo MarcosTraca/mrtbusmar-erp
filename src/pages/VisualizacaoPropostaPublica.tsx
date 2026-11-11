@@ -197,7 +197,8 @@ export default function VisualizacaoPropostaPublica() {
     setRejectError('')
     setResponding(true)
     try {
-      const res = await rejectProposalByClient(token, cleanReason)
+      const canal = searchParams.get('canal') || undefined
+      const res = await rejectProposalByClient(token, cleanReason, canal)
       setProposal(res.proposal)
       setFeedbackMessage(
         'Resposta registrada. Agradecemos pelo feedback para aprimorarmos nosso atendimento.',

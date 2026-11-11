@@ -946,6 +946,20 @@ export async function submitProposalReview(
 }
 
 /**
+ * Normaliza o canal de resposta do cliente para os valores canônicos exibidos no sistema.
+ * Aceita variações ('whatsapp', 'WhatsApp', 'wa', 'email', 'e-mail'...) e o canal padrão do link.
+ */
+export function normalizeResponseChannel(channel?: string): string | undefined {
+  const raw = String(channel || '')
+    .trim()
+    .toLowerCase()
+  if (!raw) return undefined
+  if (raw === 'whatsapp' || raw === 'wa' || raw === 'zap') return 'WhatsApp'
+  if (raw === 'email' || raw === 'e-mail' || raw === 'mail') return 'E-mail'
+  return String(channel || '').trim()
+}
+
+/**
  * Registra a aprovação da proposta pelo cliente na tela pública.
  * Grava client_response='Aprovado', status comercial='Aprovado', status operacional='aceita',
  * dispara a geração automática da Ordem de Serviço (espelho) se ainda não existir,
@@ -1052,7 +1066,7 @@ export async function approveProposalByClient(
   const updatedProposal = await updateServiceProposal(proposal.id, {
     client_response: 'Aprovado',
     client_response_date: nowIso,
-    client_response_channel: normalizedChannel || undefined,
+    client_response_channel: normalizedChannel,
     status: 'aceita',
     commercial_status: 'Aprovada',
     ref_order_number: generatedOrderNumber || proposal.ref_order_number,
@@ -2732,8 +2746,8 @@ export function buildProposalMessageBody(
   const reviewUrl = getProposalReviewUrl(proposal.id)
   const shareToken = proposal.share_token || proposal.id
   const shareUrl = getProposalShareUrl(shareToken)
-  const approveUrl = `${shareUrl}?acao=aprovar&canal=${channel}`
-  const rejectUrl = `${shareUrl}?acao=rejeitar&canal=${channel}`
+  const approveUrl = `${shareUrl}?acao=aprovar&canal=${encodeURIComponent(channel)}`
+  const rejectUrl = `${shareUrl}?acao=rejeitar&canal=${encodeURIComponent(channel)}`
   const installmentsList = parseProposalInstallments(proposal.installments_data)
   const installmentsFormattedText =
     installmentsList.length > 0
