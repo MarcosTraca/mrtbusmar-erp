@@ -399,6 +399,13 @@ export default function Layout() {
     { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard, visible: true },
     { key: 'busca', name: 'Busca', path: '/busca', icon: Search },
     {
+      key: 'agenda',
+      name: 'Agenda',
+      path: '/agenda',
+      icon: Calendar,
+      visible: isMenuVisible('agenda'),
+    },
+    {
       key: 'webdesk',
       name: 'Webchat MRT',
       path: '/webdesk',
@@ -466,6 +473,7 @@ export default function Layout() {
       badge: pendingBadges.formatted.compras,
       hasPending: pendingBadges.compras > 0,
     },
+    { key: 'transportadoras', name: 'Transportadoras', path: '/transportadoras', icon: Truck },
     {
       key: 'financeiro',
       name: 'Financeiro',
@@ -490,14 +498,6 @@ export default function Layout() {
       path: '/patrimonio',
       icon: Landmark,
       visible: isMenuVisible('patrimonio'),
-    },
-    { key: 'transportadoras', name: 'Transportadoras', path: '/transportadoras', icon: Truck },
-    {
-      key: 'agenda',
-      name: 'Agenda',
-      path: '/agenda',
-      icon: Calendar,
-      visible: isMenuVisible('agenda'),
     },
   ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
