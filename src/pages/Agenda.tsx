@@ -39,8 +39,10 @@ import {
   deleteAgendaEvent,
   AGENDA_EVENT_TYPES,
   AGENDA_STATUS_OPTIONS,
-  isMeetingImminentOrActive,
   normalizeMeetingUrl,
+  isMeetingImminentOrActive,
+  getLocalTodayStr,
+  getLocalDateString,
 } from '@/services/agenda'
 import { DeviceTestModal } from '@/components/DeviceTestModal'
 import { AgendaEventFormModal } from '@/components/AgendaEventFormModal'
@@ -56,7 +58,7 @@ export default function Agenda() {
   const [events, setEvents] = useState<AgendaEvent[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [viewMode, setViewMode] = useState<ViewMode>('mes')
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date())
+  const [selectedDate, setSelectedDate] = useState<Date>(() => new Date())
 
   // Filtros
   const [searchTerm, setSearchTerm] = useState('')
@@ -149,12 +151,12 @@ export default function Agenda() {
       newDate.setDate(newDate.getDate() + (direction === 'next' ? 1 : -1))
     } else if (viewMode === 'semana') {
       newDate.setDate(newDate.getDate() + (direction === 'next' ? 7 : -7))
-    } else if (viewMode === 'mes' || viewMode === 'lista') {
+    } else if (viewMode === 'mes') {
+      newDate.setDate(1) // evita overflow de meses com 28/30/31 dias
       newDate.setMonth(newDate.getMonth() + (direction === 'next' ? 1 : -1))
     }
     setSelectedDate(newDate)
   }
-
   // Filtragem dos eventos
   const filteredEvents = useMemo(() => {
     return events.filter((ev) => {
@@ -181,7 +183,7 @@ export default function Agenda() {
     })
   }, [events, searchTerm, typeFilter, statusFilter])
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], [])
+  const todayStr = useMemo(() => getLocalTodayStr(), [])
 
   // Helpers de formatação e visualização
   const formattedSelectedPeriod = useMemo(() => {
@@ -504,6 +506,7 @@ export default function Agenda() {
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
         onSave={handleSaveEvent}
+        onDelete={handleDeleteEvent}
         initialEvent={editingEvent}
         currentUserId={user?.id}
       />
@@ -698,7 +701,7 @@ function WeekGridView({
   return (
     <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
       {weekDays.map((d, idx) => {
-        const dStr = d.toISOString().split('T')[0]
+        const dStr = getLocalDateString(d)
         const isToday = dStr === todayStr
         const dayEvents = events.filter((ev) => ev.event_date === dStr)
 
@@ -802,7 +805,7 @@ function DayGridView({
   renderTypeBadge,
   renderStatusBadge,
 }: ViewProps) {
-  const dateStr = selectedDate.toISOString().split('T')[0]
+  const dateStr = getLocalDateString(selectedDate)
   const isToday = dateStr === todayStr
   const dayEvents = events.filter((ev) => ev.event_date === dateStr)
 

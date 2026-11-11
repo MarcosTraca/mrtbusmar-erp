@@ -181,6 +181,31 @@ export function isValidVideoMeetingLink(url?: string): boolean {
 }
 
 /**
+ * Retorna a data de hoje (no fuso local do dispositivo, ex. America/Sao_Paulo)
+ * no formato YYYY-MM-DD, sem passar por UTC (toISOString desloca o dia à noite).
+ */
+export function getLocalTodayStr(): string {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+/**
+ * Converte um Date para YYYY-MM-DD usando componentes LOCAIS (não UTC),
+ * evitando que o dia avance um a mais após as 21h (fuso -3).
+ */
+export function toLocalDateStr(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+export const getLocalDateString = toLocalDateStr
+
+/**
  * Formata um link caso o usuário não tenha digitado https://
  */
 export function normalizeMeetingUrl(url?: string): string {

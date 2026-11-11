@@ -20,7 +20,20 @@ import {
 } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
-import { Calendar, Video, Clock, User, Building, Users, AlertCircle } from 'lucide-react'
+import {
+  Calendar,
+  Video,
+  Clock,
+  User,
+  Building,
+  Users,
+  AlertCircle,
+  Search,
+  Check,
+  Trash2,
+  Mic,
+  MicOff,
+} from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import type {
   AgendaEvent,
@@ -29,13 +42,19 @@ import type {
   AgendaEventStatus,
   AgendaTargetMode,
 } from '@/services/agenda'
-import { AGENDA_EVENT_TYPES, AGENDA_STATUS_OPTIONS, normalizeMeetingUrl } from '@/services/agenda'
+import {
+  AGENDA_EVENT_TYPES,
+  AGENDA_STATUS_OPTIONS,
+  normalizeMeetingUrl,
+  getLocalTodayStr,
+} from '@/services/agenda'
 import { CANONICAL_ROLES } from '@/services/rolePermissions'
 
 interface AgendaEventFormModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSave: (data: AgendaEventFormData, id?: string) => Promise<void>
+  onDelete?: (event: AgendaEvent) => Promise<void> | void
   initialEvent?: AgendaEvent | null
   currentUserId?: string
 }
@@ -50,14 +69,16 @@ export const AgendaEventFormModal: React.FC<AgendaEventFormModalProps> = ({
   open,
   onOpenChange,
   onSave,
+  onDelete,
   initialEvent,
   currentUserId,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
   const [usersList, setUsersList] = useState<UserOption[]>([])
   const [userSearch, setUserSearch] = useState('')
 
-  const todayStr = new Date().toISOString().split('T')[0]
+  const todayStr = getLocalTodayStr()
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -71,6 +92,129 @@ export const AgendaEventFormModal: React.FC<AgendaEventFormModalProps> = ({
   const [targetRole, setTargetRole] = useState<string>('COMERCIAL')
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
   const [repeatWeekly, setRepeatWeekly] = useState(false)
+
+  // Ditado por voz (Web Speech API)
+  const [isRecordingDesc, setIsRecordingDesc] = useState(false)
+  const [voiceSupported, setVoiceSupported] = useState(true)
+  const [voiceError, setVoiceError] = useState<string | null>(null)
+  const recognitionRef = useRef<any>(null)
+
+  useEffect(() => {
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SpeechRec) {
+      setVoiceSupported(false)
+    }
+  }, [])
+
+  const startVoiceDictation = () => {
+    setVoiceError(null)
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SpeechRec) {
+      setVoiceSupported(false)
+      alert(
+        'RECONHECIMENTO DE VOZ NÃO É SUPORTADO NESTE NAVEGADOR. UTILIZE O GOOGLE CHROME OU MICROSOFT EDGE.',
+      )
+      return
+    }
+
+    try {
+      if (recognitionRef.current) {
+        recognitionRef.current.abort()
+      }
+
+      const rec = new SpeechRec()
+      rec.lang = 'pt-BR'
+      rec.continuous = true
+      rec.interimResults = false
+      rec.maxAlternatives = 1
+
+      rec.onstart = () => {
+        setIsRecordingDesc(true)
+        setVoiceError(null)
+      }
+
+      rec.onresult = (event: any) => {
+        let transcript = ''
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          if (event.results[i].isFinal) {
+            transcript += event.results[i][0].transcript
+          }
+        }
+        if (transcript.trim()) {
+          const upper = transcript.trim().toUpperCase()
+          setDescription((prev) => (prev ? `${prev} ${upper}` : upper))
+        }
+      }
+
+      rec.onerror = (event: any) => {
+        console.warn('Speech recognition error:', event.error)
+        setIsRecordingDesc(false)
+        if (event.error === 'not-allowed') {
+          setVoiceError('PERMISSÃO DE MICROFONE NEGADA NO NAVEGADOR.')
+          alert(
+            'PERMISSÃO DE MICROFONE NEGADA. CLIQUE NO ÍCONE DE CADEADO NA BARRA DE ENDEREÇOS E PERMITA O ACESSO AO MICROFONE.',
+          )
+        } else if (event.error === 'no-speech') {
+          setVoiceError('NENHUMA FALA DETECTADA.')
+        } else {
+          setVoiceError(`ERRO AO CAPTURAR ÁUDIO: ${String(event.error).toUpperCase()}`)
+        }
+      }
+
+      rec.onend = () => {
+        setIsRecordingDesc(false)
+      }
+
+      recognitionRef.current = rec
+      rec.start()
+    } catch (err: any) {
+      console.error('Falha ao iniciar reconhecimento de voz:', err)
+      setIsRecordingDesc(false)
+      setVoiceError(err?.message?.toUpperCase() || 'ERRO AO INICIAR MICROFONE.')
+    }
+  }
+
+  const stopVoiceDictation = () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop()
+      } catch {
+        /* intentionally ignored */
+      }
+    }
+    setIsRecordingDesc(false)
+  }
+
+  // Cleanup de gravação ao fechar modal
+  useEffect(() => {
+    if (!open && recognitionRef.current) {
+      try {
+        recognitionRef.current.abort()
+      } catch {
+        /* intentionally ignored */
+      }
+      setIsRecordingDesc(false)
+    }
+  }, [open])
+
+  // Exclusão de compromisso com confirmação
+  const handleDelete = async () => {
+    if (!initialEvent || !onDelete) return
+    if (!window.confirm(`DESEJA REALMENTE EXCLUIR O COMPROMISSO "${initialEvent.title}"?`)) {
+      return
+    }
+
+    setIsDeleting(true)
+    try {
+      await onDelete(initialEvent)
+      onOpenChange(false)
+    } catch (err: any) {
+      console.error('Erro ao excluir compromisso:', err)
+      alert(`ERRO AO EXCLUIR COMPROMISSO: ${err?.message || 'TENTE NOVAMENTE.'}`)
+    } finally {
+      setIsDeleting(false)
+    }
+  }
 
   // Carrega lista de usuários para seleção de colaboradores
   useEffect(() => {
@@ -190,7 +334,7 @@ export const AgendaEventFormModal: React.FC<AgendaEventFormModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl bg-white border border-slate-200 p-0 overflow-hidden text-slate-800">
+      <DialogContent className="w-[95vw] max-w-4xl bg-white border border-slate-200 p-0 overflow-hidden flex flex-col text-slate-800 h-[92vh]">
         <DialogHeader className="bg-[#2070A0] text-white p-4">
           <div className="flex items-center gap-2">
             <Calendar className="w-5 h-5 text-white" />
@@ -205,7 +349,7 @@ export const AgendaEventFormModal: React.FC<AgendaEventFormModalProps> = ({
           </p>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[78vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 flex-1 overflow-y-auto">
           {/* Título do Evento */}
           <div className="space-y-1.5">
             <Label className="text-xs font-bold uppercase text-slate-700">
@@ -481,18 +625,69 @@ export const AgendaEventFormModal: React.FC<AgendaEventFormModalProps> = ({
             </p>
           </div>
 
-          {/* Descrição / Pauta */}
+          {/* Descrição / Pauta com Ditado por Voz */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-bold uppercase text-slate-700">
-              DESCRIÇÃO / PAUTA DO COMPROMISSO
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-bold uppercase text-slate-700">
+                DESCRIÇÃO / PAUTA DO COMPROMISSO
+              </Label>
+
+              {/* Botão de gravação / ditado por voz */}
+              {voiceSupported && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={isRecordingDesc ? stopVoiceDictation : startVoiceDictation}
+                  className={`h-7 px-2.5 text-[11px] font-bold uppercase transition-all flex items-center gap-1.5 ${
+                    isRecordingDesc
+                      ? 'bg-red-500 hover:bg-red-600 text-white border-red-600 animate-pulse shadow-sm'
+                      : 'border-slate-300 text-slate-700 hover:text-[#2070A0] hover:border-[#2070A0]'
+                  }`}
+                  title={
+                    isRecordingDesc
+                      ? 'CLIQUE PARA PARAR O DITADO POR VOZ'
+                      : 'CLIQUE PARA DITAR A DESCRIÇÃO POR VOZ'
+                  }
+                >
+                  {isRecordingDesc ? (
+                    <>
+                      <MicOff className="w-3.5 h-3.5 text-white animate-spin" />
+                      <span>GRAVANDO... CLIQUE PARA PARAR</span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-3.5 h-3.5 text-[#2070A0]" />
+                      <span>DITAR POR VOZ</span>
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+
             <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="PAUTA DA REUNIÃO, DOCUMENTOS NECESSÁRIOS OU OBSERVAÇÕES..."
-              rows={3}
+              placeholder="PAUTA DA REUNIÃO, DOCUMENTOS NECESSÁRIOS OU DITE POR VOZ CLICANDO NO BOTÃO ACIMA..."
+              rows={4}
               className="uppercase text-xs border-slate-300 focus:border-[#2070A0]"
             />
+
+            {voiceError && (
+              <p className="text-[11px] text-red-600 font-bold uppercase flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 text-red-600" />
+                {voiceError}
+              </p>
+            )}
+
+            {isRecordingDesc && (
+              <div className="p-2 bg-red-50 border border-red-200 rounded text-red-800 text-[11px] font-bold uppercase flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-ping" />
+                <span>
+                  MICROFONE ATIVO: FALE COM CLAREZA, SUA FALA SERÁ CONVERTIDA EM TEXTO NESTE CAMPO.
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Repetição semanal (Melhoria aceita) */}
@@ -511,28 +706,45 @@ export const AgendaEventFormModal: React.FC<AgendaEventFormModalProps> = ({
           </div>
         </form>
 
-        <DialogFooter className="bg-slate-100 p-3 flex sm:justify-end gap-2 border-t border-slate-200">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            className="uppercase text-xs font-bold border-slate-300"
-            disabled={isSubmitting}
-          >
-            CANCELAR
-          </Button>
-          <Button
-            type="button"
-            onClick={handleSubmit}
-            className="bg-[#2070A0] hover:bg-[#185b84] text-white uppercase text-xs font-bold"
-            disabled={isSubmitting}
-          >
-            {isSubmitting
-              ? 'SALVANDO...'
-              : initialEvent
-                ? 'ATUALIZAR COMPROMISSO'
-                : 'CRIAR COMPROMISSO'}
-          </Button>
+        <DialogFooter className="bg-slate-100 p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 border-t border-slate-200 flex-shrink-0">
+          <div>
+            {initialEvent && onDelete && (
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleDelete}
+                disabled={isSubmitting || isDeleting}
+                className="w-full sm:w-auto uppercase text-xs font-bold bg-red-600 hover:bg-red-700 text-white flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {isDeleting ? 'EXCLUINDO...' : 'EXCLUIR COMPROMISSO'}
+              </Button>
+            )}
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              className="uppercase text-xs font-bold border-slate-300"
+              disabled={isSubmitting || isDeleting}
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSubmit}
+              className="bg-[#2070A0] hover:bg-[#185b84] text-white uppercase text-xs font-bold shadow-sm"
+              disabled={isSubmitting || isDeleting}
+            >
+              {isSubmitting
+                ? 'SALVANDO...'
+                : initialEvent
+                  ? 'ATUALIZAR COMPROMISSO'
+                  : 'CRIAR COMPROMISSO'}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

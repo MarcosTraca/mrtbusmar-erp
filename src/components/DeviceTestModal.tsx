@@ -88,6 +88,9 @@ export const DeviceTestModal: React.FC<DeviceTestModalProps> = ({ open, onOpenCh
       if (audioTracks.length > 0) {
         const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext
         const audioCtx = new AudioContextClass()
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {})
+        }
         audioContextRef.current = audioCtx
 
         const source = audioCtx.createMediaStreamSource(stream)
