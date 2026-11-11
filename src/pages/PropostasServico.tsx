@@ -872,10 +872,11 @@ export default function PropostasServico() {
           {canAdd && (
             <Button
               onClick={() => navigate('/propostas/nova')}
-              className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold flex items-center gap-1.5 shadow-md uppercase"
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
             >
-              <Plus className="h-4 w-4 text-[#2070A0]" />
-              <span className="text-[#2070A0]">NOVA PROPOSTA DE SERVIÇO</span>
+              <Plus className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
+              <span style={{ color: '#FFFFFF' }}>NOVA PROPOSTA DE SERVIÇO</span>
             </Button>
           )}
         </div>

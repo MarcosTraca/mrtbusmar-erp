@@ -57,6 +57,7 @@ import {
 import { Plus, ArrowRightLeft, UserCheck, History, CheckCircle2, Trash2 } from 'lucide-react'
 import { matchesSearch } from '@/lib/formatters'
 import { TablePagination } from '@/components/TablePagination'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
 // STATUS FATURAMENTO do cliente: usa a condição salva no cadastro; sem condição,

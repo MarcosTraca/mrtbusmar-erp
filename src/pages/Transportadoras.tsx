@@ -45,6 +45,7 @@ import {
   type TransportadoraInput,
 } from '@/services/transportadoras'
 import { formatLicensePlate } from '@/components/QuickTransportadoraModal'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 
 // Padrão de cor da tela: azul do sistema com texto branco (estilo inline, por elemento)
 const AZUL_SISTEMA = '#2070A0'
@@ -379,25 +380,26 @@ export default function Transportadoras() {
   return (
     <div className="space-y-6">
       {/* Top Header (Compacto) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 sm:p-5 text-white shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-[#22301E] flex items-center gap-2">
-            <Truck className="h-5 w-5 text-[#5B8C51]" />
+          <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-white flex items-center gap-2">
+            <Truck className="h-5 w-5 text-white" />
             Transportadoras e Motoristas
           </h1>
-          <p className="text-[11px] sm:text-xs text-[#6E7A68]">
+          <p className="text-[11px] sm:text-xs text-white/85">
             Cadastro de transportadoras e motoristas terceirizados para frete das propostas
           </p>
         </div>
 
         {canAdd && (
           <Button
+            variant="outline"
             onClick={handleOpenCreate}
-            style={estiloAcao}
-            className="h-9 px-3.5 rounded-xl text-white font-semibold text-xs flex items-center gap-1.5 shadow-[0_4px_12px_rgba(32,112,160,0.25)]"
+            className={HEADER_BTN_CLASS}
+            style={HEADER_BTN_STYLE}
           >
-            <Plus className="h-4 w-4" />
-            Nova Transportadora
+            <Plus className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
+            <span style={{ color: '#FFFFFF' }}>NOVA TRANSPORTADORA</span>
           </Button>
         )}
       </div>
