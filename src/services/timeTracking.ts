@@ -1,5 +1,30 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
+import { isUserAdmin } from '@/services/menuPermissions'
+
+/**
+ * Detecta privilégios de ADMINISTRADOR a partir do registro de autenticação do PocketBase.
+ * Usado nos services para o bypass total do perfil administrador (padrão 0.0.610).
+ */
+export function isUserAdminRecord(model: RecordModel | null | undefined): boolean {
+  if (!model) return false
+  if (isUserAdmin(model as never)) return true
+  return model.is_admin === true
+}
+
+/**
+ * Monta o filtro de período do ponto (mesma semântica usada nas consultas de time_tracking).
+ */
+function buildTimeTrackingFilter(sellerId: string, startDate?: string, endDate?: string): string {
+  const filters: string[] = [`seller = "${sellerId}"`]
+  if (startDate) {
+    filters.push(`date >= "${startDate} 00:00:00"`)
+  }
+  if (endDate) {
+    filters.push(`date <= "${endDate} 23:59:59"`)
+  }
+  return filters.join(' && ')
+}
 
 export interface TimeTrackingModel extends RecordModel {
   seller: string
@@ -105,6 +130,14 @@ export async function getTimeTrackingEntries(params: {
   userUnidade?: string // MATRIZ | FILIAL | null (se fornecido ou se não admin, filtra por unidade)
   isAdmin?: boolean
 }): Promise<TimeTrackingModel[]> {
+  const isAdm = params.isAdmin || isUserAdminRecord(pb.authStore.model)
+  if (isAdm) {
+    // ADMINISTRADOR: bypass total — ignora isolamento de unidade
+    return await pb.collection('time_tracking').getFullList<TimeTrackingModel>({
+      filter: buildTimeTrackingFilter(params.sellerId, params.startDate, params.endDate),
+      sort: 'date',
+    })
+  }
   const filters: string[] = [`seller = "${params.sellerId}"`]
   if (params.startDate) {
     filters.push(`date >= "${params.startDate} 00:00:00"`)
@@ -114,22 +147,13 @@ export async function getTimeTrackingEntries(params: {
   }
 
   // Isolamento de unidade: admin vê ambas; não-admin filtra pela sua unidade (fallback MATRIZ)
-  if (!params.isAdmin) {
+  if (!isAdm) {
     let targetUnidade = (params.userUnidade || '').toUpperCase()
     if (!targetUnidade && pb.authStore.model) {
       targetUnidade = String((pb.authStore.model as any).unidade || '').toUpperCase()
     }
-    const isGlobalAdmin =
-      pb.authStore.model &&
-      (String((pb.authStore.model as any).role || '').toUpperCase() === 'ADMINISTRADOR' ||
-        String((pb.authStore.model as any).email || '').toLowerCase() ===
-          'admin@mrtbusmar.com.br' ||
-        (pb.authStore.model as any).is_admin === true)
-
-    if (!isGlobalAdmin) {
-      const u = targetUnidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
-      filters.push(`unidade = "${u}"`)
-    }
+    const u = targetUnidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
+    filters.push(`unidade = "${u}"`)
   }
 
   return await pb.collection('time_tracking').getFullList<TimeTrackingModel>({
@@ -143,26 +167,19 @@ export async function getAllTimeTrackingForMonth(
   options?: { userUnidade?: string; isAdmin?: boolean },
 ): Promise<TimeTrackingModel[]> {
   // monthStr: "YYYY-MM"
+  const isAdm = options?.isAdmin || isUserAdminRecord(pb.authStore.model)
   const start = `${monthStr}-01 00:00:00`
   const end = `${monthStr}-31 23:59:59`
   const filters: string[] = [`date >= "${start}" && date <= "${end}"`]
 
-  if (!options?.isAdmin) {
+  // Isolamento de unidade: admin vê ambas; não-admin filtra pela sua unidade (fallback MATRIZ)
+  if (!isAdm) {
     let targetUnidade = (options?.userUnidade || '').toUpperCase()
     if (!targetUnidade && pb.authStore.model) {
       targetUnidade = String((pb.authStore.model as any).unidade || '').toUpperCase()
     }
-    const isGlobalAdmin =
-      pb.authStore.model &&
-      (String((pb.authStore.model as any).role || '').toUpperCase() === 'ADMINISTRADOR' ||
-        String((pb.authStore.model as any).email || '').toLowerCase() ===
-          'admin@mrtbusmar.com.br' ||
-        (pb.authStore.model as any).is_admin === true)
-
-    if (!isGlobalAdmin) {
-      const u = targetUnidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
-      filters.push(`unidade = "${u}"`)
-    }
+    const u = targetUnidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
+    filters.push(`unidade = "${u}"`)
   }
 
   return await pb.collection('time_tracking').getFullList<TimeTrackingModel>({

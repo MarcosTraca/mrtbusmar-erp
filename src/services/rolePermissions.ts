@@ -319,6 +319,13 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     description: 'PAINEL DE SUGESTÕES ENVIADAS PELOS USUÁRIOS',
   },
   {
+    key: 'cost_categories',
+    name: 'TIPO CATEGORIA DE CUSTO',
+    path: '/sistema/tipo-categoria-custo',
+    category: 'SISTEMA',
+    description: 'TIPOS E CATEGORIAS DE CUSTO (PADRÃO: SOMENTE ADMINISTRADOR)',
+  },
+  {
     key: 'permissoes',
     name: 'PERMISSÕES DE ACESSO',
     path: '/permissoes',
@@ -381,6 +388,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     sugestoes_ideias: true,
     permissoes: false,
     zerar_dados: false,
+    cost_categories: false,
   },
   FINANCEIRO: {
     painel: true,
@@ -423,6 +431,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     sugestoes_ideias: true,
     permissoes: false,
     zerar_dados: false,
+    cost_categories: false,
   },
   ADMINISTRATIVO: {
     painel: true,
@@ -465,6 +474,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     sugestoes_ideias: true,
     permissoes: false,
     zerar_dados: false,
+    cost_categories: false,
   },
   COMERCIAL: {
     painel: true,
@@ -507,6 +517,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     sugestoes_ideias: true,
     permissoes: false,
     zerar_dados: false,
+    cost_categories: false,
   },
 }
 
