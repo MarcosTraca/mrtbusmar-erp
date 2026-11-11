@@ -46,6 +46,19 @@ import {
 } from '@/services/transportadoras'
 import { formatLicensePlate } from '@/components/QuickTransportadoraModal'
 
+// Padrão de cor da tela: azul do sistema com texto branco (estilo inline, por elemento)
+const AZUL_SISTEMA = '#2070A0'
+const estiloAcao: React.CSSProperties = {
+  backgroundColor: AZUL_SISTEMA,
+  color: '#FFFFFF',
+  borderColor: AZUL_SISTEMA,
+}
+// Badge inativo: tom mais claro do mesmo azul, texto branco legível
+const estiloInativo: React.CSSProperties = {
+  backgroundColor: '#5A7E99',
+  color: '#FFFFFF',
+}
+
 export default function Transportadoras() {
   const { toast } = useToast()
   const { canAdd, canUpdate, canDelete } = useModulePermission('cadastros')
@@ -380,7 +393,8 @@ export default function Transportadoras() {
         {canAdd && (
           <Button
             onClick={handleOpenCreate}
-            className="h-9 px-3.5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs flex items-center gap-1.5 shadow-[0_4px_12px_rgba(91,140,81,0.2)]"
+            style={estiloAcao}
+            className="h-9 px-3.5 rounded-xl text-white font-semibold text-xs flex items-center gap-1.5 shadow-[0_4px_12px_rgba(32,112,160,0.25)]"
           >
             <Plus className="h-4 w-4" />
             Nova Transportadora
@@ -446,7 +460,10 @@ export default function Transportadoras() {
                   <tr key={item.id} className="hover:bg-[#FAFCF9] transition-colors uppercase">
                     <td className="py-3 px-4 font-semibold text-[#22301E]">
                       <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-lg bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center shrink-0">
+                        <div
+                          style={estiloAcao}
+                          className="h-8 w-8 rounded-lg text-white flex items-center justify-center shrink-0"
+                        >
                           <Truck className="h-4 w-4" />
                         </div>
                         <div>
@@ -468,7 +485,10 @@ export default function Transportadoras() {
 
                     <td className="py-3 px-4 font-mono font-bold text-[#22301E]">
                       {item.placa ? (
-                        <span className="px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#3F6B37] border border-[#DCE8D6]">
+                        <span
+                          style={estiloAcao}
+                          className="px-2 py-0.5 rounded-md text-white border"
+                        >
                           {item.placa}
                         </span>
                       ) : (
@@ -506,12 +526,18 @@ export default function Transportadoras() {
 
                     <td className="py-3 px-4 text-center">
                       {item.ativo !== false ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2E7D32] bg-[#E8F5E9] px-2 py-0.5 rounded-full">
+                        <span
+                          style={estiloAcao}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
+                        >
                           <CheckCircle2 className="h-3 w-3" />
                           ATIVO
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8F9B8C] bg-[#F0F2EF] px-2 py-0.5 rounded-full">
+                        <span
+                          style={estiloInativo}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
+                        >
                           <XCircle className="h-3 w-3" />
                           INATIVO
                         </span>
@@ -525,7 +551,8 @@ export default function Transportadoras() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleOpenEdit(item)}
-                            className="h-8 w-8 p-0 text-[#3F6B37] hover:bg-[#EDF4E9]"
+                            style={estiloAcao}
+                            className="h-8 w-8 p-0 text-white"
                             title="EDITAR"
                           >
                             <Edit2 className="h-3.5 w-3.5" />
@@ -539,7 +566,8 @@ export default function Transportadoras() {
                               setItemToDelete(item)
                               setDeleteModalOpen(true)
                             }}
-                            className="h-8 w-8 p-0 text-[#C76A5A] hover:bg-[#FDF0EE]"
+                            style={estiloAcao}
+                            className="h-8 w-8 p-0 text-white"
                             title="EXCLUIR"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -561,7 +589,10 @@ export default function Transportadoras() {
           <form onSubmit={handleSave}>
             <DialogHeader>
               <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] flex items-center gap-2 uppercase">
-                <div className="h-9 w-9 rounded-xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center">
+                <div
+                  style={estiloAcao}
+                  className="h-9 w-9 rounded-xl text-white flex items-center justify-center"
+                >
                   <Truck className="h-5 w-5" />
                 </div>
                 {editingItem ? 'EDITAR TRANSPORTADORA' : 'CADASTRAR TRANSPORTADORA'}
@@ -638,7 +669,8 @@ export default function Transportadoras() {
                       variant="outline"
                       onClick={handleSearchCnpj}
                       disabled={searchingCnpj}
-                      className="h-10 px-3 rounded-xl border-[#5B8C51] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold shrink-0 uppercase"
+                      style={estiloAcao}
+                      className="h-10 px-3 rounded-xl text-white text-xs font-bold shrink-0 uppercase"
                       title="BUSCAR DADOS DO CNPJ NA RECEITA FEDERAL"
                     >
                       {searchingCnpj ? (
@@ -785,7 +817,8 @@ export default function Transportadoras() {
                         variant="outline"
                         onClick={handleSearchCep}
                         disabled={searchingCep}
-                        className="h-10 px-2.5 rounded-xl border-[#5B8C51] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold shrink-0 uppercase"
+                        style={estiloAcao}
+                        className="h-10 px-2.5 rounded-xl text-white text-xs font-bold shrink-0 uppercase"
                         title="BUSCAR ENDEREÇO POR CEP"
                       >
                         {searchingCep ? (
@@ -939,14 +972,16 @@ export default function Transportadoras() {
                 type="button"
                 variant="outline"
                 onClick={() => setModalOpen(false)}
-                className="h-9 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                style={estiloAcao}
+                className="h-9 rounded-xl text-xs uppercase"
               >
                 CANCELAR
               </Button>
               <Button
                 type="submit"
                 disabled={saving}
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs uppercase"
+                style={estiloAcao}
+                className="h-9 px-4 rounded-xl text-white font-semibold text-xs uppercase"
               >
                 {saving ? (
                   <>
@@ -985,7 +1020,8 @@ export default function Transportadoras() {
                 setDeleteModalOpen(false)
                 setItemToDelete(null)
               }}
-              className="h-9 rounded-xl border-[#DCE8D6] text-xs"
+              style={estiloAcao}
+              className="h-9 rounded-xl text-xs"
             >
               Cancelar
             </Button>
@@ -994,7 +1030,8 @@ export default function Transportadoras() {
               variant="destructive"
               disabled={deleting}
               onClick={handleDelete}
-              className="h-9 px-4 rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white font-semibold text-xs"
+              style={estiloAcao}
+              className="h-9 px-4 rounded-xl text-white font-semibold text-xs"
             >
               {deleting ? (
                 <>
