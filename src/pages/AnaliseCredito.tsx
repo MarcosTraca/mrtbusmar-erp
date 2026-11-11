@@ -38,6 +38,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
+import { isUserAdmin } from '@/services/menuPermissions'
 import {
   type ClientModel,
   type CreditStatus,
@@ -515,6 +516,9 @@ export default function AnaliseCredito() {
     }
   }
 
+  // ADMINISTRADOR tem acesso total à análise de crédito (bypass do guard de rota)
+  const isAdminUser = Boolean(user && isUserAdmin(user))
+
   return (
     <div className="space-y-6 pb-12">
       {/* Cabeçalho da Página — Padrão Azul MRT Busmar (#2070A0) */}
@@ -576,7 +580,7 @@ export default function AnaliseCredito() {
       </div>
 
       {/* Alerta de Perfil de Acesso */}
-      {!permission.canRelease && (
+      {!permission.canRelease && !isAdminUser && (
         <div className="p-3.5 rounded-2xl bg-[#FFF8E6] border border-[#FDE68A] flex items-center gap-3 text-xs text-[#8F6306] uppercase">
           <AlertTriangle className="h-4 w-4 shrink-0 text-[#B85D19]" />
           <span>

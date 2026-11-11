@@ -1010,6 +1010,32 @@ export function OrdemServicoForm() {
     loadData()
   }, [])
 
+  // AUTO-PREENCHIMENTO da Condição de Pagamento (OS nova): quando o cliente é
+  // selecionado/trocado, aplica o payment_term aprovado na análise de crédito
+  // (gravado no cliente pelo Financeiro). Cliente sem condição gravada mantém o padrão "À Vista".
+  // Em edição de OS existente, a condição carregada da OS é preservada.
+  const lastClientAutofillRef = useRef<string>('')
+  useEffect(() => {
+    if (isEditing) return
+    const approvedTerm = (selectedClient?.payment_term || '').trim()
+    const key = `${clientId || ''}::${approvedTerm}`
+    if (key === lastClientAutofillRef.current) return
+    lastClientAutofillRef.current = key
+
+    if (!clientId || !approvedTerm) return
+    if (paymentTerm.trim().toUpperCase() === approvedTerm.toUpperCase()) return
+    setPaymentTerm(approvedTerm)
+    const upper = approvedTerm.toUpperCase()
+    const isCard = upper.includes('CARTÃO') || upper.includes('CARTAO') || upper.includes('LINK')
+    const isCash = upper.includes('VISTA')
+    if (!isCard && !isCash) {
+      setPaymentModality('')
+      setCardBrand('')
+    } else if (isCash) {
+      setCardBrand('')
+    }
+  }, [clientId, selectedClient?.payment_term, isEditing, paymentTerm])
+
   // Carrega OS existente
   useEffect(() => {
     if (!isEditing || !id) return
@@ -5015,6 +5041,16 @@ export function OrdemServicoForm() {
                                 {pm.name}
                               </SelectItem>
                             ))}
+                            {/* Condição aprovada do cliente vinda da análise de crédito (fora da lista de formas) */}
+                            {paymentTerm.trim() &&
+                              !paymentMethodsList.some((pm) => pm.name === paymentTerm.trim()) && (
+                                <SelectItem
+                                  value={paymentTerm.trim()}
+                                  className="text-xs uppercase"
+                                >
+                                  {paymentTerm.trim().toUpperCase()}
+                                </SelectItem>
+                              )}
                             {paymentMethodsList.length === 0 && (
                               <>
                                 <SelectItem value="À Vista" className="text-xs uppercase">

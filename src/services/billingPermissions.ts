@@ -1,5 +1,6 @@
 import type { User } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
+import { isUserAdmin } from '@/services/menuPermissions'
 
 export interface BillingPermissionResult {
   canRelease: boolean
@@ -36,9 +37,9 @@ export async function checkBillingPermission(user: User | null): Promise<Billing
     }
   }
 
-  // Verifica administrador conhecido pelo email ou flag
+  // Verifica administrador conhecido pelo email ou flag (usa o critério canônico do sistema)
+  const isAdmin = isUserAdmin(user)
   const email = (user.email || '').trim().toLowerCase()
-  const isAdmin = email === 'marcostraca@icloud.com' || (user as any).is_admin === true
 
   if (isAdmin) {
     return {

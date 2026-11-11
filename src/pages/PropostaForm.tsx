@@ -1595,6 +1595,40 @@ export default function PropostaForm() {
   // Vincula número de OS se houver alguma ordem de serviço com o mesmo cliente ou selecionada
   const selectedClient = clients.find((c) => c.id === clientId)
 
+  // AUTO-PREENCHIMENTO da Condição de Pagamento com o payment_term aprovado na
+  // análise de crédito (gravado no cliente pelo Financeiro). Roda quando:
+  // - o cliente não tinha condição aprovada e passa a ter (ex.: Financeiro aprova em outra aba), ou
+  // - numa proposta NOVA, o usuário seleciona/troca o cliente (preenche só se o cliente tem condição)
+  const lastAutofillKeyRef = useRef<string>('')
+  useEffect(() => {
+    const approvedTerm = (selectedClient?.payment_term || '').trim()
+    const key = `${clientId || ''}::${approvedTerm}`
+
+    if (key === lastAutofillKeyRef.current) return
+    const prevKey = lastAutofillKeyRef.current
+    lastAutofillKeyRef.current = key
+
+    const prevClientId = prevKey.split('::')[0] || ''
+
+    // Cliente sem condição aprovada: não mexe no valor digitado/escolhido
+    if (!approvedTerm) return
+
+    // Proposta em edição: preserva a condição já gravada na proposta
+    if (isEditing) return
+
+    // Troca de cliente após já haver um selecionado: só aplica se a condição mudou
+    if (prevClientId && prevClientId !== clientId) {
+      if (paymentTerm.trim().toUpperCase() === approvedTerm.toUpperCase()) return
+      handlePaymentTermChange(approvedTerm)
+      return
+    }
+
+    // Primeira seleção de cliente em proposta nova: aplica a condição aprovada
+    if (!prevClientId && clientId) {
+      handlePaymentTermChange(approvedTerm)
+    }
+  }, [clientId, selectedClient?.payment_term, isEditing, paymentTerm])
+
   // Cálculo do total somando os subtotais dos itens
   const totalAmount = useMemo(() => {
     return items.reduce((acc, it) => acc + (Number(it.subtotal) || 0), 0)

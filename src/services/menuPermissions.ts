@@ -310,6 +310,7 @@ export function isUserAdmin(user: User | null | undefined): boolean {
     email === 'marcos@mrtbusmar.com.br' ||
     email.includes('admin') ||
     (user as any).role === 'admin' ||
+    (user as any).role === 'ADMINISTRADOR' ||
     (user as any).is_admin === true
   ) {
     return true
