@@ -255,7 +255,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
                 placeholder={searchPlaceholder}
                 value={searchTerm || ''}
                 onChange={(e) => onSearchChange(e.target.value.toUpperCase())}
-                className="h-9 text-xs uppercase bg-[#F8FAFC] dark:bg-[#0F172A]"
+                className="h-9 text-xs uppercase bg-white dark:bg-[#0F172A] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border-[#D6E3EE] dark:border-[#334155]"
               />
             </div>
           )}

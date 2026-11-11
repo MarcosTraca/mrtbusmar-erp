@@ -1187,3 +1187,121 @@ aside nav button {
     background: #ffffff !important;
   }
 }
+
+/* ==========================================================================
+   REGRAS GLOBAIS DE CONTRASTE E LEGIBILIDADE (MRT BUSMAR ERP)
+   Garante contraste seguro em todos os cabeçalhos de página, barras de filtro,
+   tabelas e caixas de pesquisa do sistema:
+   1. Qualquer elemento com fundo azul (#2070A0 ou gradiente azul) tem texto
+      BRANCO (#FFFFFF) e ícones legíveis.
+   2. Qualquer cabeçalho com fundo claro tem texto escuro (#1B2A38).
+   3. Inputs de busca / caixas de pesquisa com fundo branco têm texto escuro e
+      placeholder visível; inputs sobre fundo azul mantêm contraste legível.
+   ========================================================================== */
+
+/* 1. Elementos com fundo azul (#2070A0) ou gradiente oficial MRT Busmar: texto sempre branco */
+.bg-\[\#2070A0\],
+[class*='from-[#2070A0]'],
+[class*='to-[#2070A0]'],
+[class*='via-[#1B5E86]'],
+[class*='to-[#154C6D]'],
+.mrt-page-header,
+.mrt-filter-bar {
+  color: #ffffff !important;
+}
+
+.bg-\[\#2070A0\] h1,
+.bg-\[\#2070A0\] h2,
+.bg-\[\#2070A0\] h3,
+.bg-\[\#2070A0\] h4,
+[class*='from-[#2070A0]'] h1,
+[class*='from-[#2070A0]'] h2,
+[class*='from-[#2070A0]'] h3,
+[class*='from-[#2070A0]'] h4 {
+  color: #ffffff !important;
+}
+
+.bg-\[\#2070A0\] p,
+.bg-\[\#2070A0\] span:not([class*='bg-']),
+[class*='from-[#2070A0]'] p,
+[class*='from-[#2070A0]'] span:not([class*='bg-']):not([class*='text-']) {
+  color: #ffffff !important;
+}
+
+/* 2. Cabeçalhos de tabela com fundo azul: texto rigorosamente branco */
+table thead tr[class*='bg-[#2070A0]'],
+table thead tr.bg-\[\#2070A0\] {
+  background-color: #2070a0 !important;
+  color: #ffffff !important;
+}
+
+table thead tr[class*='bg-[#2070A0]'] th,
+table thead tr.bg-\[\#2070A0\] th {
+  color: #ffffff !important;
+}
+
+/* Cabeçalhos de tabela com fundo claro: texto escuro */
+table thead tr.bg-slate-50 th,
+table thead tr.bg-gray-50 th,
+table thead tr.bg-\[\#F2F7FA\] th {
+  color: #1b2a38 !important;
+}
+
+.dark table thead tr.bg-slate-950 th,
+.dark table thead tr.bg-gray-900 th,
+.dark table thead tr.bg-\[\#1B2838\] th {
+  color: #e1eaf2 !important;
+}
+
+/* 3. Caixas de pesquisa e inputs com fundo branco: texto escuro e legível */
+input.bg-white,
+input[class*='bg-white'] {
+  color: #0f172a !important;
+}
+
+input.bg-white::placeholder,
+input[class*='bg-white']::placeholder {
+  color: #64748b !important;
+}
+
+.dark input.bg-slate-950,
+.dark input[class*='bg-slate-950'],
+.dark input.bg-slate-900,
+.dark input[class*='bg-slate-900'] {
+  color: #f8fafc !important;
+}
+
+.dark input.bg-slate-950::placeholder,
+.dark input.bg-slate-900::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* 4. Inputs intencionalmente transparentes dentro de barras azuis: texto e placeholder brancos */
+[class*='from-[#2070A0]'] input.bg-transparent,
+[class*='from-[#2070A0]'] input[class*='bg-transparent'],
+.bg-\[\#2070A0\] input.bg-transparent,
+.bg-\[\#2070A0\] input[class*='bg-transparent'] {
+  color: #ffffff !important;
+}
+
+[class*='from-[#2070A0]'] input.bg-transparent::placeholder,
+[class*='from-[#2070A0]'] input[class*='bg-transparent']::placeholder,
+.bg-\[\#2070A0\] input.bg-transparent::placeholder,
+.bg-\[\#2070A0\] input[class*='bg-transparent']::placeholder {
+  color: rgba(255, 255, 255, 0.75) !important;
+}
+
+/* 5. Cabeçalho fixo superior do Layout: texto escuro contrastante no fundo claro */
+header.bg-white h1,
+header.bg-white h2,
+header.bg-white h3,
+header.bg-white span.font-serif {
+  color: #1b2a38 !important;
+}
+
+.dark header h1,
+.dark header h2,
+.dark header h3,
+.dark header span.font-serif {
+  color: #e1eaf2 !important;
+}
