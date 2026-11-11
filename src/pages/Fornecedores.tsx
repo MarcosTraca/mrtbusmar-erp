@@ -184,6 +184,7 @@ export function Fornecedores() {
         <div className="flex items-center gap-2">
           {(isAdmin || canExport) && (
             <ExportDataButton
+              headerAction
               filename="FORNECEDORES_MRT_BUSMAR"
               columns={[
                 { header: 'NOME / RAZÃO SOCIAL', key: 'name' },
@@ -206,6 +207,7 @@ export function Fornecedores() {
 
           {(isAdmin || canExport) && (
             <ImportDataModal
+              headerAction
               title="IMPORTAÇÃO DE FORNECEDORES"
               templateFilename="MODELO_IMPORTACAO_FORNECEDORES"
               columns={[

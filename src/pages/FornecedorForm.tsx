@@ -50,6 +50,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE, HEADER_ICON_BTN_CLASS } from '@/lib/headerActionStyles'
 
 export function FornecedorForm() {
   const { id } = useParams<{ id: string }>()
@@ -392,29 +393,36 @@ export function FornecedorForm() {
         </div>
       )}
 
-      {/* Barra Superior */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
+      {/* Cabeçalho — Padrão Azul MRT Busmar (#2070A0) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 sm:p-5 text-white shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40">
         <div className="flex items-center gap-3">
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={() => navigate('/fornecedores')}
-            className="h-10 w-10 p-0 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+            className={HEADER_ICON_BTN_CLASS}
+            style={HEADER_BTN_STYLE}
             title="VOLTAR PARA A LISTA"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-5 w-5" style={{ color: '#FFFFFF' }} />
           </Button>
 
-          <div className="h-11 w-11 rounded-2xl bg-[#2070A0] text-white flex items-center justify-center shadow-sm">
-            <Building2 className="h-6 w-6" />
+          <div className="h-10 w-10 rounded-xl bg-white/20 text-white flex items-center justify-center shadow-sm border border-white/30">
+            <Building2 className="h-5 w-5" style={{ color: '#FFFFFF' }} />
           </div>
 
           <div>
-            <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-slate-800 dark:text-slate-100 uppercase tracking-tight">
+            <h1
+              className="font-serif italic font-bold text-xl sm:text-2xl uppercase tracking-tight"
+              style={{ color: '#FFFFFF' }}
+            >
               {isEditing ? formData.name || 'EDITAR FORNECEDOR' : 'NOVO FORNECEDOR'}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 uppercase">
+            <p
+              className="text-[11px] sm:text-xs uppercase"
+              style={{ color: 'rgba(255,255,255,0.9)' }}
+            >
               {isEditing
                 ? 'ATUALIZAÇÃO CADASTRAL'
                 : 'PREENCHA OS DADOS PARA CADASTRAR O FORNECEDOR'}
@@ -422,23 +430,44 @@ export function FornecedorForm() {
           </div>
         </div>
 
-        {/* Status Badge */}
+        {/* Classificação / Status / Excluir — dentro do cabeçalho azul */}
         <div className="flex items-center gap-2">
           {formData.classification && (
-            <div className="flex items-center gap-1.5 bg-[#2070A0]/10 px-3 py-1.5 rounded-xl border border-[#2070A0]/30">
-              <span className="text-[10px] font-bold text-[#2070A0] uppercase">CLASSIFICAÇÃO:</span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-[#2070A0] text-white shadow-2xs">
+            <div
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/30 bg-white/10"
+              title="CLASSIFICAÇÃO"
+            >
+              <span
+                className="text-[10px] font-bold uppercase"
+                style={{ color: 'rgba(255,255,255,0.9)' }}
+              >
+                CLASSIFICAÇÃO:
+              </span>
+              <span
+                className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase"
+                style={{ backgroundColor: '#FFFFFF', color: '#2070A0' }}
+              >
                 {formData.classification}
               </span>
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800">
-            <span className="text-[10px] font-bold text-slate-500 uppercase">STATUS:</span>
+          <div
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/30 bg-white/10"
+            title="STATUS"
+          >
             <span
-              className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                formData.status === 'ATIVO' ? 'bg-[#2E7D32] text-white' : 'bg-[#C62828] text-white'
-              }`}
+              className="text-[10px] font-bold uppercase"
+              style={{ color: 'rgba(255,255,255,0.9)' }}
+            >
+              STATUS:
+            </span>
+            <span
+              className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase"
+              style={{
+                backgroundColor: '#FFFFFF',
+                color: formData.status === 'ATIVO' ? '#2E7D32' : '#C62828',
+              }}
             >
               {formData.status || 'ATIVO'}
             </span>
@@ -451,10 +480,13 @@ export function FornecedorForm() {
               size="sm"
               disabled={loading}
               onClick={handleDelete}
-              className="h-10 rounded-xl border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 text-xs font-bold uppercase flex items-center gap-1.5"
+              className={`${HEADER_BTN_CLASS} hover:!bg-[rgba(255,255,255,0.12)] hover:!text-white`}
+              style={{ ...HEADER_BTN_STYLE, borderColor: 'rgba(255,255,255,0.9)' }}
             >
-              <Trash2 className="h-4 w-4" />
-              <span className="hidden sm:inline">EXCLUIR</span>
+              <Trash2 className="h-4 w-4" style={{ color: '#FFFFFF' }} />
+              <span className="hidden sm:inline" style={{ color: '#FFFFFF' }}>
+                EXCLUIR
+              </span>
             </Button>
           )}
         </div>
