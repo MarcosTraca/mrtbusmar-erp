@@ -213,29 +213,48 @@ export const RelatorioFinanceiro: React.FC = () => {
             <button
               type="button"
               onClick={() => setTypeFilter('TODOS')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
-                typeFilter === 'TODOS' ? 'bg-white text-[#2070A0]' : 'text-white hover:bg-white/10'
+              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors border ${
+                typeFilter === 'TODOS'
+                  ? 'bg-[#2070A0] text-white border-[#2070A0]'
+                  : 'bg-white text-[#0F172A] border-[#2070A0] hover:bg-[#E5EFF6]'
               }`}
+              style={
+                typeFilter === 'TODOS'
+                  ? { backgroundColor: '#2070A0', color: '#FFFFFF' }
+                  : { backgroundColor: '#FFFFFF', color: '#0F172A', borderColor: '#2070A0' }
+              }
             >
               TODOS
             </button>
             <button
               type="button"
               onClick={() => setTypeFilter('RECEITA')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
+              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors border ${
                 typeFilter === 'RECEITA'
-                  ? 'bg-emerald-500 text-white'
-                  : 'text-white hover:bg-white/10'
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-white text-[#0F172A] border-[#2070A0] hover:bg-[#E5EFF6]'
               }`}
+              style={
+                typeFilter === 'RECEITA'
+                  ? { backgroundColor: '#059669', color: '#FFFFFF' }
+                  : { backgroundColor: '#FFFFFF', color: '#0F172A', borderColor: '#2070A0' }
+              }
             >
               RECEITAS
             </button>
             <button
               type="button"
               onClick={() => setTypeFilter('DESPESA')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
-                typeFilter === 'DESPESA' ? 'bg-rose-500 text-white' : 'text-white hover:bg-white/10'
+              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors border ${
+                typeFilter === 'DESPESA'
+                  ? 'bg-rose-600 text-white border-rose-600'
+                  : 'bg-white text-[#0F172A] border-[#2070A0] hover:bg-[#E5EFF6]'
               }`}
+              style={
+                typeFilter === 'DESPESA'
+                  ? { backgroundColor: '#E11D48', color: '#FFFFFF' }
+                  : { backgroundColor: '#FFFFFF', color: '#0F172A', borderColor: '#2070A0' }
+              }
             >
               DESPESAS
             </button>

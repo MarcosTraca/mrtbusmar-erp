@@ -188,9 +188,12 @@ export default function Itens() {
 
           {(isAdmin || canAdd) && (
             <Link to="/itens/novo">
-              <Button className="h-10 px-4 rounded-xl bg-white hover:bg-[#E5EFF6] text-[#2070A0] text-xs font-bold shadow-md flex items-center gap-2 uppercase">
-                <Plus className="h-4 w-4" />
-                <span>NOVO PRODUTO/SERVIÇO</span>
+              <Button
+                className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold shadow-md flex items-center gap-2 uppercase border border-[#E5EFF6]/40"
+                style={{ backgroundColor: '#2070A0', color: '#FFFFFF' }}
+              >
+                <Plus className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
+                <span style={{ color: '#FFFFFF' }}>NOVO PRODUTO/SERVIÇO</span>
               </Button>
             </Link>
           )}
@@ -226,9 +229,14 @@ export default function Itens() {
               onClick={() => setCategoryFilter(cat)}
               className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase transition-all whitespace-nowrap ${
                 categoryFilter === cat
-                  ? 'bg-white text-[#2070A0] shadow-[0_2px_8px_rgba(0,0,0,0.25)]'
-                  : 'bg-white/10 text-white/80 hover:bg-white/20 hover:text-white'
+                  ? 'bg-[#2070A0] text-white shadow-[0_2px_8px_rgba(0,0,0,0.25)]'
+                  : 'bg-white text-[#0F172A] hover:bg-[#E5EFF6] hover:text-[#2070A0] border border-[#2070A0]'
               }`}
+              style={
+                categoryFilter === cat
+                  ? { backgroundColor: '#2070A0', color: '#FFFFFF' }
+                  : { backgroundColor: '#FFFFFF', color: '#0F172A', borderColor: '#2070A0' }
+              }
             >
               {cat.toUpperCase()}
             </button>

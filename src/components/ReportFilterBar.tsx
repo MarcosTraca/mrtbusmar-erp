@@ -95,9 +95,10 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
                 <Button
                   variant="outline"
                   className="bg-white/10 hover:bg-white/20 text-white border-white/30 uppercase text-xs font-semibold gap-1.5 shadow-xs"
+                  style={{ color: '#FFFFFF' }}
                 >
-                  <Download className="h-4 w-4" />
-                  <span>EXPORTAR</span>
+                  <Download className="h-4 w-4" style={{ color: '#FFFFFF' }} />
+                  <span style={{ color: '#FFFFFF' }}>EXPORTAR</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
