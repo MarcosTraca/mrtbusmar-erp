@@ -14,6 +14,7 @@ import {
   CreditCard,
   Clock,
   ShieldAlert,
+  Wrench,
   Volume2,
   VolumeX,
 } from 'lucide-react'
@@ -434,6 +435,9 @@ export function NotificationBell() {
         return <XCircle className="h-4 w-4 text-[#DC2626] stroke-[2.5] shrink-0" />
       case 'proposal_viewed':
         return <Eye className="h-4 w-4 text-[var(--mrt-theme-primary)] shrink-0" />
+      // NOVO CHAMADO EM CONTROLE DE MANUTENÇÃO (visual, sem som)
+      case 'maintenance_request':
+        return <Wrench className="h-4 w-4 text-[#2070A0] shrink-0" />
       case 'proposal_rated':
         return <Star className="h-4 w-4 text-[#F59E0B] fill-[#F59E0B] shrink-0" />
       case 'proposal_sent_whatsapp':
