@@ -39,18 +39,23 @@ export function RequestOvertimeModal({ open, onOpenChange, collaboratorId }: Ove
       return
     }
     // Procura id do colaborador associado ao e-mail do usuário logado
-    if (user?.email) {
+    const email = String(user?.email || '')
+      .trim()
+      .toLowerCase()
+    if (email) {
       pb.collection('sellers')
         .getFullList<CollaboratorModel>({
-          filter: `email = "${user.email.toLowerCase()}"`,
+          filter: `email = "${email}"`,
           limit: 1,
         })
         .then((res) => {
-          if (res.length > 0) setResolvedCollabId(res[0].id)
+          if (res.length > 0) {
+            setResolvedCollabId((prev) => (prev === res[0].id ? prev : res[0].id))
+          }
         })
         .catch(() => {})
     }
-  }, [collaboratorId, user])
+  }, [collaboratorId, user?.email])
 
   const handleSendRequest = async () => {
     if (!resolvedCollabId) {
@@ -187,18 +192,34 @@ export function WorkShiftLunchWatcher() {
   const [lunchReturnTime, setLunchReturnTime] = useState('')
 
   // Carrega regras do colaborador associado ao e-mail
+  // (dep estável por e-mail + guard de igualdade: evita setCollab com objeto novo
+  //  a cada troca de identidade do objeto user, que alimentava loop de render)
   useEffect(() => {
-    if (!user?.email || isAdmin) return
+    const email = String(user?.email || '')
+      .trim()
+      .toLowerCase()
+    if (!email || isAdmin) return
+    if (collab && String(collab.email || '').toLowerCase() === email) return
+    let active = true
     pb.collection('sellers')
       .getFullList<CollaboratorModel>({
-        filter: `email = "${user.email.toLowerCase()}"`,
+        filter: `email = "${email}"`,
         limit: 1,
       })
       .then((res) => {
-        if (res.length > 0) setCollab(res[0])
+        if (active && res.length > 0) {
+          setCollab((prev) =>
+            prev && prev.id === res[0].id && String(prev.email || '').toLowerCase() === email
+              ? prev
+              : res[0],
+          )
+        }
       })
       .catch(() => {})
-  }, [user, isAdmin])
+    return () => {
+      active = false
+    }
+  }, [user?.email, isAdmin, collab])
 
   useEffect(() => {
     if (!collab || isAdmin) return
@@ -222,11 +243,14 @@ export function WorkShiftLunchWatcher() {
         currentMinutesOfDay < effective.lunchBlockedEndMin
       ) {
         const remaining = Math.max(1, effective.lunchBlockedEndMin - currentMinutesOfDay)
-        setLunchBlockedScreen(true)
-        setLunchRemainingMinutes(remaining)
-        setLunchReturnTime(minutesToTime(effective.lunchBlockedEndMin))
+        setLunchBlockedScreen((prev) => (prev ? prev : true))
+        setLunchRemainingMinutes((prev) => (prev === remaining ? prev : remaining))
+        setLunchReturnTime((prev) => {
+          const next = minutesToTime(effective.lunchBlockedEndMin as number)
+          return prev === next ? prev : next
+        })
       } else {
-        setLunchBlockedScreen(false)
+        setLunchBlockedScreen((prev) => (prev ? false : prev))
       }
     }
 

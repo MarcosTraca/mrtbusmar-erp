@@ -461,7 +461,6 @@ export const AgendaEventFormModal: React.FC<AgendaEventFormModalProps> = ({
                     ? 'border-[#2070A0] bg-sky-50 font-bold'
                     : 'border-slate-200 bg-white'
                 }`}
-                onClick={() => setTargetMode('self')}
               >
                 <RadioGroupItem value="self" id="mode-self" />
                 <Label
@@ -479,7 +478,6 @@ export const AgendaEventFormModal: React.FC<AgendaEventFormModalProps> = ({
                     ? 'border-[#2070A0] bg-sky-50 font-bold'
                     : 'border-slate-200 bg-white'
                 }`}
-                onClick={() => setTargetMode('departamento')}
               >
                 <RadioGroupItem value="departamento" id="mode-dept" />
                 <Label
@@ -497,7 +495,6 @@ export const AgendaEventFormModal: React.FC<AgendaEventFormModalProps> = ({
                     ? 'border-[#2070A0] bg-sky-50 font-bold'
                     : 'border-slate-200 bg-white'
                 }`}
-                onClick={() => setTargetMode('colaborador')}
               >
                 <RadioGroupItem value="colaborador" id="mode-collab" />
                 <Label
