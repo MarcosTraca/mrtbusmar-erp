@@ -1468,7 +1468,7 @@ export default function ClienteForm() {
       payload.billing_released = billingReleased
       payload.release_responsible = releaseResponsible.trim()
       payload.release_date = releaseDate ? releaseDate.trim() : undefined
-      payload.payment_term = personType === 'PJ' && billingReleased ? paymentTerm : ''
+      payload.payment_term = paymentTerm.trim().toUpperCase()
       payload.approved_credit =
         personType === 'PJ' && billingReleased && !isNaN(creditNum) ? creditNum : 0
     }
@@ -3304,6 +3304,42 @@ export default function ClienteForm() {
                           </Button>
                         </Link>
                       </div>
+                    </div>
+
+                    {/* CONDIÇÃO DE PAGAMENTO DO CLIENTE (registrada pela Análise de Crédito ou informada aqui) */}
+                    <div className="p-3.5 rounded-2xl bg-[#F0F7FB] border border-[#2070A0]/25 space-y-2">
+                      <Label
+                        htmlFor="clientPaymentTermField"
+                        className="text-xs font-bold text-[#2070A0] uppercase flex items-center justify-between"
+                      >
+                        <span>CONDIÇÃO DE PAGAMENTO DO CLIENTE</span>
+                        <span className="text-[10px] text-[#6E7A68] font-normal">
+                          FONTE: ANÁLISE DE CRÉDITO / FORMAS DE PAGAMENTO
+                        </span>
+                      </Label>
+                      {permission.canRelease && !isReadOnly ? (
+                        <Input
+                          id="clientPaymentTermField"
+                          type="text"
+                          value={paymentTerm}
+                          onChange={(e) => setPaymentTerm(e.target.value.toUpperCase())}
+                          placeholder="EX: 28 DIAS, 30/60/90, À VISTA..."
+                          className="h-10 rounded-xl border-[#2070A0]/40 bg-white text-xs font-bold text-[#0F172A] uppercase"
+                          style={{ backgroundColor: '#FFFFFF', color: '#0F172A' }}
+                        />
+                      ) : (
+                        <div
+                          className="h-10 rounded-xl px-3 border border-[#2070A0]/25 bg-white flex items-center text-xs font-bold uppercase"
+                          style={{ backgroundColor: '#FFFFFF', color: '#0F172A' }}
+                        >
+                          {paymentTerm || 'NÃO DEFINIDA — DEFINIR NA ANÁLISE DE CRÉDITO'}
+                        </div>
+                      )}
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        {permission.canRelease && !isReadOnly
+                          ? 'TRAZIDA AUTOMATICAMENTE QUANDO O CRÉDITO É APROVADO NA ANÁLISE DE CRÉDITO. PODE SER AJUSTADA AQUI E É USADA AO PUXAR O CLIENTE NO PAINEL FINANCEIRO.'
+                          : 'APENAS CONSULTA. A CONDIÇÃO APROVADA NA ANÁLISE DE CRÉDITO APARECE AQUI AUTOMATICAMENTE.'}
+                      </p>
                     </div>
 
                     {/* AVISO DE FLUXO CENTRALIZADO DE LIBERAÇÃO */}

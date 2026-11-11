@@ -65,6 +65,19 @@ import {
   parseCurrencyInput,
   formatCurrencyValue,
 } from '@/lib/formatters'
+import {
+  getPaymentMethods,
+  formatPaymentMethodLabel,
+  type PaymentMethodModel,
+} from '@/services/paymentMethods'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 type FilterTab = 'todos' | CreditStatus | 'credito_liberado' | 'outros'
 
@@ -120,6 +133,16 @@ export default function AnaliseCredito() {
   // Histórico do cliente selecionado no modal
   const [clientHistory, setClientHistory] = useState<CreditAnalysisHistoryModel[]>([])
   const [loadingHistory, setLoadingHistory] = useState(false)
+
+  // Formas de pagamento (fonte das condições de faturamento) + condição aprovada selecionada
+  const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodModel[]>([])
+  const [approvedCondition, setApprovedCondition] = useState('')
+
+  useEffect(() => {
+    getPaymentMethods()
+      .then(setPaymentMethodsList)
+      .catch(() => setPaymentMethodsList([]))
+  }, [])
 
   // Carrega permissões
   useEffect(() => {
@@ -286,6 +309,14 @@ export default function AnaliseCredito() {
     setActionClient(client)
     setActionType(type)
 
+    // Condição de faturamento aprovada: traz a condição de pagamento cadastrada do cliente
+    // ou, na falta, a primeira condição cadastrada em FORMAS DE PAGAMENTO
+    const clientCond = (client.payment_term || '').trim().toUpperCase()
+    const fallbackCond = paymentMethodsList[0]
+      ? formatPaymentMethodLabel(paymentMethodsList[0]).toUpperCase()
+      : ''
+    setApprovedCondition(clientCond || fallbackCond)
+
     if (type === 'aprovar') {
       const currentLimitVal = Number(client.credit_limit || client.approved_credit || 0)
       if (currentLimitVal > 0) {
@@ -370,6 +401,13 @@ export default function AnaliseCredito() {
         credit_analyzed_by_user: user?.id,
         credit_limit: approvedLimit,
         approved_credit: approvedLimit,
+      }
+      // Condição de faturamento aprovada (escolhida entre as FORMAS DE PAGAMENTO):
+      // fica registrada no cadastro do cliente como condição de pagamento dele
+      const approvedCond = (approvedCondition || '').trim().toUpperCase()
+      if (isApprove && approvedCond) {
+        clientUpdatePayload.payment_term = approvedCond
+        historyNotes += ` CONDIÇÃO DE FATURAMENTO APROVADA: [${approvedCond}].`
       }
       await updateClient(actionClient.id, clientUpdatePayload)
 
@@ -479,31 +517,32 @@ export default function AnaliseCredito() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Cabeçalho da Página */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[#DCE8D6]">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-[#EDF4E9] text-[#2E7D32] border border-[#A5D6A7]">
-              <CreditCard className="h-5 w-5" />
-            </span>
-            <h1 className="font-serif italic font-bold text-2xl text-[#22301E] uppercase">
+      {/* Cabeçalho da Página — Padrão Azul MRT Busmar (#2070A0) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 sm:p-5 text-white shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-white/20 text-white flex items-center justify-center shadow-sm border border-white/30">
+            <CreditCard className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-white uppercase tracking-tight">
               ANÁLISE DE CRÉDITO
             </h1>
+            <p className="text-[11px] sm:text-xs text-white/90 uppercase">
+              GESTÃO DE FATURAMENTO, AUTORIZAÇÃO DE PRAZO E CONCESSÃO DE LIMITE DE CRÉDITO (MÓDULO
+              FINANCEIRO)
+            </p>
           </div>
-          <p className="text-xs text-[#6E7A68] mt-1 uppercase">
-            GESTÃO DE FATURAMENTO, AUTORIZAÇÃO DE PRAZO E CONCESSÃO DE LIMITE DE CRÉDITO (MÓDULO
-            FINANCEIRO)
-          </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={fetchClients}
             disabled={loading}
-            className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 uppercase"
+            className={HEADER_BTN_CLASS}
+            style={HEADER_BTN_STYLE}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             ATUALIZAR
@@ -514,9 +553,10 @@ export default function AnaliseCredito() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 uppercase"
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
             >
-              <ShieldCheck className="h-3.5 w-3.5 text-[#5B8C51]" />
+              <ShieldCheck className="h-3.5 w-3.5" />
               CONDIÇÕES DE FATURAMENTO →
             </Button>
           </Link>
@@ -526,7 +566,8 @@ export default function AnaliseCredito() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-10 px-3.5 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold uppercase"
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
             >
               ABRIR FINANCEIRO GERAL →
             </Button>
@@ -553,7 +594,7 @@ export default function AnaliseCredito() {
           onClick={() => setActiveTab('todos')}
           className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 uppercase ${
             activeTab === 'todos'
-              ? 'bg-[#22301E] text-white shadow-xs'
+              ? 'bg-[#2070A0] text-white shadow-xs'
               : 'bg-white border border-[#DCE8D6] text-[#556350] hover:bg-[#F8FAF7]'
           }`}
         >
@@ -673,7 +714,8 @@ export default function AnaliseCredito() {
             placeholder="BUSCA COMPLETA: RAZÃO SOCIAL, CNPJ, CPF, CIDADE OU TELEFONE..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value.toUpperCase())}
-            className="pl-10 h-10 rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white uppercase"
+            className="pl-10 h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+            style={{ backgroundColor: '#FFFFFF', color: '#0F172A' }}
           />
         </div>
 
@@ -705,7 +747,10 @@ export default function AnaliseCredito() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs uppercase">
               <thead>
-                <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-semibold">
+                <tr
+                  className="font-semibold uppercase"
+                  style={{ backgroundColor: '#2070A0', color: '#FFFFFF' }}
+                >
                   <th className="py-2 px-3 sm:px-4">CLIENTE / DOCUMENTO</th>
                   <th className="py-2 px-3 sm:px-4">STATUS DE CRÉDITO</th>
                   <th className="py-2 px-3 sm:px-4">REFERÊNCIA</th>
@@ -1145,6 +1190,46 @@ export default function AnaliseCredito() {
                 </button>
               </div>
 
+              {/* CONDIÇÃO DE FATURAMENTO APROVADA (fonte: FORMAS DE PAGAMENTO) */}
+              <div className="p-3.5 rounded-2xl bg-white border border-[#DCE8D6] space-y-2">
+                <Label
+                  htmlFor="approvedConditionSelect"
+                  className="text-xs font-bold text-[#22301E] uppercase flex items-center justify-between"
+                >
+                  <span>CONDIÇÃO DE FATURAMENTO APROVADA *</span>
+                  <span className="text-[10px] text-[#6E7A68] font-normal">
+                    FONTE: FORMAS DE PAGAMENTO
+                  </span>
+                </Label>
+                <Select
+                  value={approvedCondition}
+                  onValueChange={(val) => setApprovedCondition(val.toUpperCase())}
+                >
+                  <SelectTrigger
+                    id="approvedConditionSelect"
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs font-bold uppercase"
+                    style={{ backgroundColor: '#FFFFFF', color: '#0F172A' }}
+                  >
+                    <SelectValue placeholder="SELECIONE A CONDIÇÃO..." />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    {paymentMethodsList.map((m) => (
+                      <SelectItem
+                        key={m.id}
+                        value={formatPaymentMethodLabel(m).toUpperCase()}
+                        className="text-xs uppercase"
+                      >
+                        {formatPaymentMethodLabel(m).toUpperCase()}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-[10px] text-[#6E7A68] uppercase">
+                  A CONDIÇÃO APROVADA FICA REGISTRADA NO CADASTRO DO CLIENTE E NO PAINEL DE ANÁLISE
+                  FINANCEIRA. AO PUXAR O CLIENTE, A CONDIÇÃO DE PAGAMENTO DELE VEM PREENCHIDA.
+                </p>
+              </div>
+
               {/* Campo para informar/editar o limite quando modalidade "com_limite" */}
               {releaseMode === 'com_limite' && (
                 <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-2 uppercase">
@@ -1190,6 +1275,12 @@ export default function AnaliseCredito() {
                   <span className="text-[#6E7A68]">RESPONSÁVEL:</span>
                   <strong className="text-[#3F6B37]">
                     {(user?.name || user?.email || 'FINANCEIRO').toUpperCase()}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6E7A68]">CONDIÇÃO APROVADA:</span>
+                  <strong className="text-[#2070A0]">
+                    {approvedCondition || 'NÃO SELECIONADA'}
                   </strong>
                 </div>
                 <div className="flex justify-between">
@@ -1314,6 +1405,12 @@ export default function AnaliseCredito() {
                     <p className="font-bold text-[#2E7D32]">
                       {selectedClient.billing_condition ||
                         (selectedClient.billing_released ? 'FATURAMENTO LIBERADO' : 'À VISTA')}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-[#6E7A68]">CONDIÇÃO DE PAGAMENTO:</span>
+                    <p className="font-bold text-[#2070A0]">
+                      {(selectedClient.payment_term || 'NÃO DEFINIDA').toUpperCase()}
                     </p>
                   </div>
                   <div>
