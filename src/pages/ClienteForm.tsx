@@ -1633,9 +1633,18 @@ export default function ClienteForm() {
             Voltar para Lista de Clientes
           </Link>
           <span className="text-[#B5C9B0] hidden sm:inline">|</span>
-          <span className="text-xs font-bold text-[#22301E]">
-            {isEditing ? `Editando: ${name || 'Cliente'}` : 'Novo Cadastro de Cliente'}
-          </span>
+          {isEditing ? (
+            <span
+              style={{ color: '#2070A0' }}
+              className="text-xs font-bold uppercase tracking-wide truncate"
+            >
+              {`Editando: ${String(name || 'CLIENTE')
+                .trim()
+                .toUpperCase()}`}
+            </span>
+          ) : (
+            <span className="text-xs font-bold text-[#22301E]">Novo Cadastro de Cliente</span>
+          )}
         </div>
 
         {/* Indicador sutil de status na barra superior */}
