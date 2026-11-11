@@ -46,6 +46,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { useMessagingPermission } from '@/hooks/use-messaging-permission'
 import {
   getBanks,
   createBank,
@@ -79,6 +80,7 @@ export function Bancos() {
   const { toast } = useToast()
   const { user } = useAuth()
   const { canAdd, canUpdate, canDelete, isAdmin } = useModulePermission('bancos')
+  const canSendMessages = useMessagingPermission()
 
   const [loading, setLoading] = useState(true)
   const [banks, setBanks] = useState<BankModel[]>([])
@@ -981,17 +983,19 @@ export function Bancos() {
                               />
                             )}
                           </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openSendModal(bank)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#1B5E86] dark:text-[#6DB8E8] hover:text-[#2070A0] hover:bg-white dark:hover:bg-[#141E2B] transition-colors flex items-center justify-center"
-                            title="ENVIAR DADOS BANCÁRIOS AO CLIENTE"
-                            aria-label="ENVIAR DADOS BANCÁRIOS AO CLIENTE"
-                          >
-                            <Send className="h-4 w-4" />
-                          </Button>
+                          {canSendMessages && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openSendModal(bank)}
+                              className="h-8 w-8 p-0 rounded-lg text-[#1B5E86] dark:text-[#6DB8E8] hover:text-[#2070A0] hover:bg-white dark:hover:bg-[#141E2B] transition-colors flex items-center justify-center"
+                              title="ENVIAR DADOS BANCÁRIOS AO CLIENTE"
+                              aria-label="ENVIAR DADOS BANCÁRIOS AO CLIENTE"
+                            >
+                              <Send className="h-4 w-4" />
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             variant="ghost"

@@ -42,6 +42,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { LocationShareModal, buildUnitFullAddress } from '@/components/LocationShareModal'
+import { useMessagingPermission } from '@/hooks/use-messaging-permission'
 import {
   getProductionUnits,
   createProductionUnit,
@@ -54,6 +55,7 @@ import {
 
 export default function ProducaoUnidades() {
   const { toast } = useToast()
+  const canSendMessages = useMessagingPermission()
   const [units, setUnits] = useState<ProductionUnitModel[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
@@ -458,24 +460,24 @@ export default function ProducaoUnidades() {
                   </div>
 
                   {/* Ações do Card */}
-                  <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1 min-w-0">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleToggleAtivo(unit)}
-                        className={`h-8 px-2.5 rounded-xl text-[11px] font-semibold uppercase flex items-center gap-1 border shrink-0 ${
-                          unit.ativo
-                            ? 'border-[#DCE8D6] text-[#6E7A68] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
-                            : 'border-[#8FB887] text-[#2E7D32] hover:bg-[#DCFCE7]'
-                        }`}
-                        title={unit.ativo ? 'DESATIVAR UNIDADE' : 'ATIVAR UNIDADE'}
-                      >
-                        <Power className="h-3 w-3" />
-                        {unit.ativo ? 'DESATIVAR' : 'ATIVAR'}
-                      </Button>
+                  <div className="pt-3 border-t border-[#EDF4E9] flex flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleToggleAtivo(unit)}
+                      className={`h-8 px-2 rounded-xl text-[10px] font-semibold uppercase flex items-center gap-1 border shrink-0 ${
+                        unit.ativo
+                          ? 'border-[#DCE8D6] text-[#6E7A68] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
+                          : 'border-[#8FB887] text-[#2E7D32] hover:bg-[#DCFCE7]'
+                      }`}
+                      title={unit.ativo ? 'DESATIVAR UNIDADE' : 'ATIVAR UNIDADE'}
+                    >
+                      <Power className="h-3 w-3" />
+                      {unit.ativo ? 'DESATIVAR' : 'ATIVAR'}
+                    </Button>
 
+                    {canSendMessages && (
                       <Button
                         type="button"
                         variant="outline"
@@ -493,41 +495,39 @@ export default function ProducaoUnidades() {
                           setUnitToShare(unit)
                           setLocationShareOpen(true)
                         }}
-                        className="h-8 px-2.5 rounded-xl border-[#CFE5EE] text-[#2070A0] hover:bg-[#E0F2FE] hover:text-[#155E75] text-[11px] font-semibold uppercase flex items-center gap-1"
+                        className="h-8 px-2 rounded-xl border-[#CFE5EE] text-[#2070A0] hover:bg-[#E0F2FE] hover:text-[#155E75] text-[10px] font-semibold uppercase flex items-center gap-1 shrink-0"
                         title="COMPARTILHAR LOCALIZAÇÃO DA UNIDADE"
                       >
                         <Share2 className="h-3 w-3" />
                         COMPARTILHAR LOCALIZAÇÃO
                       </Button>
-                    </div>
+                    )}
 
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleOpenEdit(unit)}
-                        className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#2E7D32] hover:bg-[#E8F5E9] text-[11px] font-semibold uppercase flex items-center gap-1"
-                        title="EDITAR CADASTRO DA UNIDADE"
-                      >
-                        <Pencil className="h-3 w-3" />
-                        EDITAR
-                      </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleOpenEdit(unit)}
+                      className="h-8 px-2 rounded-xl border-[#DCE8D6] text-[#2E7D32] hover:bg-[#E8F5E9] text-[10px] font-semibold uppercase flex items-center gap-1 shrink-0"
+                      title="EDITAR CADASTRO DA UNIDADE"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      EDITAR
+                    </Button>
 
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setUnitToDelete(unit)
-                          setDeleteConfirmOpen(true)
-                        }}
-                        className="h-8 w-8 p-0 rounded-xl text-[#C76A5A] hover:bg-[#FEE2E2] hover:text-[#B91C1C]"
-                        title="EXCLUIR UNIDADE"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setUnitToDelete(unit)
+                        setDeleteConfirmOpen(true)
+                      }}
+                      className="h-8 w-8 p-0 rounded-xl text-[#C76A5A] hover:bg-[#FEE2E2] hover:text-[#B91C1C] shrink-0"
+                      title="EXCLUIR UNIDADE"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
                 </CardContent>
               </Card>
