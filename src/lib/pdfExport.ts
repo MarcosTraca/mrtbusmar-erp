@@ -25,6 +25,34 @@ import {
   formatZeroPad,
   formatInstallmentLabel,
 } from '@/lib/formatters'
+import { wrapPdfText } from '@/lib/pdfTextWrap'
+
+/**
+ * Quebra de linha para textos do cabeçalho do PDF que podem ultrapassar a
+ * largura disponível (ex.: razão social longa da empresa). Desenha a primeira
+ * linha na posição original e as seguintes deslocadas para baixo (lineHeight).
+ */
+function drawTextWrapped(
+  doc: SimplePdfDocument,
+  text: string,
+  opts: {
+    x: number
+    y: number
+    maxWidth: number
+    fontSize: number
+    font?: 'F1' | 'F2'
+    color?: [number, number, number]
+    lineHeight?: number
+    maxLines?: number
+  },
+): number {
+  const { x, y, maxWidth, fontSize, font = 'F1', color, lineHeight = fontSize + 2, maxLines } = opts
+  const lines = wrapPdfText(text, maxWidth, fontSize, font === 'F2', maxLines)
+  lines.forEach((line, idx) => {
+    doc.drawText({ text: line, x, y: y + idx * lineHeight, fontSize, font, color })
+  })
+  return lines.length
+}
 
 /**
  * Formata valor monetário garantindo "R$ " seguido do valor,
@@ -167,15 +195,21 @@ export async function exportProposalToPdf(
 
   const textStartX = marginX + (logoObj ? 68 : 52)
 
-  // Nome da empresa
+  // Bloco lateral direito: Número e Emissão (declarado antes p/ calcular a largura útil do nome)
+  const rightBoxW = 145
+  const rightBoxX = marginX + contentWidth - rightBoxW
+
+  // Nome da empresa (razão social longa quebra em linha sem trepar na largura)
   const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
-  doc.drawText({
-    text: legalName,
+  drawTextWrapped(doc, legalName, {
     x: textStartX,
     y: currentY + 14,
+    maxWidth: rightBoxX - 6 - textStartX,
     fontSize: 13,
     font: 'F2',
     color: COLOR_DARK,
+    lineHeight: 15,
+    maxLines: 2,
   })
 
   // Slogan
@@ -222,9 +256,6 @@ export async function exportProposalToPdf(
     })
   }
 
-  // Bloco lateral direito: Número e Emissão
-  const rightBoxW = 145
-  const rightBoxX = marginX + contentWidth - rightBoxW
   doc.drawRect({
     x: rightBoxX,
     y: currentY + 2,
@@ -1001,15 +1032,22 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   }
 
   const textStartX = marginX + (logoObj ? 68 : 52)
-  const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
 
-  doc.drawText({
-    text: legalName,
+  // Bloco lateral direito: OS e Data (declarado antes p/ calcular a largura útil do nome)
+  const rightBoxW = 145
+  const rightBoxX = marginX + contentWidth - rightBoxW
+
+  // Nome da empresa (razão social longa quebra em linha sem trepar na largura)
+  const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+  drawTextWrapped(doc, legalName, {
     x: textStartX,
     y: currentY + 14,
+    maxWidth: rightBoxX - 6 - textStartX,
     fontSize: 13,
     font: 'F2',
     color: COLOR_DARK,
+    lineHeight: 15,
+    maxLines: 2,
   })
 
   doc.drawText({
@@ -1055,8 +1093,6 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   }
 
   // Caixa lateral: OS e Data
-  const rightBoxW = 145
-  const rightBoxX = marginX + contentWidth - rightBoxW
   doc.drawRect({
     x: rightBoxX,
     y: currentY + 2,
