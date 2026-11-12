@@ -516,10 +516,25 @@ export default function Financeiro() {
     return serviceOrders.filter((so) => isOrderAuthorized(so))
   }, [serviceOrders])
 
-  // Agrupamento dos lançamentos por mês (Janeiro a Dezembro) em todas as visões
+  // Mês ativo dos cartões mensais: quando os filtros DE/ATÉ cobrem exatamente um
+  // mês cheio (via chips ou manual), é aquele mês; caso contrário (filtro limpo
+  // ou período personalizado), volta ao mês corrente. NUNCA renderiza os 12
+  // cartões do calendário — apenas o mês vigente/selecionado.
+  const activeMonthKey = useMemo(() => {
+    if (startDateFilter && endDateFilter) {
+      const s = monthKeyOfDate(startDateFilter)
+      const e = monthKeyOfDate(endDateFilter)
+      if (s && s === e) return s
+    }
+    return currentMonthChip.key
+  }, [startDateFilter, endDateFilter, currentMonthChip.key])
+
+  // Agrupamento por mês, exibindo SOMENTE o cartão do mês ativo (mais o bloco
+  // "SEM DATA" quando houver lançamentos sem vencimento, para nada se perder).
   const monthlyGroups = useMemo(() => {
-    return groupFinanceEntriesByMonth(entries)
-  }, [entries])
+    const all = groupFinanceEntriesByMonth(entries)
+    return all.filter((g) => g.key === activeMonthKey || g.key === 'SEM-DATA')
+  }, [entries, activeMonthKey])
 
   const loadEntryHistory = async (entryId: string) => {
     if (!entryId) {
