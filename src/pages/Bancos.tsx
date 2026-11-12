@@ -82,6 +82,17 @@ import type { EmailClientOption } from '@/components/EmailClientChoiceModal'
 
 const PIX_KEY_TYPES: PixKeyType[] = ['CPF', 'CNPJ', 'Telefone', 'E-mail', 'Aleatória']
 
+/**
+ * Cliente "livre" (destinatário digitado fora do cadastro) para o fluxo de envio:
+ * só carrega id vazio e nome — os demais campos são acessados com segurança nos helpers.
+ */
+function makeFallbackClient(displayName: string): ClientModel {
+  return {
+    id: '',
+    name: displayName || 'CLIENTE',
+  } as unknown as ClientModel
+}
+
 export function Bancos() {
   const { toast } = useToast()
   const { user } = useAuth()
@@ -582,13 +593,7 @@ export function Bancos() {
         })
         return
       }
-      const effectiveClient: ClientModel =
-        client ||
-        ({
-          id: '',
-          name: freeName || 'CLIENTE',
-          trade_name: freeName || 'CLIENTE',
-        } as ClientModel)
+      const effectiveClient: ClientModel = client || makeFallbackClient(freeName)
       await executeSend(effectiveClient, bank, 'whatsapp', phone)
     } else {
       // E-mail: destinatário livre digitado tem prioridade; senão, o do cliente
@@ -603,13 +608,7 @@ export function Bancos() {
         })
         return
       }
-      const effectiveClient: ClientModel =
-        client ||
-        ({
-          id: '',
-          name: freeName || 'CLIENTE',
-          trade_name: freeName || 'CLIENTE',
-        } as ClientModel)
+      const effectiveClient: ClientModel = client || makeFallbackClient(freeName)
 
       // E-mail: usa o mesmo modal de escolha de cliente de e-mail usado na proposta/OS
       if (getPreferredEmailClient()) {
