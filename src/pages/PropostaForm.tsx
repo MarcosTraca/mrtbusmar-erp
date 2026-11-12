@@ -5173,18 +5173,18 @@ export default function PropostaForm() {
           >
             <TabsTrigger
               value="dados"
-              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2070A0] data-[state=active]:shadow-xs text-white/80 hover:text-white flex items-center gap-1.5"
-              style={{ color: 'rgba(255,255,255,0.8)' }}
+              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white/25 data-[state=active]:shadow-xs text-white hover:text-white flex items-center gap-1.5"
+              style={{ color: '#FFFFFF' }}
             >
-              <Layers className="h-3.5 w-3.5" style={{ color: 'rgba(255,255,255,0.8)' }} />
+              <Layers className="h-3.5 w-3.5" style={{ color: '#FFFFFF' }} />
               <span>DADOS</span>
             </TabsTrigger>
             <TabsTrigger
               value="historico"
-              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2070A0] data-[state=active]:shadow-xs text-white/80 hover:text-white flex items-center gap-1.5"
-              style={{ color: 'rgba(255,255,255,0.8)' }}
+              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white/25 data-[state=active]:shadow-xs text-white hover:text-white flex items-center gap-1.5"
+              style={{ color: '#FFFFFF' }}
             >
-              <HistoryIcon className="h-3.5 w-3.5" style={{ color: 'rgba(255,255,255,0.8)' }} />
+              <HistoryIcon className="h-3.5 w-3.5" style={{ color: '#FFFFFF' }} />
               <span>HISTÓRICO</span>
               {proposalHistoryList.length > 0 && (
                 <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-white text-[#2070A0] border border-[#A5CBE3]">
@@ -5192,14 +5192,6 @@ export default function PropostaForm() {
                 </span>
               )}
             </TabsTrigger>
-          </TabsList>
-          <div className="flex items-center gap-2">
-            {isEditing && id && (
-              <span className="text-[11px] font-mono font-bold text-[#6E7A68] uppercase hidden sm:inline">
-                REGISTRO: {officialNumber}
-              </span>
-            )}
-            {/* Botão ENVIAR ao lado do HISTÓRICO (envio rápido com destinatário livre) */}
             {canSend && (
               <Button
                 type="button"
@@ -5211,6 +5203,13 @@ export default function PropostaForm() {
                 <Send className="h-3.5 w-3.5" />
                 ENVIAR
               </Button>
+            )}
+          </TabsList>
+          <div className="flex items-center gap-2">
+            {isEditing && id && (
+              <span className="text-[11px] font-mono font-bold text-[#6E7A68] uppercase hidden sm:inline">
+                REGISTRO: {officialNumber}
+              </span>
             )}
           </div>
         </div>
