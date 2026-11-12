@@ -173,18 +173,24 @@ export function TransporteVolumeSection({
   }
 
   return (
-    <div className="mt-4 p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-4 uppercase">
-      {/* CABEÇALHO DO BLOCO */}
-      <div className="flex flex-wrap items-center justify-between border-b border-[#E3EDE0] pb-2.5 gap-2">
+    <div
+      className="mt-4 p-4 rounded-2xl border border-[#2070A0]/30 space-y-4 uppercase"
+      style={{ background: '#F2F8FC' }}
+    >
+      {/* CABEÇALHO DO BLOCO — Régua azul oficial MRT Busmar (#2070A0) */}
+      <div className="flex flex-wrap items-center justify-between border-b border-[#2070A0]/25 pb-2.5 gap-2">
         <div className="flex items-center gap-2">
-          <div className="h-7 w-7 rounded-lg bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center shrink-0">
+          <div
+            className="h-7 w-7 rounded-lg flex items-center justify-center shrink-0"
+            style={{ background: '#1B5E86', color: '#FFFFFF' }}
+          >
             <Package className="h-4 w-4" />
           </div>
           <div>
-            <span className="text-xs font-bold text-[#22301E] tracking-wider block">
+            <span className="text-xs font-bold tracking-wider block" style={{ color: '#1E293B' }}>
               DADOS DO TRANSPORTE / FRETE & PEDIDO DE COLETA
             </span>
-            <span className="text-[10px] text-[#6E7A68] normal-case">
+            <span className="text-[10px] text-[#5A6D80] normal-case">
               Preenchimento de coleta, transportadora responsável e especificação de volumes
             </span>
           </div>
@@ -196,7 +202,7 @@ export function TransporteVolumeSection({
             size="sm"
             variant="outline"
             onClick={onOpenQuickTransportadora}
-            className="h-7 px-2.5 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-[11px] font-semibold flex items-center gap-1 shadow-none"
+            className="h-7 px-2.5 rounded-lg border-[#A5CBE3] text-[#1B5E86] hover:bg-[#E5EFF6] text-[11px] font-semibold flex items-center gap-1 shadow-none"
           >
             <Plus className="h-3 w-3" />
             NOVA TRANSPORTADORA
@@ -208,20 +214,20 @@ export function TransporteVolumeSection({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {/* Nº COLETA */}
         <div className="space-y-1">
-          <Label className="text-xs font-semibold text-[#22301E]">Nº COLETA</Label>
+          <Label className="text-xs font-semibold text-[#1E293B]">Nº COLETA</Label>
           <Input
             type="text"
             disabled={readOnly}
             placeholder="EX: COL-1234"
             value={numeroColeta}
             onChange={(e) => onNumeroColetaChange(e.target.value.toUpperCase())}
-            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
+            className="h-10 rounded-xl border-[#C9DCEA] bg-white text-xs font-mono uppercase"
           />
         </div>
 
         {/* DATA PEDIDO DE COLETA (ABREVIADO) */}
         <div className="space-y-1">
-          <Label className="text-xs font-semibold text-[#22301E]" title="DATA DO PEDIDO DE COLETA">
+          <Label className="text-xs font-semibold text-[#1E293B]" title="DATA DO PEDIDO DE COLETA">
             DT. PEDIDO COLETA
           </Label>
           <Input
@@ -229,26 +235,26 @@ export function TransporteVolumeSection({
             disabled={readOnly}
             value={dataPedidoColeta ? dataPedidoColeta.slice(0, 10) : ''}
             onChange={(e) => onDataPedidoColetaChange(e.target.value)}
-            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+            className="h-10 rounded-xl border-[#C9DCEA] bg-white text-xs uppercase"
           />
         </div>
 
         {/* NOME ATENDENTE */}
         <div className="space-y-1">
-          <Label className="text-xs font-semibold text-[#22301E]">NOME ATENDENTE</Label>
+          <Label className="text-xs font-semibold text-[#1E293B]">NOME ATENDENTE</Label>
           <Input
             type="text"
             disabled={readOnly}
             placeholder="NOME DO ATENDENTE"
             value={nomeAtendente}
             onChange={(e) => onNomeAtendenteChange(e.target.value.toUpperCase())}
-            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+            className="h-10 rounded-xl border-[#C9DCEA] bg-white text-xs uppercase"
           />
         </div>
 
         {/* TRANSPORTADORA */}
         <div className="space-y-1">
-          <Label className="text-xs font-semibold text-[#22301E]">TRANSPORTADORA</Label>
+          <Label className="text-xs font-semibold text-[#1E293B]">TRANSPORTADORA</Label>
           <Select
             disabled={readOnly}
             value={transporteId || 'none'}
@@ -261,10 +267,10 @@ export function TransporteVolumeSection({
               }
             }}
           >
-            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-[#0F172A] text-xs uppercase">
+            <SelectTrigger className="h-10 rounded-xl border-[#C9DCEA] bg-white text-[#0F172A] text-xs uppercase">
               <SelectValue placeholder="SELECIONE..." />
             </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60 uppercase bg-white text-[#0F172A]">
+            <SelectContent className="rounded-xl border-[#C9DCEA] max-h-60 uppercase bg-white text-[#0F172A]">
               <SelectItem value="none" className="text-xs font-medium text-[#0F172A]">
                 NENHUMA SELECIONADA
               </SelectItem>
@@ -280,7 +286,7 @@ export function TransporteVolumeSection({
         {/* VALOR DO TRANSPORTE (ABREVIADO) - NUNCA EXIBIDO EM PRODUÇÃO */}
         {!hidePrice && (
           <div className="space-y-1">
-            <Label className="text-xs font-semibold text-[#22301E]" title="VALOR DO TRANSPORTE">
+            <Label className="text-xs font-semibold text-[#1E293B]" title="VALOR DO TRANSPORTE">
               VALOR TRANSP. (R$)
             </Label>
             <Input
@@ -294,7 +300,7 @@ export function TransporteVolumeSection({
                 const parsed = parseFloat(e.target.value) || 0
                 onValorTransporteChange(parsed)
               }}
-              className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+              className="h-10 rounded-xl border-[#C9DCEA] bg-white text-xs font-mono"
             />
           </div>
         )}
@@ -302,9 +308,9 @@ export function TransporteVolumeSection({
 
       {/* PERGUNTA DE TRANSPORTE INCLUSO NO VALOR DA MERCADORIA (QUANDO FRETE FOR CIF OU TERCEIRIZADO - OCULTO EM PRODUÇÃO) */}
       {!hidePrice && (frete === 'CIF' || frete === 'TERCEIRIZADO') && (
-        <div className="p-3 rounded-xl bg-white border border-[#DCE8D6] space-y-2">
+        <div className="p-3 rounded-xl bg-white border border-[#C9DCEA] space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Label className="text-xs font-bold text-[#22301E] tracking-wider uppercase">
+            <Label className="text-xs font-bold text-[#1E293B] tracking-wider uppercase">
               TRANSPORTE INCLUSO NO VALOR DA MERCADORIA? (S/N)
             </Label>
             <div className="flex items-center gap-2">
@@ -315,7 +321,7 @@ export function TransporteVolumeSection({
                 className={`h-8 px-4 rounded-xl text-xs font-bold transition-all shadow-2xs border ${
                   freteInclusoMercadoria
                     ? 'bg-[#2070A0] text-white border-[#185880] ring-2 ring-[#2070A0]/30'
-                    : 'bg-[#F8FAF7] text-[#556350] border-[#DCE8D6] hover:bg-[#EFF6FA]'
+                    : 'bg-white text-[#1E293B] border-[#C9DCEA] hover:bg-[#E5EFF6]'
                 }`}
               >
                 S
@@ -327,7 +333,7 @@ export function TransporteVolumeSection({
                 className={`h-8 px-4 rounded-xl text-xs font-bold transition-all shadow-2xs border ${
                   !freteInclusoMercadoria
                     ? 'bg-[#C76A5A] text-white border-[#B25343] ring-2 ring-[#C76A5A]/30'
-                    : 'bg-[#F8FAF7] text-[#556350] border-[#DCE8D6] hover:bg-[#FDF0EE]'
+                    : 'bg-white text-[#1E293B] border-[#C9DCEA] hover:bg-[#FDF0EE]'
                 }`}
               >
                 N
@@ -335,7 +341,7 @@ export function TransporteVolumeSection({
             </div>
           </div>
           {freteInclusoMercadoria && (
-            <div className="p-2.5 rounded-lg bg-[#E8F5E9] border border-[#8FB887] text-[#2E7D32] text-[11px] font-bold uppercase tracking-wide animate-fade-in">
+            <div className="p-2.5 rounded-lg bg-[#E5EFF6] border border-[#2070A0] text-[#1B5E86] text-[11px] font-bold uppercase tracking-wide animate-fade-in">
               TRANSPORTE SERÁ RATEADO PELOS ITENS (VALOR TRANSPORTE ÷ QTDE. TOTAL DE PEÇAS, SOMADO
               AO VALOR UNITÁRIO)
             </div>
@@ -346,7 +352,7 @@ export function TransporteVolumeSection({
       {/* LISTA REPETÍVEL: ITENS DE VOLUME */}
       <div className="space-y-2 pt-2">
         <div className="flex items-center justify-between">
-          <Label className="text-xs font-bold text-[#22301E] tracking-wider">
+          <Label className="text-xs font-bold text-[#1E293B] tracking-wider">
             ITENS DE VOLUME ({volumeItems.length})
           </Label>
           {!readOnly && (
@@ -362,11 +368,14 @@ export function TransporteVolumeSection({
           )}
         </div>
 
-        <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden bg-white">
+        <div className="border border-[#C9DCEA] rounded-2xl overflow-hidden bg-white">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs min-w-[620px]">
               <thead>
-                <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
+                <tr
+                  className="text-white font-semibold uppercase"
+                  style={{ background: '#2070A0', color: '#FFFFFF' }}
+                >
                   <th className="py-2.5 px-3 w-10 text-center">#</th>
                   <th className="py-2.5 px-3 w-28 text-center">QT. VOLUME</th>
                   <th className="py-2.5 px-3 w-32 text-center">PESO (KG)</th>
@@ -375,10 +384,10 @@ export function TransporteVolumeSection({
                   {!readOnly && <th className="py-2.5 px-3 w-12 text-center"></th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F5EE]">
+              <tbody className="divide-y divide-[#D6E3EE]">
                 {volumeItems.map((row, idx) => (
-                  <tr key={row.id || idx} className="hover:bg-[#FAFCF9] transition-colors">
-                    <td className="py-2.5 px-3 text-center font-mono font-bold text-xs text-[#556350]">
+                  <tr key={row.id || idx} className="hover:bg-[#F2F8FC] transition-colors">
+                    <td className="py-2.5 px-3 text-center font-mono font-bold text-xs text-[#5A6D80]">
                       {String(idx + 1).padStart(2, '0')}
                     </td>
 
@@ -394,7 +403,7 @@ export function TransporteVolumeSection({
                             quantidade: Math.max(1, parseInt(e.target.value, 10) || 1),
                           })
                         }
-                        className="h-9 text-center rounded-xl border-[#DCE8D6] bg-white text-xs font-mono font-bold"
+                        className="h-9 text-center rounded-xl border-[#C9DCEA] bg-white text-xs font-mono font-bold"
                         placeholder="1"
                       />
                     </td>
@@ -412,7 +421,7 @@ export function TransporteVolumeSection({
                             peso: parseFloat(e.target.value) || 0,
                           })
                         }
-                        className="h-9 text-center rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                        className="h-9 text-center rounded-xl border-[#C9DCEA] bg-white text-xs font-mono"
                         placeholder="0.00"
                       />
                     </td>
@@ -431,7 +440,7 @@ export function TransporteVolumeSection({
                             })
                           }
                           placeholder="DIGITE OU SELECIONE..."
-                          className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase font-medium"
+                          className="h-9 rounded-xl border-[#C9DCEA] bg-white text-xs uppercase font-medium"
                         />
                         <datalist id={`volume-types-list-${idx}`}>
                           {suggestedVolumeTypes.map((t) => (
@@ -453,7 +462,7 @@ export function TransporteVolumeSection({
                           })
                         }
                         placeholder="EX: 120 X 80 X 60 CM"
-                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                        className="h-9 rounded-xl border-[#C9DCEA] bg-white text-xs uppercase"
                       />
                     </td>
 
@@ -481,20 +490,23 @@ export function TransporteVolumeSection({
           </div>
 
           {/* RODA PÉ COM TOTAIS EM TEMPO REAL (ABREVIADO) */}
-          <div className="bg-[#F8FAF7] border-t border-[#DCE8D6] p-3 flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-[#22301E]">
-            <span className="text-[11px] text-[#6E7A68] uppercase">
+          <div
+            className="border-t border-[#C9DCEA] p-3 flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-[#1E293B]"
+            style={{ background: '#F2F8FC' }}
+          >
+            <span className="text-[11px] text-[#5A6D80] uppercase">
               TOTAIS CALCULADOS AUTOMATICAMENTE
             </span>
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-2">
-                <span className="text-[#6E7A68] text-[11px] uppercase">TOT. VOLUME:</span>
-                <span className="font-mono text-sm px-2.5 py-0.5 rounded-lg bg-[#EFF6FA] text-[#2070A0] border border-[#A5CBE3]">
+                <span className="text-[#5A6D80] text-[11px] uppercase">TOT. VOLUME:</span>
+                <span className="font-mono text-sm px-2.5 py-0.5 rounded-lg bg-[#E5EFF6] text-[#1B5E86] border border-[#A5CBE3]">
                   {totalVolume}
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[#6E7A68] text-[11px] uppercase">TOT. PESO (KG):</span>
-                <span className="font-mono text-sm px-2.5 py-0.5 rounded-lg bg-[#EFF5FC] text-[#1D4ED8] border border-[#BFDBFE]">
+                <span className="text-[#5A6D80] text-[11px] uppercase">TOT. PESO (KG):</span>
+                <span className="font-mono text-sm px-2.5 py-0.5 rounded-lg bg-[#E5EFF6] text-[#1B5E86] border border-[#A5CBE3]">
                   {totalPeso.toLocaleString('pt-BR', {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
