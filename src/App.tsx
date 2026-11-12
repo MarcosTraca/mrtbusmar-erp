@@ -71,6 +71,8 @@ import Compras from '@/pages/Compras'
 import CredenciaisColaboradores from '@/pages/CredenciaisColaboradores'
 import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
 import Bancos from '@/pages/Bancos'
+import { Envios } from '@/pages/Envios'
+import { MessagingPermissionGate } from '@/components/MessagingPermissionGate'
 import Transportadoras from '@/pages/Transportadoras'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import VisualizacaoPropostaPublica from '@/pages/VisualizacaoPropostaPublica'
@@ -472,6 +474,14 @@ function AppRoutes() {
                 <RoleRouteGuard moduleKey="minha_empresa" moduleName="MINHA EMPRESA">
                   <MinhaEmpresa />
                 </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/envios"
+              element={
+                <MessagingPermissionGate moduleName="ENVIOS">
+                  <Envios />
+                </MessagingPermissionGate>
               }
             />
             <Route

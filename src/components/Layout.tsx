@@ -64,6 +64,7 @@ import {
   Coins,
   FolderCog,
   Lock,
+  Send,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -93,6 +94,7 @@ import { usePendingBadges } from '@/hooks/use-pending-badges'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { APP_VERSION } from '@/version'
+import { useMessagingPermission } from '@/hooks/use-messaging-permission'
 
 export interface SidebarItem {
   key: string
@@ -146,6 +148,8 @@ export default function Layout() {
   const [customizationModalOpen, setCustomizationModalOpen] = useState(false)
   const [suggestionsModalOpen, setSuggestionsModalOpen] = useState(false)
   const [overtimeModalOpen, setOvertimeModalOpen] = useState(false)
+  // Regra de envio de mensagens (mesma fonte do envio em Bancos/Unidades e da rota /envios)
+  const canSendMessages = useMessagingPermission()
 
   // Carrega dados da Minha Empresa (logo e nome) para exibir no topo da sidebar
   const fetchProfile = async () => {
@@ -474,6 +478,13 @@ export default function Layout() {
       hasPending: pendingBadges.compras > 0,
     },
     { key: 'transportadoras', name: 'Transportadoras', path: '/transportadoras', icon: Truck },
+    {
+      key: 'envios',
+      name: 'Envios',
+      path: '/envios',
+      icon: Send,
+      visible: canSendMessages,
+    },
     {
       key: 'financeiro',
       name: 'Financeiro',

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -8,7 +8,9 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Navigation, Map, MessageCircle, MapPin, X } from 'lucide-react'
+import { Navigation, Map, MessageCircle, MapPin, X, PencilLine } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { normalizeWaNumber, isValidWaNumber, formatWaDisplay } from '@/lib/recipientUtils'
 
 export type MapsAppOption = 'waze' | 'google_maps'
 
@@ -45,6 +47,10 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
   unitName,
   fullAddress,
 }) => {
+  // Número de WhatsApp EDITÁVEL (pré-preenchido pelo chamador, digitável livremente)
+  const [waPhone, setWaPhone] = useState('')
+  const [waPhoneTouched, setWaPhoneTouched] = useState(false)
+
   const openInNewTab = (url: string) => {
     window.open(url, '_blank', 'noopener,noreferrer')
   }
@@ -57,7 +63,12 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
   const handleShareWhatsApp = () => {
     const mapsUrl = buildMapsUrl('google_maps', fullAddress)
     const text = `Localização da unidade ${unitName}: ${fullAddress} — ${mapsUrl}`
-    openInNewTab(`https://wa.me/?text=${encodeURIComponent(text)}`)
+    const digits = normalizeWaNumber(waPhone)
+    openInNewTab(
+      digits
+        ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+        : `https://wa.me/?text=${encodeURIComponent(text)}`,
+    )
     onOpenChange(false)
   }
 
@@ -89,6 +100,28 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
           <div className="p-3 rounded-xl bg-[#EDF4E9] border border-[#C5DEC0] text-[11px] uppercase text-[#2D5A27] flex items-start gap-2">
             <MapPin className="h-4 w-4 text-[#3F6B37] shrink-0 mt-0.5" />
             <span className="font-semibold leading-snug">{fullAddress}</span>
+          </div>
+
+          {/* Número de WhatsApp editável para o compartilhamento */}
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold text-[#6E7A68] uppercase flex items-center gap-1.5">
+              <PencilLine className="h-3 w-3" />
+              WHATSAPP DE DESTINO (OPCIONAL — DIGITE PARA ESCOLHER A QUEM ENVIAR)
+            </label>
+            <Input
+              value={waPhone}
+              onChange={(e) => {
+                setWaPhoneTouched(true)
+                setWaPhone(formatWaDisplay(e.target.value))
+              }}
+              placeholder="(21) 97993-0116 OU +55 21 97993-0116"
+              className="h-9 rounded-xl border-[#DCE8D6] text-xs"
+            />
+            {waPhoneTouched && waPhone.trim() && !isValidWaNumber(waPhone) && (
+              <p className="text-[10px] text-red-600 font-semibold uppercase">
+                NÚMERO INVÁLIDO: INFORME DDD + NÚMERO (DDI 55 OPCIONAL)
+              </p>
+            )}
           </div>
 
           {/* Opção: Waze */}

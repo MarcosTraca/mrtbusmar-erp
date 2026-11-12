@@ -60,6 +60,12 @@ import {
 } from '@/services/banks'
 import { formatCpf, formatCnpj, formatPhone } from '@/services/externalLookup'
 import {
+  isValidRecipientEmail,
+  isValidWaNumber,
+  formatWaDisplay,
+  normalizeWaNumber,
+} from '@/lib/recipientUtils'
+import {
   searchBrazilianBanks,
   validatePixKey,
   type BrazilianBankOption,
@@ -121,12 +127,20 @@ export function Bancos() {
   const [sendChannel, setSendChannel] = useState<'whatsapp' | 'email'>('whatsapp')
   const [sending, setSending] = useState(false)
   const [sendingLabel, setSendingLabel] = useState('')
+  // Destinatário livre: WhatsApp e e-mail digitáveis (não presos ao cadastro do cliente)
+  const [sendPhone, setSendPhone] = useState('')
+  const [sendPhoneTouched, setSendPhoneTouched] = useState(false)
+  const [sendEmail, setSendEmail] = useState('')
+  const [sendEmailTouched, setSendEmailTouched] = useState(false)
+  // Nome livre do destinatário (quando não escolher cliente da lista)
+  const [sendRecipientName, setSendRecipientName] = useState('')
 
   // Modal de escolha de cliente de e-mail (padrão proposta/OS)
   const [emailChoiceOpen, setEmailChoiceOpen] = useState(false)
   const [pendingEmailContext, setPendingEmailContext] = useState<{
     client: ClientModel
     bank: BankModel
+    email?: string
   } | null>(null)
   const [sendingPreview, setSendingPreview] = useState('')
   const [copiedPreview, setCopiedPreview] = useState(false)
@@ -451,6 +465,11 @@ export function Bancos() {
     setSendBank(bank)
     setSendClientId('')
     setSendChannel('whatsapp')
+    setSendPhone('')
+    setSendPhoneTouched(false)
+    setSendEmail('')
+    setSendEmailTouched(false)
+    setSendRecipientName('')
     setSendModalOpen(true)
     setSendingPreview('')
 
@@ -476,6 +495,9 @@ export function Bancos() {
     setSendModalOpen(false)
     setSendBank(null)
     setSendClientId('')
+    setSendPhone('')
+    setSendEmail('')
+    setSendRecipientName('')
     setSending(false)
     setSendingLabel('')
   }
@@ -494,31 +516,33 @@ export function Bancos() {
     client: ClientModel,
     bank: BankModel,
     channel: 'whatsapp' | 'email',
+    freePhone?: string,
+    freeEmail?: string,
   ) => {
     setSending(true)
     setSendingLabel(channel === 'whatsapp' ? 'WHATSAPP' : 'E-MAIL')
     try {
       const msg = buildBankDataMessage(bank, client, channel)
       if (channel === 'whatsapp') {
-        const phone = getSendTargetPhone(client)
+        const phone = freePhone || getSendTargetPhone(client)
         const waUrl = phone
           ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
           : `https://wa.me/?text=${encodeURIComponent(msg)}`
         window.open(waUrl, '_blank')
         toast({
           title: 'WhatsApp aberto!',
-          description: `Dados bancários do banco "${bank.name}" prontos para envio ao WhatsApp do cliente.`,
+          description: `Dados bancários do banco "${bank.name}" prontos para envio (número: ${phone || 'a escolher'}).`,
         })
       } else {
         openEmailComposer(
           'desktop',
-          getSendTargetEmail(client),
+          freeEmail || getSendTargetEmail(client),
           `Dados Bancários MRT Busmar — ${bank.name}`,
           msg,
         )
         toast({
           title: 'E-mail preparado!',
-          description: `Dados bancários do banco "${bank.name}" prontos para envio ao cliente.`,
+          description: `Dados bancários do banco "${bank.name}" prontos para envio a ${freeEmail || getSendTargetEmail(client)}.`,
         })
       }
       closeSendModal()
@@ -535,27 +559,63 @@ export function Bancos() {
     }
   }
 
+  const handleSendPhoneChange = (val: string) => {
+    setSendPhoneTouched(true)
+    setSendPhone(formatWaDisplay(val))
+  }
+
   const handleSendConfirm = async () => {
     const bank = sendBank
     if (!bank) return
     const client = clients.find((c) => c.id === sendClientId)
-    if (!client) {
-      toast({
-        title: 'Selecione um cliente',
-        description: 'Escolha para qual cliente serão enviados os dados bancários.',
-        variant: 'destructive',
-      })
-      return
-    }
+    const freeName = sendRecipientName.trim()
 
     if (sendChannel === 'whatsapp') {
-      await executeSend(client, bank, 'whatsapp')
+      // Destinatário livre: usa o número digitado; se nada digitado, tenta o do cliente
+      const phone = normalizeWaNumber(sendPhone) || (client ? getSendTargetPhone(client) : '')
+      if (!phone) {
+        toast({
+          title: 'Informe o número de WhatsApp',
+          description:
+            'Digite o número com DDD (e DDI 55 opcional) ou selecione um cliente cadastrado.',
+          variant: 'destructive',
+        })
+        return
+      }
+      const effectiveClient: ClientModel =
+        client ||
+        ({
+          id: '',
+          name: freeName || 'CLIENTE',
+          trade_name: freeName || 'CLIENTE',
+        } as ClientModel)
+      await executeSend(effectiveClient, bank, 'whatsapp', phone)
     } else {
+      // E-mail: destinatário livre digitado tem prioridade; senão, o do cliente
+      const freeEmail = sendEmail.trim()
+      const email = freeEmail || (client ? getSendTargetEmail(client) : '')
+      if (!email || !isValidRecipientEmail(email)) {
+        toast({
+          title: 'Informe um e-mail válido',
+          description:
+            'Digite o e-mail do destinatário (pode ser um que não esteja no cadastro) ou selecione um cliente.',
+          variant: 'destructive',
+        })
+        return
+      }
+      const effectiveClient: ClientModel =
+        client ||
+        ({
+          id: '',
+          name: freeName || 'CLIENTE',
+          trade_name: freeName || 'CLIENTE',
+        } as ClientModel)
+
       // E-mail: usa o mesmo modal de escolha de cliente de e-mail usado na proposta/OS
       if (getPreferredEmailClient()) {
-        await executeSend(client, bank, 'email')
+        await executeSend(effectiveClient, bank, 'email', undefined, email)
       } else {
-        setPendingEmailContext({ client, bank })
+        setPendingEmailContext({ client: effectiveClient, bank, email })
         setEmailChoiceOpen(true)
       }
     }
@@ -570,13 +630,13 @@ export function Bancos() {
     const msg = buildBankDataMessage(ctx.bank, ctx.client, 'email')
     openEmailComposer(
       option,
-      getSendTargetEmail(ctx.client),
+      ctx.email || getSendTargetEmail(ctx.client),
       `Dados Bancários MRT Busmar — ${ctx.bank.name}`,
       msg,
     )
     toast({
       title: 'E-mail preparado!',
-      description: `Dados bancários do banco "${ctx.bank.name}" prontos para envio ao cliente.`,
+      description: `Dados bancários do banco "${ctx.bank.name}" prontos para envio a ${ctx.email || getSendTargetEmail(ctx.client)}.`,
     })
     closeSendModal()
   }
@@ -1662,7 +1722,8 @@ export function Bancos() {
               <Send className="h-5 w-5" /> ENVIAR DADOS BANCÁRIOS
             </DialogTitle>
             <DialogDescription className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase">
-              SELECIONE O CLIENTE E O CANAL. OS DADOS SERÃO MONTADOS COM CHAVE PIX COPIÁVEL
+              ESCOLHA O CLIENTE OU PREENCHA O DESTINATÁRIO LIVREMENTE. OS DADOS SERÃO MONTADOS COM
+              CHAVE PIX COPIÁVEL
               {sendBank && getBankPixQrUrl(sendBank) ? ' E QR CODE ANEXADO' : ''}.
             </DialogDescription>
           </DialogHeader>
@@ -1691,6 +1752,19 @@ export function Bancos() {
                   </SelectContent>
                 </Select>
               )}
+            </div>
+
+            {/* Nome livre do destinatário (opcional) */}
+            <div className="space-y-1.5">
+              <Label className="font-semibold text-[#1B2A38] dark:text-white uppercase text-xs">
+                NOME DO DESTINATÁRIO (OPCIONAL)
+              </Label>
+              <Input
+                value={sendRecipientName}
+                onChange={(e) => setSendRecipientName(e.target.value)}
+                placeholder="SE NÃO ESTIVER NO CADASTRO, DIGITE O NOME"
+                className="h-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] bg-white dark:bg-[#111A24] text-xs uppercase"
+              />
             </div>
 
             {/* Canal */}
@@ -1726,12 +1800,79 @@ export function Bancos() {
               </div>
             </div>
 
+            {/* Destinatário livre: WhatsApp (digitável) */}
+            {sendChannel === 'whatsapp' && (
+              <div className="space-y-1.5">
+                <Label className="font-semibold text-[#1B2A38] dark:text-white uppercase text-xs">
+                  NÚMERO DE WHATSAPP (EDITÁVEL)
+                </Label>
+                <Input
+                  value={sendPhone}
+                  onChange={(e) => handleSendPhoneChange(e.target.value)}
+                  placeholder="(21) 97993-0116 OU +55 21 97993-0116"
+                  className="h-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] bg-white dark:bg-[#111A24] text-xs"
+                />
+                {sendPhoneTouched && sendPhone.trim() && !isValidWaNumber(sendPhone) && (
+                  <p className="text-[10px] text-red-600 dark:text-red-400 font-semibold uppercase">
+                    NÚMERO INVÁLIDO: INFORME DDD + NÚMERO (DDI 55 OPCIONAL)
+                  </p>
+                )}
+                {(() => {
+                  const sel = clients.find((c) => c.id === sendClientId)
+                  const cliPhone = sel ? getSendTargetPhone(sel) : ''
+                  return cliPhone ? (
+                    <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                      NÚMERO DO CADASTRO: {formatWaDisplay(cliPhone)} — PODE DIGITAR OUTRO ACIMA
+                    </p>
+                  ) : null
+                })()}
+              </div>
+            )}
+
+            {/* Destinatário livre: E-mail (digitável) */}
+            {sendChannel === 'email' && (
+              <div className="space-y-1.5">
+                <Label className="font-semibold text-[#1B2A38] dark:text-white uppercase text-xs">
+                  E-MAIL DO DESTINATÁRIO (EDITÁVEL)
+                </Label>
+                <Input
+                  type="email"
+                  value={sendEmail}
+                  onChange={(e) => {
+                    setSendEmailTouched(true)
+                    setSendEmail(e.target.value)
+                  }}
+                  placeholder="financeiro@empresa.com.br"
+                  className="h-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] bg-white dark:bg-[#111A24] text-xs"
+                />
+                {sendEmailTouched && sendEmail.trim() && !isValidRecipientEmail(sendEmail) && (
+                  <p className="text-[10px] text-red-600 dark:text-red-400 font-semibold uppercase">
+                    E-MAIL INVÁLIDO
+                  </p>
+                )}
+                {(() => {
+                  const sel = clients.find((c) => c.id === sendClientId)
+                  const cliEmail = sel ? getSendTargetEmail(sel) : ''
+                  return cliEmail ? (
+                    <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                      E-MAIL DO CADASTRO: {cliEmail} — PODE DIGITAR OUTRO ACIMA
+                    </p>
+                  ) : null
+                })()}
+              </div>
+            )}
+
             {/* Pré-visualização da mensagem */}
             {sendBank &&
-              sendClientId &&
+              (sendClientId || sendRecipientName.trim() || sendPhone.trim() || sendEmail.trim()) &&
               (() => {
-                const selectedClient = clients.find((c) => c.id === sendClientId)
-                if (!selectedClient) return null
+                const selectedClient =
+                  clients.find((c) => c.id === sendClientId) ||
+                  ({
+                    id: '',
+                    name: sendRecipientName.trim() || 'CLIENTE',
+                    trade_name: sendRecipientName.trim() || 'CLIENTE',
+                  } as ClientModel)
                 const preview = buildBankDataMessage(sendBank, selectedClient, sendChannel)
                 if (preview !== sendingPreview) {
                   // Atualiza sem disparar re-render infinito (setState durante render controlado)
@@ -1782,7 +1923,7 @@ export function Bancos() {
             <Button
               type="button"
               onClick={handleSendConfirm}
-              disabled={sending || !sendClientId || clientsLoading}
+              disabled={sending || clientsLoading}
               className="h-9 px-4 rounded-xl font-semibold bg-[#2070A0] hover:bg-[#1B5E86] text-white uppercase"
             >
               {sending ? (
