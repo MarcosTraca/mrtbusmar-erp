@@ -208,7 +208,6 @@ import {
   formatWaDisplay,
 } from '@/lib/recipientUtils'
 import { Ban, RotateCcw } from 'lucide-react'
-import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import pb from '@/lib/pocketbase/client'
 import {
   EmailClientChoiceModal,
