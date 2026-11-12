@@ -3,50 +3,71 @@ import { Send, Landmark, MapPin, FileText, FileCheck2, ShieldAlert, Bot } from '
 import { Button } from '@/components/ui/button'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { useSendItemPermissions } from '@/hooks/useSendItemPermission'
+import type { SendItemKey } from '@/services/sendPermissions'
 
 /**
  * HUB ENVIOS — concentra os envios do sistema:
  * dados bancários/PIX (bancos), localização MATRIZ/FILIAL (unidades de produção)
  * e envio rápido de proposta/OS (ações ENVIAR nos menus de ação).
  * Liberado somente para Comercial, Financeiro, Gerência e Administrador
- * (mesma fonte do useMessagingPermission).
+ * (mesma fonte do useMessagingPermission) — e cada card respeita a SUA
+ * permissão separada por item (send_permissions; ausência = liberado).
  */
+const ALL_CARDS: {
+  key: SendItemKey
+  title: string
+  description: string
+  icon: typeof Landmark
+  path: string
+}[] = [
+  {
+    key: 'bancos',
+    title: 'DADOS BANCÁRIOS / PIX',
+    description: 'ENVIAR DADOS BANCÁRIOS E CHAVE PIX DO BANCO AO CLIENTE POR WHATSAPP OU E-MAIL',
+    icon: Landmark,
+    path: '/bancos',
+  },
+  {
+    key: 'localizacao',
+    title: 'LOCALIZAÇÃO MATRIZ/FILIAL',
+    description: 'COMPARTILHAR A LOCALIZAÇÃO DAS UNIDADES DE PRODUÇÃO POR WAZE, MAPS OU WHATSAPP',
+    icon: MapPin,
+    path: '/producao/unidades',
+  },
+  {
+    key: 'proposta',
+    title: 'PROPOSTA DE SERVIÇO',
+    description:
+      'ABRA A PROPOSTA E USE A AÇÃO ENVIAR NO MENU DE AÇÕES (AO LADO DE HISTÓRICO) PARA WHATSAPP OU E-MAIL',
+    icon: FileText,
+    path: '/propostas',
+  },
+  {
+    key: 'ordem',
+    title: 'ORDEM DE SERVIÇO',
+    description:
+      'ABRA A OS E USE A AÇÃO ENVIAR NO MENU DE AÇÕES (AO LADO DE HISTÓRICO) PARA WHATSAPP OU E-MAIL',
+    icon: FileCheck2,
+    path: '/ordens-servico',
+  },
+  {
+    key: 'agente_mensagens',
+    title: 'MENSAGENS DO AGENTE',
+    description:
+      'PÓS-VENDA E COBRANÇA FINANCEIRA — MENSAGENS PRONTAS DO AGENTE PARA WHATSAPP OU E-MAIL',
+    icon: Bot,
+    path: '/agentes/mensagens',
+  },
+]
+
 export function Envios() {
   const navigate = useNavigate()
   const canSendMessages = useMessagingPermission()
+  const { can: canSendItem, loaded: sendPermsLoaded } = useSendItemPermissions()
 
-  const sendCards = [
-    {
-      key: 'bancos',
-      title: 'DADOS BANCÁRIOS / PIX',
-      description: 'ENVIAR DADOS BANCÁRIOS E CHAVE PIX DO BANCO AO CLIENTE POR WHATSAPP OU E-MAIL',
-      icon: Landmark,
-      path: '/bancos',
-    },
-    {
-      key: 'localizacao',
-      title: 'LOCALIZAÇÃO MATRIZ/FILIAL',
-      description: 'COMPARTILHAR A LOCALIZAÇÃO DAS UNIDADES DE PRODUÇÃO POR WAZE, MAPS OU WHATSAPP',
-      icon: MapPin,
-      path: '/producao/unidades',
-    },
-    {
-      key: 'propostas',
-      title: 'PROPOSTA DE SERVIÇO',
-      description:
-        'ABRA A PROPOSTA E USE A AÇÃO ENVIAR NO MENU DE AÇÕES (AO LADO DE HISTÓRICO) PARA WHATSAPP OU E-MAIL',
-      icon: FileText,
-      path: '/propostas',
-    },
-    {
-      key: 'ordens',
-      title: 'ORDEM DE SERVIÇO',
-      description:
-        'ABRA A OS E USE A AÇÃO ENVIAR NO MENU DE AÇÕES (AO LADO DE HISTÓRICO) PARA WHATSAPP OU E-MAIL',
-      icon: FileCheck2,
-      path: '/ordens-servico',
-    },
-  ]
+  // Cada card só entra na lista se o usuário tem a permissão daquele item
+  const sendCards = sendPermsLoaded ? ALL_CARDS.filter((c) => canSendItem(c.key)) : ALL_CARDS
 
   if (!canSendMessages) {
     return (
@@ -60,6 +81,24 @@ export function Envios() {
         <p className="text-sm text-[#5A6D80] dark:text-[#8EABC0] text-center max-w-md uppercase">
           O HUB DE ENVIOS ESTÁ DISPONÍVEL APENAS PARA OS DEPARTAMENTOS COMERCIAL, FINANCEIRO,
           GERÊNCIA E ADMINISTRADOR.
+        </p>
+      </div>
+    )
+  }
+
+  // Todos os itens bloqueados individualmente: nenhum card a mostrar
+  if (sendPermsLoaded && sendCards.length === 0) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8">
+        <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400">
+          <ShieldAlert className="h-10 w-10" />
+        </div>
+        <h1 className="text-xl font-bold uppercase text-[#1B2A38] dark:text-white text-center">
+          NENHUM ITEM DE ENVIO LIBERADO
+        </h1>
+        <p className="text-sm text-[#5A6D80] dark:text-[#8EABC0] text-center max-w-md uppercase">
+          TODOS OS ITENS DE ENVIO ESTÃO BLOQUEADOS PARA O SEU USUÁRIO. SOLICITE LIBERAÇÃO À GERÊNCIA
+          EM CONFIGURAÇÃO DO AGENTE — SEÇÃO PERMISSÕES DE ENVIO.
         </p>
       </div>
     )
