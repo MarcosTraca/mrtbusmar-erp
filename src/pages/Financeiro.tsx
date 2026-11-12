@@ -167,7 +167,7 @@ export default function Financeiro() {
       initialTabParam === 'all' ||
       initialTabParam === 'paid'
       ? initialTabParam
-      : 'receivable',
+      : 'all',
   )
 
   const [entries, setEntries] = useState<FinanceEntryModel[]>([])
