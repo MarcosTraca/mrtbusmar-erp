@@ -171,7 +171,12 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
                 refText = entry.description.toUpperCase()
               }
 
-              const line2Text = refText ? `${statusLabel} · ${refText}` : statusLabel
+              // NF vem do próprio lançamento (campo invoice_number); só aparece quando preenchido
+              const nfText = entry.invoice_number?.trim()
+                ? `NF Nº ${entry.invoice_number.trim().toUpperCase()}`
+                : ''
+              const line2Parts = [statusLabel, refText, nfText].filter(Boolean)
+              const line2Text = line2Parts.join(' · ')
               const fullTooltip = `${clientDisplayName} — ${line2Text}`
 
               return (
