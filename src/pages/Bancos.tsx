@@ -1870,8 +1870,7 @@ export function Bancos() {
                   ({
                     id: '',
                     name: sendRecipientName.trim() || 'CLIENTE',
-                    trade_name: sendRecipientName.trim() || 'CLIENTE',
-                  } as ClientModel)
+                  } as unknown as ClientModel)
                 const preview = buildBankDataMessage(sendBank, selectedClient, sendChannel)
                 if (preview !== sendingPreview) {
                   // Atualiza sem disparar re-render infinito (setState durante render controlado)
