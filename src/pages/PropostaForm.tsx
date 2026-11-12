@@ -5199,7 +5199,7 @@ export default function PropostaForm() {
       >
         <div className="flex items-center justify-between border-b border-[#2070A0] pb-2">
           <TabsList
-            className="p-1 rounded-xl h-auto border border-[#A5CBE3] shadow-2xs"
+            className="proposal-tablist p-1 rounded-xl h-auto border border-[#A5CBE3] shadow-2xs"
             style={{ backgroundColor: '#2070A0' }}
           >
             <TabsTrigger

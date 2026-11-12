@@ -270,6 +270,83 @@ export async function updateClient(
   return await pb.collection('clients').update<ClientModel>(id, payload, { expand: 'seller' })
 }
 
+export interface ClientDuplicateCheckResult {
+  duplicated: boolean
+  field?: 'name' | 'cnpj' | 'cpf'
+  message?: string
+}
+
+/** Normaliza documento (só dígitos) — espelho do hook client_duplicity_validation.pb.js */
+function normalizeDocDigits(value?: string): string {
+  return String(value || '').replace(/\D/g, '')
+}
+
+/** Normaliza nome (trim, maiúsculas, sem acentos, espaços colapsados) — espelho do hook */
+export function normalizeClientName(value?: string): string {
+  return String(value || '')
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+}
+
+/**
+ * Verifica duplicidade de cliente antes de salvar: mesmo CNPJ/CPF (só dígitos)
+ * ou mesmo NOME (normalizado) em OUTRO cadastro. O próprio registro (excludeId)
+ * é ignorado para permitir editar sem falsos positivos.
+ */
+export async function checkClientDuplicate(input: {
+  name?: string
+  cnpj?: string
+  cpf?: string
+  excludeId?: string
+}): Promise<ClientDuplicateCheckResult> {
+  const normName = normalizeClientName(input.name)
+  const normCnpj = normalizeDocDigits(input.cnpj)
+  const normCpf = normalizeDocDigits(input.cpf)
+  if (!normName && !normCnpj && !normCpf) return { duplicated: false }
+
+  const candidates = await pb
+    .collection('clients')
+    .getFullList<ClientModel>({ fields: 'id,name,cnpj,cpf' })
+
+  const isSelf = (r: ClientModel) => input.excludeId && r.id === input.excludeId
+
+  for (const r of candidates) {
+    if (isSelf(r)) continue
+    if (normCnpj && normalizeDocDigits(r.cnpj) === normCnpj) {
+      return {
+        duplicated: true,
+        field: 'cnpj',
+        message: `JÁ EXISTE CADASTRO COM ESTE CNPJ: "${r.name}".`,
+      }
+    }
+  }
+  for (const r of candidates) {
+    if (isSelf(r)) continue
+    if (normCpf && normalizeDocDigits(r.cpf) === normCpf) {
+      return {
+        duplicated: true,
+        field: 'cpf',
+        message: `JÁ EXISTE CADASTRO COM ESTE CPF: "${r.name}".`,
+      }
+    }
+  }
+  for (const r of candidates) {
+    if (isSelf(r)) continue
+    if (normName && normalizeClientName(r.name) === normName) {
+      return {
+        duplicated: true,
+        field: 'name',
+        message: `JÁ EXISTE CADASTRO COM ESTE NOME${normCnpj ? ' (CNPJ/CPF DIFERENTE)' : ''}: "${r.name}". CONFIRA ANTES DE SALVAR.`,
+      }
+    }
+  }
+
+  return { duplicated: false }
+}
+
 export interface ClientDeleteCheckResult {
   canDelete: boolean
   blockingReason?: string

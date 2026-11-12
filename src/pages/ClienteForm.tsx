@@ -66,6 +66,7 @@ import {
   deleteClient,
   getClientAttachmentUrl,
   normalizeAttachmentCategory,
+  checkClientDuplicate,
   type ClientModel,
   type AttachmentCategory,
   type AttachmentMeta,
@@ -200,6 +201,7 @@ export default function ClienteForm() {
 
   const [loading, setLoading] = useState(isEditing)
   const [saving, setSaving] = useState(false)
+  const [checkingDuplicate, setCheckingDuplicate] = useState(false)
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -1323,6 +1325,37 @@ export default function ClienteForm() {
         variant: 'destructive',
       })
       return
+    }
+
+    // Bloqueio de duplicidade: mesmo CNPJ/CPF ou mesmo NOME (normalizados) em outro cadastro.
+    setCheckingDuplicate(true)
+    try {
+      const dup = await checkClientDuplicate({
+        name,
+        cnpj: personType === 'PJ' ? cnpj : '',
+        cpf: personType === 'PF' ? cpf : '',
+        excludeId: isEditing && id ? id : undefined,
+      })
+      if (dup.duplicated && dup.field) {
+        const fieldKey = dup.field === 'cnpj' ? 'cnpj' : dup.field === 'cpf' ? 'cpf' : 'name'
+        setErrors((prev) => ({
+          ...prev,
+          [fieldKey]: dup.message || 'JÁ EXISTE CADASTRO COM ESTES DADOS.',
+        }))
+        toast({
+          title: 'CADASTRO DUPLICADO',
+          description: dup.message || 'JÁ EXISTE CADASTRO COM ESTES DADOS.',
+          variant: 'destructive',
+        })
+        setSaving(false)
+        setCheckingDuplicate(false)
+        return
+      }
+    } catch (dupErr: any) {
+      console.error('Erro ao verificar duplicidade:', dupErr)
+      // Falha na verificação não impede o salvamento: o hook no backend valida novamente.
+    } finally {
+      setCheckingDuplicate(false)
     }
 
     setSaving(true)
@@ -3515,15 +3548,17 @@ export default function ClienteForm() {
                   <>
                     <Button
                       type="submit"
-                      disabled={saving}
+                      disabled={saving || checkingDuplicate}
                       className="h-11 px-8 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 uppercase"
                     >
                       <Save className="h-4 w-4" />
-                      {saving
-                        ? 'SALVANDO...'
-                        : isEditing
-                          ? 'SALVAR ALTERAÇÕES'
-                          : 'CADASTRAR CLIENTE (SALVAR)'}
+                      {checkingDuplicate
+                        ? 'VERIFICANDO...'
+                        : saving
+                          ? 'SALVANDO...'
+                          : isEditing
+                            ? 'SALVAR ALTERAÇÕES'
+                            : 'CADASTRAR CLIENTE (SALVAR)'}
                     </Button>
 
                     {isEditing && isAllowedToDelete && (

@@ -1485,13 +1485,29 @@ select optgroup {
   color: #2070a0 !important;
 }
 
-/* 8. Aba ATIVA (data-state=active): fundo azul oficial com texto branco SEMPRE,
-   sem depender de hover (usuário via "caixa azul claro com letra em branca só
-   no hover"). Vence as classes de variante data-[state=active]:bg/text. */
+/* EXCEÇÃO — tablist AZUL da proposta/OS: a barra de abas tem fundo #2070A0,
+   então as abas INATIVAS devem ficar em BRANCO (não escuras). Esta regra mais
+   específica vence a regra global acima. A aba ATIVA mantém bg-white/25. */
+[role='tablist'].proposal-tablist [role='tab'][data-state='inactive'],
+[role='tablist'].proposal-tablist [role='tab'][data-state='inactive'] svg {
+  color: #ffffff !important;
+}
+[role='tablist'].proposal-tablist [role='tab'][data-state='inactive']:hover {
+  color: #ffffff !important;
+}
+
+/* 8. Aba ATIVA (data-state=active): texto branco SEMPRE, sem depender de hover.
+   O fundo NÃO é mais forçado aqui — cada tela define o próprio (regra 8b). */
 [role='tablist'] [role='tab'][data-state='active'],
 [role='tablist'] [role='tab'][data-state='active'] svg {
-  background-color: #2070a0 !important;
   color: #ffffff !important;
+}
+
+/* 8b. Aba ATIVA: fundo. Global: azul oficial #2070A0; nas tablists AZUIS
+   (proposal-tablist), a aba ativa usa bg-white/25 translúcido definido no JSX
+   (0.0.643) — o !important do fundo azul sólido apagava esse destaque. */
+[role='tablist']:not(.proposal-tablist) [role='tab'][data-state='active'] {
+  background-color: #2070a0 !important;
 }
 
 /* 9. Qualquer elemento (aba ou botão pill) em estado ATIVO que declara
@@ -1516,4 +1532,120 @@ select optgroup {
 [role='dialog'] div[class*='from-[#2070A0]'] strong,
 [role='dialog'] div[class*='from-[#2070A0]'] p {
   color: #ffffff !important;
+}
+
+/* ==========================================================================
+   11. RÉGUA DE PADRONIZAÇÃO AZUL — tela de PROPOSTA DE SERVIÇO (0.0.649)
+   Remapeia as classes verdes remanescentes do cadastro da proposta para a
+   régua azul #2070A0, SEM editar o JSX (arquivo com ~10k linhas). Escopada
+   em .proposal-blue-theme, aplicada APENAS ao wrapper do formulário — o
+   impresso (.proposal-print-portal) renderiza num portal em document.body,
+   fora do wrapper, e por isso NÃO é afetado.
+   Azul oficial: #2070A0 (bordas), #1B5E86 (escuro), #EFF6FA/#F5F9FC (fundos),
+   #A5CBE3 (borda clara), #185880 (texto escuro), #64748B (texto neutro).
+   ========================================================================== */
+
+/* Card externo: borda azul-clara e sombra azul */
+.proposal-blue-theme > div,
+.proposal-blue-theme form > fieldset > div {
+  border-color: #a5cbe3 !important;
+  box-shadow: 0 4px 20px rgba(32, 112, 160, 0.08) !important;
+}
+
+/* Divisórias e linhas de tabela internas: azul-claro/neutro */
+.proposal-blue-theme [class*='border-[#EDF4E9]'] {
+  border-color: #dbe7f2 !important;
+}
+.proposal-blue-theme [class*='divide-[#F0F5EE]'],
+.proposal-blue-theme [class*='border-[#E3EDE0]'],
+.proposal-blue-theme [class*='border-[#F7FAF5]'] {
+  border-color: #e2ecf5 !important;
+}
+
+/* Fundos verde-gelo -> azul-gelo */
+.proposal-blue-theme [class*='bg-[#F4F7F2]'],
+.proposal-blue-theme [class*='bg-[#F4F8F2]'],
+.proposal-blue-theme [class*='bg-[#F8FAF7]'],
+.proposal-blue-theme [class*='bg-[#F8FAFB]'],
+.proposal-blue-theme [class*='bg-[#FAFCF9]'],
+.proposal-blue-theme [class*='bg-[#F9FCF8]'],
+.proposal-blue-theme [class*='bg-[#F4F9F2]'],
+.proposal-blue-theme [class*='hover:bg-[#F4F7F2]'],
+.proposal-blue-theme [class*='hover:bg-[#F4F8F2]'],
+.proposal-blue-theme [class*='hover:bg-[#F8FAF7]'],
+.proposal-blue-theme [class*='hover:bg-[#FAFCF9]'],
+.proposal-blue-theme [class*='hover:bg-[#F9FCF8]'] {
+  background-color: #f5f9fc !important;
+}
+
+/* Fundos de status/realce verde -> azul claro */
+.proposal-blue-theme [class*='bg-[#E8F5E9]'],
+.proposal-blue-theme [class*='hover:bg-[#E8F5E9]'],
+.proposal-blue-theme [class*='hover:bg-[#D6EED8]'],
+.proposal-blue-theme [class*='hover:bg-[#D4EDDA]'] {
+  background-color: #e1eef9 !important;
+}
+
+/* Texto verde-escuro -> azul-escuro */
+.proposal-blue-theme [class*='text-[#3F6B37]'],
+.proposal-blue-theme [class*='text-[#2E7D32]'],
+.proposal-blue-theme [class*='hover:text-[#1B5E20]'],
+.proposal-blue-theme [class*='text-[#1B5E20]'] {
+  color: #185880 !important;
+}
+
+/* Texto verde-médio (#5B8C51) e ícones -> azul oficial */
+.proposal-blue-theme [class*='text-[#5B8C51]'] {
+  color: #2070a0 !important;
+}
+
+/* Texto cinza-esverdeado -> cinza-slate neutro */
+.proposal-blue-theme [class*='text-[#6E7A68]'],
+.proposal-blue-theme [class*='text-[#556350]'],
+.proposal-blue-theme [class*='text-[#8E9B89]'],
+.proposal-blue-theme [class*='text-[#9AAB96]'] {
+  color: #64748b !important;
+}
+
+/* Bordas verdes -> bordas azul claro */
+.proposal-blue-theme [class*='border-[#DCE8D6]'] {
+  border-color: #a5cbe3 !important;
+}
+.proposal-blue-theme [class*='border-[#A5D6A7]'],
+.proposal-blue-theme [class*='border-[#8FB887]'] {
+  border-color: #a5cbe3 !important;
+}
+
+/* Anéis de foco verde -> azul oficial */
+.proposal-blue-theme [class*='ring-[#5B8C51]'] {
+  --tw-ring-color: #2070a0 !important;
+}
+.proposal-blue-theme [class*='focus:border-[#5B8C51]']:focus {
+  border-color: #2070a0 !important;
+}
+
+/* Sombra verde -> sombra azul */
+.proposal-blue-theme [class*='rgba(91,140,81'] {
+  box-shadow: 0 4px 20px rgba(32, 112, 160, 0.08) !important;
+}
+
+/* Badges/chips "EM ESTOQUE" e similares: fundo verde-título -> azul claro */
+.proposal-blue-theme [class*='bg-[#EDF4E9]'] {
+  background-color: #e1eef9 !important;
+}
+
+/* Total verde (#2E7D32) já remapeado acima; somas verdes em tfoot idem. */
+
+/* Chips de serviço (paleta multi-cor dos itens): o primeiro slot verde da
+   paleta ITEM_BADGE_PALETTES vira azul — cobre índice 0 e 6 (#F0FDF4/#15803D).
+   Demais cores da paleta (âmbar/roxo/teal/rosa) permanecem para distinção. */
+.proposal-blue-theme [class*='bg-[#F0FDF4]'],
+.proposal-blue-theme [class*='hover:bg-[#DCFCE7]'] {
+  background-color: #e1eef9 !important;
+}
+.proposal-blue-theme [class*='text-[#15803D]'] {
+  color: #185880 !important;
+}
+.proposal-blue-theme [class*='border-[#BBF7D0]'] {
+  border-color: #a5cbe3 !important;
 }

@@ -3373,7 +3373,10 @@ export function OrdemServicoForm() {
         className="space-y-6 print:hidden"
       >
         <div className="flex items-center justify-between border-b border-[#DCE8D6] pb-2">
-          <TabsList className="bg-[#EFF6FA] p-1 rounded-2xl border border-[#A5CBE3]">
+          <TabsList
+            className="proposal-tablist bg-[#EFF6FA] p-1 rounded-2xl border border-[#A5CBE3]"
+            style={{ backgroundColor: '#EFF6FA' }}
+          >
             <TabsTrigger
               value="dados"
               className="rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs flex items-center gap-2"
