@@ -35,7 +35,7 @@ import {
   Filter,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE, HEADER_ICON_BTN_CLASS } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -2144,13 +2144,15 @@ export default function Financeiro() {
       drawHeader()
       drawTableHeaders()
 
-      let totalAmount = 0
+      let receivableCount = 0
+      let payableCount = 0
       const todayDate = new Date()
       todayDate.setHours(0, 0, 0, 0)
 
       for (let i = 0; i < entries.length; i++) {
         const entry = entries[i]
-        totalAmount += entry.amount || 0
+        if (entry.type === 'receivable') receivableCount++
+        else payableCount++
 
         const rowH = 18
         if (currentY + rowH > doc.pageHeight - 50) {
@@ -2318,23 +2320,35 @@ export default function Financeiro() {
         currentY += rowH
       }
 
-      // Linha de totalizadores se houver espaço ou quebra
+      // Linha de totalizadores SEPARADOS por tipo: CONTAS A RECEBER, CONTAS A
+      // PAGAR e SALDO (receber − pagar). Nunca um único total somando os dois.
       if (canViewValues) {
-        if (currentY + 26 > doc.pageHeight - 50) {
+        let totalReceivable = 0
+        let totalPayable = 0
+        for (const entry of entries) {
+          if (entry.type === 'receivable') totalReceivable += entry.amount || 0
+          else totalPayable += entry.amount || 0
+        }
+        const saldo = totalReceivable - totalPayable
+
+        const boxesH = 40
+        if (currentY + boxesH > doc.pageHeight - 50) {
           doc.addPage()
           currentY = 36
         }
+
+        // Bloco CONTAS A RECEBER
         doc.drawRect({
           x: marginX,
           y: currentY + 4,
           width: contentWidth,
-          height: 22,
+          height: boxesH,
           fillColor: COLOR_BG_LIGHT,
           strokeColor: COLOR_BLUE,
           lineWidth: 1,
         })
         doc.drawText({
-          text: `TOTAL GERAL (${entries.length} REGISTROS):`,
+          text: `TOTAL CONTAS A RECEBER (${receivableCount} REGISTROS):`,
           x: marginX + 10,
           y: currentY + 18,
           fontSize: 8,
@@ -2342,12 +2356,71 @@ export default function Financeiro() {
           color: COLOR_BLUE,
         })
         doc.drawText({
-          text: formatCurrencyBRL(totalAmount),
+          text: formatCurrencyBRL(totalReceivable),
           x: colX.valor,
           y: currentY + 18,
           fontSize: 8.5,
           font: 'F2',
           color: COLOR_DARK,
+        })
+        // Bloco CONTAS A PAGAR
+        doc.drawText({
+          text: `TOTAL CONTAS A PAGAR (${payableCount} REGISTROS):`,
+          x: marginX + 10,
+          y: currentY + 32,
+          fontSize: 8,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        doc.drawText({
+          text: formatCurrencyBRL(totalPayable),
+          x: colX.valor,
+          y: currentY + 32,
+          fontSize: 8.5,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+
+        currentY += boxesH
+
+        const saldoBoxH = 24
+        if (currentY + saldoBoxH > doc.pageHeight - 50) {
+          doc.addPage()
+          currentY = 36
+        }
+        doc.drawRect({
+          x: marginX,
+          y: currentY + 4,
+          width: contentWidth,
+          height: saldoBoxH,
+          fillColor: saldo >= 0 ? [0.91, 0.96, 0.9] : [0.99, 0.93, 0.91],
+          strokeColor:
+            saldo >= 0
+              ? [0x2e / 255, 0x7d / 255, 0x32 / 255]
+              : [0xc7 / 255, 0x6a / 255, 0x5a / 255],
+          lineWidth: 1,
+        })
+        doc.drawText({
+          text: `SALDO (RECEBER − PAGAR):`,
+          x: marginX + 10,
+          y: currentY + 18,
+          fontSize: 8,
+          font: 'F2',
+          color:
+            saldo >= 0
+              ? [0x2e / 255, 0x7d / 255, 0x32 / 255]
+              : [0xc7 / 255, 0x6a / 255, 0x5a / 255],
+        })
+        doc.drawText({
+          text: formatCurrencyBRL(saldo),
+          x: colX.valor,
+          y: currentY + 18,
+          fontSize: 8.5,
+          font: 'F2',
+          color:
+            saldo >= 0
+              ? [0x2e / 255, 0x7d / 255, 0x32 / 255]
+              : [0xc7 / 255, 0x6a / 255, 0x5a / 255],
         })
       }
 
@@ -3137,13 +3210,14 @@ export default function Financeiro() {
                   size="icon"
                   disabled={generatingPdf || entries.length === 0}
                   onClick={handlePrintFilteredList}
-                  className="h-10 w-10 rounded-xl bg-white/10 border-white/20 text-white hover:bg-[#E5EFF6] hover:!text-[#154C6D] hover:!border-[#2070A0] shrink-0 font-bold uppercase ml-auto transition-all"
+                  className={`${HEADER_ICON_BTN_CLASS} shrink-0 ml-auto`}
+                  style={HEADER_BTN_STYLE}
                   aria-label="IMPRIMIR BUSCA"
                 >
                   {generatingPdf ? (
                     <Loader2 className="h-4 w-4 animate-spin text-white" />
                   ) : (
-                    <Printer className="h-4 w-4" />
+                    <Printer className="h-4 w-4 text-white" />
                   )}
                 </Button>
               </TooltipTrigger>
