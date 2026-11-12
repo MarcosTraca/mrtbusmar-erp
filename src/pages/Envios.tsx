@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { Send, Landmark, MapPin, FileText, FileCheck2, ShieldAlert, Bot } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
 
 /**
@@ -86,10 +87,11 @@ export function Envios() {
             type="button"
             variant="outline"
             onClick={() => navigate('/config-agentes')}
-            className="h-9 px-4 rounded-xl border-white/40 text-white hover:bg-white/10 text-xs font-bold uppercase flex items-center gap-2"
+            className={HEADER_BTN_CLASS}
+            style={HEADER_BTN_STYLE}
           >
-            <Bot className="h-4 w-4" />
-            CONFIGURAR
+            <Bot className="h-4 w-4 text-white" />
+            <span className="text-white">CONFIGURAR</span>
           </Button>
         </div>
       </div>

@@ -3137,18 +3137,18 @@ export default function Financeiro() {
                   size="icon"
                   disabled={generatingPdf || entries.length === 0}
                   onClick={handlePrintFilteredList}
-                  className="h-10 w-10 rounded-xl bg-white border-[#2070A0]/40 text-[#2070A0] hover:bg-[#E5EFF6] hover:text-[#154C6D] shrink-0 font-bold uppercase ml-auto transition-all"
+                  className="h-10 w-10 rounded-xl bg-white/10 border-white/20 text-white hover:bg-[#E5EFF6] hover:!text-[#154C6D] hover:!border-[#2070A0] shrink-0 font-bold uppercase ml-auto transition-all"
                   aria-label="IMPRIMIR BUSCA"
                 >
                   {generatingPdf ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                    <Loader2 className="h-4 w-4 animate-spin text-white" />
                   ) : (
                     <Printer className="h-4 w-4" />
                   )}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent className="bg-white text-[#22301E] border border-[#D6E3EE] shadow-md">
-                <p className="uppercase text-[#2070A0] font-bold">IMPRIMIR BUSCA (PDF)</p>
+              <TooltipContent className="bg-[#10324A] text-white border border-white/20 shadow-md [&>svg]:fill-[#10324A]">
+                <p className="uppercase text-white font-bold">IMPRIMIR BUSCA (PDF)</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
