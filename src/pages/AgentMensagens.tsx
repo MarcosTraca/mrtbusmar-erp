@@ -17,6 +17,7 @@ import {
   AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { useAuth, formatDisplayName } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { PosVendaSendModal } from '@/components/PosVendaSendModal'
@@ -145,14 +146,18 @@ export function AgentMensagens() {
             variant="outline"
             onClick={carregar}
             disabled={loading}
-            className="h-9 px-4 rounded-xl border-white/40 text-white hover:bg-white/10 text-xs font-bold uppercase flex items-center gap-2"
+            className={HEADER_BTN_CLASS}
+            style={HEADER_BTN_STYLE}
+            title="ATUALIZAR MENSAGENS"
           >
             {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin text-white" style={{ color: '#FFFFFF' }} />
             ) : (
-              <RefreshCw className="h-4 w-4" />
+              <RefreshCw className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
             )}
-            ATUALIZAR
+            <span className="text-white" style={{ color: '#FFFFFF' }}>
+              ATUALIZAR
+            </span>
           </Button>
         </div>
       </div>

@@ -1,5 +1,14 @@
 import { useNavigate } from 'react-router-dom'
-import { Send, Landmark, MapPin, FileText, FileCheck2, ShieldAlert, Bot } from 'lucide-react'
+import {
+  Send,
+  Landmark,
+  MapPin,
+  FileText,
+  FileCheck2,
+  ShieldAlert,
+  Bot,
+  RefreshCw,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
@@ -122,16 +131,33 @@ export function Envios() {
               </p>
             </div>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => navigate('/config-agentes')}
-            className={HEADER_BTN_CLASS}
-            style={HEADER_BTN_STYLE}
-          >
-            <Bot className="h-4 w-4 text-white" />
-            <span className="text-white">CONFIGURAR</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => window.location.reload()}
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
+              title="ATUALIZAR ENVIOS"
+            >
+              <RefreshCw className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
+              <span className="text-white" style={{ color: '#FFFFFF' }}>
+                ATUALIZAR
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate('/config-agentes')}
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
+            >
+              <Bot className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
+              <span className="text-white" style={{ color: '#FFFFFF' }}>
+                CONFIGURAR
+              </span>
+            </Button>
+          </div>
         </div>
       </div>
 

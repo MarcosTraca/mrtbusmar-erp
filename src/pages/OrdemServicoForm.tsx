@@ -109,6 +109,7 @@ import {
   ProposalAttachmentItem as OrderAttachmentItem,
   getServiceProposalById,
   parseValueComposition,
+  findOrderLinkedProposal,
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { exportOrderToPdf } from '@/lib/pdfExport'
@@ -428,6 +429,10 @@ export function OrdemServicoForm() {
   const [executionDeadline, setExecutionDeadline] = useState<string>('')
   const [serviceType, setServiceType] = useState<string>('Corte e Dobra')
   const [refProposalNumber, setRefProposalNumber] = useState<string>('')
+  const [linkedProposalInfo, setLinkedProposalInfo] = useState<{
+    id: string
+    number: string
+  } | null>(null)
   const [purchaseOrderNumber, setPurchaseOrderNumber] = useState<string>('')
   const [orderResponsible, setOrderResponsible] = useState<string>('')
   const [invoiceNumber, setInvoiceNumber] = useState<string>('')
@@ -1174,6 +1179,15 @@ export function OrdemServicoForm() {
         setPaymentModality(ord.payment_modality || '')
         setCardBrand(ord.card_brand || '')
         setNotes(ord.notes || '')
+
+        // Resolve a proposta vinculada (id + número) para o botão ABRIR PS
+        if (ord.ref_proposal_number && ord.ref_proposal_number.trim()) {
+          findOrderLinkedProposal(id, ord.ref_proposal_number)
+            .then((linked) => setLinkedProposalInfo(linked))
+            .catch(() => setLinkedProposalInfo(null))
+        } else {
+          setLinkedProposalInfo(null)
+        }
 
         // Composição de custos (padronizado com parseValueComposition)
         const parsedComposition = parseValueComposition(ord.value_composition)
@@ -3120,6 +3134,32 @@ export function OrdemServicoForm() {
                   Cancelado
                 </span>
               )}
+
+              {/* Botão ABRIR PS no banner do cabeçalho da OS */}
+              {(Boolean(refProposalNumber?.trim()) ||
+                Boolean(linkedProposalInfo?.id) ||
+                Boolean(orderRecord?.ref_proposal_id)) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const linkedId = linkedProposalInfo?.id || orderRecord?.ref_proposal_id
+                    if (linkedId) {
+                      navigate(`/propostas/${linkedId}`)
+                    } else if (refProposalNumber?.trim()) {
+                      navigate(`/propostas?q=${encodeURIComponent(refProposalNumber.trim())}`)
+                    }
+                  }}
+                  className="h-7 px-2.5 rounded-lg border-white/40 text-white hover:bg-white/15 font-semibold text-xs flex items-center gap-1 shadow-none"
+                  title="Abrir a Proposta de Serviço vinculada"
+                >
+                  <ArrowRightLeft className="h-3 w-3 text-white" />
+                  <span>
+                    ABRIR PS
+                    {refProposalNumber?.trim() ? ` (${refProposalNumber.trim()})` : ''}
+                  </span>
+                </Button>
+              )}
             </div>
             <p className="text-xs text-white/85">
               {isProducaoUser
@@ -3664,18 +3704,35 @@ export function OrdemServicoForm() {
                           onChange={(e) => setRefProposalNumber(e.target.value.toUpperCase())}
                           className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase flex-1 min-w-0"
                         />
-                        {orderRecord?.ref_proposal_id && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => navigate(`/propostas/${orderRecord.ref_proposal_id}`)}
-                            className="h-10 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] font-semibold text-xs flex items-center gap-1.5 shrink-0"
-                            title="Abrir a proposta vinculada"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5 text-[#2070A0]" />
-                            ABRIR PS
-                          </Button>
-                        )}
+                        {(() => {
+                          const hasProp =
+                            Boolean(refProposalNumber?.trim()) ||
+                            Boolean(linkedProposalInfo?.id) ||
+                            Boolean(orderRecord?.ref_proposal_id)
+                          if (!hasProp) return null
+                          return (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => {
+                                const linkedId =
+                                  linkedProposalInfo?.id || orderRecord?.ref_proposal_id
+                                if (linkedId) {
+                                  navigate(`/propostas/${linkedId}`)
+                                } else if (refProposalNumber?.trim()) {
+                                  navigate(
+                                    `/propostas?q=${encodeURIComponent(refProposalNumber.trim())}`,
+                                  )
+                                }
+                              }}
+                              className="h-10 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] font-semibold text-xs flex items-center gap-1.5 shrink-0"
+                              title="Abrir a proposta vinculada (Edição Comercial)"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5 text-[#2070A0]" />
+                              ABRIR PS
+                            </Button>
+                          )
+                        })()}
                       </div>
                     </div>
 
@@ -3841,7 +3898,7 @@ export function OrdemServicoForm() {
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[900px] text-left text-xs">
                       <thead>
-                        <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
+                        <tr className="bg-[#2070A0] border-b border-[#185880] text-white font-semibold">
                           <th className="py-3.5 px-3 w-12 text-center">ITEM</th>
                           {!isProducaoUser && (
                             <th
@@ -5566,7 +5623,7 @@ export function OrdemServicoForm() {
                       <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden shadow-2xs bg-white">
                         <div className="overflow-x-auto">
                           <table className="w-full text-xs">
-                            <thead className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#22301E]">
+                            <thead className="bg-[#2070A0] border-b border-[#185880] text-white">
                               <tr>
                                 <th className="py-2.5 px-4 text-left font-semibold uppercase">
                                   Parcela
@@ -6250,7 +6307,7 @@ export function OrdemServicoForm() {
                       <div className="overflow-x-auto rounded-2xl border border-[#DCE8D6]">
                         <table className="w-full text-left text-xs uppercase">
                           <thead>
-                            <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-bold">
+                            <tr className="bg-[#2070A0] border-b border-[#185880] text-white font-bold">
                               <th className="py-2.5 px-3">TIPO</th>
                               <th className="py-2.5 px-3">ASSUNTO</th>
                               <th className="py-2.5 px-3 text-center">STATUS</th>
