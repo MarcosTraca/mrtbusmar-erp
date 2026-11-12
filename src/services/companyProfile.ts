@@ -24,6 +24,8 @@ export interface CompanyProfileModel extends RecordModel {
   logo?: string
   primary_color?: string
   color_source?: string
+  /** Horário de funcionamento (texto livre) — bloco opcional do envio da proposta/OS */
+  operating_hours?: string
 }
 
 let cachedCompanyProfile: CompanyProfileModel | null = null

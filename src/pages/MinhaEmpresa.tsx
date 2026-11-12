@@ -48,6 +48,7 @@ export function MinhaEmpresa() {
   const [whatsapp, setWhatsapp] = useState('')
   const [email, setEmail] = useState('')
   const [website, setWebsite] = useState('')
+  const [operatingHours, setOperatingHours] = useState('')
 
   // Upload Logo
   const [logoFile, setLogoFile] = useState<File | null>(null)
@@ -79,6 +80,7 @@ export function MinhaEmpresa() {
           setWhatsapp(p.whatsapp || '')
           setEmail(p.email || '')
           setWebsite(p.website || '')
+          setOperatingHours(p.operating_hours || '')
 
           const currentLogo = getCompanyLogoUrl(p)
           if (currentLogo) setLogoPreview(currentLogo)
@@ -252,6 +254,7 @@ export function MinhaEmpresa() {
         whatsapp: whatsapp.trim(),
         email: email.trim(),
         website: website.trim(),
+        operating_hours: operatingHours.trim(),
       }
 
       const saved = await saveCompanyProfile(payload, logoFile)
@@ -742,6 +745,30 @@ export function MinhaEmpresa() {
                 onChange={(e) => setWebsite(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs"
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            {/* Horário de Funcionamento (enviado junto com proposta/OS) */}
+            <div className="md:col-span-12 space-y-1.5">
+              <Label
+                htmlFor="comp_operating_hours"
+                className="text-xs font-semibold text-[#22301E]"
+              >
+                Horário de Funcionamento
+              </Label>
+              <Input
+                id="comp_operating_hours"
+                type="text"
+                placeholder="Ex.: SEGUNDA A SEXTA DAS 08:00 ÀS 18:00 — SÁBADO DAS 08:00 ÀS 12:00"
+                value={operatingHours}
+                onChange={(e) => setOperatingHours(e.target.value)}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs uppercase"
+              />
+              <p className="text-[10px] text-[#6E7A68]">
+                Texto opcional exibido no envio da proposta/OS (quando marcado em ENVIAR). Se ficar
+                vazio, o bloco não é enviado.
+              </p>
             </div>
           </div>
         </div>

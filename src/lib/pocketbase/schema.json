@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-12T10:43:49.192Z",
+  "generatedAt": "2026-11-12T11:00:03.882Z",
   "collections": [
     {
       "name": "users",
@@ -2763,6 +2763,12 @@
         },
         {
           "name": "color_source",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "operating_hours",
           "type": "text",
           "required": false,
           "system": false

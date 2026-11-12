@@ -122,7 +122,7 @@ export async function getProposalPrintDizeres(): Promise<string> {
 }
 
 /**
- * Monta a assinatura do colaborador logado com nome e cargo (ex.: "Lucas Marcio - Vendedor Interno").
+ * Monta a assinatura do colaborador logado apenas com o NOME (sem cargo).
  * Busca os dados na coleção de colaboradores (sellers) pelo e-mail ou user_account do usuário autenticado.
  */
 export async function getLoggedCollaboratorSignature(user: any): Promise<string> {
@@ -139,29 +139,14 @@ export async function getLoggedCollaboratorSignature(user: any): Promise<string>
     })
 
     if (list.length > 0) {
-      const s = list[0]
-      const name = (s.name || fallbackName).trim()
-      const role = (s.role || '').trim()
-      if (role) {
-        return `${name} · ${role}`
-      }
-      return name
+      // Assinatura apenas com o nome (sem cargo) — pedido do usuário
+      return (list[0].name || fallbackName).trim()
     }
   } catch (err) {
     console.warn('Erro ao buscar dados do colaborador para assinatura:', err)
   }
 
-  // Se for admin direto pelo e-mail
-  if (
-    user.role === 'admin' ||
-    user.role === 'administrador' ||
-    userEmail === 'marcos@mrtbusmar.com.br' ||
-    userEmail === 'admin@busmar.com.br' ||
-    userEmail === 'marcostraca@icloud.com'
-  ) {
-    return `${fallbackName} · Administrador`
-  }
-
+  // Sem distinção de cargo na assinatura — sempre apenas o nome
   return fallbackName
 }
 

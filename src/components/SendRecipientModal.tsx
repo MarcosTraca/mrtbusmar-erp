@@ -18,7 +18,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Send, MessageCircle, Mail, Landmark, MapPin, FileText, Loader2 } from 'lucide-react'
+import {
+  Send,
+  MessageCircle,
+  Mail,
+  Landmark,
+  MapPin,
+  FileText,
+  Loader2,
+  Clock,
+  PackageCheck,
+} from 'lucide-react'
 import {
   isValidRecipientEmail,
   isValidWaNumber,
@@ -34,15 +44,25 @@ export type SendDocFormat = 'pdf' | 'link'
 export const DEFAULT_SEND_DOC_FORMAT: SendDocFormat = 'link'
 
 /**
- * Extras opcionais anexados ao envio (além da mensagem base da proposta/OS):
+ * Extras opcionais anexados ao envio (além da mensagem base da proposta/OS).
+ * Cada bloco é independente: a mensagem final só leva o que está marcado.
  * - bank: dados bancários/PIX do banco padrão em /bancos
  * - unit: localização MATRIZ/FILIAL (links Waze/Maps)
+ * - includeProposal: proposta/OS (LINK ou PDF) — marcado por padrão
+ * - includeOperatingHours: horário de funcionamento do cadastro da empresa
+ * - includePickupWindows: horário de entrega e retirada calculado do turno
  */
 export interface SendExtrasPayload {
   bank?: unknown
   unit?: unknown
   /** Formato escolhido no seletor PDF/LINK (padrão LINK) */
   docFormat?: SendDocFormat
+  /** Proposta/OS (link público ou PDF) — marcado por padrão no modal */
+  includeProposal?: boolean
+  /** Horário de funcionamento (texto do cadastro /minha-empresa) */
+  includeOperatingHours?: boolean
+  /** Horário de entrega/retirada calculado do turno do colaborador */
+  includePickupWindows?: boolean
 }
 
 interface SendRecipientModalProps {
@@ -54,7 +74,7 @@ interface SendRecipientModalProps {
   defaultEmail?: string
   whatsappLabel?: string
   emailLabel?: string
-  /** Habilita os blocos opcionais DADOS BANCÁRIOS e LOCALIZAÇÃO (proposta/OS) */
+  /** Habilita os blocos opcionais "O QUE ENVIAR" (proposta/OS) */
   enableExtras?: boolean
   /** Lista de bancos (do cadastro /bancos) para o bloco DADOS BANCÁRIOS */
   banks?: { id: string; name: string; pix_key?: string; pix_qrcode?: string }[]
@@ -66,6 +86,10 @@ interface SendRecipientModalProps {
   defaultUnitId?: string
   /** Formato do documento: PDF anexado ou LINK público (padrão: LINK) */
   docFormat?: SendDocFormat
+  /** Texto do horário de funcionamento (company_profile.operating_hours). Vazio = bloco indisponível */
+  operatingHoursText?: string
+  /** Janelas de entrega/retirada calculadas do turno do colaborador (["DAS 08:10 ÀS 11:30", ...]) */
+  pickupWindowsText?: string[]
   onSend: (channel: SendChannel, recipient: string, extras: SendExtrasPayload) => void
 }
 
@@ -84,6 +108,8 @@ export function SendRecipientModal({
   units = [],
   defaultUnitId = '',
   docFormat: docFormatProp,
+  operatingHoursText = '',
+  pickupWindowsText = [],
   onSend,
 }: SendRecipientModalProps) {
   const [channel, setChannel] = useState<SendChannel>('whatsapp')
@@ -96,9 +122,12 @@ export function SendRecipientModal({
   const [touchedEmail, setTouchedEmail] = useState(false)
   const [sending, setSending] = useState(false)
 
-  // Extras (blocos opcionais anexados à mensagem)
+  // Blocos independentes "O QUE ENVIAR" (proposta/OS marcada por padrão)
+  const [includeProposal, setIncludeProposal] = useState(true)
   const [includeBank, setIncludeBank] = useState(false)
   const [includeLocation, setIncludeLocation] = useState(false)
+  const [includeOperatingHours, setIncludeOperatingHours] = useState(false)
+  const [includePickupWindows, setIncludePickupWindows] = useState(false)
   const [selectedBankId, setSelectedBankId] = useState(defaultBankId)
   const [selectedUnitId, setSelectedUnitId] = useState(defaultUnitId)
   const [bankTouched, setBankTouched] = useState(false)
@@ -113,8 +142,11 @@ export function SendRecipientModal({
       setTouchedPhone(false)
       setTouchedEmail(false)
       setSending(false)
+      setIncludeProposal(true)
       setIncludeBank(false)
       setIncludeLocation(false)
+      setIncludeOperatingHours(false)
+      setIncludePickupWindows(false)
       setSelectedBankId(defaultBankId)
       setSelectedUnitId(defaultUnitId)
       setBankTouched(false)
@@ -143,19 +175,44 @@ export function SendRecipientModal({
   )
   const bankHasPix = Boolean(selectedBank && (selectedBank.pix_key || selectedBank.pix_qrcode))
   const unitHasAddress = Boolean(selectedUnit)
+  const hasOperatingHours = Boolean(operatingHoursText.trim())
+  const hasPickupWindows = pickupWindowsText.length > 0
+
+  // Pelo menos um bloco deve estar marcado (quando a seção "O QUE ENVIAR" está ativa)
+  const someBlockSelected = enableExtras
+    ? includeProposal ||
+      includeBank ||
+      includeLocation ||
+      includeOperatingHours ||
+      includePickupWindows
+    : true
 
   const canConfirm =
-    channel === 'whatsapp'
+    someBlockSelected &&
+    (channel === 'whatsapp'
       ? isValidWaNumber(phone.trim()) &&
         (!includeBank || bankHasPix) &&
-        (!includeLocation || unitHasAddress)
+        (!includeLocation || unitHasAddress) &&
+        (!includeOperatingHours || hasOperatingHours) &&
+        (!includePickupWindows || hasPickupWindows)
       : isValidRecipientEmail(email.trim()) &&
         (!includeBank || bankHasPix) &&
-        (!includeLocation || unitHasAddress)
+        (!includeLocation || unitHasAddress) &&
+        (!includeOperatingHours || hasOperatingHours) &&
+        (!includePickupWindows || hasPickupWindows))
 
   const handleSubmit = async () => {
     setTouchedPhone(true)
     setTouchedEmail(true)
+    if (!canConfirm) {
+      return
+    }
+    const extras: SendExtrasPayload = {
+      docFormat,
+      includeProposal: enableExtras ? includeProposal : true,
+      includeOperatingHours: includeOperatingHours && hasOperatingHours,
+      includePickupWindows: includePickupWindows && hasPickupWindows,
+    }
     if (channel === 'whatsapp') {
       const clean = normalizeWaNumber(phone.trim())
       if (!clean) {
@@ -164,9 +221,9 @@ export function SendRecipientModal({
       setSending(true)
       try {
         await onSend('whatsapp', clean, {
+          ...extras,
           bank: includeBank ? selectedBank : undefined,
           unit: includeLocation ? selectedUnit : undefined,
-          docFormat,
         })
       } finally {
         setSending(false)
@@ -180,9 +237,9 @@ export function SendRecipientModal({
       setSending(true)
       try {
         await onSend('email', cleanEmail, {
+          ...extras,
           bank: includeBank ? selectedBank : undefined,
           unit: includeLocation ? selectedUnit : undefined,
-          docFormat,
         })
       } finally {
         setSending(false)
@@ -324,10 +381,27 @@ export function SendRecipientModal({
             </p>
           </div>
 
-          {/* O QUE ENVIAR — blocos opcionais (proposta/OS) */}
+          {/* O QUE ENVIAR — blocos independentes (proposta/OS) */}
           {enableExtras && (
             <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
               <p className="text-xs uppercase font-bold text-[#2070A0]">O que enviar</p>
+
+              {/* BLOCO: PROPOSTA/LINK OU OS */}
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="send-include-proposal"
+                  checked={includeProposal}
+                  onCheckedChange={(v) => setIncludeProposal(v === true)}
+                  className="mt-0.5"
+                />
+                <label
+                  htmlFor="send-include-proposal"
+                  className="flex cursor-pointer items-center gap-1.5 text-xs font-bold uppercase text-[#22301E]"
+                >
+                  <FileText className="h-3.5 w-3.5 text-[#2070A0]" />
+                  {title?.toUpperCase().includes('ORDEM') ? 'Ordem de Serviço' : 'Proposta / Link'}
+                </label>
+              </div>
 
               {/* BLOCO: DADOS BANCÁRIOS/PIX */}
               <div className="flex items-start gap-2">
@@ -439,8 +513,65 @@ export function SendRecipientModal({
                 </div>
               </div>
 
+              {/* BLOCO: HORÁRIO DE FUNCIONAMENTO (cadastro da empresa) */}
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="send-include-operating-hours"
+                  checked={includeOperatingHours}
+                  disabled={!hasOperatingHours}
+                  onCheckedChange={(v) => setIncludeOperatingHours(v === true)}
+                  className="mt-0.5"
+                />
+                <label
+                  htmlFor="send-include-operating-hours"
+                  className={`flex items-center gap-1.5 text-xs font-bold uppercase ${
+                    hasOperatingHours ? 'cursor-pointer text-[#22301E]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  <Clock className="h-3.5 w-3.5 text-[#2070A0]" />
+                  Horário de funcionamento
+                </label>
+              </div>
+              {!hasOperatingHours && (
+                <p className="ml-6 text-[10px] text-[#64748B]">
+                  Sem horário cadastrado — preencha em /minha-empresa.
+                </p>
+              )}
+
+              {/* BLOCO: HORÁRIO DE ENTREGA/RETIRADA (turno do colaborador) */}
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="send-include-pickup-windows"
+                  checked={includePickupWindows}
+                  disabled={!hasPickupWindows}
+                  onCheckedChange={(v) => setIncludePickupWindows(v === true)}
+                  className="mt-0.5"
+                />
+                <label
+                  htmlFor="send-include-pickup-windows"
+                  className={`flex items-center gap-1.5 text-xs font-bold uppercase ${
+                    hasPickupWindows ? 'cursor-pointer text-[#22301E]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  <PackageCheck className="h-3.5 w-3.5 text-[#2070A0]" />
+                  Horário de entrega / retirada
+                </label>
+              </div>
+              {includePickupWindows && hasPickupWindows && (
+                <p className="ml-6 whitespace-pre-line text-[10px] text-[#64748B]">
+                  {pickupWindowsText.join('\n')}
+                </p>
+              )}
+              {!hasPickupWindows && (
+                <p className="ml-6 text-[10px] text-[#64748B]">
+                  Sem turno cadastrado para o colaborador (/vendedores).
+                </p>
+              )}
+
               <p className="text-[11px] text-[#64748B]">
-                Os blocos marcados são anexados à mensagem (proposta/OS) no canal escolhido.
+                {someBlockSelected
+                  ? 'A mensagem sai apenas com os blocos marcados.'
+                  : 'MARQUE PELO MENOS UM ITEM PARA ENVIAR.'}
               </p>
             </div>
           )}
@@ -473,4 +604,3 @@ export function SendRecipientModal({
 
 // Reexporta o tipo de bloco para os formulários (compatibilidade de import)
 export type { SendWhatChoice } from '@/lib/sendPayloads'
-export { FileText }
