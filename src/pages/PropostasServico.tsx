@@ -1126,10 +1126,12 @@ export default function PropostasServico() {
                       className={`transition-colors cursor-pointer ${
                         isApprovedRow ? 'bg-[#F2FAF4] hover:bg-[#E8F5EB]' : 'hover:bg-[#F9FCF8]'
                       }`}
-                      style={isApprovedRow ? { boxShadow: 'inset 2mm 0 0 0 #16A34A' } : undefined}
                     >
                       {/* 1. Nº da Proposta (padronizado com rótulo + número) */}
-                      <td className="py-3 px-4 whitespace-nowrap">
+                      <td
+                        className="py-3 px-4 whitespace-nowrap"
+                        style={isApprovedRow ? { boxShadow: 'inset 2mm 0 0 0 #16A34A' } : undefined}
+                      >
                         <div className="flex flex-col gap-0.5">
                           <div>
                             <span
@@ -1231,10 +1233,10 @@ export default function PropostasServico() {
                             if (isApprovedBadge) {
                               return (
                                 <span
-                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] shadow-2xs uppercase tracking-wide"
+                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#15803D] text-white border border-[#166534] shadow-2xs uppercase tracking-wide"
                                   title="PROPOSTA APROVADA PELO CLIENTE (AGUARDANDO OS)"
                                 >
-                                  <CheckCircle2 className="h-3 w-3 text-[#16A34A] stroke-[2.5]" />
+                                  <CheckCircle2 className="h-3 w-3 text-white stroke-[2.5]" />
                                   APROVADA
                                 </span>
                               )
