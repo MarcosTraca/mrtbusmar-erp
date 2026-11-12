@@ -1,30 +1,44 @@
 import React, { useEffect, useState } from 'react'
 import { ShieldAlert } from 'lucide-react'
-import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { useAgentConfigPermission, useMessagingPermission } from '@/hooks/use-messaging-permission'
 
 interface MessagingPermissionGateProps {
   moduleName: string
   children: React.ReactNode
+  /**
+   * Gate ESTRITO (apenas COMERCIAL, FINANCEIRO, GERÊNCIA e ADMINISTRADOR).
+   * Usado APENAS na rota /config-agentes. Sem ele, vale o gate largo de sempre
+   * do hub /envios (inclui Vendas, Faturamento, Cobrança e Contabilidade).
+   */
+  restricted?: boolean
 }
 
 /**
  * Portão de acesso baseado na MESMA regra do useMessagingPermission:
  * apenas Comercial, Financeiro, Gerência e Administrador passam.
  * Usado na rota /envios (complementa o RoleRouteGuard por cargo).
+ * Com `restricted`, usa o gate estrito do CONFIG. AGENTE.
  */
-export function MessagingPermissionGate({ moduleName, children }: MessagingPermissionGateProps) {
+export function MessagingPermissionGate({
+  moduleName,
+  children,
+  restricted = false,
+}: MessagingPermissionGateProps) {
   const [isChecking, setIsChecking] = useState(true)
-  const canSendMessages = useMessagingPermission()
+  const canSendMessages = useMessagingPermission(!restricted)
+  const agentConfigAllowed = useAgentConfigPermission(restricted)
+
+  const allowed = restricted ? agentConfigAllowed : canSendMessages
 
   // Dá um ciclo de render para o hook resolver a permissão assíncrona
   useEffect(() => {
-    if (canSendMessages) {
+    if (allowed) {
       setIsChecking(false)
       return
     }
     const timer = setTimeout(() => setIsChecking(false), 1200)
     return () => clearTimeout(timer)
-  }, [canSendMessages])
+  }, [allowed])
 
   if (isChecking) {
     return (
@@ -34,7 +48,7 @@ export function MessagingPermissionGate({ moduleName, children }: MessagingPermi
     )
   }
 
-  if (!canSendMessages) {
+  if (!allowed) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8">
         <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 border border-red-200">
@@ -48,8 +62,9 @@ export function MessagingPermissionGate({ moduleName, children }: MessagingPermi
           <strong className="text-red-700">{moduleName.toUpperCase()}</strong>.
         </p>
         <p className="text-[11px] text-[#6E7A68] uppercase text-center max-w-md">
-          O HUB DE ENVIOS É RESTRITO AOS DEPARTAMENTOS COMERCIAL, FINANCEIRO, GERÊNCIA E
-          ADMINISTRADOR.
+          {restricted
+            ? 'ESTA TELA É RESTRITA EXCLUSIVAMENTE AOS DEPARTAMENTOS COMERCIAL, FINANCEIRO, GERÊNCIA E ADMINISTRADOR.'
+            : 'O HUB DE ENVIOS É RESTRITO AOS DEPARTAMENTOS COMERCIAL, FINANCEIRO, GERÊNCIA E ADMINISTRADOR.'}
         </p>
       </div>
     )

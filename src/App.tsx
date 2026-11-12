@@ -488,7 +488,7 @@ function AppRoutes() {
             <Route
               path="/config-agentes"
               element={
-                <MessagingPermissionGate moduleName="CONFIG. AGENTE">
+                <MessagingPermissionGate moduleName="CONFIG. AGENTE" restricted>
                   <ConfigAgentes />
                 </MessagingPermissionGate>
               }

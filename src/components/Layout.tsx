@@ -95,7 +95,7 @@ import { usePendingBadges } from '@/hooks/use-pending-badges'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { APP_VERSION } from '@/version'
-import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { useAgentConfigPermission, useMessagingPermission } from '@/hooks/use-messaging-permission'
 
 export interface SidebarItem {
   key: string
@@ -151,6 +151,9 @@ export default function Layout() {
   const [overtimeModalOpen, setOvertimeModalOpen] = useState(false)
   // Regra de envio de mensagens (mesma fonte do envio em Bancos/Unidades e da rota /envios)
   const canSendMessages = useMessagingPermission()
+  // CONFIG. AGENTE usa gate ESTRITO (só Comercial, Financeiro, Gerência e Administrador),
+  // diferente do gate largo do hub /envios (que inclui Vendas/Faturamento/Cobrança/Contabilidade)
+  const canAccessAgentConfig = useAgentConfigPermission()
 
   // Carrega dados da Minha Empresa (logo e nome) para exibir no topo da sidebar
   const fetchProfile = async () => {
@@ -491,7 +494,8 @@ export default function Layout() {
       name: 'Config. Agente',
       path: '/config-agentes',
       icon: Bot,
-      visible: canSendMessages,
+      // Gate ESTRITO: apenas Comercial, Financeiro, Gerência e Administrador
+      visible: canAccessAgentConfig,
     },
     {
       key: 'financeiro',

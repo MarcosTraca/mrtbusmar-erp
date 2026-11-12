@@ -1,6 +1,7 @@
 /**
  * CONFIGURAÇÃO DO AGENTE (/config-agentes) — Pós-venda & Cobrança Financeira.
- * Acesso: GERÊNCIA e ADMINISTRADOR (guard pela rota + checagem local).
+ * Acesso ESTRITO: departamentos COMERCIAL, FINANCEIRO, GERÊNCIA e ADMINISTRADOR
+ * (guard pela rota, item de menu e checagem local — useAgentConfigPermission).
  * Edita dias, liga/desliga cada tipo e edita/cria/exclui templates de mensagem
  * com as variáveis {NOME_CLIENTE} {VALOR} {VENCIMENTO} {NF} {OS} {CHAVE_PIX} {DIAS_ATRASO}.
  */
@@ -11,8 +12,8 @@ import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
+import { useAgentConfigPermission } from '@/hooks/use-messaging-permission'
 import {
   fetchAgentConfigs,
   saveAgentConfig,
@@ -22,8 +23,6 @@ import {
   type AgentTemplate,
   type AgentTipo,
 } from '@/services/agentConfig'
-import { isUserAdmin } from '@/services/menuPermissions'
-import { getUserCanonicalRole } from '@/services/rolePermissions'
 
 const TIPOS: { tipo: AgentTipo; titulo: string; descricao: string; sufixoDias: string }[] = [
   {
@@ -47,31 +46,20 @@ const TIPOS: { tipo: AgentTipo; titulo: string; descricao: string; sufixoDias: s
 ]
 
 export function ConfigAgentes() {
-  const { user } = useAuth()
   const { toast } = useToast()
   const [configs, setConfigs] = useState<AgentConfigRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [savingTipo, setSavingTipo] = useState<string | null>(null)
   const [permitido, setPermitido] = useState(false)
 
+  // Gate ESTRITO alinhado à rota e ao menu (useAgentConfigPermission): apenas os
+  // departamentos COMERCIAL, FINANCEIRO, GERÊNCIA e ADMINISTRADOR. O cargo canônico
+  // que representa a Gerência é ADMINISTRATIVO — nunca comparar com 'GERÊNCIA'.
+  const podeConfigurarAgente = useAgentConfigPermission()
+
   useEffect(() => {
-    let active = true
-    const check = async () => {
-      if (isUserAdmin(user)) return setPermitido(true)
-      try {
-        const role = await getUserCanonicalRole(user)
-        // GERÊNCIA é representada pelo cargo canônico ADMINISTRATIVO (colaborador
-        // com cargo/departamento de gerência cai em ADMINISTRATIVO na normalização).
-        if (active) setPermitido(role === 'ADMINISTRATIVO' || role === 'ADMINISTRADOR')
-      } catch {
-        if (active) setPermitido(false)
-      }
-    }
-    check()
-    return () => {
-      active = false
-    }
-  }, [user])
+    setPermitido(podeConfigurarAgente)
+  }, [podeConfigurarAgente])
 
   const carregar = useCallback(async () => {
     setLoading(true)
