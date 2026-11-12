@@ -208,6 +208,7 @@ import {
   formatWaDisplay,
 } from '@/lib/recipientUtils'
 import { Ban, RotateCcw } from 'lucide-react'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import pb from '@/lib/pocketbase/client'
 import {
   EmailClientChoiceModal,
@@ -4730,19 +4731,25 @@ export default function PropostaForm() {
         />
       </div>
 
-      {/* CABEÇALHO DA PÁGINA (Layout compacto e otimizado) */}
-      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] print:hidden">
+      {/* CABEÇALHO DA PÁGINA — Gradiente Azul Oficial MRT Busmar #2070A0 (padrão das demais telas) */}
+      <div
+        className="rounded-2xl p-4 sm:p-5 shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40 print:hidden"
+        style={{
+          background: 'linear-gradient(135deg, #2070A0 0%, #1B5E86 55%, #154C6D 100%)',
+          color: '#FFFFFF',
+        }}
+      >
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1">
+          <div className="space-y-1" style={{ color: '#FFFFFF' }}>
             <div className="flex items-center gap-2">
               <Link
                 to="/propostas"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2070A0] hover:text-[#185880]"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-white hover:text-white/80"
               >
-                <ArrowLeft className="h-3.5 w-3.5" /> Voltar para Propostas
+                <ArrowLeft className="h-3.5 w-3.5 text-white" /> Voltar para Propostas
               </Link>
-              <span className="text-xs text-[#A5CBE3]">/</span>
-              <span className="text-xs font-bold text-[#2070A0] uppercase tracking-wider">
+              <span className="text-xs text-white/70">/</span>
+              <span className="text-xs font-bold text-white uppercase tracking-wider">
                 {isReadOnly
                   ? 'Visualização (Somente-leitura)'
                   : isEditing
@@ -4752,7 +4759,7 @@ export default function PropostaForm() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <span className="text-xs font-mono font-bold text-[#2070A0] bg-[#EFF6FA] px-3 py-1 rounded-lg border border-[#A5CBE3] shadow-2xs">
+              <span className="text-xs font-mono font-bold text-white bg-white/15 px-3 py-1 rounded-lg border border-white/30 shadow-2xs">
                 {officialNumber}
               </span>
 
@@ -4771,10 +4778,10 @@ export default function PropostaForm() {
                       navigate(`/ordens-servico?q=${encodeURIComponent(refOrderNumber.trim())}`)
                     }
                   }}
-                  className="h-7 px-2.5 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] font-semibold text-xs flex items-center gap-1 shadow-none"
+                  className="h-7 px-2.5 rounded-lg border-white/40 text-white hover:bg-white/15 font-semibold text-xs flex items-center gap-1 shadow-none"
                   title="Abrir Ordem de Serviço vinculada (Edição Técnica)"
                 >
-                  <ArrowRightLeft className="h-3 w-3 text-[#2070A0]" />
+                  <ArrowRightLeft className="h-3 w-3 text-white" />
                   <span>Abrir OS ({refOrderNumber.trim()})</span>
                 </Button>
               ) : null}
@@ -4809,7 +4816,7 @@ export default function PropostaForm() {
                 </span>
               )}
             </div>
-            <p className="text-xs text-[#6E7A68]">
+            <p className="text-xs text-white/85">
               Ficha técnica ampliada da Proposta de Serviço · MRT Busmar Corte e Dobra RJ
             </p>
           </div>
@@ -4821,12 +4828,13 @@ export default function PropostaForm() {
               <Button
                 type="button"
                 onClick={() => navigate(`/propostas/${id}`)}
-                className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(32,112,160,0.25)] inline-flex items-center gap-1.5 shrink-0"
+                className={HEADER_BTN_CLASS}
+                style={HEADER_BTN_STYLE}
                 title="Editar esta proposta"
                 aria-label="Editar esta proposta"
               >
-                <Edit className="h-4 w-4" />
-                <span>Editar</span>
+                <Edit className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
+                <span style={{ color: '#FFFFFF' }}>EDITAR</span>
               </Button>
             )}
 
@@ -4836,11 +4844,12 @@ export default function PropostaForm() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shrink-0"
+                  className={HEADER_BTN_CLASS}
+                  style={HEADER_BTN_STYLE}
                   title="ENVIAR PROPOSTA VIA WHATSAPP (LINHA VENDAS)"
                   aria-label="ENVIAR PROPOSTA VIA WHATSAPP"
                 >
-                  <MessageCircle className="h-4 w-4 text-[#25D366]" />
+                  <MessageCircle className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -4871,11 +4880,12 @@ export default function PropostaForm() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center shrink-0"
+                    className={HEADER_BTN_CLASS}
+                    style={HEADER_BTN_STYLE}
                     title={`ENVIAR PROPOSTA POR E-MAIL${getPreferredEmailClient() ? ` (${getPreferredEmailClient() === 'desktop' ? 'Cliente do computador' : getPreferredEmailClient() === 'gmail' ? 'Gmail web' : 'Outlook web'})` : ''}`}
                     aria-label="ENVIAR PROPOSTA POR E-MAIL"
                   >
-                    <Mail className="h-4 w-4 text-[#245D9E]" />
+                    <Mail className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -4909,11 +4919,11 @@ export default function PropostaForm() {
                         'A preferência foi limpa. Você poderá escolher o aplicativo no próximo envio.',
                     })
                   }}
-                  className="h-7 w-7 rounded-lg text-[#6E7A68] hover:text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center transition-colors"
+                  className="h-7 w-7 rounded-lg text-white hover:text-white hover:bg-white/20 inline-flex items-center justify-center transition-colors"
                   title="Alterar cliente de e-mail padrão (limpar preferência)"
                   aria-label="Alterar cliente de e-mail padrão"
                 >
-                  <RotateCcw className="h-3 w-3" />
+                  <RotateCcw className="h-3 w-3 text-white" />
                 </button>
               )}
             </div>
@@ -4926,14 +4936,18 @@ export default function PropostaForm() {
                     type="button"
                     variant="outline"
                     disabled={exportingPdf}
-                    className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
+                    className={HEADER_BTN_CLASS}
+                    style={HEADER_BTN_STYLE}
                     title="EXPORTAR PROPOSTA PARA PDF"
                     aria-label="EXPORTAR PDF"
                   >
                     {exportingPdf ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                      <Loader2
+                        className="h-4 w-4 animate-spin text-white"
+                        style={{ color: '#FFFFFF' }}
+                      />
                     ) : (
-                      <FileDown className="h-4 w-4 text-[#2070A0]" />
+                      <FileDown className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                     )}
                   </Button>
                 </DropdownMenuTrigger>
@@ -4966,11 +4980,12 @@ export default function PropostaForm() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
+                    className={HEADER_BTN_CLASS}
+                    style={HEADER_BTN_STYLE}
                     title="IMPRIMIR PROPOSTA COMERCIAL"
                     aria-label="IMPRIMIR PROPOSTA COMERCIAL"
                   >
-                    <Printer className="h-4 w-4 text-[#2070A0]" />
+                    <Printer className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -5004,14 +5019,18 @@ export default function PropostaForm() {
                 variant="outline"
                 disabled={duplicating || saving || generatingOrder}
                 onClick={handleDuplicateProposal}
-                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
+                className={HEADER_BTN_CLASS}
+                style={HEADER_BTN_STYLE}
                 title="Duplicar esta proposta gerando um novo número sequencial do ano corrente"
                 aria-label="Duplicar proposta"
               >
                 {duplicating ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                  <Loader2
+                    className="h-4 w-4 animate-spin text-white"
+                    style={{ color: '#FFFFFF' }}
+                  />
                 ) : (
-                  <Copy className="h-4 w-4 text-[#2070A0]" />
+                  <Copy className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                 )}
               </Button>
             )}
@@ -5023,14 +5042,18 @@ export default function PropostaForm() {
                 variant="outline"
                 disabled={generatingOrder || saving || duplicating}
                 onClick={handleGenerateOrder}
-                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2E7D32] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
+                className={HEADER_BTN_CLASS}
+                style={HEADER_BTN_STYLE}
                 title="GERAR OS"
                 aria-label="GERAR OS"
               >
                 {generatingOrder ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#2E7D32]" />
+                  <Loader2
+                    className="h-4 w-4 animate-spin text-white"
+                    style={{ color: '#FFFFFF' }}
+                  />
                 ) : (
-                  <ClipboardList className="h-4 w-4 text-[#2E7D32]" />
+                  <ClipboardList className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                 )}
               </Button>
             )}
@@ -5041,19 +5064,23 @@ export default function PropostaForm() {
                 type="button"
                 disabled={saving}
                 onClick={handleSaveProposal}
-                className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(32,112,160,0.25)] inline-flex items-center gap-1.5 shrink-0"
+                className={HEADER_BTN_CLASS}
+                style={HEADER_BTN_STYLE}
                 title="Salvar Proposta"
                 aria-label="Salvar Proposta"
               >
                 {saving ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Salvando...</span>
+                    <Loader2
+                      className="h-4 w-4 animate-spin text-white"
+                      style={{ color: '#FFFFFF' }}
+                    />
+                    <span style={{ color: '#FFFFFF' }}>SALVANDO...</span>
                   </>
                 ) : (
                   <>
-                    <Save className="h-4 w-4" />
-                    <span>Salvar Proposta</span>
+                    <Save className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
+                    <span style={{ color: '#FFFFFF' }}>SALVAR PROPOSTA</span>
                   </>
                 )}
               </Button>
@@ -5123,20 +5150,25 @@ export default function PropostaForm() {
         onValueChange={(val) => setActiveFormTab(val as 'dados' | 'historico')}
         className="w-full space-y-4 print:hidden"
       >
-        <div className="flex items-center justify-between border-b border-[#DCE8D6] pb-2">
-          <TabsList className="bg-[#EFF6FA] p-1 rounded-xl h-auto border border-[#A5CBE3]">
+        <div className="flex items-center justify-between border-b border-[#2070A0] pb-2">
+          <TabsList
+            className="p-1 rounded-xl h-auto border border-[#A5CBE3] shadow-2xs"
+            style={{ backgroundColor: '#2070A0' }}
+          >
             <TabsTrigger
               value="dados"
-              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs text-[#5A6D80] flex items-center gap-1.5"
+              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2070A0] data-[state=active]:shadow-xs text-white/80 hover:text-white flex items-center gap-1.5"
+              style={{ color: 'rgba(255,255,255,0.8)' }}
             >
-              <Layers className="h-3.5 w-3.5" />
+              <Layers className="h-3.5 w-3.5" style={{ color: 'rgba(255,255,255,0.8)' }} />
               <span>DADOS</span>
             </TabsTrigger>
             <TabsTrigger
               value="historico"
-              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs text-[#5A6D80] flex items-center gap-1.5"
+              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2070A0] data-[state=active]:shadow-xs text-white/80 hover:text-white flex items-center gap-1.5"
+              style={{ color: 'rgba(255,255,255,0.8)' }}
             >
-              <HistoryIcon className="h-3.5 w-3.5" />
+              <HistoryIcon className="h-3.5 w-3.5" style={{ color: 'rgba(255,255,255,0.8)' }} />
               <span>HISTÓRICO</span>
               {proposalHistoryList.length > 0 && (
                 <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-white text-[#2070A0] border border-[#A5CBE3]">
@@ -6063,18 +6095,48 @@ export default function PropostaForm() {
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
                         <thead>
-                          <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
-                            <th className="py-3.5 px-3 w-12 text-center">Item</th>
+                          <tr
+                            className="border-b border-[#1B5E86] font-bold uppercase tracking-wider text-[11px]"
+                            style={{ backgroundColor: '#2070A0', color: '#FFFFFF' }}
+                          >
+                            <th
+                              className="py-3.5 px-3 w-12 text-center"
+                              style={{ color: '#FFFFFF' }}
+                            >
+                              ITEM
+                            </th>
                             <th
                               className="py-3.5 px-2 w-10 text-center"
                               title="VINCULAR ITEM"
                               aria-label="VINCULAR ITEM"
                             ></th>
-                            <th className="py-3.5 px-4 w-[36%]">Descrição do Item / Serviço</th>
-                            <th className="py-3.5 px-3 w-36 text-center">Código</th>
-                            <th className="py-3.5 px-3 w-[13%] text-center">Quantidade</th>
-                            <th className="py-3.5 px-3 w-[15%] text-right">Valor Unitário</th>
-                            <th className="py-3.5 px-3 w-[15%] text-right">Subtotal</th>
+                            <th className="py-3.5 px-4 w-[36%]" style={{ color: '#FFFFFF' }}>
+                              DESCRIÇÃO DO ITEM / SERVIÇO
+                            </th>
+                            <th
+                              className="py-3.5 px-3 w-36 text-center"
+                              style={{ color: '#FFFFFF' }}
+                            >
+                              CÓDIGO
+                            </th>
+                            <th
+                              className="py-3.5 px-3 w-[13%] text-center"
+                              style={{ color: '#FFFFFF' }}
+                            >
+                              QUANTIDADE
+                            </th>
+                            <th
+                              className="py-3.5 px-3 w-[15%] text-right"
+                              style={{ color: '#FFFFFF' }}
+                            >
+                              VALOR UNITÁRIO
+                            </th>
+                            <th
+                              className="py-3.5 px-3 w-[15%] text-right"
+                              style={{ color: '#FFFFFF' }}
+                            >
+                              SUBTOTAL
+                            </th>
                             <th className="py-3.5 px-3 w-12 text-center"></th>
                           </tr>
                         </thead>
@@ -7744,16 +7806,38 @@ export default function PropostaForm() {
                       <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden shadow-2xs bg-white">
                         <table className="w-full text-left text-xs">
                           <thead>
-                            <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                              <th className="py-2.5 px-4 font-semibold uppercase">PARCELA</th>
-                              <th className="py-2.5 px-4 font-semibold uppercase">VENCIMENTO</th>
-                              <th className="py-2.5 px-4 font-semibold text-right uppercase">
+                            <tr
+                              className="border-b border-[#1B5E86] font-semibold uppercase text-[11px]"
+                              style={{ backgroundColor: '#2070A0', color: '#FFFFFF' }}
+                            >
+                              <th
+                                className="py-2.5 px-4 font-semibold uppercase"
+                                style={{ color: '#FFFFFF' }}
+                              >
+                                PARCELA
+                              </th>
+                              <th
+                                className="py-2.5 px-4 font-semibold uppercase"
+                                style={{ color: '#FFFFFF' }}
+                              >
+                                VENCIMENTO
+                              </th>
+                              <th
+                                className="py-2.5 px-4 font-semibold text-right uppercase"
+                                style={{ color: '#FFFFFF' }}
+                              >
                                 VALOR R$
                               </th>
-                              <th className="py-2.5 px-4 font-semibold text-center uppercase">
+                              <th
+                                className="py-2.5 px-4 font-semibold text-center uppercase"
+                                style={{ color: '#FFFFFF' }}
+                              >
                                 STATUS
                               </th>
-                              <th className="py-2.5 px-4 font-semibold text-center uppercase w-24">
+                              <th
+                                className="py-2.5 px-4 font-semibold text-center uppercase w-24"
+                                style={{ color: '#FFFFFF' }}
+                              >
                                 <div className="flex items-center justify-center gap-1.5">
                                   <span>AÇÕES</span>
                                   <Button
@@ -7761,11 +7845,12 @@ export default function PropostaForm() {
                                     variant="ghost"
                                     size="icon"
                                     onClick={handleInsertInstallment}
-                                    className="h-6 w-6 p-0 text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#E3EDE0] rounded-md transition-colors"
+                                    className="h-6 w-6 p-0 text-white hover:bg-white/20 rounded-md transition-colors"
+                                    style={{ color: '#FFFFFF' }}
                                     title="INSERIR PARCELA"
                                     aria-label="INSERIR PARCELA"
                                   >
-                                    <Plus className="h-4 w-4" />
+                                    <Plus className="h-4 w-4" style={{ color: '#FFFFFF' }} />
                                   </Button>
                                 </div>
                               </th>
@@ -8791,11 +8876,22 @@ export default function PropostaForm() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#DCE8D6] bg-[#F4F7F2] text-[11px] font-bold text-[#22301E] uppercase tracking-wider">
-                        <th className="py-2.5 px-3 rounded-l-lg">DATA E HORA</th>
-                        <th className="py-2.5 px-3">QUEM ALTEROU (USUÁRIO)</th>
-                        <th className="py-2.5 px-3">AÇÃO</th>
-                        <th className="py-2.5 px-3 rounded-r-lg">DETALHE</th>
+                      <tr
+                        className="border-b border-[#1B5E86] text-[11px] font-bold uppercase tracking-wider"
+                        style={{ backgroundColor: '#2070A0', color: '#FFFFFF' }}
+                      >
+                        <th className="py-2.5 px-3 rounded-l-lg" style={{ color: '#FFFFFF' }}>
+                          DATA E HORA
+                        </th>
+                        <th className="py-2.5 px-3" style={{ color: '#FFFFFF' }}>
+                          QUEM ALTEROU (USUÁRIO)
+                        </th>
+                        <th className="py-2.5 px-3" style={{ color: '#FFFFFF' }}>
+                          AÇÃO
+                        </th>
+                        <th className="py-2.5 px-3 rounded-r-lg" style={{ color: '#FFFFFF' }}>
+                          DETALHE
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#EDF4E9] text-xs">
@@ -8891,7 +8987,7 @@ export default function PropostaForm() {
                 className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
                 title="ENVIAR PROPOSTA VIA LINHA VENDAS (WA.ME)"
               >
-                <MessageCircle className="h-4 w-4 text-[#25D366]" />
+                <MessageCircle className="h-4 w-4 text-[#2070A0]" />
                 <span>
                   WhatsApp <span className="text-[10px] opacity-80">(Linha Vendas)</span>
                 </span>
@@ -8922,12 +9018,12 @@ export default function PropostaForm() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#245D9E] hover:bg-[#EFF5FC] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
                 title="GERAR E-MAIL COM A PROPOSTA FORMATADA NO CORPO"
               >
-                <Mail className="h-4 w-4 text-[#245D9E]" />
+                <Mail className="h-4 w-4 text-[#2070A0]" />
                 <span>E-mail</span>
-                <ChevronDown className="h-3.5 w-3.5 text-[#245D9E]" />
+                <ChevronDown className="h-3.5 w-3.5 text-[#2070A0]" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="rounded-xl border-[#A5CBE3] min-w-[170px]">
@@ -9016,7 +9112,7 @@ export default function PropostaForm() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                  className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
                   title="IMPRIMIR PROPOSTA"
                 >
                   <Printer className="h-4 w-4 text-[#2070A0]" />
@@ -9077,17 +9173,22 @@ export default function PropostaForm() {
               type="button"
               disabled={saving}
               onClick={handleSaveProposal}
-              className="h-10 px-5 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(32,112,160,0.25)] inline-flex items-center gap-1.5 shrink-0"
+              className={HEADER_BTN_CLASS + ' !h-10 !px-5 !text-xs'}
+              style={HEADER_BTN_STYLE}
+              title="SALVAR PROPOSTA"
             >
               {saving ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Salvando...</span>
+                  <Loader2
+                    className="h-4 w-4 animate-spin text-white"
+                    style={{ color: '#FFFFFF' }}
+                  />
+                  <span style={{ color: '#FFFFFF' }}>SALVANDO...</span>
                 </>
               ) : (
                 <>
-                  <Save className="h-4 w-4" />
-                  <span>Salvar Proposta</span>
+                  <Save className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
+                  <span style={{ color: '#FFFFFF' }}>SALVAR PROPOSTA</span>
                 </>
               )}
             </Button>

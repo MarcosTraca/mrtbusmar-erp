@@ -2997,19 +2997,25 @@ export function OrdemServicoForm() {
         />
       </div>
 
-      {/* CABEÇALHO DA PÁGINA */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] print:hidden">
+      {/* CABEÇALHO DA PÁGINA — Gradiente Azul Oficial MRT Busmar #2070A0 (padrão das demais telas) */}
+      <div
+        className="rounded-3xl p-6 sm:p-8 shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40 print:hidden"
+        style={{
+          background: 'linear-gradient(135deg, #2070A0 0%, #1B5E86 55%, #154C6D 100%)',
+          color: '#FFFFFF',
+        }}
+      >
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1">
+          <div className="space-y-1" style={{ color: '#FFFFFF' }}>
             <div className="flex items-center gap-2">
               <Link
                 to="/ordens-servico"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2070A0] hover:text-[#185880]"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-white hover:text-white/80"
               >
-                <ArrowLeft className="h-3.5 w-3.5" /> Voltar para Ordens de Serviço
+                <ArrowLeft className="h-3.5 w-3.5 text-white" /> Voltar para Ordens de Serviço
               </Link>
-              <span className="text-xs text-[#A5CBE3]">/</span>
-              <span className="text-xs font-bold text-[#2070A0] uppercase tracking-wider">
+              <span className="text-xs text-white/70">/</span>
+              <span className="text-xs font-bold text-white uppercase tracking-wider">
                 {isProducaoUser
                   ? 'Ficha de Produção OS'
                   : isEditing
@@ -3019,7 +3025,7 @@ export function OrdemServicoForm() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
+              <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-white">
                 {officialNumber}
               </h1>
               {(() => {
@@ -3051,7 +3057,7 @@ export function OrdemServicoForm() {
                 </span>
               )}
             </div>
-            <p className="text-xs text-[#6E7A68]">
+            <p className="text-xs text-white/85">
               {isProducaoUser
                 ? 'Painel Operacional da Produção · MRT Busmar Corte e Dobra RJ'
                 : 'Ficha técnica da Ordem de Serviço (OS) · MRT Busmar Corte e Dobra RJ'}
@@ -3066,11 +3072,12 @@ export function OrdemServicoForm() {
               variant="outline"
               size="icon"
               onClick={() => navigate('/ordens-servico')}
-              className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] shadow-2xs"
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
               title="Voltar para Ordens de Serviço"
               aria-label="Voltar para Ordens de Serviço"
             >
-              <ArrowLeft className="h-4 w-4 text-[#2070A0]" />
+              <ArrowLeft className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
             </Button>
 
             {/* Salvar */}
@@ -3080,14 +3087,15 @@ export function OrdemServicoForm() {
                 size="icon"
                 disabled={saving}
                 onClick={handleSaveOrder}
-                className="h-9 w-9 p-0 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white shadow-[0_4px_14px_rgba(32,112,160,0.25)]"
+                className={HEADER_BTN_CLASS}
+                style={HEADER_BTN_STYLE}
                 title="SALVAR OS"
                 aria-label="SALVAR OS"
               >
                 {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                 ) : (
-                  <Save className="h-4 w-4" />
+                  <Save className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                 )}
               </Button>
             )}
@@ -3100,14 +3108,18 @@ export function OrdemServicoForm() {
                 size="icon"
                 disabled={duplicating || saving || !isEditing}
                 onClick={handleDuplicateOrder}
-                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
+                className={HEADER_BTN_CLASS + ' disabled:opacity-50 disabled:cursor-not-allowed'}
+                style={HEADER_BTN_STYLE}
                 title={!isEditing ? 'SALVE A OS ANTES DE DUPLICAR' : 'DUPLICAR OS'}
                 aria-label={!isEditing ? 'SALVE A OS ANTES DE DUPLICAR' : 'DUPLICAR OS'}
               >
                 {duplicating ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                  <Loader2
+                    className="h-4 w-4 animate-spin text-white"
+                    style={{ color: '#FFFFFF' }}
+                  />
                 ) : (
-                  <Copy className="h-4 w-4 text-[#2070A0]" />
+                  <Copy className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                 )}
               </Button>
             )}
@@ -3119,14 +3131,18 @@ export function OrdemServicoForm() {
                 variant="outline"
                 disabled={exportingPdf}
                 onClick={handleExportPdf}
-                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
+                className={HEADER_BTN_CLASS}
+                style={HEADER_BTN_STYLE}
                 title="EXPORTAR ORDEM DE SERVIÇO PARA PDF"
                 aria-label="EXPORTAR ORDEM DE SERVIÇO PARA PDF"
               >
                 {exportingPdf ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                  <Loader2
+                    className="h-4 w-4 animate-spin text-white"
+                    style={{ color: '#FFFFFF' }}
+                  />
                 ) : (
-                  <FileDown className="h-4 w-4 text-[#2070A0]" />
+                  <FileDown className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                 )}
               </Button>
             )}
@@ -3138,11 +3154,12 @@ export function OrdemServicoForm() {
                 variant="outline"
                 size="icon"
                 onClick={() => handlePrint(false)}
-                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] shadow-2xs"
+                className={HEADER_BTN_CLASS}
+                style={HEADER_BTN_STYLE}
                 title="Imprimir Ordem de Serviço"
                 aria-label="Imprimir Ordem de Serviço"
               >
-                <Printer className="h-4 w-4 text-[#2070A0]" />
+                <Printer className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
               </Button>
             )}
 
@@ -3152,11 +3169,12 @@ export function OrdemServicoForm() {
               variant="outline"
               size="icon"
               onClick={() => setLabelModalOpen(true)}
-              className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] shadow-2xs"
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
               title="Imprimir Etiqueta da Ordem de Serviço"
               aria-label="Imprimir Etiqueta da Ordem de Serviço"
             >
-              <Tag className="h-4 w-4 text-[#2070A0]" />
+              <Tag className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
             </Button>
 
             {/* Reenviar (DropdownMenu com WhatsApp e E-mail — oculto para PRODUÇÃO) */}
@@ -3167,11 +3185,12 @@ export function OrdemServicoForm() {
                     type="button"
                     variant="outline"
                     size="icon"
-                    className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] shadow-2xs"
+                    className={HEADER_BTN_CLASS}
+                    style={HEADER_BTN_STYLE}
                     title="Reenviar Ordem de Serviço"
                     aria-label="Reenviar Ordem de Serviço"
                   >
-                    <Send className="h-4 w-4 text-[#2070A0]" />
+                    <Send className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="rounded-2xl border-[#DCE8D6] w-48">
