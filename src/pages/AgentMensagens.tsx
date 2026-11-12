@@ -22,6 +22,7 @@ import { useToast } from '@/hooks/use-toast'
 import { PosVendaSendModal } from '@/components/PosVendaSendModal'
 import { fetchPendenciasAgente, type PendenciaAgente } from '@/services/agentMessages'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { useSendItemPermission } from '@/hooks/useSendItemPermission'
 
 type Visao = 'todas' | 'pos_venda' | 'financeiro_a_vencer' | 'financeiro_vencido'
 
@@ -32,6 +33,7 @@ export function AgentMensagens() {
   const [loading, setLoading] = useState(true)
   const [visao, setVisao] = useState<Visao>('todas')
   const podeFinanceiro = useMessagingPermission()
+  const podeItem = useSendItemPermission('agente_mensagens')
   const [modal, setModal] = useState<{
     pendencia: PendenciaAgente
     canal: 'whatsapp' | 'email'
@@ -101,6 +103,20 @@ export function AgentMensagens() {
       icon: AlertTriangle,
     },
   ]
+
+  if (!podeItem) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8">
+        <ShieldAlert className="h-10 w-10 text-red-600" />
+        <h1 className="text-xl font-bold uppercase text-[#1B2A38] dark:text-white text-center">
+          ACESSO RESTRITO
+        </h1>
+        <p className="text-sm text-[#5A6D80] dark:text-[#8EABC0] text-center max-w-md uppercase">
+          SEU USUÁRIO NÃO TEM PERMISSÃO PARA MENSAGENS DO AGENTE. FALE COM A GERÊNCIA.
+        </p>
+      </div>
+    )
+  }
 
   if (!podeFinanceiro && visao !== 'todas' && visao !== 'pos_venda') {
     setVisao('pos_venda')

@@ -135,6 +135,7 @@ import {
 } from '@/services/proposalCancellation'
 import { getOrderHistory, recordOrderHistory, OrderHistoryModel } from '@/services/orderHistory'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { useSendItemPermission } from '@/hooks/useSendItemPermission'
 import {
   SendRecipientModal,
   SendChannel,
@@ -340,7 +341,8 @@ export function OrdemServicoForm() {
   // Permissão de envio de mensagens (Comercial, Financeiro, Gerência e Administrador)
   const canSendMessages = useMessagingPermission()
   // Administrador SEMPRE vê o ENVIAR (bypass duplo: hook de mensagens + permissão do módulo)
-  const canSend = canSendMessages || isAdmin
+  const canSendItem = useSendItemPermission('ordem')
+  const canSend = (canSendMessages || isAdmin) && (isAdmin || canSendItem)
 
   // Modal de envio rápido com destinatário livre (botão ENVIAR ao lado de HISTÓRICO)
   const [quickSendModalOpen, setQuickSendModalOpen] = useState(false)

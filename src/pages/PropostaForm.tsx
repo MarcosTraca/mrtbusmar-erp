@@ -192,6 +192,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { useSendItemPermission } from '@/hooks/useSendItemPermission'
 import {
   SendRecipientModal,
   SendChannel,
@@ -956,7 +957,8 @@ export default function PropostaForm() {
   // Permissão de envio de mensagens (Comercial, Financeiro, Gerência e Administrador)
   const canSendMessages = useMessagingPermission()
   // Administrador SEMPRE vê o ENVIAR (bypass duplo: hook de mensagens + permissão do módulo)
-  const canSend = canSendMessages || isAdmin
+  const canSendItem = useSendItemPermission('proposta')
+  const canSend = (canSendMessages || isAdmin) && (isAdmin || canSendItem)
 
   // Modal de envio rápido com destinatário livre (botão ENVIAR ao lado de HISTÓRICO)
   const [quickSendModalOpen, setQuickSendModalOpen] = useState(false)
