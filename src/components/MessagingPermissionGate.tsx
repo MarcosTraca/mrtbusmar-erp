@@ -1,34 +1,26 @@
 import React, { useEffect, useState } from 'react'
 import { ShieldAlert } from 'lucide-react'
-import { useAgentConfigPermission, useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { useMessagingPermission } from '@/hooks/use-messaging-permission'
 
 interface MessagingPermissionGateProps {
   moduleName: string
   children: React.ReactNode
-  /**
-   * Gate ESTRITO (apenas COMERCIAL, FINANCEIRO, GERÊNCIA e ADMINISTRADOR).
-   * Usado APENAS na rota /config-agentes. Sem ele, vale o gate largo de sempre
-   * do hub /envios (inclui Vendas, Faturamento, Cobrança e Contabilidade).
-   */
-  restricted?: boolean
 }
 
 /**
- * Portão de acesso baseado na MESMA regra do useMessagingPermission:
- * apenas Comercial, Financeiro, Gerência e Administrador passam.
- * Usado na rota /envios (complementa o RoleRouteGuard por cargo).
- * Com `restricted`, usa o gate estrito do CONFIG. AGENTE.
+ * Portão de acesso baseado na MESMA regra do useMessagingPermission (gate LARGO):
+ * Comercial, Financeiro, Gerência, Administrador e os subdepartamentos de
+ * financeiro (Vendas, Faturamento, Cobrança, Contabilidade) passam.
+ * Usado no hub /envios e em MENSAGENS DO AGENTE (complementa o RoleRouteGuard por cargo).
+ *
+ * O gate ESTRITO do CONFIG. AGENTE (/config-agentes) NÃO é mais uma variante
+ * deste componente: a rota usa o AgentConfigGate dedicado (src/components/AgentConfigGate.tsx).
  */
-export function MessagingPermissionGate({
-  moduleName,
-  children,
-  restricted = false,
-}: MessagingPermissionGateProps) {
+export function MessagingPermissionGate({ moduleName, children }: MessagingPermissionGateProps) {
   const [isChecking, setIsChecking] = useState(true)
-  const canSendMessages = useMessagingPermission(!restricted)
-  const agentConfigAllowed = useAgentConfigPermission(restricted)
+  const canSendMessages = useMessagingPermission()
 
-  const allowed = restricted ? agentConfigAllowed : canSendMessages
+  const allowed = canSendMessages
 
   // Dá um ciclo de render para o hook resolver a permissão assíncrona
   useEffect(() => {
@@ -62,9 +54,8 @@ export function MessagingPermissionGate({
           <strong className="text-red-700">{moduleName.toUpperCase()}</strong>.
         </p>
         <p className="text-[11px] text-[#6E7A68] uppercase text-center max-w-md">
-          {restricted
-            ? 'ESTA TELA É RESTRITA EXCLUSIVAMENTE AOS DEPARTAMENTOS COMERCIAL, FINANCEIRO, GERÊNCIA E ADMINISTRADOR.'
-            : 'O HUB DE ENVIOS É RESTRITO AOS DEPARTAMENTOS COMERCIAL, FINANCEIRO, GERÊNCIA E ADMINISTRADOR.'}
+          O HUB DE ENVIOS É RESTRITO AOS DEPARTAMENTOS COMERCIAL, FINANCEIRO, GERÊNCIA E
+          ADMINISTRADOR.
         </p>
       </div>
     )

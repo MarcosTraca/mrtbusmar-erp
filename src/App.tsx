@@ -75,6 +75,7 @@ import { Envios } from '@/pages/Envios'
 import { ConfigAgentes } from '@/pages/ConfigAgentes'
 import { AgentMensagens } from '@/pages/AgentMensagens'
 import { MessagingPermissionGate } from '@/components/MessagingPermissionGate'
+import { AgentConfigGate } from '@/components/AgentConfigGate'
 import Transportadoras from '@/pages/Transportadoras'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import VisualizacaoPropostaPublica from '@/pages/VisualizacaoPropostaPublica'
@@ -489,15 +490,15 @@ function AppRoutes() {
             <Route
               path="/config-agentes"
               element={
-                <MessagingPermissionGate moduleName="CONFIG. AGENTE" restricted>
+                <AgentConfigGate>
                   <ConfigAgentes />
-                </MessagingPermissionGate>
+                </AgentConfigGate>
               }
             />
             <Route
               path="/agentes/mensagens"
               element={
-                <MessagingPermissionGate moduleName="MENSAGENS DO AGENTE" restricted>
+                <MessagingPermissionGate moduleName="MENSAGENS DO AGENTE">
                   <AgentMensagens />
                 </MessagingPermissionGate>
               }

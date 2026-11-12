@@ -495,6 +495,7 @@ export default function Layout() {
       path: '/config-agentes',
       icon: Bot,
       // Gate ESTRITO: apenas Comercial, Financeiro, Gerência e Administrador
+      // (mesma regra do AgentConfigGate na rota — useAgentConfigPermission)
       visible: canAccessAgentConfig,
     },
     {

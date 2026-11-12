@@ -1,19 +1,18 @@
 /**
  * CONFIGURAÇÃO DO AGENTE (/config-agentes) — Pós-venda & Cobrança Financeira.
  * Acesso ESTRITO: departamentos COMERCIAL, FINANCEIRO, GERÊNCIA e ADMINISTRADOR
- * (guard pela rota, item de menu e checagem local — useAgentConfigPermission).
+ * (guard pela ROTA — src/components/AgentConfigGate.tsx — e pelo item de menu em Layout.tsx).
  * Edita dias, liga/desliga cada tipo e edita/cria/exclui templates de mensagem
  * com as variáveis {NOME_CLIENTE} {VALOR} {VENCIMENTO} {NF} {OS} {CHAVE_PIX} {DIAS_ATRASO}.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Bot, Save, Plus, Trash2, RotateCcw, Loader2, ShieldAlert } from 'lucide-react'
+import { Bot, Save, Plus, Trash2, RotateCcw, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
-import { useAgentConfigPermission } from '@/hooks/use-messaging-permission'
 import { SendPermissionsAdminSection } from '@/components/SendPermissionsAdminSection'
 import {
   fetchAgentConfigs,
@@ -51,17 +50,9 @@ export function ConfigAgentes() {
   const [configs, setConfigs] = useState<AgentConfigRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [savingTipo, setSavingTipo] = useState<string | null>(null)
-  const [permitido, setPermitido] = useState(false)
-
-  // Gate ESTRITO alinhado à rota e ao menu (useAgentConfigPermission): apenas os
-  // departamentos COMERCIAL, FINANCEIRO, GERÊNCIA e ADMINISTRADOR. O cargo canônico
-  // que representa a Gerência é ADMINISTRATIVO — nunca comparar com 'GERÊNCIA'.
-  const podeConfigurarAgente = useAgentConfigPermission()
-
-  useEffect(() => {
-    setPermitido(podeConfigurarAgente)
-  }, [podeConfigurarAgente])
-
+  // O gate de departamento (ESTRITO: COMERCIAL, FINANCEIRO, GERÊNCIA e ADMINISTRADOR)
+  // fica na ROTA (src/components/AgentConfigGate.tsx) — a página presume acesso liberado
+  // e renderiza direto, sem checagem duplicada (evita "ACESSO RESTRITO" fantasma).
   const carregar = useCallback(async () => {
     setLoading(true)
     try {
@@ -135,22 +126,6 @@ export function ConfigAgentes() {
     } finally {
       setSavingTipo(null)
     }
-  }
-
-  if (!permitido) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8">
-        <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400">
-          <ShieldAlert className="h-10 w-10" />
-        </div>
-        <h1 className="text-xl font-bold uppercase text-[#1B2A38] dark:text-white text-center">
-          ACESSO RESTRITO
-        </h1>
-        <p className="text-sm text-[#5A6D80] dark:text-[#8EABC0] text-center max-w-md uppercase">
-          A CONFIGURAÇÃO DO AGENTE ESTÁ DISPONÍVEL APENAS PARA GERÊNCIA E ADMINISTRADOR.
-        </p>
-      </div>
-    )
   }
 
   return (

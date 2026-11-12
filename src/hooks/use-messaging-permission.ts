@@ -46,13 +46,16 @@ function matchesAgentConfigDepartment(deptName: string, role: string): boolean {
  * Hook que verifica se o usuário logado pode usar as funções de envio de mensagem.
  * Fonte do departamento: colaborador vinculado (coleção sellers) — mesma fonte usada
  * pelo RoleRouteGuard e pelos avisos do sino.
+ * Devolve { allowed, resolved }: resolved indica que a consulta ao banco terminou
+ * (não é erro de permissão — evita portões que "desistem" antes da resposta chegar).
  */
-function useDepartmentPermission(
+function useDepartmentPermissionState(
   matches: (deptName: string, role: string) => boolean,
   enabled = true,
-): boolean {
+): { allowed: boolean; resolved: boolean } {
   const { user } = useAuth()
   const [allowed, setAllowed] = useState(false)
+  const [resolved, setResolved] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -61,18 +64,22 @@ function useDepartmentPermission(
 
     if (!user) {
       setAllowed(false)
+      setResolved(true)
       return
     }
 
     // Administrador tem bypass sempre
     if (isUserAdmin(user)) {
       setAllowed(true)
+      setResolved(true)
       return
     }
 
     const email = String(user?.email || '')
       .trim()
       .toLowerCase()
+
+    setResolved(false)
 
     pb.collection('sellers')
       .getFirstListItem(`email = "${email}" || user_account = "${user.id}"`, {
@@ -84,10 +91,14 @@ function useDepartmentPermission(
         const deptName = String(rec?.expand?.department?.name || '')
         const role = String(rec?.role || '')
         setAllowed(matches(deptName, role))
+        setResolved(true)
       })
       .catch(() => {
         // Sem colaborador vinculado ou sem departamento permitido: não aparece
-        if (active) setAllowed(false)
+        if (active) {
+          setAllowed(false)
+          setResolved(true)
+        }
       })
 
     return () => {
@@ -95,7 +106,14 @@ function useDepartmentPermission(
     }
   }, [user?.id, user?.email, enabled])
 
-  return allowed
+  return { allowed, resolved }
+}
+
+function useDepartmentPermission(
+  matches: (deptName: string, role: string) => boolean,
+  enabled = true,
+): boolean {
+  return useDepartmentPermissionState(matches, enabled).allowed
 }
 
 /**
@@ -114,4 +132,16 @@ export function useMessagingPermission(enabled = true): boolean {
  */
 export function useAgentConfigPermission(enabled = true): boolean {
   return useDepartmentPermission(matchesAgentConfigDepartment, enabled)
+}
+
+/**
+ * Estado (com resolved) do gate ESTRITO do CONFIG. AGENTE — usado pelo portão
+ * da rota /config-agentes, que espera a verificação terminar (sem timeout
+ * fixo) antes de decidir entre a tela e o ACESSO NÃO AUTORIZADO.
+ */
+export function useAgentConfigPermissionState(): {
+  allowed: boolean
+  resolved: boolean
+} {
+  return useDepartmentPermissionState(matchesAgentConfigDepartment, true)
 }
