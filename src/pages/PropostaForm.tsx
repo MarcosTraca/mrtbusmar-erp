@@ -943,6 +943,8 @@ export default function PropostaForm() {
 
   // Permissão de envio de mensagens (Comercial, Financeiro, Gerência e Administrador)
   const canSendMessages = useMessagingPermission()
+  // Administrador SEMPRE vê o ENVIAR (bypass duplo: hook de mensagens + permissão do módulo)
+  const canSend = canSendMessages || isAdmin
 
   // Modal de envio rápido com destinatário livre (botão ENVIAR ao lado de HISTÓRICO)
   const [quickSendModalOpen, setQuickSendModalOpen] = useState(false)
@@ -4221,7 +4223,17 @@ export default function PropostaForm() {
   }
 
   // ENVIO RÁPIDO (botão ENVIAR ao lado de HISTÓRICO): abre o modal com destinatário livre
+  // No cadastro novo (/propostas/nova) o ENVIAR também aparece, mas o link público da
+  // proposta só existe após o primeiro salvamento — orienta o usuário a salvar antes.
   const openQuickSend = () => {
+    if (!isEditing) {
+      toast({
+        title: 'Salve a proposta antes de enviar',
+        description: 'O ENVIAR com destinatário livre fica disponível após o primeiro salvamento.',
+        variant: 'destructive',
+      })
+      return
+    }
     setQuickSendPhoneDefault(
       selectedClient?.purchase_whatsapp ||
         selectedClient?.finance_whatsapp ||
@@ -4913,20 +4925,6 @@ export default function PropostaForm() {
               </DropdownMenu>
             )}
 
-            {/* Botão ENVIAR (envio rápido com destinatário livre) — mesmo gating dos envios de mensagem */}
-            {canSendMessages && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={openQuickSend}
-                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
-                title="ENVIAR PROPOSTA COM DESTINATÁRIO LIVRE (WHATSAPP OU E-MAIL)"
-                aria-label="ENVIAR PROPOSTA"
-              >
-                <Send className="h-4 w-4 text-[#2070A0]" />
-              </Button>
-            )}
-
             {/* Botão Duplicar (apenas ícone) */}
             {canAdd && (
               <Button
@@ -5075,11 +5073,26 @@ export default function PropostaForm() {
               )}
             </TabsTrigger>
           </TabsList>
-          {isEditing && id && (
-            <span className="text-[11px] font-mono font-bold text-[#6E7A68] uppercase hidden sm:inline">
-              REGISTRO: {officialNumber}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {isEditing && id && (
+              <span className="text-[11px] font-mono font-bold text-[#6E7A68] uppercase hidden sm:inline">
+                REGISTRO: {officialNumber}
+              </span>
+            )}
+            {/* Botão ENVIAR ao lado do HISTÓRICO (envio rápido com destinatário livre) */}
+            {canSend && (
+              <Button
+                type="button"
+                onClick={openQuickSend}
+                style={HEADER_BTN_STYLE}
+                className={HEADER_BTN_CLASS + ' !h-8 px-3 text-[10px]'}
+                title="Enviar proposta por WhatsApp ou E-mail com destinatário livre"
+              >
+                <Send className="h-3.5 w-3.5" />
+                ENVIAR
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* ABA 1: DADOS (TODOS OS CARDS EXISTENTES) */}
@@ -9968,7 +9981,7 @@ export default function PropostaForm() {
       />
 
       {/* MODAL DE ENVIO RÁPIDO COM DESTINATÁRIO LIVRE (BOTÃO ENVIAR AO LADO DE HISTÓRICO) */}
-      {canSendMessages && (
+      {canSend && (
         <SendRecipientModal
           open={quickSendModalOpen}
           onOpenChange={setQuickSendModalOpen}

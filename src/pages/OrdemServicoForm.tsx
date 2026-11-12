@@ -326,6 +326,8 @@ export function OrdemServicoForm() {
 
   // Permissão de envio de mensagens (Comercial, Financeiro, Gerência e Administrador)
   const canSendMessages = useMessagingPermission()
+  // Administrador SEMPRE vê o ENVIAR (bypass duplo: hook de mensagens + permissão do módulo)
+  const canSend = canSendMessages || isAdmin
 
   // Modal de envio rápido com destinatário livre (botão ENVIAR ao lado de HISTÓRICO)
   const [quickSendModalOpen, setQuickSendModalOpen] = useState(false)
@@ -3248,7 +3250,7 @@ export function OrdemServicoForm() {
             <span className="text-[11px] font-mono text-[#6E7A68]">
               {activeFormTab === 'dados' ? 'Formulário técnico da OS' : 'Auditoria de alterações'}
             </span>
-            {canSendMessages && !isProducaoUser && (
+            {canSend && !isProducaoUser && (
               <Button
                 type="button"
                 onClick={openQuickSend}
@@ -7075,7 +7077,7 @@ export function OrdemServicoForm() {
       </Dialog>
 
       {/* MODAL DE ENVIO RÁPIDO COM DESTINATÁRIO LIVRE (BOTÃO ENVIAR AO LADO DE HISTÓRICO) */}
-      {canSendMessages && (
+      {canSend && (
         <SendRecipientModal
           open={quickSendModalOpen}
           onOpenChange={setQuickSendModalOpen}
