@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-12T15:44:52.297Z",
+  "generatedAt": "2026-11-12T16:23:05.182Z",
   "collections": [
     {
       "name": "users",
@@ -8180,6 +8180,65 @@
         "CREATE INDEX idx_consumos_os ON chapas_consumos (os_number)",
         "CREATE INDEX idx_consumos_data ON chapas_consumos (data)"
       ]
+    },
+    {
+      "name": "agent_config",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["pos_venda", "financeiro_a_vencer", "financeiro_vencido"]
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "days",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "templates",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_agent_config_tipo ON agent_config (tipo)"]
     }
   ]
 }
