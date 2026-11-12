@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
-import { Send, Landmark, MapPin, FileText, FileCheck2, ShieldAlert } from 'lucide-react'
+import { Send, Landmark, MapPin, FileText, FileCheck2, ShieldAlert, Bot } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
 
 /**
@@ -67,18 +68,29 @@ export function Envios() {
     <div className="min-h-screen bg-[#F4F8FB] dark:bg-[#0D141D]">
       {/* Cabeçalho azul padrão do sistema */}
       <div className="bg-[#2070A0] px-4 sm:px-6 py-5">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-[rgba(255,255,255,0.12)] border border-white/40">
-            <Send className="h-6 w-6 text-white" />
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-2xl bg-[rgba(255,255,255,0.12)] border border-white/40">
+              <Send className="h-6 w-6 text-white" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-serif italic font-bold text-white uppercase">
+                ENVIOS
+              </h1>
+              <p className="text-xs text-white/90 uppercase">
+                CENTRAL DE ENVIO DE MENSAGENS: BANCÁRIOS, LOCALIZAÇÃO, PROPOSTAS E ORDENS DE SERVIÇO
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-serif italic font-bold text-white uppercase">
-              ENVIOS
-            </h1>
-            <p className="text-xs text-white/90 uppercase">
-              CENTRAL DE ENVIO DE MENSAGENS: BANCÁRIOS, LOCALIZAÇÃO, PROPOSTAS E ORDENS DE SERVIÇO
-            </p>
-          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => navigate('/config-agentes')}
+            className="h-9 px-4 rounded-xl border-white/40 text-white hover:bg-white/10 text-xs font-bold uppercase flex items-center gap-2"
+          >
+            <Bot className="h-4 w-4" />
+            CONFIGURAR
+          </Button>
         </div>
       </div>
 

@@ -65,6 +65,7 @@ import {
   FolderCog,
   Lock,
   Send,
+  Bot,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -483,6 +484,13 @@ export default function Layout() {
       name: 'Envios',
       path: '/envios',
       icon: Send,
+      visible: canSendMessages,
+    },
+    {
+      key: 'config_agente',
+      name: 'Config. Agente',
+      path: '/config-agentes',
+      icon: Bot,
       visible: canSendMessages,
     },
     {

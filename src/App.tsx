@@ -72,6 +72,7 @@ import CredenciaisColaboradores from '@/pages/CredenciaisColaboradores'
 import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
 import Bancos from '@/pages/Bancos'
 import { Envios } from '@/pages/Envios'
+import { ConfigAgentes } from '@/pages/ConfigAgentes'
 import { MessagingPermissionGate } from '@/components/MessagingPermissionGate'
 import Transportadoras from '@/pages/Transportadoras'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
@@ -481,6 +482,14 @@ function AppRoutes() {
               element={
                 <MessagingPermissionGate moduleName="ENVIOS">
                   <Envios />
+                </MessagingPermissionGate>
+              }
+            />
+            <Route
+              path="/config-agentes"
+              element={
+                <MessagingPermissionGate moduleName="CONFIG. AGENTE">
+                  <ConfigAgentes />
                 </MessagingPermissionGate>
               }
             />
