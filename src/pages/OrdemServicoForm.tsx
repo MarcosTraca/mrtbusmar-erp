@@ -140,8 +140,14 @@ import {
   SendChannel,
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
-import { composeFinalMessage, normalizeSendDocFormat } from '@/lib/sendPayloads'
+import { composeFinalMessage, normalizeSendDocFormat, type SendExtras } from '@/lib/sendPayloads'
 import { getBanks, type BankModel } from '@/services/banks'
+import {
+  computePickupWindows,
+  extractCompanyOperatingHours,
+  fetchCurrentUserWorkShift,
+} from '@/lib/sendingSchedule'
+import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
 import { getLoggedCollaboratorSignature } from '@/services/documentTexts'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import {
@@ -357,6 +363,30 @@ export function OrdemServicoForm() {
     () => sendUnits.find((u) => u.tipo === 'MATRIZ')?.id || sendUnits[0]?.id || '',
     [sendUnits],
   )
+  // Horário de funcionamento (cadastro /minha-empresa) e janelas de entrega/retirada
+  // (turno do colaborador logado) para os blocos do ENVIAR
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+  useEffect(() => {
+    getCompanyProfile()
+      .then(setCompanyProfile)
+      .catch(() => null)
+  }, [])
+  const sendOperatingHoursText = useMemo(
+    () => extractCompanyOperatingHours(companyProfile)?.text || '',
+    [companyProfile],
+  )
+  const [sendPickupWindows, setSendPickupWindows] = useState<
+    ReturnType<typeof computePickupWindows>
+  >([])
+  useEffect(() => {
+    if (!user?.id) {
+      setSendPickupWindows([])
+      return
+    }
+    fetchCurrentUserWorkShift(user.id)
+      .then((shift) => setSendPickupWindows(computePickupWindows(shift)))
+      .catch(() => null)
+  }, [user?.id])
 
   // Alocações de Produção por item da OS
   const [orderAllocations, setOrderAllocations] = useState<
@@ -2156,6 +2186,17 @@ export function OrdemServicoForm() {
 
     const extraBank = (extras?.bank as BankModel | undefined) || null
     const extraUnit = (extras?.unit as ProductionUnitModel | undefined) || null
+    const includeProposal = extras?.includeProposal !== false
+    const sendExtras: SendExtras = {
+      bank: extraBank,
+      unit: extraUnit,
+      operatingHoursText: extras?.includeOperatingHours ? sendOperatingHoursText : null,
+      pickupWindows: extras?.includePickupWindows ? sendPickupWindows : null,
+      includeProposal,
+    }
+    const hasExtras = Boolean(
+      extraBank || extraUnit || sendExtras.operatingHoursText || sendExtras.pickupWindows?.length,
+    )
 
     // Formato escolhido no seletor PDF/LINK do modal (padrão LINK)
     const docFormat = normalizeSendDocFormat(extras?.docFormat)
@@ -2184,10 +2225,10 @@ export function OrdemServicoForm() {
         recipient,
       )
       let url = base
-      if (extraBank || extraUnit) {
+      if (!includeProposal || hasExtras) {
         const { message } = composeFinalMessage(
           base ? decodeURIComponent(base.split('text=')[1] || '') : '',
-          { bank: extraBank, unit: extraUnit },
+          sendExtras,
           client,
           'whatsapp',
           collaboratorSignature,
@@ -2198,10 +2239,9 @@ export function OrdemServicoForm() {
         window.open(url, '_blank', 'noopener,noreferrer')
         toast({
           title: 'WHATSAPP ABERTO',
-          description:
-            extraBank || extraUnit
-              ? `ENVIO DA OS COM EXTRAS (${extraBank ? 'BANCÁRIO' : ''}${extraBank && extraUnit ? ' + ' : ''}${extraUnit ? 'LOCALIZAÇÃO' : ''}) PARA ${recipient}.`
-              : `ENVIO DA OS PREPARADO PARA ${recipient}.`,
+          description: hasExtras
+            ? `ENVIO DA OS COM EXTRAS PARA ${recipient}.`
+            : `ENVIO DA OS PREPARADO PARA ${recipient}.`,
         })
       } else {
         toast({
@@ -2221,14 +2261,14 @@ export function OrdemServicoForm() {
       recipient,
     )
     let mailto = baseMailto
-    if (extraBank || extraUnit) {
+    if (!includeProposal || hasExtras) {
       const baseBody = decodeURIComponent(baseMailto.split('body=')[1] || '')
       const baseSubject = decodeURIComponent(
         (baseMailto.split('subject=')[1] || '').split('&body=')[0] || '',
       )
       const { message } = composeFinalMessage(
         baseBody,
-        { bank: extraBank, unit: extraUnit },
+        sendExtras,
         client,
         'email',
         collaboratorSignature,
@@ -7201,6 +7241,8 @@ export function OrdemServicoForm() {
           defaultBankId={sendDefaultBankId}
           units={sendUnits}
           defaultUnitId={sendDefaultUnitId}
+          operatingHoursText={sendOperatingHoursText}
+          pickupWindowsText={sendPickupWindows.map((w) => `${w.label}: das ${w.start} às ${w.end}`)}
           docFormat="link"
           onSend={handleQuickSend}
         />

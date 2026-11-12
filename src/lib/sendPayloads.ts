@@ -1,6 +1,8 @@
 /**
  * Utilitários de payload para o seletor "O QUE ENVIAR" do SendRecipientModal
- * (proposta e OS): dados bancários/PIX e localização MATRIZ/FILIAL.
+ * (proposta e OS): dados bancários/PIX, localização MATRIZ/FILIAL,
+ * horário de funcionamento (cadastro da empresa) e horários de entrega/retirada
+ * (turno do colaborador, calculados em sendingSchedule.ts).
  *
  * Padrões reaproveitados:
  * - Mensagem de dados bancários igual à usada no envio de /bancos (0.0.624)
@@ -11,6 +13,7 @@ import pb from '@/lib/pocketbase/client'
 import type { BankModel } from '@/services/banks'
 import type { ProductionUnitModel } from '@/services/production'
 import type { ClientModel } from '@/services/clients'
+import type { PickupWindow } from '@/lib/sendingSchedule'
 
 export type SendWhat = 'proposta' | 'bancos' | 'localizacao'
 
@@ -30,6 +33,12 @@ export interface SendExtras {
   bank?: BankModel | null
   /** Unidade (MATRIZ/FILIAL) para o compartilhamento de localização */
   unit?: ProductionUnitModel | null
+  /** Texto do horário de funcionamento cadastrado em /minha-empresa */
+  operatingHoursText?: string | null
+  /** Janelas de entrega/retirada calculadas do turno do colaborador */
+  pickupWindows?: PickupWindow[] | null
+  /** Proposta/OS (link público ou PDF) faz parte do envio? (padrão: true) */
+  includeProposal?: boolean
 }
 
 export function getBankPixQrUrlSafe(bank: BankModel | null | undefined): string | null {
@@ -135,9 +144,60 @@ export function buildLocationExtrasMessage(
   return msg
 }
 
+/** Mensagem do bloco HORÁRIO DE FUNCIONAMENTO (texto cadastrado em /minha-empresa). */
+export function buildOperatingHoursExtrasMessage(
+  operatingHoursText: string,
+  client: ClientModel | null | undefined,
+  channel: 'whatsapp' | 'email',
+  signature: string,
+): string {
+  const clientName = recipientDisplayName(client)
+  const text = String(operatingHoursText || '').trim()
+
+  let msg = ''
+  msg += channel === 'whatsapp' ? '*HORÁRIO DE FUNCIONAMENTO*\n\n' : 'HORÁRIO DE FUNCIONAMENTO\n\n'
+  msg += `Olá, ${clientName}!\n\n`
+  msg += `Nosso horário de funcionamento:\n\n${text}\n`
+  msg += `\nQualquer dúvida, estamos à disposição.\n\nAtenciosamente,\n${signature}`
+  return channel === 'whatsapp' ? msg : msg.replace(/\*/g, '')
+}
+
+/**
+ * Mensagem do bloco HORÁRIOS DE ENTREGA/RETIRADA — janelas calculadas do turno
+ * do colaborador (entrada+10min até almoço−30min; retorno+10min até saída−30min).
+ */
+export function buildPickupWindowsExtrasMessage(
+  windows: PickupWindow[] | null | undefined,
+  client: ClientModel | null | undefined,
+  channel: 'whatsapp' | 'email',
+  signature: string,
+): string {
+  const clientName = recipientDisplayName(client)
+  const list = (windows || []).filter((w) => w && w.start && w.end)
+
+  let msg = ''
+  msg +=
+    channel === 'whatsapp'
+      ? '*HORÁRIOS PARA ENTREGA E RETIRADA*\n\n'
+      : 'HORÁRIOS PARA ENTREGA E RETIRADA\n\n'
+  msg += `Olá, ${clientName}!\n\n`
+  msg += `Horários disponíveis para entrega e retirada de materiais:\n\n`
+  if (list.length > 0) {
+    for (const w of list) {
+      msg += `*${w.label}:* das ${w.start} às ${w.end}\n`
+    }
+  } else {
+    msg += 'A combinar com o setor de expedição.\n'
+  }
+  msg += `\nQualquer dúvida, estamos à disposição.\n\nAtenciosamente,\n${signature}`
+  return channel === 'whatsapp' ? msg : msg.replace(/\*/g, '')
+}
+
 /**
  * Monta a mensagem final combinando a mensagem base (proposta/OS) com os blocos
- * extras escolhidos (dados bancários e/ou localização).
+ * extras escolhidos no modal — cada bloco só entra se estiver marcado.
+ * `includeProposal` (padrão true): quando false, a mensagem base (proposta/OS)
+ * sai da composição, que fica apenas com os blocos marcados.
  */
 export function composeFinalMessage(
   baseMessage: string,
@@ -147,16 +207,42 @@ export function composeFinalMessage(
   signature: string,
 ): { message: string; extras: string[] } {
   const blocks: string[] = []
-  let final = baseMessage
+  const includeProposal = extras.includeProposal !== false
+  let final = ''
+
+  if (includeProposal) {
+    final = baseMessage
+  }
 
   if (extras.bank) {
     blocks.push('DADOS BANCÁRIOS/PIX')
-    final += `\n\n${buildBankExtrasMessage(extras.bank, client, channel, signature)}`
+    const block = buildBankExtrasMessage(extras.bank, client, channel, signature)
+    final = final ? `${final}\n\n${block}` : block
   }
   if (extras.unit) {
     blocks.push('LOCALIZAÇÃO MATRIZ/FILIAL')
-    final += `\n\n${buildLocationExtrasMessage(extras.unit, client, signature)}`
+    const block = buildLocationExtrasMessage(extras.unit, client, signature)
+    final = final ? `${final}\n\n${block}` : block
   }
+  if (extras.operatingHoursText && String(extras.operatingHoursText).trim()) {
+    blocks.push('HORÁRIO DE FUNCIONAMENTO')
+    const block = buildOperatingHoursExtrasMessage(
+      String(extras.operatingHoursText).trim(),
+      client,
+      channel,
+      signature,
+    )
+    final = final ? `${final}\n\n${block}` : block
+  }
+  if (extras.pickupWindows && extras.pickupWindows.length > 0) {
+    blocks.push('HORÁRIOS DE ENTREGA/RETIRADA')
+    const block = buildPickupWindowsExtrasMessage(extras.pickupWindows, client, channel, signature)
+    final = final ? `${final}\n\n${block}` : block
+  }
+
+  // Nada marcado (nem proposta): mensagem vazia — o modal bloqueia esse caso,
+  // mas a função devolve string vazia por segurança.
+  if (!final) final = ''
   return { message: final, extras: blocks }
 }
 

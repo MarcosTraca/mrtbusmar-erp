@@ -197,8 +197,13 @@ import {
   SendChannel,
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
-import { composeFinalMessage, normalizeSendDocFormat } from '@/lib/sendPayloads'
+import { composeFinalMessage, normalizeSendDocFormat, type SendExtras } from '@/lib/sendPayloads'
 import { getBanks, type BankModel } from '@/services/banks'
+import {
+  computePickupWindows,
+  extractCompanyOperatingHours,
+  fetchCurrentUserWorkShift,
+} from '@/lib/sendingSchedule'
 import { getProductionUnits, type ProductionUnitModel } from '@/services/production'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import {
@@ -968,6 +973,15 @@ export default function PropostaForm() {
     () => quickSendUnits.find((u) => u.tipo === 'MATRIZ')?.id || quickSendUnits[0]?.id || '',
     [quickSendUnits],
   )
+  // Horário de funcionamento (cadastro /minha-empresa) e janelas de entrega/retirada
+  // (turno do colaborador logado) para os blocos do ENVIAR
+  const quickSendOperatingHoursText = useMemo(
+    () => extractCompanyOperatingHours(companyProfile)?.text || '',
+    [companyProfile],
+  )
+  const [quickSendPickupWindows, setQuickSendPickupWindows] = useState<
+    ReturnType<typeof computePickupWindows>
+  >([])
   useEffect(() => {
     if (!quickSendModalOpen) return
     getBanks()
@@ -976,7 +990,14 @@ export default function PropostaForm() {
     getProductionUnits()
       .then((rows) => setQuickSendUnits(rows))
       .catch(() => null)
-  }, [quickSendModalOpen])
+    if (user?.id) {
+      fetchCurrentUserWorkShift(user.id)
+        .then((shift) => setQuickSendPickupWindows(computePickupWindows(shift)))
+        .catch(() => null)
+    } else {
+      setQuickSendPickupWindows([])
+    }
+  }, [quickSendModalOpen, user?.id])
 
   // Alerta de OS vinculada no modal de exclusão da proposta
   const [linkedOsInfo, setLinkedOsInfo] = useState<{ id: string; number: string } | null>(null)
@@ -4370,6 +4391,17 @@ export default function PropostaForm() {
 
     const extraBank = (extras?.bank as BankModel | undefined) || null
     const extraUnit = (extras?.unit as ProductionUnitModel | undefined) || null
+    const includeProposal = extras?.includeProposal !== false
+    const sendExtras: SendExtras = {
+      bank: extraBank,
+      unit: extraUnit,
+      operatingHoursText: extras?.includeOperatingHours ? quickSendOperatingHoursText : null,
+      pickupWindows: extras?.includePickupWindows ? quickSendPickupWindows : null,
+      includeProposal,
+    }
+    const hasExtras = Boolean(
+      extraBank || extraUnit || sendExtras.operatingHoursText || sendExtras.pickupWindows?.length,
+    )
 
     if (channel === 'whatsapp') {
       const baseWaUrl = buildProposalWhatsAppUrl(currentProp, selectedClient, {
@@ -4379,13 +4411,13 @@ export default function PropostaForm() {
         predeterminedNotes,
       })
       let waUrl = baseWaUrl
-      if (baseWaUrl && (extraBank || extraUnit)) {
-        // Recompõe a mensagem do WhatsApp com os blocos extras escolhidos no modal
+      if (baseWaUrl && (!includeProposal || hasExtras)) {
+        // Recompõe a mensagem do WhatsApp com os blocos escolhidos no modal
         // (padrão idêntico ao envio rápido da OS em OrdemServicoForm)
         const baseMessage = decodeURIComponent(baseWaUrl.split('text=')[1] || '')
         const { message } = composeFinalMessage(
           baseMessage,
-          { bank: extraBank, unit: extraUnit },
+          sendExtras,
           selectedClient,
           'whatsapp',
           collaboratorSignature,
@@ -4396,10 +4428,9 @@ export default function PropostaForm() {
         window.open(waUrl, '_blank', 'noopener,noreferrer')
         toast({
           title: 'WHATSAPP ABERTO',
-          description:
-            extraBank || extraUnit
-              ? `ENVIO DA PROPOSTA COM EXTRAS (${extraBank ? 'BANCÁRIO' : ''}${extraBank && extraUnit ? ' + ' : ''}${extraUnit ? 'LOCALIZAÇÃO' : ''}) PARA ${recipient}.`
-              : `MENSAGEM DA PROPOSTA CARREGADA PARA ${recipient}.`,
+          description: hasExtras
+            ? `ENVIO DA PROPOSTA COM EXTRAS PARA ${recipient}.`
+            : `MENSAGEM DA PROPOSTA CARREGADA PARA ${recipient}.`,
         })
       }
       createNotification({
@@ -4420,13 +4451,13 @@ export default function PropostaForm() {
       channel: 'email',
       predeterminedNotes,
     })
-    // Recompõe o corpo com os blocos extras escolhidos no modal
+    // Recompõe o corpo com os blocos escolhidos no modal
     // (padrão idêntico ao envio rápido da OS em OrdemServicoForm)
     let emailBody = body.replace(/\*/g, '')
-    if (extraBank || extraUnit) {
+    if (!includeProposal || hasExtras) {
       const { message } = composeFinalMessage(
         emailBody,
-        { bank: extraBank, unit: extraUnit },
+        sendExtras,
         selectedClient,
         'email',
         collaboratorSignature,
@@ -10184,6 +10215,10 @@ export default function PropostaForm() {
           defaultBankId={quickSendDefaultBankId}
           units={quickSendUnits}
           defaultUnitId={quickSendDefaultUnitId}
+          operatingHoursText={quickSendOperatingHoursText}
+          pickupWindowsText={quickSendPickupWindows.map(
+            (w) => `${w.label}: das ${w.start} às ${w.end}`,
+          )}
           docFormat="link"
           onSend={handleQuickSend}
         />
