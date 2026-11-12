@@ -4716,7 +4716,7 @@ export default function PropostaForm() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto animate-fade-in pb-10">
+    <div className="proposal-blue-theme space-y-4 sm:space-y-5 max-w-7xl mx-auto animate-fade-in pb-10">
       {/* Visualização de Impressão (oculta na tela normal, visível ao imprimir) */}
       <div className="hidden print:block">
         <ProposalPrintView

@@ -3374,7 +3374,7 @@ export function OrdemServicoForm() {
       >
         <div className="flex items-center justify-between border-b border-[#DCE8D6] pb-2">
           <TabsList
-            className="proposal-tablist bg-[#EFF6FA] p-1 rounded-2xl border border-[#A5CBE3]"
+            className="bg-[#EFF6FA] p-1 rounded-2xl border border-[#A5CBE3]"
             style={{ backgroundColor: '#EFF6FA' }}
           >
             <TabsTrigger
