@@ -1126,7 +1126,7 @@ export default function PropostasServico() {
                       className={`transition-colors cursor-pointer ${
                         isApprovedRow ? 'bg-[#F2FAF4] hover:bg-[#E8F5EB]' : 'hover:bg-[#F9FCF8]'
                       }`}
-                      style={isApprovedRow ? { boxShadow: 'inset 3mm 0 0 0 #16A34A' } : undefined}
+                      style={isApprovedRow ? { boxShadow: 'inset 2mm 0 0 0 #16A34A' } : undefined}
                     >
                       {/* 1. Nº da Proposta (padronizado com rótulo + número) */}
                       <td className="py-3 px-4 whitespace-nowrap">

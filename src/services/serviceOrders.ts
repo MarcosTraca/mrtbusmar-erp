@@ -4,6 +4,7 @@ import type { ClientModel } from './clients'
 import type { ProposalInstallment, ProposalAttachmentItem } from './serviceProposals'
 import { matchesSearch } from '@/lib/formatters'
 import { DEFAULT_PRODUCTION_TYPES, sanitizeServiceTypeNames } from './productionTypes'
+import { isCashOrDividedCash } from './serviceProposals'
 
 export type ServiceOrderStatus =
   | 'Enviado a Produção'
@@ -579,7 +580,17 @@ export async function createServiceOrder(
 
   const client = await pb.collection('clients').getOne<ClientModel>(data.client)
   if (!client.billing_released) {
-    throw new Error('Cliente somente à vista — liberação de faturamento pendente pelo Financeiro.')
+    // Exceção: condição da família "à vista" (À VISTA ou 50% SINAL + 50% NA RETIRADA)
+    // gera a OS sem exigir liberação do Financeiro — o espelho grava AUTORIZADO À VISTA
+    const term = data.payment_term
+    const isCashFamily =
+      typeof term === 'string' &&
+      (term.trim().toUpperCase().includes('VISTA') || isCashOrDividedCash(term))
+    if (!isCashFamily) {
+      throw new Error(
+        'Cliente somente à vista — liberação de faturamento pendente pelo Financeiro.',
+      )
+    }
   }
 
   let orderNumber = data.number

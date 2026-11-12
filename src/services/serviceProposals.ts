@@ -1227,6 +1227,20 @@ export async function deleteProposalInternalComment(
 }
 
 /**
+ * Detecta condição de pagamento da família "à vista": À VISTA/A VISTA (qualquer variação
+ * com "vista" no texto) OU forma cadastrada com divisão sinal+retirada (ex. "50% SINAL
+ * + 50% NA RETIRADA"). Ambas geram OS sem exigir liberação do financeiro.
+ */
+export function isCashOrDividedCash(term: string | undefined | null): boolean {
+  if (!term) return false
+  const normalized = term.trim().toUpperCase()
+  if (normalized === 'À VISTA' || normalized === 'A VISTA' || normalized.includes('VISTA')) {
+    return true
+  }
+  return /SINAL\s*\+/.test(normalized) || /RETIRADA/.test(normalized)
+}
+
+/**
  * Cria uma Ordem de Serviço espelho (cópia fiel) da Proposta de Serviço.
  * Reutiliza os padrões de mapeamento de approveProposalByClient, mas sem as regras de aprovação e sem gerar contas a receber.
  * Vincula ref_order_number na proposta de serviço após a criação.
@@ -1354,6 +1368,11 @@ export async function createMirrorServiceOrder(
     payment_modality: proposal.payment_modality,
     card_brand: proposal.card_brand,
     notes: proposal.notes,
+    // Faturamento sem liberação: À VISTA e 50% SINAL + 50% NA RETIRADA (permite_dividir)
+    // são a mesma família "à vista" — a condição permanece a da proposta no espelho
+    authorization_status: isCashOrDividedCash(proposal.payment_term)
+      ? 'Autorizado à Vista'
+      : proposal.authorization_status,
     responsible: responsibleName || proposal.order_responsible || proposal.responsible,
   })
 

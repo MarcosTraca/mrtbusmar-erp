@@ -199,8 +199,7 @@ import {
 } from '@/components/SendRecipientModal'
 import { composeFinalMessage } from '@/lib/sendPayloads'
 import { getBanks, type BankModel } from '@/services/banks'
-import type { ProductionUnitModel } from '@/services/production'
-import { getProductionUnits } from '@/services/production'
+import { getProductionUnits, type ProductionUnitModel } from '@/services/production'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import {
   normalizeWaNumber,
@@ -1976,14 +1975,22 @@ export default function PropostaForm() {
   // Ref para indicar se a liberação atual ("Faturamento Liberado") foi concedida pela regra automática
   const autoReleasedRef = useRef<boolean>(false)
 
-  // Função utilitária para detectar condição à vista
+  // Função utilitária para detectar condição à vista (inclui divisão SINAL + RETIRADA:
+  // forma cadastrada com permite_dividir — ex. "50% SINAL + 50% NA RETIRADA")
   const isPaymentTermCash = (term: string | undefined | null): boolean => {
     if (!term) return false
     const normalized = term.trim().toUpperCase()
-    return normalized === 'À VISTA' || normalized === 'A VISTA' || normalized.includes('VISTA')
+    if (normalized === 'À VISTA' || normalized === 'A VISTA' || normalized.includes('VISTA')) {
+      return true
+    }
+    const matchingPm = paymentMethodsList.find(
+      (p) => (p.name || '').trim().toUpperCase() === normalized,
+    )
+    return Boolean(matchingPm?.permite_dividir)
   }
 
-  // Resolução da regra de liberação automática: Aprovada + À Vista = OS liberada e Condição permanece Autorizado à Vista
+  // Resolução da regra de liberação automática: Aprovada + À Vista (ou 50% SINAL + 50% NA
+  // RETIRADA — mesma família à vista) = OS liberada e Condição permanece Autorizado à Vista
   const resolveAutomaticAuthorization = (
     cStatus: string | undefined | null,
     pTerm: string | undefined | null,
@@ -4344,18 +4351,38 @@ export default function PropostaForm() {
 
     const clientName = selectedClient?.name || 'Cliente'
 
+    const extraBank = (extras?.bank as BankModel | undefined) || null
+    const extraUnit = (extras?.unit as ProductionUnitModel | undefined) || null
+
     if (channel === 'whatsapp') {
-      const waUrl = buildProposalWhatsAppUrl(currentProp, selectedClient, {
+      const baseWaUrl = buildProposalWhatsAppUrl(currentProp, selectedClient, {
         customCollaborator: collaboratorSignature,
         customTemplate,
         overridePhone: recipient,
         predeterminedNotes,
       })
+      let waUrl = baseWaUrl
+      if (baseWaUrl && (extraBank || extraUnit)) {
+        // Recompõe a mensagem do WhatsApp com os blocos extras escolhidos no modal
+        // (padrão idêntico ao envio rápido da OS em OrdemServicoForm)
+        const baseMessage = decodeURIComponent(baseWaUrl.split('text=')[1] || '')
+        const { message } = composeFinalMessage(
+          baseMessage,
+          { bank: extraBank, unit: extraUnit },
+          selectedClient,
+          'whatsapp',
+          collaboratorSignature,
+        )
+        waUrl = `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`
+      }
       if (waUrl) {
         window.open(waUrl, '_blank', 'noopener,noreferrer')
         toast({
           title: 'WHATSAPP ABERTO',
-          description: `MENSAGEM DA PROPOSTA CARREGADA PARA ${recipient}.`,
+          description:
+            extraBank || extraUnit
+              ? `ENVIO DA PROPOSTA COM EXTRAS (${extraBank ? 'BANCÁRIO' : ''}${extraBank && extraUnit ? ' + ' : ''}${extraUnit ? 'LOCALIZAÇÃO' : ''}) PARA ${recipient}.`
+              : `MENSAGEM DA PROPOSTA CARREGADA PARA ${recipient}.`,
         })
       }
       createNotification({
@@ -4376,7 +4403,19 @@ export default function PropostaForm() {
       channel: 'email',
       predeterminedNotes,
     })
-    const emailBody = body.replace(/\*/g, '')
+    // Recompõe o corpo com os blocos extras escolhidos no modal
+    // (padrão idêntico ao envio rápido da OS em OrdemServicoForm)
+    let emailBody = body.replace(/\*/g, '')
+    if (extraBank || extraUnit) {
+      const { message } = composeFinalMessage(
+        emailBody,
+        { bank: extraBank, unit: extraUnit },
+        selectedClient,
+        'email',
+        collaboratorSignature,
+      )
+      emailBody = message
+    }
     createNotification({
       title: `Proposta ${officialNumber} enviada por E-mail`,
       message: `Proposta ${officialNumber} enviada por e-mail para ${clientName}.`,
