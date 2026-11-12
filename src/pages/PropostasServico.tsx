@@ -1242,13 +1242,17 @@ export default function PropostasServico() {
                               )
                             }
 
+                            // VERDE FORTE: badge de status usa SEMPRE fundo sólido + texto branco
+                            // (regra: nunca texto claro sobre fundo claro). Os inline styles
+                            // claros (style.bg/style.text) NÃO são mais aplicados — eles
+                            // sobrescreviam o badgeClass verde forte de volta para verde pálido.
                             return (
                               <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${style.badgeClass}`}
+                                className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border uppercase text-white shadow-2xs ${style.badgeClass}`}
                                 style={{
-                                  backgroundColor: style.bg,
+                                  backgroundColor: style.solidBg,
                                   borderColor: style.border,
-                                  color: style.text,
+                                  color: style.solidText,
                                 }}
                               >
                                 {resolvedComm.toUpperCase()}

@@ -124,6 +124,12 @@ import { TablePagination } from '@/components/TablePagination'
 import { getActiveCostCategories, DEFAULT_COST_CATEGORIES } from '@/services/costCategories'
 import { groupFinanceEntriesByMonth } from '@/lib/financeGrouping'
 import { MonthSection } from '@/components/FinanceMonthSection'
+import {
+  FinanceMonthChips,
+  buildLast12Months,
+  monthKeyOfDate,
+  type Last12MonthsChip,
+} from '@/components/FinanceMonthChips'
 
 const ATTACHMENT_CATEGORIES: FinanceAttachmentCategory[] = [
   'Nota Fiscal',
@@ -199,8 +205,11 @@ export default function Financeiro() {
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [clientFilter, setClientFilter] = useState<string>('all')
   const [search, setSearch] = useState<string>(searchParams.get('search') || '')
-  const [startDateFilter, setStartDateFilter] = useState<string>('')
-  const [endDateFilter, setEndDateFilter] = useState<string>('')
+  // Mês corrente selecionado POR PADRÃO: preenche os filtros de data já existentes
+  const currentMonthChip = useMemo(() => buildLast12Months()[11], [])
+  const [startDateFilter, setStartDateFilter] = useState<string>(currentMonthChip.start)
+  const [endDateFilter, setEndDateFilter] = useState<string>(currentMonthChip.end)
+  const [monthChipsCleared, setMonthChipsCleared] = useState<boolean>(false)
 
   // Overview financeiro do cliente quando em contexto de cliente filtrado
   const [clientOverview, setClientOverview] = useState<ClientFinanceOverview | null>(null)
@@ -374,6 +383,20 @@ export default function Financeiro() {
     setSearchParams(nextParams, { replace: true })
   }
 
+  // Clique em um chip de mês: preenche os filtros de vencimento já existentes
+  // (primeiro ao último dia). Sem consulta nova — loadData reage aos filtros.
+  const handleSelectMonthChip = (chip: Last12MonthsChip) => {
+    setMonthChipsCleared(false)
+    setStartDateFilter(chip.start)
+    setEndDateFilter(chip.end)
+  }
+
+  const handleClearMonthChips = () => {
+    setMonthChipsCleared(true)
+    setStartDateFilter('')
+    setEndDateFilter('')
+  }
+
   // Alterna entre abas isolando o estado: ao mudar de aba, abre em branco (limpa formulário/edição, busca e filtros herdados)
   const handleSwitchTab = (newTab: 'receivable' | 'payable' | 'all' | 'paid') => {
     if (activeTab === newTab) return
@@ -381,8 +404,13 @@ export default function Financeiro() {
     setSearch('')
     setStatusFilter('all')
     setCategoryFilter('all')
-    setStartDateFilter('')
-    setEndDateFilter('')
+    // Mantém o filtro do mês corrente (chips) ao trocar de aba: os filtros
+    // alimentam todas as abas de forma consistente; limpa somente se o usuário
+    // tinha removido o mês explicitamente.
+    if (monthChipsCleared) {
+      setStartDateFilter('')
+      setEndDateFilter('')
+    }
     setModalOpen(false)
     setEditingEntry(null)
     setRelatedInstallmentEntries([])
@@ -3018,6 +3046,15 @@ export default function Financeiro() {
             </Tooltip>
           </TooltipProvider>
         </div>
+
+        {/* Linha dos ÚLTIMOS 12 MESES (chips clicáveis) — preenche os filtros
+            DE/ATÉ já existentes; nenhum filtro ou consulta paralela é criada. */}
+        <FinanceMonthChips
+          startDateFilter={startDateFilter}
+          endDateFilter={endDateFilter}
+          onSelectMonth={handleSelectMonthChip}
+          onClear={handleClearMonthChips}
+        />
       </div>
 
       {/* Listagem de Lançamentos Financeiros por Mês */}
