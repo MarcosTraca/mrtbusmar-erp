@@ -134,6 +134,9 @@ import {
   ManagerOrAdminOption,
 } from '@/services/proposalCancellation'
 import { getOrderHistory, recordOrderHistory, OrderHistoryModel } from '@/services/orderHistory'
+import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { SendRecipientModal, SendChannel } from '@/components/SendRecipientModal'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import {
   getProductionUnits,
   getAllocationsByOrder,
@@ -320,6 +323,14 @@ export function OrdemServicoForm() {
   }, [user])
 
   const isProducaoUser = !isAdmin && canonicalUserRole === 'PRODUÇÃO'
+
+  // Permissão de envio de mensagens (Comercial, Financeiro, Gerência e Administrador)
+  const canSendMessages = useMessagingPermission()
+
+  // Modal de envio rápido com destinatário livre (botão ENVIAR ao lado de HISTÓRICO)
+  const [quickSendModalOpen, setQuickSendModalOpen] = useState(false)
+  const [quickSendPhone, setQuickSendPhone] = useState('')
+  const [quickSendEmail, setQuickSendEmail] = useState('')
 
   // Alocações de Produção por item da OS
   const [orderAllocations, setOrderAllocations] = useState<
@@ -2034,8 +2045,10 @@ export function OrdemServicoForm() {
     client: ClientModel | undefined,
     sellerName: string,
     customTemplate?: string,
+    overrideEmail?: string,
   ): string | null => {
     const email =
+      overrideEmail ||
       client?.purchase_email ||
       client?.finance_email ||
       client?.invoice_email ||
@@ -2051,6 +2064,92 @@ export function OrdemServicoForm() {
     const body = `Olá, ${clientName},\n\nSua Ordem de Serviço ${orderNum} foi concluída com sucesso na MRT Busmar Corte e Dobra RJ.\n\nResumo da Ordem de Serviço:\n- Número: ${orderNum}\n- Valor Total: ${totalFormatted}\n- Status: Pronta / Finalizada\n\nSeus materiais estão liberados para faturamento e expedição.\n\nAtenciosamente,\n${sellerName}\nMRT Busmar Corte e Dobra RJ`
 
     return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  }
+
+  // Monta a OS corrente (rascunho do formulário) para uso nos envios
+  const buildCurrentOrderForSend = (): ServiceOrderModel => {
+    const client = selectedClient || orderRecord?.expand?.client
+    return {
+      ...(orderRecord || ({} as any)),
+      number: officialNumber,
+      order_seq: orderSeq,
+      order_year: orderYear,
+      client: clientId,
+      status,
+      commercial_status: commercialStatus,
+      service_type: serviceType,
+      execution_deadline: executionDeadline,
+      total: totalAmount,
+      items,
+      notes,
+      expand: { client },
+    } as any
+  }
+
+  // Abre o modal de envio rápido (destinatário livre) pré-preenchido com o cadastro
+  const openQuickSend = () => {
+    const client = selectedClient || orderRecord?.expand?.client
+    setQuickSendPhone(
+      client?.purchase_whatsapp ||
+        client?.finance_whatsapp ||
+        client?.whatsapp ||
+        client?.phone ||
+        '',
+    )
+    setQuickSendEmail(
+      client?.purchase_email ||
+        client?.finance_email ||
+        client?.invoice_email ||
+        client?.email ||
+        '',
+    )
+    setQuickSendModalOpen(true)
+  }
+
+  // Confirma o envio rápido: WhatsApp com número digitado ou E-mail digitado
+  const handleQuickSend = (channel: SendChannel, recipient: string) => {
+    const currentOrder = buildCurrentOrderForSend()
+    const client = selectedClient || orderRecord?.expand?.client
+    const sellerName = user?.name || 'Equipe MRT Busmar'
+
+    if (channel === 'whatsapp') {
+      const url = buildOrderFinishedWhatsAppUrl(
+        currentOrder,
+        client,
+        sellerName,
+        customNotificationTemplate,
+        recipient,
+      )
+      if (url) {
+        window.open(url, '_blank', 'noopener,noreferrer')
+        toast({
+          title: 'WHATSAPP ABERTO',
+          description: `ENVIO DA OS PREPARADO PARA ${recipient}.`,
+        })
+      } else {
+        toast({
+          title: 'Não foi possível abrir o WhatsApp',
+          description: 'Verifique o número informado.',
+          variant: 'destructive',
+        })
+      }
+      return
+    }
+
+    const url = buildOrderFinishedMailtoUrl(
+      currentOrder,
+      client,
+      sellerName,
+      customNotificationTemplate,
+      recipient,
+    )
+    if (url) {
+      window.location.href = url
+      toast({
+        title: 'E-mail preparado',
+        description: `Abrindo cliente de e-mail para ${recipient}...`,
+      })
+    }
   }
 
   // Salvar Ordem de Serviço (Criação ou Edição)
@@ -3145,9 +3244,23 @@ export function OrdemServicoForm() {
             </TabsTrigger>
           </TabsList>
 
-          <span className="text-[11px] font-mono text-[#6E7A68]">
-            {activeFormTab === 'dados' ? 'Formulário técnico da OS' : 'Auditoria de alterações'}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-mono text-[#6E7A68]">
+              {activeFormTab === 'dados' ? 'Formulário técnico da OS' : 'Auditoria de alterações'}
+            </span>
+            {canSendMessages && !isProducaoUser && (
+              <Button
+                type="button"
+                onClick={openQuickSend}
+                style={HEADER_BTN_STYLE}
+                className={HEADER_BTN_CLASS + ' !h-8 px-3 text-[10px]'}
+                title="Enviar OS por WhatsApp ou E-mail com destinatário livre"
+              >
+                <Send className="h-3.5 w-3.5" />
+                ENVIAR
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* ABA 1: FORMULÁRIO COMPLETO DE DADOS DA OS */}
@@ -6960,6 +7073,21 @@ export function OrdemServicoForm() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* MODAL DE ENVIO RÁPIDO COM DESTINATÁRIO LIVRE (BOTÃO ENVIAR AO LADO DE HISTÓRICO) */}
+      {canSendMessages && (
+        <SendRecipientModal
+          open={quickSendModalOpen}
+          onOpenChange={setQuickSendModalOpen}
+          title="ENVIAR ORDEM DE SERVIÇO"
+          description="ESCOLHA O CANAL E O DESTINATÁRIO — CAMPOS EDITÁVEIS"
+          defaultPhone={quickSendPhone}
+          defaultEmail={quickSendEmail}
+          whatsappLabel="WHATSAPP"
+          emailLabel="E-MAIL"
+          onSend={handleQuickSend}
+        />
+      )}
     </div>
   )
 }

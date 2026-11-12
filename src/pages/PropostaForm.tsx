@@ -191,6 +191,15 @@ import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { SendRecipientModal, SendChannel } from '@/components/SendRecipientModal'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import {
+  normalizeWaNumber,
+  isValidWaNumber,
+  isValidRecipientEmail,
+  formatWaDisplay,
+} from '@/lib/recipientUtils'
 import { Ban, RotateCcw } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import {
@@ -931,6 +940,14 @@ export default function PropostaForm() {
   const [pendingEmailAttachments, setPendingEmailAttachments] = useState<ProposalAttachmentItem[]>(
     [],
   )
+
+  // Permissão de envio de mensagens (Comercial, Financeiro, Gerência e Administrador)
+  const canSendMessages = useMessagingPermission()
+
+  // Modal de envio rápido com destinatário livre (botão ENVIAR ao lado de HISTÓRICO)
+  const [quickSendModalOpen, setQuickSendModalOpen] = useState(false)
+  const [quickSendPhoneDefault, setQuickSendPhoneDefault] = useState('')
+  const [quickSendEmailDefault, setQuickSendEmailDefault] = useState('')
 
   // Alerta de OS vinculada no modal de exclusão da proposta
   const [linkedOsInfo, setLinkedOsInfo] = useState<{ id: string; number: string } | null>(null)
@@ -4203,6 +4220,129 @@ export default function PropostaForm() {
     }
   }
 
+  // ENVIO RÁPIDO (botão ENVIAR ao lado de HISTÓRICO): abre o modal com destinatário livre
+  const openQuickSend = () => {
+    setQuickSendPhoneDefault(
+      selectedClient?.purchase_whatsapp ||
+        selectedClient?.finance_whatsapp ||
+        selectedClient?.whatsapp ||
+        selectedClient?.phone ||
+        '',
+    )
+    setQuickSendEmailDefault(
+      selectedClient?.purchase_email ||
+        selectedClient?.finance_email ||
+        selectedClient?.invoice_email ||
+        selectedClient?.email ||
+        '',
+    )
+    setQuickSendModalOpen(true)
+  }
+
+  // Confirma o envio rápido da proposta com o destinatário digitado no modal
+  const handleQuickSend = async (channel: SendChannel, recipient: string) => {
+    const currentProp: ServiceProposalModel = {
+      ...(proposalRecord || ({} as any)),
+      number: officialNumber,
+      proposal_seq: proposalSeq,
+      proposal_year: proposalYear,
+      client: clientId,
+      total: totalAmount,
+      valid_until: validUntil,
+      execution_deadline: executionDeadline,
+      payment_term: paymentTerm,
+      payment_modality: paymentModality,
+      card_brand: cardBrand,
+      service_type: serviceType,
+      order_responsible: orderResponsible,
+      purchase_order_number: purchaseOrderNumber,
+      frete,
+      notes,
+      items,
+      installments_data: installments,
+      share_token: proposalRecord?.share_token || id,
+      id: id,
+    }
+    const collaboratorSignature = await getLoggedCollaboratorSignature(user)
+    const predeterminedNotes = await getProposalPredeterminedNotes()
+
+    let customTemplate: string | undefined
+    try {
+      const docText = await getDocumentTextByKey('envio_proposta')
+      if (docText?.content) customTemplate = docText.content
+    } catch {
+      /* intentionally ignored */
+    }
+
+    const sendChannel = channel === 'whatsapp' ? 'whatsapp' : 'email'
+
+    // Registra envio (mesma regra dos envios padrão da proposta)
+    if (id && id !== 'nova' && id !== 'novo') {
+      recordProposalSentOrPrinted(id, sendChannel, {
+        currentStatus: status,
+        currentCommercialStatus: commercialStatus,
+        currentNotes: notes,
+      })
+        .then((updated) => {
+          if (updated) {
+            setProposalRecord(updated)
+            if (updated.commercial_status) {
+              setCommercialStatus(updated.commercial_status)
+            }
+            if (updated.notes) {
+              setNotes(updated.notes)
+            }
+          }
+        })
+        .catch(() => null)
+    }
+
+    const clientName = selectedClient?.name || 'Cliente'
+
+    if (channel === 'whatsapp') {
+      const waUrl = buildProposalWhatsAppUrl(currentProp, selectedClient, {
+        customCollaborator: collaboratorSignature,
+        customTemplate,
+        overridePhone: recipient,
+        predeterminedNotes,
+      })
+      if (waUrl) {
+        window.open(waUrl, '_blank', 'noopener,noreferrer')
+        toast({
+          title: 'WHATSAPP ABERTO',
+          description: `MENSAGEM DA PROPOSTA CARREGADA PARA ${recipient}.`,
+        })
+      }
+      createNotification({
+        title: `Proposta ${officialNumber} enviada por WhatsApp`,
+        message: `Proposta ${officialNumber} enviada por WhatsApp para ${clientName}.`,
+        type: 'proposal_sent_whatsapp',
+        service_proposal: id,
+        link: `/propostas/${id}`,
+        metadata: { proposalNumber: officialNumber, clientName },
+      }).catch(() => null)
+      return
+    }
+
+    // Canal E-MAIL: mailto com o destinatário digitado (corpo sem asteriscos)
+    const { subject, body } = buildProposalMessageBody(currentProp, selectedClient, {
+      customCollaborator: collaboratorSignature,
+      customTemplate,
+      channel: 'email',
+      predeterminedNotes,
+    })
+    const emailBody = body.replace(/\*/g, '')
+    createNotification({
+      title: `Proposta ${officialNumber} enviada por E-mail`,
+      message: `Proposta ${officialNumber} enviada por e-mail para ${clientName}.`,
+      type: 'proposal_sent_email',
+      service_proposal: id,
+      link: `/propostas/${id}`,
+      metadata: { proposalNumber: officialNumber, clientName },
+    }).catch(() => null)
+    openEmailComposer(getPreferredEmailClient() || 'desktop', recipient, subject, emailBody)
+  }
+
   // Executa abertura do compositor de e-mail de acordo com o cliente escolhido
   const dispatchEmailWithClient = async (
     clientOption: EmailClientOption,
@@ -4771,6 +4911,20 @@ export default function PropostaForm() {
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
+            )}
+
+            {/* Botão ENVIAR (envio rápido com destinatário livre) — mesmo gating dos envios de mensagem */}
+            {canSendMessages && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={openQuickSend}
+                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
+                title="ENVIAR PROPOSTA COM DESTINATÁRIO LIVRE (WHATSAPP OU E-MAIL)"
+                aria-label="ENVIAR PROPOSTA"
+              >
+                <Send className="h-4 w-4 text-[#2070A0]" />
+              </Button>
             )}
 
             {/* Botão Duplicar (apenas ícone) */}
@@ -9812,6 +9966,21 @@ export default function PropostaForm() {
           )
         }}
       />
+
+      {/* MODAL DE ENVIO RÁPIDO COM DESTINATÁRIO LIVRE (BOTÃO ENVIAR AO LADO DE HISTÓRICO) */}
+      {canSendMessages && (
+        <SendRecipientModal
+          open={quickSendModalOpen}
+          onOpenChange={setQuickSendModalOpen}
+          title="ENVIAR PROPOSTA"
+          description="ESCOLHA O CANAL E O DESTINATÁRIO — CAMPOS EDITÁVEIS"
+          defaultPhone={quickSendPhoneDefault}
+          defaultEmail={quickSendEmailDefault}
+          whatsappLabel="WHATSAPP"
+          emailLabel="E-MAIL"
+          onSend={handleQuickSend}
+        />
+      )}
 
       {/* ITEM 5: MODAL DE CONFIRMAÇÃO DE EXCLUSÃO DA PROPOSTA COM VERIFICAÇÃO DE OS VINCULADA */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>

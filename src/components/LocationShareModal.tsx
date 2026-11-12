@@ -50,6 +50,9 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
   // Número de WhatsApp EDITÁVEL (pré-preenchido pelo chamador, digitável livremente)
   const [waPhone, setWaPhone] = useState('')
   const [waPhoneTouched, setWaPhoneTouched] = useState(false)
+  // APP ESCOLHIDO (usado no compartilhamento por WhatsApp pelo rodapé)
+  const [chosenApp, setChosenApp] = useState<MapsAppOption>('google_maps')
+  const hasWaDestination = Boolean(normalizeWaNumber(waPhone))
 
   const openInNewTab = (url: string) => {
     window.open(url, '_blank', 'noopener,noreferrer')
@@ -60,8 +63,9 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
     onOpenChange(false)
   }
 
-  const handleShareWhatsApp = () => {
-    const mapsUrl = buildMapsUrl('google_maps', fullAddress)
+  const handleShareWhatsApp = (app: MapsAppOption) => {
+    // O link compartilhado respeita o APP ESCOLHIDO (Waze abre Waze, Maps abre Maps)
+    const mapsUrl = buildMapsUrl(app, fullAddress)
     const text = `Localização da unidade ${unitName}: ${fullAddress} — ${mapsUrl}`
     const digits = normalizeWaNumber(waPhone)
     openInNewTab(
@@ -70,6 +74,22 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
         : `https://wa.me/?text=${encodeURIComponent(text)}`,
     )
     onOpenChange(false)
+  }
+
+  // Ação do cartão do app: com número digitado → compartilha por WhatsApp com o
+  // link do app escolhido; sem número → abre o app escolhido em nova aba
+  const handleAppAction = (app: MapsAppOption) => {
+    setChosenApp(app)
+    if (hasWaDestination) {
+      handleShareWhatsApp(app)
+    } else {
+      handleSelectApp(app)
+    }
+  }
+
+  // Botão do rodapé: compartilha com o link do app ESCOLHIDO (default: Google Maps)
+  const handleFooterShareWhatsApp = () => {
+    handleShareWhatsApp(chosenApp)
   }
 
   return (
@@ -127,7 +147,7 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
           {/* Opção: Waze */}
           <button
             type="button"
-            onClick={() => handleSelectApp('waze')}
+            onClick={() => handleAppAction('waze')}
             className="w-full text-left p-3.5 rounded-2xl border border-[#DCE8D6] bg-white hover:bg-[#F4F9F2] hover:border-[#5B8C51] transition-all flex items-center gap-3.5"
           >
             <div className="p-2 rounded-xl bg-[#E8F5E9] text-[#2E7D32] shrink-0">
@@ -136,7 +156,9 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
             <div className="space-y-0.5">
               <span className="text-xs font-bold text-[#22301E] uppercase">WAZE</span>
               <p className="text-[11px] text-[#6E7A68] leading-tight uppercase">
-                ABRIR A LOCALIZAÇÃO DA UNIDADE NO WAZE (NOVA ABA)
+                {hasWaDestination
+                  ? 'COMPARTILHAR A LOCALIZAÇÃO POR WHATSAPP COM O LINK DO WAZE'
+                  : 'ABRIR A LOCALIZAÇÃO DA UNIDADE NO WAZE (NOVA ABA)'}
               </p>
             </div>
           </button>
@@ -144,7 +166,7 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
           {/* Opção: Google Maps */}
           <button
             type="button"
-            onClick={() => handleSelectApp('google_maps')}
+            onClick={() => handleAppAction('google_maps')}
             className="w-full text-left p-3.5 rounded-2xl border border-[#DCE8D6] bg-white hover:bg-[#F4F9F2] hover:border-[#5B8C51] transition-all flex items-center gap-3.5"
           >
             <div className="p-2 rounded-xl bg-[#E8F5E9] text-[#2E7D32] shrink-0">
@@ -153,7 +175,9 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
             <div className="space-y-0.5">
               <span className="text-xs font-bold text-[#22301E] uppercase">GOOGLE MAPS</span>
               <p className="text-[11px] text-[#6E7A68] leading-tight uppercase">
-                ABRIR A LOCALIZAÇÃO DA UNIDADE NO GOOGLE MAPS (NOVA ABA)
+                {hasWaDestination
+                  ? 'COMPARTILHAR A LOCALIZAÇÃO POR WHATSAPP COM O LINK DO GOOGLE MAPS'
+                  : 'ABRIR A LOCALIZAÇÃO DA UNIDADE NO GOOGLE MAPS (NOVA ABA)'}
               </p>
             </div>
           </button>
@@ -168,14 +192,16 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
           >
             CANCELAR
           </Button>
-          <Button
-            type="button"
-            onClick={handleShareWhatsApp}
-            className="h-10 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-1.5"
-          >
-            <MessageCircle className="h-4 w-4" />
-            COMPARTILHAR NO WHATSAPP
-          </Button>
+          {hasWaDestination && (
+            <Button
+              type="button"
+              onClick={handleFooterShareWhatsApp}
+              className="h-10 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-1.5"
+            >
+              <MessageCircle className="h-4 w-4" />
+              COMPARTILHAR NO WHATSAPP
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
