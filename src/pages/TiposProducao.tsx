@@ -461,7 +461,7 @@ export default function TiposProducao() {
                     type="text"
                     placeholder="EX.: CORTE A LASER, GUILHOTINA, CALANDRA..."
                     value={name}
-                    onChange={(e) => setName(e.target.value.toUpperCase())}
+                    onChange={(e) => setName(e.target.value)}
                     className={`h-11 rounded-xl border-[#DCE8D6] uppercase ${
                       errors.name ? 'border-[#C76A5A]' : ''
                     }`}
@@ -547,7 +547,7 @@ export default function TiposProducao() {
                     rows={3}
                     placeholder="INFORMAÇÕES SOBRE MAQUINÁRIO, CAPACIDADES DE ESPESSURA..."
                     value={description}
-                    onChange={(e) => setDescription(e.target.value.toUpperCase())}
+                    onChange={(e) => setDescription(e.target.value)}
                     className="rounded-xl border-[#DCE8D6] text-xs uppercase"
                   />
                 </div>

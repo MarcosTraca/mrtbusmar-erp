@@ -3656,13 +3656,27 @@ export function OrdemServicoForm() {
                       >
                         PROPOSTA VINCULADA (Nº)
                       </Label>
-                      <Input
-                        id="ref_proposal_number"
-                        placeholder="EX: PROP-0042/25"
-                        value={refProposalNumber}
-                        onChange={(e) => setRefProposalNumber(e.target.value.toUpperCase())}
-                        className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
-                      />
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id="ref_proposal_number"
+                          placeholder="EX: PROP-0042/25"
+                          value={refProposalNumber}
+                          onChange={(e) => setRefProposalNumber(e.target.value.toUpperCase())}
+                          className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase flex-1 min-w-0"
+                        />
+                        {orderRecord?.ref_proposal_id && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => navigate(`/propostas/${orderRecord.ref_proposal_id}`)}
+                            className="h-10 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] font-semibold text-xs flex items-center gap-1.5 shrink-0"
+                            title="Abrir a proposta vinculada"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5 text-[#2070A0]" />
+                            ABRIR PS
+                          </Button>
+                        )}
+                      </div>
                     </div>
 
                     {/* Pedido de Compra (OC) */}
