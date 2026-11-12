@@ -135,7 +135,14 @@ import {
 } from '@/services/proposalCancellation'
 import { getOrderHistory, recordOrderHistory, OrderHistoryModel } from '@/services/orderHistory'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
-import { SendRecipientModal, SendChannel } from '@/components/SendRecipientModal'
+import {
+  SendRecipientModal,
+  SendChannel,
+  type SendExtrasPayload,
+} from '@/components/SendRecipientModal'
+import { composeFinalMessage } from '@/lib/sendPayloads'
+import { getBanks, type BankModel } from '@/services/banks'
+import { getLoggedCollaboratorSignature } from '@/services/documentTexts'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import {
   getProductionUnits,
@@ -333,6 +340,23 @@ export function OrdemServicoForm() {
   const [quickSendModalOpen, setQuickSendModalOpen] = useState(false)
   const [quickSendPhone, setQuickSendPhone] = useState('')
   const [quickSendEmail, setQuickSendEmail] = useState('')
+  // Extras do ENVIAR (dados bancários/PIX e localização MATRIZ/FILIAL)
+  const [sendBanks, setSendBanks] = useState<BankModel[]>([])
+  const [sendUnits, setSendUnits] = useState<ProductionUnitModel[]>([])
+  const [collaboratorSignature, setCollaboratorSignature] = useState('Equipe Comercial MRT Busmar')
+  useEffect(() => {
+    getLoggedCollaboratorSignature(user)
+      .then(setCollaboratorSignature)
+      .catch(() => null)
+  }, [user])
+  const sendDefaultBankId = useMemo(
+    () => sendBanks.find((b) => b.is_default)?.id || sendBanks[0]?.id || '',
+    [sendBanks],
+  )
+  const sendDefaultUnitId = useMemo(
+    () => sendUnits.find((u) => u.tipo === 'MATRIZ')?.id || sendUnits[0]?.id || '',
+    [sendUnits],
+  )
 
   // Alocações de Produção por item da OS
   const [orderAllocations, setOrderAllocations] = useState<
@@ -2088,6 +2112,17 @@ export function OrdemServicoForm() {
     } as any
   }
 
+  // Carrega bancos e unidades (MATRIZ/FILIAL) para os blocos extras do ENVIAR
+  useEffect(() => {
+    if (!quickSendModalOpen) return
+    getBanks()
+      .then((rows) => setSendBanks(rows))
+      .catch(() => null)
+    getProductionUnits()
+      .then((rows) => setSendUnits(rows))
+      .catch(() => null)
+  }, [quickSendModalOpen])
+
   // Abre o modal de envio rápido (destinatário livre) pré-preenchido com o cadastro
   const openQuickSend = () => {
     const client = selectedClient || orderRecord?.expand?.client
@@ -2108,25 +2143,43 @@ export function OrdemServicoForm() {
     setQuickSendModalOpen(true)
   }
 
-  // Confirma o envio rápido: WhatsApp com número digitado ou E-mail digitado
-  const handleQuickSend = (channel: SendChannel, recipient: string) => {
+  // Confirma o envio rápido: WhatsApp com número digitado ou E-mail digitado.
+  // Extras opcionais: dados bancários/PIX (banco padrão) e localização MATRIZ/FILIAL.
+  const handleQuickSend = (channel: SendChannel, recipient: string, extras: SendExtrasPayload) => {
     const currentOrder = buildCurrentOrderForSend()
     const client = selectedClient || orderRecord?.expand?.client
     const sellerName = user?.name || 'Equipe MRT Busmar'
 
+    const extraBank = (extras?.bank as BankModel | undefined) || null
+    const extraUnit = (extras?.unit as ProductionUnitModel | undefined) || null
+
     if (channel === 'whatsapp') {
-      const url = buildOrderFinishedWhatsAppUrl(
+      const base = buildOrderFinishedWhatsAppUrl(
         currentOrder,
         client,
         sellerName,
         customNotificationTemplate,
         recipient,
       )
+      let url = base
+      if (extraBank || extraUnit) {
+        const { message } = composeFinalMessage(
+          base ? decodeURIComponent(base.split('text=')[1] || '') : '',
+          { bank: extraBank, unit: extraUnit },
+          client,
+          'whatsapp',
+          collaboratorSignature,
+        )
+        url = `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`
+      }
       if (url) {
         window.open(url, '_blank', 'noopener,noreferrer')
         toast({
           title: 'WHATSAPP ABERTO',
-          description: `ENVIO DA OS PREPARADO PARA ${recipient}.`,
+          description:
+            extraBank || extraUnit
+              ? `ENVIO DA OS COM EXTRAS (${extraBank ? 'BANCÁRIO' : ''}${extraBank && extraUnit ? ' + ' : ''}${extraUnit ? 'LOCALIZAÇÃO' : ''}) PARA ${recipient}.`
+              : `ENVIO DA OS PREPARADO PARA ${recipient}.`,
         })
       } else {
         toast({
@@ -2138,15 +2191,30 @@ export function OrdemServicoForm() {
       return
     }
 
-    const url = buildOrderFinishedMailtoUrl(
+    const baseMailto = buildOrderFinishedMailtoUrl(
       currentOrder,
       client,
       sellerName,
       customNotificationTemplate,
       recipient,
     )
-    if (url) {
-      window.location.href = url
+    let mailto = baseMailto
+    if (extraBank || extraUnit) {
+      const baseBody = decodeURIComponent(baseMailto.split('body=')[1] || '')
+      const baseSubject = decodeURIComponent(
+        (baseMailto.split('subject=')[1] || '').split('&body=')[0] || '',
+      )
+      const { message } = composeFinalMessage(
+        baseBody,
+        { bank: extraBank, unit: extraUnit },
+        client,
+        'email',
+        collaboratorSignature,
+      )
+      mailto = `mailto:${recipient}?subject=${encodeURIComponent(baseSubject || 'ORDEM DE SERVIÇO MRT BUSMAR')}&body=${encodeURIComponent(message)}`
+    }
+    if (mailto) {
+      window.location.href = mailto
       toast({
         title: 'E-mail preparado',
         description: `Abrindo cliente de e-mail para ${recipient}...`,
@@ -7087,6 +7155,11 @@ export function OrdemServicoForm() {
           defaultEmail={quickSendEmail}
           whatsappLabel="WHATSAPP"
           emailLabel="E-MAIL"
+          enableExtras
+          banks={sendBanks}
+          defaultBankId={sendDefaultBankId}
+          units={sendUnits}
+          defaultUnitId={sendDefaultUnitId}
           onSend={handleQuickSend}
         />
       )}

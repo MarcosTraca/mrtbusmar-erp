@@ -192,7 +192,15 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
-import { SendRecipientModal, SendChannel } from '@/components/SendRecipientModal'
+import {
+  SendRecipientModal,
+  SendChannel,
+  type SendExtrasPayload,
+} from '@/components/SendRecipientModal'
+import { composeFinalMessage } from '@/lib/sendPayloads'
+import { getBanks, type BankModel } from '@/services/banks'
+import type { ProductionUnitModel } from '@/services/production'
+import { getProductionUnits } from '@/services/production'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import {
   normalizeWaNumber,
@@ -950,6 +958,26 @@ export default function PropostaForm() {
   const [quickSendModalOpen, setQuickSendModalOpen] = useState(false)
   const [quickSendPhoneDefault, setQuickSendPhoneDefault] = useState('')
   const [quickSendEmailDefault, setQuickSendEmailDefault] = useState('')
+  // Extras do ENVIAR (dados bancários/PIX e localização MATRIZ/FILIAL)
+  const [quickSendBanks, setQuickSendBanks] = useState<BankModel[]>([])
+  const [quickSendUnits, setQuickSendUnits] = useState<ProductionUnitModel[]>([])
+  const quickSendDefaultBankId = useMemo(
+    () => quickSendBanks.find((b) => b.is_default)?.id || quickSendBanks[0]?.id || '',
+    [quickSendBanks],
+  )
+  const quickSendDefaultUnitId = useMemo(
+    () => quickSendUnits.find((u) => u.tipo === 'MATRIZ')?.id || quickSendUnits[0]?.id || '',
+    [quickSendUnits],
+  )
+  useEffect(() => {
+    if (!quickSendModalOpen) return
+    getBanks()
+      .then((rows) => setQuickSendBanks(rows))
+      .catch(() => null)
+    getProductionUnits()
+      .then((rows) => setQuickSendUnits(rows))
+      .catch(() => null)
+  }, [quickSendModalOpen])
 
   // Alerta de OS vinculada no modal de exclusão da proposta
   const [linkedOsInfo, setLinkedOsInfo] = useState<{ id: string; number: string } | null>(null)
@@ -4252,7 +4280,12 @@ export default function PropostaForm() {
   }
 
   // Confirma o envio rápido da proposta com o destinatário digitado no modal
-  const handleQuickSend = async (channel: SendChannel, recipient: string) => {
+  // Extras opcionais: dados bancários/PIX (cadastro /bancos) e localização MATRIZ/FILIAL
+  const handleQuickSend = async (
+    channel: SendChannel,
+    recipient: string,
+    extras?: SendExtrasPayload,
+  ) => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
       number: officialNumber,
@@ -9991,6 +10024,11 @@ export default function PropostaForm() {
           defaultEmail={quickSendEmailDefault}
           whatsappLabel="WHATSAPP"
           emailLabel="E-MAIL"
+          enableExtras
+          banks={quickSendBanks}
+          defaultBankId={quickSendDefaultBankId}
+          units={quickSendUnits}
+          defaultUnitId={quickSendDefaultUnitId}
           onSend={handleQuickSend}
         />
       )}

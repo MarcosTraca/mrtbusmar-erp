@@ -1,229 +1,417 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { MessageCircle, Mail, Send, PencilLine } from 'lucide-react'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
-  normalizeWaNumber,
-  isValidWaNumber,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Send, MessageCircle, Mail, Landmark, MapPin, FileText, Loader2 } from 'lucide-react'
+import {
   isValidRecipientEmail,
+  isValidWaNumber,
   formatWaDisplay,
+  normalizeWaNumber,
 } from '@/lib/recipientUtils'
 
 export type SendChannel = 'whatsapp' | 'email'
 
+/**
+ * Extras opcionais anexados ao envio (além da mensagem base da proposta/OS):
+ * - bank: dados bancários/PIX do banco padrão em /bancos
+ * - unit: localização MATRIZ/FILIAL (links Waze/Maps)
+ */
+export interface SendExtrasPayload {
+  bank?: unknown
+  unit?: unknown
+}
+
 interface SendRecipientModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Título do modal (ex.: ENVIAR PROPOSTA / ENVIAR ORDEM DE SERVIÇO) */
-  title: string
-  /** Descrição curta exibida abaixo do título */
+  title?: string
   description?: string
-  /** Número de WhatsApp pré-preenchido a partir do cadastro (o campo continua digitável) */
   defaultPhone?: string
-  /** E-mail pré-preenchido a partir do cadastro (o campo continua digitável) */
   defaultEmail?: string
-  /** Pré-visualização da mensagem que será enviada (opcional) */
-  messagePreview?: string
-  /** Rótulo do canal WhatsApp (ex.: WHATSAPP) */
   whatsappLabel?: string
-  /** Rótulo do canal E-mail */
   emailLabel?: string
-  /** Chamado ao confirmar o envio — recebe o canal e o destinatário já validado */
-  onSend: (channel: SendChannel, recipient: string) => void
+  /** Habilita os blocos opcionais DADOS BANCÁRIOS e LOCALIZAÇÃO (proposta/OS) */
+  enableExtras?: boolean
+  /** Lista de bancos (do cadastro /bancos) para o bloco DADOS BANCÁRIOS */
+  banks?: { id: string; name: string; pix_key?: string; pix_qrcode?: string }[]
+  /** ID do banco pré-selecionado (padrão do cadastro) */
+  defaultBankId?: string
+  /** Lista de unidades (MATRIZ/FILIAL) para o bloco LOCALIZAÇÃO */
+  units?: { id: string; nome: string; tipo?: string }[]
+  /** ID da unidade pré-selecionada (MATRIZ por padrão) */
+  defaultUnitId?: string
+  onSend: (channel: SendChannel, recipient: string, extras: SendExtrasPayload) => void
 }
 
-/**
- * MODAL DE ENVIO RÁPIDO COM DESTINATÁRIO LIVRE (padrão dos modais de envio do sistema).
- * Usado pelo botão ENVIAR ao lado de HISTÓRICO na proposta e na OS.
- * Regra: o destinatário é sempre EDITÁVEL — o cadastro só pré-preenche o campo.
- */
-export const SendRecipientModal: React.FC<SendRecipientModalProps> = ({
+export function SendRecipientModal({
   open,
   onOpenChange,
-  title,
-  description,
+  title = 'ENVIAR DOCUMENTO',
+  description = 'ESCOLHA O CANAL E O DESTINATÁRIO — CAMPOS EDITÁVEIS',
   defaultPhone = '',
   defaultEmail = '',
-  messagePreview,
   whatsappLabel = 'WHATSAPP',
   emailLabel = 'E-MAIL',
+  enableExtras = false,
+  banks = [],
+  defaultBankId = '',
+  units = [],
+  defaultUnitId = '',
   onSend,
-}) => {
+}: SendRecipientModalProps) {
   const [channel, setChannel] = useState<SendChannel>('whatsapp')
-  const [phone, setPhone] = useState('')
-  const [email, setEmail] = useState('')
-  const [touched, setTouched] = useState(false)
+  const [phone, setPhone] = useState(defaultPhone)
+  const [email, setEmail] = useState(defaultEmail)
+  const [touchedPhone, setTouchedPhone] = useState(false)
+  const [touchedEmail, setTouchedEmail] = useState(false)
+  const [sending, setSending] = useState(false)
 
-  // Pré-preenche (cadastro só sugere — o usuário pode digitar qualquer outro destinatário)
+  // Extras (blocos opcionais anexados à mensagem)
+  const [includeBank, setIncludeBank] = useState(false)
+  const [includeLocation, setIncludeLocation] = useState(false)
+  const [selectedBankId, setSelectedBankId] = useState(defaultBankId)
+  const [selectedUnitId, setSelectedUnitId] = useState(defaultUnitId)
+  const [bankTouched, setBankTouched] = useState(false)
+  const [unitTouched, setUnitTouched] = useState(false)
+
   useEffect(() => {
     if (open) {
       setChannel('whatsapp')
-      setPhone(defaultPhone ? formatWaDisplay(defaultPhone) : '')
+      setPhone(defaultPhone)
       setEmail(defaultEmail)
-      setTouched(false)
+      setTouchedPhone(false)
+      setTouchedEmail(false)
+      setSending(false)
+      setIncludeBank(false)
+      setIncludeLocation(false)
+      setSelectedBankId(defaultBankId)
+      setSelectedUnitId(defaultUnitId)
+      setBankTouched(false)
+      setUnitTouched(false)
     }
-  }, [open, defaultPhone, defaultEmail])
+  }, [open, defaultPhone, defaultEmail, defaultBankId, defaultUnitId])
 
-  const normalizedPhone = normalizeWaNumber(phone)
-  const isPhoneValid = !phone.trim() || isValidWaNumber(phone)
-  const isEmailValid = !email.trim() || isValidRecipientEmail(email)
+  const phoneError =
+    channel === 'whatsapp' && touchedPhone && phone.trim() !== '' && !isValidWaNumber(phone.trim())
+  const emailError =
+    channel === 'email' &&
+    touchedEmail &&
+    email.trim() !== '' &&
+    !isValidRecipientEmail(email.trim())
+  const missingPhone = channel === 'whatsapp' && touchedPhone && phone.trim() === ''
+  const missingEmail = channel === 'email' && touchedEmail && email.trim() === ''
+
+  // Validação dos blocos extras: precisa de banco com PIX e unidade com endereço
+  const selectedBank = useMemo(
+    () => banks.find((b) => b.id === selectedBankId) || null,
+    [banks, selectedBankId],
+  )
+  const selectedUnit = useMemo(
+    () => units.find((u) => u.id === selectedUnitId) || null,
+    [units, selectedUnitId],
+  )
+  const bankHasPix = Boolean(selectedBank && (selectedBank.pix_key || selectedBank.pix_qrcode))
+  const unitHasAddress = Boolean(selectedUnit)
 
   const canConfirm =
     channel === 'whatsapp'
-      ? Boolean(normalizedPhone) && isPhoneValid
-      : Boolean(email.trim()) && isEmailValid
+      ? isValidWaNumber(phone.trim()) &&
+        (!includeBank || bankHasPix) &&
+        (!includeLocation || unitHasAddress)
+      : isValidRecipientEmail(email.trim()) &&
+        (!includeBank || bankHasPix) &&
+        (!includeLocation || unitHasAddress)
 
-  const handleConfirm = () => {
-    if (!canConfirm) {
-      setTouched(true)
-      return
+  const handleSubmit = async () => {
+    setTouchedPhone(true)
+    setTouchedEmail(true)
+    if (channel === 'whatsapp') {
+      const clean = normalizeWaNumber(phone.trim())
+      if (!clean) {
+        return
+      }
+      setSending(true)
+      try {
+        await onSend('whatsapp', clean, {
+          bank: includeBank ? selectedBank : undefined,
+          unit: includeLocation ? selectedUnit : undefined,
+        })
+      } finally {
+        setSending(false)
+        onOpenChange(false)
+      }
+    } else {
+      const cleanEmail = email.trim()
+      if (!isValidRecipientEmail(cleanEmail)) {
+        return
+      }
+      setSending(true)
+      try {
+        await onSend('email', cleanEmail, {
+          bank: includeBank ? selectedBank : undefined,
+          unit: includeLocation ? selectedUnit : undefined,
+        })
+      } finally {
+        setSending(false)
+        onOpenChange(false)
+      }
     }
-    onSend(channel, channel === 'whatsapp' ? normalizedPhone : email.trim())
-    onOpenChange(false)
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-0 bg-white shadow-2xl overflow-hidden">
-        {/* Cabeçalho azul padrão do sistema */}
-        <DialogHeader className="bg-[#2070A0] px-5 py-4 space-y-1 text-left relative">
-          <DialogTitle className="font-serif italic font-bold text-lg text-white uppercase flex items-center gap-2">
-            <Send className="h-5 w-5 text-white" />
-            {title}
-          </DialogTitle>
-          <DialogDescription className="text-[11px] text-white/90 uppercase font-mono">
-            {description || 'ESCOLHA O CANAL E O DESTINATÁRIO DO ENVIO'}
-          </DialogDescription>
+      <DialogContent className="rounded-xl border-[#2070A0]/30 bg-white max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="uppercase tracking-wide text-[#2070A0]">{title}</DialogTitle>
+          <DialogDescription className="uppercase text-xs">{description}</DialogDescription>
         </DialogHeader>
 
-        <div className="px-5 py-4 space-y-4">
-          {/* Canal de envio */}
-          <div className="space-y-1.5">
-            <Label className="text-[10px] font-bold text-[#6E7A68] uppercase">CANAL DE ENVIO</Label>
+        <div className="space-y-4">
+          {/* CANAL */}
+          <div className="space-y-2">
+            <Label className="text-xs uppercase font-bold text-[#2070A0]">Canal de envio</Label>
             <div className="grid grid-cols-2 gap-2">
-              <Button
+              <button
                 type="button"
-                variant="outline"
                 onClick={() => setChannel('whatsapp')}
-                className={`h-10 rounded-xl text-xs font-bold uppercase border ${
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
                   channel === 'whatsapp'
-                    ? 'bg-[#2070A0] text-white border-[#2070A0] hover:bg-[#1B5E86]'
-                    : 'bg-white text-[#22301E] border-[#DCE8D6] hover:bg-[#F8FAF7]'
+                    ? 'border-[#25D366] bg-[#25D366]/10 text-[#128C4A]'
+                    : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
                 }`}
               >
-                <MessageCircle className="h-4 w-4 mr-1.5" /> {whatsappLabel}
-              </Button>
-              <Button
+                <MessageCircle className="h-4 w-4" />
+                {whatsappLabel}
+              </button>
+              <button
                 type="button"
-                variant="outline"
                 onClick={() => setChannel('email')}
-                className={`h-10 rounded-xl text-xs font-bold uppercase border ${
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
                   channel === 'email'
-                    ? 'bg-[#2070A0] text-white border-[#2070A0] hover:bg-[#1B5E86]'
-                    : 'bg-white text-[#22301E] border-[#DCE8D6] hover:bg-[#F8FAF7]'
+                    ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
+                    : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
                 }`}
               >
-                <Mail className="h-4 w-4 mr-1.5" /> {emailLabel}
-              </Button>
+                <Mail className="h-4 w-4" />
+                {emailLabel}
+              </button>
             </div>
           </div>
 
-          {/* Destinatário livre: WhatsApp */}
-          {channel === 'whatsapp' && (
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-bold text-[#6E7A68] uppercase flex items-center gap-1.5">
-                <PencilLine className="h-3 w-3" />
-                NÚMERO DE WHATSAPP (EDITÁVEL)
+          {/* DESTINATÁRIO LIVRE (editável) */}
+          {channel === 'whatsapp' ? (
+            <div className="space-y-1">
+              <Label
+                htmlFor="send-recipient-phone"
+                className="text-xs uppercase font-bold text-[#2070A0]"
+              >
+                {whatsappLabel} (editável)
               </Label>
               <Input
+                id="send-recipient-phone"
+                type="tel"
                 value={phone}
+                onFocus={() => setTouchedPhone(true)}
                 onChange={(e) => {
-                  setTouched(true)
+                  setTouchedPhone(true)
                   setPhone(formatWaDisplay(e.target.value))
                 }}
-                placeholder="(21) 97993-0116 OU +55 21 97993-0116"
-                className="h-9 rounded-xl border-[#DCE8D6] text-xs"
+                placeholder="5511999999999"
+                className="rounded-xl"
               />
-              {touched && phone.trim() && !isPhoneValid && (
-                <p className="text-[10px] text-red-600 font-semibold uppercase">
-                  NÚMERO INVÁLIDO: INFORME DDD + NÚMERO (DDI 55 OPCIONAL)
-                </p>
+              {phoneError && (
+                <p className="text-[11px] text-red-600">Número inválido — verifique DDD/DDI.</p>
               )}
-              {defaultPhone && (
-                <p className="text-[10px] text-[#5A6D80] uppercase">
-                  NÚMERO DO CADASTRO: {formatWaDisplay(defaultPhone)} — PODE DIGITAR OUTRO ACIMA
-                </p>
+              {missingPhone && (
+                <p className="text-[11px] text-red-600">Informe o número de WhatsApp.</p>
               )}
             </div>
-          )}
-
-          {/* Destinatário livre: E-mail */}
-          {channel === 'email' && (
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-bold text-[#6E7A68] uppercase flex items-center gap-1.5">
-                <PencilLine className="h-3 w-3" />
-                E-MAIL DO DESTINATÁRIO (EDITÁVEL)
+          ) : (
+            <div className="space-y-1">
+              <Label
+                htmlFor="send-recipient-email"
+                className="text-xs uppercase font-bold text-[#2070A0]"
+              >
+                {emailLabel} (editável)
               </Label>
               <Input
+                id="send-recipient-email"
                 type="email"
                 value={email}
+                onFocus={() => setTouchedEmail(true)}
                 onChange={(e) => {
-                  setTouched(true)
+                  setTouchedEmail(true)
                   setEmail(e.target.value)
                 }}
-                placeholder="financeiro@empresa.com.br"
-                className="h-9 rounded-xl border-[#DCE8D6] text-xs"
+                placeholder="destinatario@empresa.com.br"
+                className="rounded-xl"
               />
-              {touched && email.trim() && !isEmailValid && (
-                <p className="text-[10px] text-red-600 font-semibold uppercase">E-MAIL INVÁLIDO</p>
+              {emailError && (
+                <p className="text-[11px] text-red-600">E-mail inválido — verifique o endereço.</p>
               )}
-              {defaultEmail && (
-                <p className="text-[10px] text-[#5A6D80] uppercase">
-                  E-MAIL DO CADASTRO: {defaultEmail} — PODE DIGITAR OUTRO ACIMA
-                </p>
+              {missingEmail && (
+                <p className="text-[11px] text-red-600">Informe o e-mail do destinatário.</p>
               )}
             </div>
           )}
 
-          {/* Pré-visualização da mensagem */}
-          {messagePreview && (
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-bold text-[#6E7A68] uppercase">
-                PRÉ-VISUALIZAÇÃO DA MENSAGEM
-              </Label>
-              <pre className="p-3 rounded-xl bg-[#F2F7FA] border border-[#DCE8D6] text-[10px] whitespace-pre-wrap text-[#22301E] font-mono max-h-40 overflow-y-auto">
-                {messagePreview}
-              </pre>
+          {/* O QUE ENVIAR — blocos opcionais (proposta/OS) */}
+          {enableExtras && (
+            <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
+              <p className="text-xs uppercase font-bold text-[#2070A0]">O que enviar</p>
+
+              {/* BLOCO: DADOS BANCÁRIOS/PIX */}
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="send-include-bank"
+                  checked={includeBank}
+                  onCheckedChange={(v) => {
+                    setIncludeBank(v === true)
+                    setBankTouched(true)
+                  }}
+                  className="mt-0.5"
+                />
+                <div className="flex-1 space-y-1.5">
+                  <label
+                    htmlFor="send-include-bank"
+                    className="flex cursor-pointer items-center gap-1.5 text-xs font-bold uppercase text-[#22301E]"
+                  >
+                    <Landmark className="h-3.5 w-3.5 text-[#2070A0]" />
+                    Dados bancários / PIX
+                  </label>
+                  {includeBank && (
+                    <div className="space-y-1">
+                      <Select
+                        value={selectedBankId}
+                        onValueChange={(v) => {
+                          setSelectedBankId(v)
+                          setBankTouched(true)
+                        }}
+                      >
+                        <SelectTrigger className="h-9 rounded-xl text-xs">
+                          <SelectValue placeholder="Selecione o banco" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {banks.length === 0 && (
+                            <div className="px-3 py-2 text-xs text-[#64748B]">
+                              Nenhum banco cadastrado em /bancos.
+                            </div>
+                          )}
+                          {banks.map((b) => (
+                            <SelectItem key={b.id} value={b.id}>
+                              {b.name}
+                              {b.pix_key || b.pix_qrcode ? ' (PIX)' : ' (sem PIX)'}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {bankTouched && includeBank && !bankHasPix && (
+                        <p className="text-[11px] text-red-600">
+                          O banco selecionado não possui chave PIX nem QR Code.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* BLOCO: LOCALIZAÇÃO MATRIZ/FILIAL */}
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="send-include-location"
+                  checked={includeLocation}
+                  onCheckedChange={(v) => {
+                    setIncludeLocation(v === true)
+                    setUnitTouched(true)
+                  }}
+                  className="mt-0.5"
+                />
+                <div className="flex-1 space-y-1.5">
+                  <label
+                    htmlFor="send-include-location"
+                    className="flex cursor-pointer items-center gap-1.5 text-xs font-bold uppercase text-[#22301E]"
+                  >
+                    <MapPin className="h-3.5 w-3.5 text-[#2070A0]" />
+                    Localização (MATRIZ/FILIAL)
+                  </label>
+                  {includeLocation && (
+                    <div className="space-y-1">
+                      <Select
+                        value={selectedUnitId}
+                        onValueChange={(v) => {
+                          setSelectedUnitId(v)
+                          setUnitTouched(true)
+                        }}
+                      >
+                        <SelectTrigger className="h-9 rounded-xl text-xs">
+                          <SelectValue placeholder="Selecione a unidade" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {units.length === 0 && (
+                            <div className="px-3 py-2 text-xs text-[#64748B]">
+                              Nenhuma unidade cadastrada.
+                            </div>
+                          )}
+                          {units.map((u) => (
+                            <SelectItem key={u.id} value={u.id}>
+                              {u.nome}
+                              {u.tipo ? ` (${u.tipo})` : ''}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {unitTouched && includeLocation && !unitHasAddress && (
+                        <p className="text-[11px] text-red-600">
+                          Selecione a unidade para compartilhar a localização.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <p className="text-[11px] text-[#64748B]">
+                Os blocos marcados são anexados à mensagem (proposta/OS) no canal escolhido.
+              </p>
             </div>
           )}
         </div>
 
-        <DialogFooter className="px-5 pb-5 pt-1 gap-2 sm:gap-0">
+        <DialogFooter className="gap-2">
           <Button
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase text-[#6E7A68]"
+            className="rounded-xl border-[#2070A0]/30 text-[#2070A0]"
           >
-            CANCELAR
+            Cancelar
           </Button>
           <Button
             type="button"
-            onClick={handleConfirm}
-            disabled={!canConfirm}
-            className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"
+            disabled={!canConfirm || sending}
+            onClick={handleSubmit}
+            style={{ backgroundColor: '#2070A0' }}
+            className="rounded-xl text-white hover:bg-[#1A5C82]"
           >
-            <Send className="h-4 w-4" />
-            {channel === 'whatsapp' ? 'ENVIAR POR WHATSAPP' : 'ENVIAR POR E-MAIL'}
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {sending ? 'ABRINDO...' : 'ENVIAR'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -231,4 +419,6 @@ export const SendRecipientModal: React.FC<SendRecipientModalProps> = ({
   )
 }
 
-export default SendRecipientModal
+// Reexporta o tipo de bloco para os formulários (compatibilidade de import)
+export type { SendWhatChoice } from '@/lib/sendPayloads'
+export { FileText }
