@@ -14,6 +14,10 @@ import type { ClientModel } from '@/services/clients'
 
 export type SendWhat = 'proposta' | 'bancos' | 'localizacao'
 
+/** Formato do documento compartilhado no envio rápido: PDF anexado ou LINK público */
+export type SendDocFormat = 'pdf' | 'link'
+export const DEFAULT_SEND_DOC_FORMAT: SendDocFormat = 'link'
+
 export type SendWhatChoice = {
   bancos: boolean
   localizacao: boolean
@@ -159,4 +163,12 @@ export function composeFinalMessage(
 /** Assunto de e-mail para o bloco de dados bancários. */
 export function bankExtrasEmailSubject(bank: BankModel): string {
   return `Dados Bancários MRT Busmar — ${bank.name}`
+}
+
+/**
+ * Normaliza o formato do documento (PDF/LINK) recebido do modal de envio.
+ * Tudo que não for 'pdf' cai no padrão LINK.
+ */
+export function normalizeSendDocFormat(value: unknown): SendDocFormat {
+  return value === 'pdf' ? 'pdf' : DEFAULT_SEND_DOC_FORMAT
 }

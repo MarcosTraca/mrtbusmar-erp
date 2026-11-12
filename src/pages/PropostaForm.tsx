@@ -197,7 +197,7 @@ import {
   SendChannel,
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
-import { composeFinalMessage } from '@/lib/sendPayloads'
+import { composeFinalMessage, normalizeSendDocFormat } from '@/lib/sendPayloads'
 import { getBanks, type BankModel } from '@/services/banks'
 import { getProductionUnits, type ProductionUnitModel } from '@/services/production'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
@@ -4327,6 +4327,23 @@ export default function PropostaForm() {
     }
 
     const sendChannel = channel === 'whatsapp' ? 'whatsapp' : 'email'
+    // Formato escolhido no seletor PDF/LINK do modal (padrão LINK)
+    const docFormat = normalizeSendDocFormat(extras?.docFormat)
+
+    // Formato PDF: baixa o arquivo da proposta antes de abrir o canal escolhido
+    if (docFormat === 'pdf') {
+      try {
+        await exportProposalToPdf(currentProp, { hidePrices: false })
+      } catch (err: any) {
+        console.error('Erro ao gerar PDF da proposta para envio:', err)
+        toast({
+          title: 'ERRO AO GERAR PDF',
+          description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
+          variant: 'destructive',
+        })
+        return
+      }
+    }
 
     // Registra envio (mesma regra dos envios padrão da proposta)
     if (id && id !== 'nova' && id !== 'novo') {
@@ -10168,6 +10185,7 @@ export default function PropostaForm() {
           defaultBankId={quickSendDefaultBankId}
           units={quickSendUnits}
           defaultUnitId={quickSendDefaultUnitId}
+          docFormat="link"
           onSend={handleQuickSend}
         />
       )}

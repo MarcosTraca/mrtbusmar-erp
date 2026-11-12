@@ -140,7 +140,7 @@ import {
   SendChannel,
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
-import { composeFinalMessage } from '@/lib/sendPayloads'
+import { composeFinalMessage, normalizeSendDocFormat } from '@/lib/sendPayloads'
 import { getBanks, type BankModel } from '@/services/banks'
 import { getLoggedCollaboratorSignature } from '@/services/documentTexts'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
@@ -2145,13 +2145,35 @@ export function OrdemServicoForm() {
 
   // Confirma o envio rápido: WhatsApp com número digitado ou E-mail digitado.
   // Extras opcionais: dados bancários/PIX (banco padrão) e localização MATRIZ/FILIAL.
-  const handleQuickSend = (channel: SendChannel, recipient: string, extras: SendExtrasPayload) => {
+  const handleQuickSend = async (
+    channel: SendChannel,
+    recipient: string,
+    extras: SendExtrasPayload,
+  ) => {
     const currentOrder = buildCurrentOrderForSend()
     const client = selectedClient || orderRecord?.expand?.client
     const sellerName = user?.name || 'Equipe MRT Busmar'
 
     const extraBank = (extras?.bank as BankModel | undefined) || null
     const extraUnit = (extras?.unit as ProductionUnitModel | undefined) || null
+
+    // Formato escolhido no seletor PDF/LINK do modal (padrão LINK)
+    const docFormat = normalizeSendDocFormat(extras?.docFormat)
+
+    // Formato PDF: baixa o arquivo da OS antes de abrir o canal escolhido
+    if (docFormat === 'pdf') {
+      try {
+        await exportOrderToPdf(currentOrder)
+      } catch (err: any) {
+        console.error('Erro ao gerar PDF da OS para envio:', err)
+        toast({
+          title: 'ERRO AO GERAR PDF',
+          description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
+          variant: 'destructive',
+        })
+        return
+      }
+    }
 
     if (channel === 'whatsapp') {
       const base = buildOrderFinishedWhatsAppUrl(
@@ -7179,6 +7201,7 @@ export function OrdemServicoForm() {
           defaultBankId={sendDefaultBankId}
           units={sendUnits}
           defaultUnitId={sendDefaultUnitId}
+          docFormat="link"
           onSend={handleQuickSend}
         />
       )}

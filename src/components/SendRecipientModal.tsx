@@ -28,6 +28,11 @@ import {
 
 export type SendChannel = 'whatsapp' | 'email'
 
+/** Formato do documento compartilhado no envio rápido: PDF anexado ou LINK público */
+export type SendDocFormat = 'pdf' | 'link'
+/** Padrão do seletor: LINK (página pública da proposta/OS) */
+export const DEFAULT_SEND_DOC_FORMAT: SendDocFormat = 'link'
+
 /**
  * Extras opcionais anexados ao envio (além da mensagem base da proposta/OS):
  * - bank: dados bancários/PIX do banco padrão em /bancos
@@ -36,6 +41,8 @@ export type SendChannel = 'whatsapp' | 'email'
 export interface SendExtrasPayload {
   bank?: unknown
   unit?: unknown
+  /** Formato escolhido no seletor PDF/LINK (padrão LINK) */
+  docFormat?: SendDocFormat
 }
 
 interface SendRecipientModalProps {
@@ -57,6 +64,8 @@ interface SendRecipientModalProps {
   units?: { id: string; nome: string; tipo?: string }[]
   /** ID da unidade pré-selecionada (MATRIZ por padrão) */
   defaultUnitId?: string
+  /** Formato do documento: PDF anexado ou LINK público (padrão: LINK) */
+  docFormat?: SendDocFormat
   onSend: (channel: SendChannel, recipient: string, extras: SendExtrasPayload) => void
 }
 
@@ -74,9 +83,13 @@ export function SendRecipientModal({
   defaultBankId = '',
   units = [],
   defaultUnitId = '',
+  docFormat: docFormatProp,
   onSend,
 }: SendRecipientModalProps) {
   const [channel, setChannel] = useState<SendChannel>('whatsapp')
+  const [docFormat, setDocFormat] = useState<SendDocFormat>(
+    docFormatProp ?? DEFAULT_SEND_DOC_FORMAT,
+  )
   const [phone, setPhone] = useState(defaultPhone)
   const [email, setEmail] = useState(defaultEmail)
   const [touchedPhone, setTouchedPhone] = useState(false)
@@ -94,6 +107,7 @@ export function SendRecipientModal({
   useEffect(() => {
     if (open) {
       setChannel('whatsapp')
+      setDocFormat(docFormatProp ?? DEFAULT_SEND_DOC_FORMAT)
       setPhone(defaultPhone)
       setEmail(defaultEmail)
       setTouchedPhone(false)
@@ -106,7 +120,7 @@ export function SendRecipientModal({
       setBankTouched(false)
       setUnitTouched(false)
     }
-  }, [open, defaultPhone, defaultEmail, defaultBankId, defaultUnitId])
+  }, [open, defaultPhone, defaultEmail, defaultBankId, defaultUnitId, docFormatProp])
 
   const phoneError =
     channel === 'whatsapp' && touchedPhone && phone.trim() !== '' && !isValidWaNumber(phone.trim())
@@ -152,6 +166,7 @@ export function SendRecipientModal({
         await onSend('whatsapp', clean, {
           bank: includeBank ? selectedBank : undefined,
           unit: includeLocation ? selectedUnit : undefined,
+          docFormat,
         })
       } finally {
         setSending(false)
@@ -167,6 +182,7 @@ export function SendRecipientModal({
         await onSend('email', cleanEmail, {
           bank: includeBank ? selectedBank : undefined,
           unit: includeLocation ? selectedUnit : undefined,
+          docFormat,
         })
       } finally {
         setSending(false)
@@ -271,6 +287,42 @@ export function SendRecipientModal({
               )}
             </div>
           )}
+
+          {/* FORMATO DO DOCUMENTO: PDF anexado ou LINK público (LINK padrão) */}
+          <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
+            <Label className="text-xs uppercase font-bold text-[#2070A0]">Formato do envio</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setDocFormat('pdf')}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
+                  docFormat === 'pdf'
+                    ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
+                    : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
+                }`}
+              >
+                <FileText className="h-4 w-4" />
+                PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setDocFormat('link')}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
+                  docFormat === 'link'
+                    ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
+                    : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
+                }`}
+              >
+                <Send className="h-4 w-4" />
+                LINK
+              </button>
+            </div>
+            <p className="text-[11px] text-[#64748B]">
+              {docFormat === 'pdf'
+                ? 'Gera o PDF da proposta e envia como anexo / download.'
+                : 'Envia o link público da proposta — o cliente abre no navegador.'}
+            </p>
+          </div>
 
           {/* O QUE ENVIAR — blocos opcionais (proposta/OS) */}
           {enableExtras && (
