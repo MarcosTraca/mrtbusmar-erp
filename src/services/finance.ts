@@ -1213,6 +1213,18 @@ async function buildExpectedReceivablesForOrder(
     console.warn('Erro ao carregar métodos de pagamento para título financeiro:', err)
   }
 
+  // Forma de pagamento de cada parcela da OS (ex.: sinal + retirada); cai na forma da condição se não casar
+  const findMethodIdByName = (name: string): string | undefined => {
+    const clean = name.toLowerCase().trim()
+    if (!clean) return undefined
+    return paymentMethodsList.find(
+      (pm) =>
+        pm.name.toLowerCase().trim() === clean ||
+        formatPaymentMethodLabel(pm).toLowerCase().trim() === clean ||
+        stripColorNamesFromCondition(pm.name).toLowerCase().trim() === clean,
+    )?.id
+  }
+
   let parsedInstallments: any[] = []
   if (Array.isArray(installmentsData)) {
     parsedInstallments = installmentsData
@@ -1240,6 +1252,8 @@ async function buildExpectedReceivablesForOrder(
 
       const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
       const instLabel = inst.label || `Parcela ${instNum}/${totalInst}`
+      const instForma = String(inst.forma_pagamento || '').trim()
+      const formaLabel = instForma ? ` · Forma: ${instForma}` : ''
 
       entriesToCreate.push({
         type: 'receivable',
@@ -1248,12 +1262,13 @@ async function buildExpectedReceivablesForOrder(
         order_number: orderNumber,
         installment_number: instNum,
         total_installments: totalInst,
-        payment_method: matchedPaymentMethodId,
+        payment_method:
+          findMethodIdByName(String(inst?.forma_pagamento || '')) || matchedPaymentMethodId,
         category: 'Recebimento Comercial',
         description: `Recebimento ${orderNumber} (${instLabel})${refLabel}`,
         amount: instAmount,
         due_date: dueDateIso,
-        notes: `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'Parcelado'}.`,
+        notes: `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'Parcelado'}${formaLabel}.`,
         created_by_name: responsibleName || 'Sistema / Comercial',
       })
     })
@@ -1270,7 +1285,8 @@ async function buildExpectedReceivablesForOrder(
       order_number: orderNumber,
       installment_number: 1,
       total_installments: 1,
-      payment_method: matchedPaymentMethodId,
+      payment_method:
+        findMethodIdByName(String(inst?.forma_pagamento || '')) || matchedPaymentMethodId,
       category: 'Recebimento Comercial',
       description: `Recebimento OS ${orderNumber}${refLabel}`,
       amount: Number(inst.amount) || total,
