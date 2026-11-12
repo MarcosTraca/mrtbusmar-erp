@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-12T23:38:05.148Z",
+  "generatedAt": "2026-11-12T23:53:51.599Z",
   "collections": [
     {
       "name": "users",
@@ -3858,7 +3858,8 @@
             "order_sent_email",
             "system",
             "maintenance_request",
-            "credit_analysis_requested"
+            "credit_analysis_requested",
+            "suggestion"
           ]
         }
       ],

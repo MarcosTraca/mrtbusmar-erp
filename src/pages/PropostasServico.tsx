@@ -108,6 +108,7 @@ import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { ExportDataButton } from '@/components/ExportDataButton'
+import { ImportDataModal } from '@/components/ImportDataModal'
 import type { ExportColumn } from '@/lib/exportUtils'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 

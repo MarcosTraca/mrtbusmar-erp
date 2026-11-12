@@ -42,6 +42,7 @@ export interface ImportDataModalProps {
   onSuccess?: () => void
   buttonTooltip?: string
   buttonClassName?: string
+  buttonText?: string
   disabled?: boolean
   /** Usa o padrão de botão do cabeçalho azul (transparente, contorno branco). */
   headerAction?: boolean
@@ -56,6 +57,7 @@ export function ImportDataModal({
   onSuccess,
   buttonTooltip = 'IMPORTAR DADOS (CSV / EXCEL)',
   buttonClassName = '',
+  buttonText,
   disabled = false,
   headerAction = false,
 }: ImportDataModalProps) {
@@ -179,28 +181,39 @@ export function ImportDataModal({
     }
   }
 
+  const isLabelButton = Boolean(buttonText)
+
+  const triggerButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size={isLabelButton ? 'default' : 'icon'}
+      disabled={disabled}
+      onClick={handleOpen}
+      className={
+        headerAction
+          ? isLabelButton
+            ? `${HEADER_BTN_CLASS} ${buttonClassName}`
+            : `${HEADER_ICON_BTN_CLASS} ${buttonClassName}`
+          : isLabelButton
+            ? `h-10 px-3.5 rounded-xl border-blue-200 text-[#2070A0] hover:bg-blue-50 hover:text-[#185b84] font-bold text-xs uppercase tracking-wide flex items-center gap-2 transition-all shadow-sm shrink-0 ${buttonClassName}`
+            : `border-blue-200 text-[#2070A0] hover:bg-blue-50 hover:text-[#185b84] transition-all shadow-sm ${buttonClassName}`
+      }
+      style={headerAction ? HEADER_BTN_STYLE : undefined}
+      aria-label={buttonTooltip}
+    >
+      <Upload className="h-4 w-4" style={headerAction ? { color: '#FFFFFF' } : undefined} />
+      {isLabelButton && (
+        <span style={headerAction ? { color: '#FFFFFF' } : undefined}>{buttonText}</span>
+      )}
+    </Button>
+  )
+
   return (
     <>
       <TooltipProvider delayDuration={200}>
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              disabled={disabled}
-              onClick={handleOpen}
-              className={
-                headerAction
-                  ? `${HEADER_ICON_BTN_CLASS} ${buttonClassName}`
-                  : `border-blue-200 text-[#2070A0] hover:bg-blue-50 hover:text-[#185b84] transition-all shadow-sm ${buttonClassName}`
-              }
-              style={headerAction ? HEADER_BTN_STYLE : undefined}
-              aria-label={buttonTooltip}
-            >
-              <Upload className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
+          <TooltipTrigger asChild>{triggerButton}</TooltipTrigger>
           <TooltipContent side="bottom" className="text-xs uppercase font-bold tracking-wide">
             {buttonTooltip}
           </TooltipContent>
