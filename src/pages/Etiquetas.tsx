@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Printer,
@@ -82,6 +82,7 @@ import {
 } from '@/services/labelTemplates'
 import { LabelElementRenderer } from '@/components/LabelElementRenderer'
 import { LabelPrintSheet } from '@/components/LabelPrintSheet'
+import { LabelPreviewCanvas } from '@/components/LabelPreviewCanvas'
 import { formatCurrencyBRL } from '@/lib/formatters'
 import {
   getActiveCalibration,
@@ -134,6 +135,11 @@ const DEFAULT_PRESETS: PresetItem[] = [
   { label: '100 x 100 mm', width: 100, height: 100 },
   { label: '150 x 100 mm', width: 150, height: 100 },
 ]
+
+// Variáveis fixas do Padrão de Calibração (constantes de módulo: identidade
+// estável — objetos inline recriados a cada render disparavam re-rasterização)
+const CALIBRATION_VARS: Record<string, string> = { os_numero: 'CALIB', cliente: 'TESTE' }
+const CALIBRATION_VARS_LIST: Record<string, string>[] = [CALIBRATION_VARS]
 
 export default function Etiquetas() {
   const { toast } = useToast()
@@ -1386,6 +1392,15 @@ export default function Etiquetas() {
   const [isPrintingDirect, setIsPrintingDirect] = useState(false)
   const [printRequestSeq, setPrintRequestSeq] = useState(0)
   const handlePrint = () => {
+    if (isPrintingDirect) return
+    if (!elements || elements.length === 0) {
+      toast({
+        title: 'Etiqueta vazia',
+        description: 'Adicione pelo menos um elemento antes de imprimir.',
+        variant: 'destructive',
+      })
+      return
+    }
     setIsCalibratingSheetActive(false)
     setIsPrintingDirect(true)
     setPrintRequestSeq((s) => s + 1)
@@ -1393,6 +1408,7 @@ export default function Etiquetas() {
 
   // Imprimir Padrão de Calibração
   const handlePrintCalibrationPattern = () => {
+    if (isPrintingDirect) return
     setIsCalibratingSheetActive(true)
     setIsPrintingDirect(true)
     toast({
@@ -1459,6 +1475,48 @@ export default function Etiquetas() {
     })
   }
 
+  // v0.0.683: OBJETOS MEMORIZADOS para a folha de impressão — o LabelPrintSheet
+  // re-rasteriza quando QUALQUER prop muda de identidade. Objetos/arrays inline
+  // recriados a cada render causavam re-rasterização em loop, resetando
+  // imagesLoaded e adiando o window.print() até o timeout de 8s (o relato
+  // "está demorando muito e não está indo"). Mesmo tratamento do modal da OS (0.0.680).
+  const calibrationElements = useMemo(() => buildCalibrationElements(), [])
+  const calibrationPrintConfig = useMemo(
+    () => ({
+      width_mm: 100,
+      height_mm: 50,
+      copies: 1,
+      marginTop_mm: 0,
+      marginBottom_mm: 0,
+      marginLeft_mm: 0,
+      marginRight_mm: 0,
+      rotation: 0,
+    }),
+    [],
+  )
+  const sheetVariablesList = useMemo(
+    () =>
+      Array.from({ length: Math.max(1, config.copies || 1) }, (_, i) => ({
+        ...variables,
+        sequencial: String(i + 1),
+        sequencial_total: `${i + 1}/${Math.max(1, config.copies || 1)}`,
+      })),
+    [variables, config.copies],
+  )
+
+  // Cópias com debounce (400ms) para o ESPELHO DA IMPRESSÃO: rasterizar o
+  // preview a cada frame do arrasto/tecla travava o editor.
+  const [mirrorElements, setMirrorElements] = useState<LabelElement[]>(elements)
+  useEffect(() => {
+    const t = setTimeout(() => setMirrorElements(elements), 400)
+    return () => clearTimeout(t)
+  }, [elements])
+  const [mirrorVariables, setMirrorVariables] = useState<Record<string, string>>(variables)
+  useEffect(() => {
+    const t = setTimeout(() => setMirrorVariables(variables), 400)
+    return () => clearTimeout(t)
+  }, [variables])
+
   const selectedElement = elements.find((el) => el.id === selectedElementId)
 
   // Filtro de Ordens de Serviço na busca
@@ -1476,29 +1534,10 @@ export default function Etiquetas() {
     <div className="space-y-6 w-full max-w-full pb-16 animate-fade-in print:p-0 min-w-0 overflow-x-clip">
       {/* Componente Invisível na Tela que Renderiza as Cópias para o window.print() */}
       <LabelPrintSheet
-        config={
-          isCalibratingSheetActive
-            ? {
-                ...config,
-                copies: 1,
-                marginLeft_mm: 0,
-                marginTop_mm: 0,
-                width_mm: 100,
-                height_mm: 50,
-              }
-            : config
-        }
-        elements={isCalibratingSheetActive ? buildCalibrationElements() : elements}
-        variables={isCalibratingSheetActive ? { os_numero: 'CALIB', cliente: 'TESTE' } : variables}
-        variablesList={
-          isCalibratingSheetActive
-            ? [{ os_numero: 'CALIB', cliente: 'TESTE' }]
-            : Array.from({ length: Math.max(1, config.copies || 1) }, (_, i) => ({
-                ...variables,
-                sequencial: String(i + 1),
-                sequencial_total: `${i + 1}/${Math.max(1, config.copies || 1)}`,
-              }))
-        }
+        config={isCalibratingSheetActive ? calibrationPrintConfig : config}
+        elements={isCalibratingSheetActive ? calibrationElements : elements}
+        variables={isCalibratingSheetActive ? CALIBRATION_VARS : variables}
+        variablesList={isCalibratingSheetActive ? CALIBRATION_VARS_LIST : sheetVariablesList}
         calibration={calibration}
         skipCalibration={isCalibratingSheetActive}
         printRequestSeq={printRequestSeq}
@@ -1597,10 +1636,15 @@ export default function Etiquetas() {
                   type="button"
                   size="icon"
                   onClick={handlePrint}
+                  disabled={isPrintingDirect}
                   className="h-10 w-10 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white shadow-[0_2px_10px_rgba(91,140,81,0.25)] flex items-center justify-center shrink-0"
                   aria-label="Imprimir via Navegador"
                 >
-                  <Printer className="h-5 w-5" />
+                  {isPrintingDirect ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Printer className="h-5 w-5" />
+                  )}
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
@@ -3242,6 +3286,28 @@ export default function Etiquetas() {
               </div>
             </div>
 
+            {/* ESPELHO DA IMPRESSÃO (v0.0.683): miniatura rasterizada pelo MESMO
+                caminho da impressão térmica (rasterizeLabelToCanvas) — o que
+                aparece aqui é exatamente o que sai no papel. */}
+            <div className="pt-3 border-t border-[#F0F5EE] dark:border-[#222B20] min-w-0 max-w-full">
+              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase tracking-wide block mb-2">
+                Espelho da impressão (o que sai no papel)
+              </span>
+              <div className="flex items-center justify-center p-3 bg-[#EBF0E8] dark:bg-[#0F140E] rounded-2xl min-w-0 max-w-full overflow-x-hidden">
+                <LabelPreviewCanvas
+                  elements={mirrorElements}
+                  variables={mirrorVariables}
+                  config={config}
+                  calibration={calibration}
+                  maxHeightPx={170}
+                />
+              </div>
+              <p className="text-[10px] text-[#6E7A68] mt-1.5">
+                Renderizado pelo mesmo rasterizador da impressora térmica — os balões mostram os
+                nomes completos, sem cortes, igual à impressão.
+              </p>
+            </div>
+
             {/* Rodapé com atalhos de impressão */}
             <div className="flex items-center justify-between pt-2 flex-wrap gap-2">
               <span className="text-xs text-[#6E7A68]">
@@ -3251,10 +3317,19 @@ export default function Etiquetas() {
                 <Button
                   type="button"
                   onClick={handlePrint}
+                  disabled={isPrintingDirect}
                   className="h-10 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-xs flex items-center gap-2"
                 >
-                  <Printer className="h-4 w-4" />
-                  <span>Imprimir Agora ({config.copies || 1})</span>
+                  {isPrintingDirect ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Printer className="h-4 w-4" />
+                  )}
+                  <span>
+                    {isPrintingDirect
+                      ? 'Preparando impressão...'
+                      : `Imprimir Agora (${config.copies || 1})`}
+                  </span>
                 </Button>
               </div>
             </div>

@@ -34,6 +34,26 @@ export const DEFAULT_CALIBRATION: LabelCalibrationData = {
 // Cache em memória sincronizado
 let cachedCalibration: LabelCalibrationData | null = null
 
+/**
+ * A calibração legacy da 0.0.199 (X=1.4348, Y=1.0645, offsets -4/-14mm —
+ * inclusive na versão invertida) foi NEUTRALIZADA na 0.0.675: o rasterizador
+ * é 1:1 exato (800×400 dots, @page 100x50mm) e os fatores deformam a etiqueta.
+ *
+ * O guard cobre AMBOS os caminhos — localStorage E PocketBase: como
+ * getActiveCalibration() lê o banco primeiro e grava no localStorage, sem isso
+ * o registro do banco ressuscitava os fatores legacy a cada carregamento
+ * (causa real do relato "ainda não está saindo na escala").
+ */
+export function isLegacyElginCalibration(
+  data: Partial<LabelCalibrationData> | null | undefined,
+): boolean {
+  if (!data) return false
+  const sx = Number(Number(data.scale_x).toFixed(4))
+  const sy = Number(Number(data.scale_y).toFixed(4))
+  const legacyFactors = [1.4348, 1.0645]
+  return legacyFactors.includes(sx) || legacyFactors.includes(sy)
+}
+
 export function getLocalCalibration(): LabelCalibrationData {
   if (cachedCalibration) return cachedCalibration
   try {
@@ -41,16 +61,7 @@ export function getLocalCalibration(): LabelCalibrationData {
     if (raw) {
       const parsed = JSON.parse(raw)
       if (parsed && typeof parsed.scale_x === 'number') {
-        // Se no cache local ainda tiver qualquer fator legado (1.4348 / 1.0645 — inclusive a
-        // versão invertida), atualiza automaticamente para a calibração neutra 1:1 da etiqueta
-        // 100 x 50 mm (escala 1.0 e offsets 0) — o rasterizador agora é 1:1 exato.
-        const isLegacyX =
-          Number(parsed.scale_x?.toFixed(4)) === 1.4348 ||
-          Number(parsed.scale_x?.toFixed(4)) === 1.0645
-        const isLegacyY =
-          Number(parsed.scale_y?.toFixed(4)) === 1.0645 ||
-          Number(parsed.scale_y?.toFixed(4)) === 1.4348
-        if (isLegacyX || isLegacyY) {
+        if (isLegacyElginCalibration(parsed)) {
           cachedCalibration = { ...DEFAULT_CALIBRATION }
           setLocalCalibration(cachedCalibration)
           return cachedCalibration
@@ -96,6 +107,12 @@ export async function getActiveCalibration(): Promise<LabelCalibrationData> {
         measured_offset_x_mm: Number(rec.measured_offset_x_mm) || 0.0,
         measured_offset_y_mm: Number(rec.measured_offset_y_mm) || 0.0,
         is_active: rec.is_active !== false,
+      }
+      // Guard contra o registro legacy do banco (0.0.199): neutraliza para 1:1
+      // em vez de devolver/gravar os fatores que deformam a etiqueta.
+      if (isLegacyElginCalibration(data)) {
+        setLocalCalibration({ ...DEFAULT_CALIBRATION })
+        return { ...DEFAULT_CALIBRATION }
       }
       setLocalCalibration(data)
       return data
