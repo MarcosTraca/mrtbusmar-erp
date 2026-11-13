@@ -106,24 +106,24 @@ function mmToDots(mm: number): number {
 }
 
 /**
-* Resolve a FONTE de um elemento de imagem (v0.0.685):
-* 1. imageData (data URL do upload) — a fonte real do editor;
-* 2. content resolvido pelas variáveis, SÓ se parecer uma URL/dataURL
-*    (ex.: {logo_empresa} resolvido, http..., blob...);
-* 3. caso contrário, string vazia (o chamador aplica o fallback da logo da
-*    empresa). Nomes como "Logo" nunca mais são tratados como imagem.
-*/
+ * Resolve a FONTE de um elemento de imagem (v0.0.685):
+ * 1. imageData (data URL do upload) — a fonte real do editor;
+ * 2. content resolvido pelas variáveis, SÓ se parecer uma URL/dataURL
+ *    (ex.: {logo_empresa} resolvido, http..., blob...);
+ * 3. caso contrário, string vazia (o chamador aplica o fallback da logo da
+ *    empresa). Nomes como "Logo" nunca mais são tratados como imagem.
+ */
 function resolveImageElementSrc(
- el: RasterizerLabelElement,
- vars: Record<string, string>,
- isPreview?: boolean,
+  el: RasterizerLabelElement,
+  vars: Record<string, string>,
+  isPreview?: boolean,
 ): string {
- const direct = String((el as any).imageData || '').trim()
- if (direct) return direct
- const resolved = resolveLabelContent(String(el.content || ''), vars, !!isPreview).trim()
- if (!resolved) return ''
- if (/^(data:|https?:|blob:|\/)/i.test(resolved)) return resolved
- return ''
+  const direct = String((el as any).imageData || '').trim()
+  if (direct) return direct
+  const resolved = resolveLabelContent(String(el.content || ''), vars, !!isPreview).trim()
+  if (!resolved) return ''
+  if (/^(data:|https?:|blob:|\/)/i.test(resolved)) return resolved
+  return ''
 }
 
 function resolveColor(color?: string, fallback = '#000000'): string {

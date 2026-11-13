@@ -9,7 +9,7 @@ import type { LabelCalibrationData } from '@/services/labelCalibration'
  * IMPRESSÃO DIRETA NA IMPRESSORA DE ETIQUETAS — SEM CAMINHO DE PDF:
  * 1. Rasteriza TODAS as etiquetas em dataURLs (aguardando document.fonts.ready).
  * 2. Só monta a folha (.label-print-root) quando TODAS as imagens existem.
- * 3. Dispara window.print() quando o pai pediu (printRequestSeq) após as
+ * 3. Dispara window.print() quando o pai pediu (printRequestSeq) após as imagens rasterizarem
  *    <img> carregarem — COM TIMEOUT DE SEGURANÇA (8s). A impressão NUNCA
  *    fica presa esperando.
  * 4. A folha vai em createPortal(document.body): fora do #root, o @media print
