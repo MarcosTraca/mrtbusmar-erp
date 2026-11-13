@@ -1,6 +1,7 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { ReportHeaderLogo } from '@/components/ReportHeaderLogo'
 import type { CollaboratorModel } from '@/services/sellers'
+import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
 import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
 import { WEEK_DAYS } from '@/services/accessControl'
@@ -8,6 +9,16 @@ import type { PayrollCalculationResult } from '@/services/payrollCalculations'
 import type { CommissionCalculationSummary } from '@/services/commissions'
 import type { TimeTrackingModel } from '@/services/timeTracking'
 import type { CollaboratorDocumentModel } from '@/services/collaboratorDocuments'
+
+// Paleta EXATA do cabeçalho do Espelho de Ponto (RelatorioPontoConsolidado.tsx) /
+// HoleriteVisual.tsx — régua visual aprovada pela usuária para a ficha impressa.
+const HOLERITE = {
+  title: '#22301E',
+  headText: '#374151',
+  white: '#FFFFFF',
+  stripBg: '#f3f4f6', // gray-100 (faixa/badge de identificação)
+  badgeBorder: '#d1d5db', // gray-300
+}
 
 interface FichaColaboradorImpressaoProps {
   collaborator: CollaboratorModel
@@ -45,26 +56,81 @@ export function FichaColaboradorImpressao({
   const isBlocked = Boolean(collaborator.is_blocked)
   const statusLabel = isTerminated ? 'DESLIGADO' : isBlocked ? 'ACESSO BLOQUEADO' : 'ATIVO'
 
+  // Dados da empresa SEMPRE do company_profile (nunca fixados no código)
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+  useEffect(() => {
+    getCompanyProfile().then((p) => {
+      if (p) setCompanyProfile(p)
+    })
+  }, [])
+  const footerCompanyName = (
+    companyProfile?.legal_name ||
+    companyProfile?.trade_name ||
+    companyProfile?.company_name ||
+    'MRT BUSMAR METALÚRGICA LTDA'
+  ).toUpperCase()
+  const footerCityState =
+    companyProfile?.city && companyProfile?.state
+      ? `${companyProfile.city} - ${companyProfile.state}`.toUpperCase()
+      : 'RIO DE JANEIRO - RJ'
+
   return (
     <div className="report-print-root ficha-colaborador-print bg-white text-black p-4 sm:p-6 print:p-0 print:m-0 w-full max-w-[194mm] mx-auto text-xs box-border">
       <table className="w-full border-collapse report-print-table max-w-[194mm]">
         <thead className="print:table-header-group report-master-thead">
           <tr>
-            <td className="p-0 border-none pb-4">
+            {/* Bloco de topo em fundo CLARO (igual ao Espelho de Ponto/Holerite). O td cobre o tr
+                do cabeçalho, cuja cor azul global (main.css "table thead tr") não é sobrescrita
+                por inline sem !important. */}
+            <td
+              className="p-0 border-none pb-4"
+              style={{ backgroundColor: HOLERITE.white, color: HOLERITE.title }}
+            >
               <ReportHeaderLogo
                 title="FICHA CADASTRAL COMPLETA DO COLABORADOR"
-                subtitle={`REGISTRO FUNCIONAL & HISTÓRICO DE RH · ${collaborator.name?.toUpperCase()}`}
+                subtitle="REGISTRO FUNCIONAL & HISTÓRICO DE RH (CLT)"
                 rightInfo={
-                  <div className="text-right">
-                    <span className="font-semibold text-gray-800 text-xs block">
-                      EMITIDO EM: {currentDateFormatted}
-                    </span>
+                  <div className="text-right uppercase">
                     <span
-                      className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold mt-1 ${
+                      className="inline-block px-2.5 py-1 border rounded font-bold text-xs uppercase tracking-wider text-gray-800"
+                      style={{
+                        backgroundColor: HOLERITE.stripBg,
+                        borderColor: HOLERITE.badgeBorder,
+                      }}
+                    >
+                      FICHA DO COLABORADOR
+                    </span>
+                    <p
+                      className="text-[11px] font-semibold mt-0.5 uppercase"
+                      style={{ color: HOLERITE.headText }}
+                    >
+                      EMITIDO EM:{' '}
+                      <strong style={{ color: HOLERITE.title }}>{currentDateFormatted}</strong>
+                    </p>
+                    <p
+                      className="text-[11px] font-semibold mt-0.5 uppercase"
+                      style={{ color: HOLERITE.headText }}
+                    >
+                      COLABORADOR:{' '}
+                      <strong style={{ color: HOLERITE.title }}>
+                        {(collaborator.name || '').toUpperCase()}
+                      </strong>
+                    </p>
+                    <span
+                      className="inline-block px-2 py-0.5 rounded text-[10px] font-bold mt-1 border"
+                      style={
                         isTerminated || isBlocked
-                          ? 'bg-red-100 text-red-800'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
+                          ? {
+                              backgroundColor: '#fee2e2',
+                              color: '#991b1b',
+                              borderColor: HOLERITE.badgeBorder,
+                            }
+                          : {
+                              backgroundColor: HOLERITE.stripBg,
+                              color: '#065f46',
+                              borderColor: HOLERITE.badgeBorder,
+                            }
+                      }
                     >
                       STATUS: {statusLabel}
                     </span>
@@ -654,10 +720,10 @@ export function FichaColaboradorImpressao({
               </div>
 
               {/* NOTA DE RODAPÉ / LGPD */}
-              <div className="text-[9.5px] text-gray-500 pt-2 border-t border-gray-300 flex justify-between items-center uppercase">
+              <div className="text-[9.5px] text-gray-500 pt-2 border-t border-gray-300 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1 uppercase">
                 <span>
-                  MRT BUSMAR METALÚRGICA LTDA · RIO DE JANEIRO - RJ · USINAGEM, CORTE E DOBRA DE
-                  CHAPAS METÁLICAS
+                  {footerCompanyName} · {footerCityState} · USINAGEM, CORTE E DOBRA DE CHAPAS
+                  METÁLICAS
                 </span>
                 <span>AS CREDENCIAIS E SENHAS DE ACESSO FORAM OCULTADAS CONFORME LGPD.</span>
               </div>
