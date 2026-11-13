@@ -42,7 +42,8 @@ import { useAuth, type UserUnidade } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { ExportDataButton } from '@/components/ExportDataButton'
-import type { ExportColumn } from '@/lib/exportUtils'
+import { ImportDataModal } from '@/components/ImportDataModal'
+import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
 import { useRealtime } from '@/hooks/use-realtime'
 import {
   getServiceOrders,
@@ -74,7 +75,7 @@ import {
   type RetiradaTipo,
 } from '@/services/production'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
-import { formatDate2Digits } from '@/lib/formatters'
+import { formatDate2Digits, parseFlexibleDateToISO } from '@/lib/formatters'
 import {
   EXECUTION_READY_LABEL,
   FINALIZED_TAG_STATUSES,
@@ -135,6 +136,15 @@ function parseJsonMapSafe(val: unknown): Record<string, any> {
   }
   return typeof val === 'object' ? (val as Record<string, any>) : {}
 }
+
+// Status aceitos na importação em lote da distribuição (mesmos da alocação de produção)
+const VALID_IMPORT_ALLOCATION_STATUSES: string[] = [
+  'PENDENTE',
+  'EM PRODUÇÃO',
+  'PRONTA',
+  'RETIRADO',
+  'RETRABALHO',
+]
 
 export default function ProducaoDistribuicao() {
   const { user } = useAuth()
@@ -1933,106 +1943,270 @@ export default function ProducaoDistribuicao() {
     return false
   }
 
+  // Modal de importação em lote da distribuição (status/unidade/retirada por Nº OS)
+  const distributionImportColumns: ImportColumnDefinition[] = [
+    {
+      key: 'order_number',
+      label: 'Nº OS',
+      required: true,
+      example: 'OS 0001/2026',
+    },
+    {
+      key: 'issue_date',
+      label: 'DATA (DD/MM/AAAA)',
+      example: '12/11/2026',
+      validate: (v) => {
+        if (v.trim() && !parseFlexibleDateToISO(v)) return 'DATA INVÁLIDA (USE DD/MM/AAAA)'
+        return null
+      },
+    },
+    {
+      key: 'status',
+      label: 'STATUS',
+      example: 'EM PRODUÇÃO',
+      validate: (v) => {
+        const s = v.trim().toUpperCase()
+        if (s && !VALID_IMPORT_ALLOCATION_STATUSES.includes(s)) {
+          return 'STATUS INVÁLIDO (USE: PENDENTE, EM PRODUÇÃO, PRONTA, RETIRADO OU RETRABALHO)'
+        }
+        return null
+      },
+    },
+    {
+      key: 'exec_unit',
+      label: 'UND. EXECUÇÃO DO SERVIÇO',
+      example: 'MATRIZ',
+    },
+    {
+      key: 'retirada',
+      label: 'RETIRADA',
+      example: 'NOSSO CARRO',
+      validate: (v) => {
+        const s = v.trim().toUpperCase()
+        if (s && s !== 'NOSSO CARRO' && s !== 'CLIENTE') {
+          return 'RETIRADA DEVE SER "NOSSO CARRO" OU "CLIENTE"'
+        }
+        return null
+      },
+    },
+  ]
+
+  const handleBatchImportDistribution = async (rows: Record<string, string>[]) => {
+    let imported = 0
+    let failed = 0
+    const errors: string[] = []
+
+    for (const r of rows) {
+      try {
+        const num = (r.order_number || '').trim().toUpperCase()
+        if (!num) throw new Error('INFORME O Nº DA OS')
+
+        // Localiza a OS pelo número oficial OU pelo número puro (só dígitos)
+        const digits = num.replace(/\D/g, '')
+        const ord = orders.find((o) => {
+          const officialDigits = formatOrderOfficialNumber(
+            o.number,
+            o.order_seq,
+            o.order_year,
+          ).replace(/\D/g, '')
+          return (
+            (o.number || '').replace(/\D/g, '') === digits ||
+            officialDigits === digits ||
+            formatOrderOfficialNumber(o.number, o.order_seq, o.order_year).trim().toUpperCase() ===
+              num
+          )
+        })
+        if (!ord) throw new Error(`OS "${num}" NÃO ENCONTRADA NA LISTA`)
+
+        const orderAllocs = allocations.filter((a) => a.service_order === ord.id)
+        if (orderAllocs.length === 0) {
+          throw new Error('OS SEM ITENS DISTRIBUÍDOS — ABRA A OS E DISTRIBUA OS SERVIÇOS PRIMEIRO')
+        }
+
+        const statusInput = (r.status || '').trim().toUpperCase()
+        if (statusInput && !VALID_IMPORT_ALLOCATION_STATUSES.includes(statusInput)) {
+          throw new Error(
+            'STATUS INVÁLIDO (USE: PENDENTE, EM PRODUÇÃO, PRONTA, RETIRADO OU RETRABALHO)',
+          )
+        }
+
+        const retiradaInput = (r.retirada || '').trim().toUpperCase()
+        if (retiradaInput && retiradaInput !== 'NOSSO CARRO' && retiradaInput !== 'CLIENTE') {
+          throw new Error('RETIRADA DEVE SER "NOSSO CARRO" OU "CLIENTE"')
+        }
+
+        // Unidade de execução informada: aceita NOME da unidade operacional ou TIPO (MATRIZ/FILIAL)
+        const execName = (r.exec_unit || '').trim().toUpperCase()
+        let execUnitId: string | undefined
+        if (execName) {
+          const unit = units.find(
+            (u) =>
+              (u.nome || '').trim().toUpperCase() === execName ||
+              (u.tipo || '').trim().toUpperCase() === execName,
+          )
+          if (!unit) {
+            throw new Error(`UNIDADE DE EXECUÇÃO "${execName}" NÃO ENCONTRADA NO CADASTRO`)
+          }
+          execUnitId = unit.id
+        }
+
+        // Atualiza todas as alocações (e tags) da OS com o status/retirada/unidade informados
+        await saveAllocationsForOrder(
+          ord.id,
+          orderAllocs.map((a) => {
+            const tagStatuses = parseJsonMapSafe(a.tag_statuses)
+            const nextTagStatuses: TagStatusMap = {}
+            Object.keys(tagStatuses).forEach((tag) => {
+              nextTagStatuses[tag] = (statusInput || tagStatuses[tag]) as ProductionAllocationStatus
+            })
+            return {
+              id: a.id,
+              service_order_item_id: a.service_order_item_id,
+              service_type: a.service_type,
+              exec_scope: a.exec_scope,
+              exec_unit: execUnitId || a.exec_unit,
+              delivery_unit: a.delivery_unit,
+              status: (statusInput || a.status) as ProductionAllocationStatus,
+              observacoes: a.observacoes,
+              responsavel: a.responsavel,
+              touched: true,
+              tag_scopes: parseJsonMapSafe(a.tag_scopes) as TagScopeMap,
+              tag_statuses: nextTagStatuses,
+              tag_deliveries: parseJsonMapSafe(a.tag_deliveries) as TagDeliveryMap,
+              retirada: retiradaInput || a.retirada || 'NOSSO CARRO',
+            }
+          }),
+        )
+        imported++
+      } catch (err: any) {
+        failed++
+        errors.push(`LINHA "${r.order_number || '?'}": ${err?.message || 'FALHA AO GRAVAR'}`)
+      }
+    }
+
+    return { imported, failed, errors }
+  }
+
   return (
     <div className="space-y-3 p-2.5 sm:p-4 max-w-7xl mx-auto uppercase">
-      {/* Cabeçalho da página */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-b border-[#DCE8D6] pb-2.5">
-        <div>
-          <div className="flex items-center gap-2">
-            <Layers className="h-5 w-5 text-[#2070A0]" />
-            <h1 className="text-base sm:text-lg font-serif italic font-bold text-[#22301E] uppercase">
-              PRODUÇÃO — DISTRIBUIÇÃO DE SERVIÇOS
-            </h1>
+      {/* Cabeçalho da página — Padrão azul #2070A0 com escrita branca (identidade do sistema) */}
+      <div className="rounded-xl bg-[#2070A0] border border-[#154C6D] px-3 py-2.5 sm:px-4 sm:py-3 shadow-2xs">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+          <div>
+            <div className="flex items-center gap-2">
+              <Layers className="h-5 w-5 text-white" />
+              <h1 className="text-base sm:text-lg font-serif italic font-bold text-white uppercase">
+                PRODUÇÃO — DISTRIBUIÇÃO DE SERVIÇOS
+              </h1>
+            </div>
+            <p className="text-[11px] text-white/85 uppercase mt-0.5">
+              DISTRIBUIÇÃO AUTOMÁTICA POR TIPO DE SERVIÇO COM AJUSTE MANUAL (MATRIZ / FILIAL /
+              TERCEIRIZADO)
+            </p>
           </div>
-          <p className="text-[11px] text-[#6E7A68] uppercase mt-0.5">
-            DISTRIBUIÇÃO AUTOMÁTICA POR TIPO DE SERVIÇO COM AJUSTE MANUAL (MATRIZ / FILIAL /
-            TERCEIRIZADO)
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2">
-          {(isAdmin || canExport) && (
-            <ExportDataButton
-              filename="PRODUCAO_DISTRIBUICAO_MRT_BUSMAR"
-              columns={[
+          <div className="flex items-center gap-2">
+            {(isAdmin || canExport) && (
+              <ExportDataButton
+                filename="PRODUCAO_DISTRIBUICAO_MRT_BUSMAR"
+                headerAction
+                columns={[
+                  {
+                    header: 'Nº OS',
+                    formatter: (ord: ServiceOrderModel) =>
+                      formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year),
+                  },
+                  {
+                    header: 'DATA',
+                    formatter: (ord: ServiceOrderModel) =>
+                      formatDate2Digits(ord.issue_date || (ord as any).created),
+                  },
+                  {
+                    header: 'STATUS DA PRODUÇÃO',
+                    formatter: (ord: ServiceOrderModel) => (ord.status || 'ABERTA').toUpperCase(),
+                  },
+                  {
+                    header: 'UNIDADE DE EXECUÇÃO',
+                    formatter: (ord: ServiceOrderModel) =>
+                      getOrderExecutionUnitDisplay(ord).toUpperCase(),
+                  },
+                  {
+                    header: 'CLIENTE',
+                    formatter: (ord: ServiceOrderModel) =>
+                      ord.client_name || ord.expand?.client?.name || '-',
+                  },
+                ]}
+                data={filteredOrders}
+                tooltipText="EXPORTAR PRODUÇÃO (CSV / EXCEL)"
+              />
+            )}
+
+            <ImportDataModal
+              title="IMPORTAR DISTRIBUIÇÃO DE PRODUÇÃO"
+              templateFilename="MODELO_IMPORTACAO_DISTRIBUICAO_PRODUCAO"
+              columns={distributionImportColumns}
+              examples={[
                 {
-                  header: 'Nº OS',
-                  formatter: (ord: ServiceOrderModel) =>
-                    formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year),
-                },
-                {
-                  header: 'DATA',
-                  formatter: (ord: ServiceOrderModel) =>
-                    formatDate2Digits(ord.issue_date || (ord as any).created),
-                },
-                {
-                  header: 'STATUS DA PRODUÇÃO',
-                  formatter: (ord: ServiceOrderModel) => (ord.status || 'ABERTA').toUpperCase(),
-                },
-                {
-                  header: 'UNIDADE DE EXECUÇÃO',
-                  formatter: (ord: ServiceOrderModel) =>
-                    getOrderExecutionUnitDisplay(ord).toUpperCase(),
-                },
-                {
-                  header: 'CLIENTE',
-                  formatter: (ord: ServiceOrderModel) =>
-                    ord.client_name || ord.expand?.client?.name || '-',
+                  'Nº OS': 'OS 0001/2026',
+                  'DATA (DD/MM/AAAA)': '12/11/2026',
+                  STATUS: 'EM PRODUÇÃO',
+                  'UND. EXECUÇÃO DO SERVIÇO': 'MATRIZ',
+                  RETIRADA: 'NOSSO CARRO',
                 },
               ]}
-              data={filteredOrders}
-              tooltipText="EXPORTAR PRODUÇÃO (CSV / EXCEL)"
+              onImport={handleBatchImportDistribution}
+              onSuccess={loadData}
+              buttonText="IMPORTAR"
+              buttonTooltip="IMPORTAR DISTRIBUIÇÃO (STATUS / UND. EXECUÇÃO / RETIRADA POR Nº OS)"
+              headerAction
             />
-          )}
 
-          {/* Badge indicando a Unidade do Usuário Logado */}
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase shadow-2xs ${
-              isUserFilial
-                ? 'bg-[#B45309] text-white border border-[#92400E]'
-                : 'bg-[#2070A0] text-white border border-[#185880]'
-            }`}
-          >
-            <Factory className="h-3.5 w-3.5" />
-            UNIDADE: {userUnidade}
-            {isUserFilial ? ' (VISÃO FILIAL)' : ' (VISÃO COMPLETA MATRIZ)'}
-          </span>
-
-          <Link to="/producao/unidades">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-8 px-3 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase flex items-center gap-1.5 shadow-2xs"
+            {/* Badge indicando a Unidade do Usuário Logado */}
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase shadow-2xs ${
+                isUserFilial
+                  ? 'bg-[#B45309] text-white border border-[#92400E]'
+                  : 'bg-white/15 text-white border border-white/40'
+              }`}
             >
-              <Factory className="h-3.5 w-3.5 text-[#2070A0]" />
-              <span>UNIDADES OPERACIONAIS</span>
-            </Button>
-          </Link>
+              <Factory className="h-3.5 w-3.5" />
+              UNIDADE: {userUnidade}
+              {isUserFilial ? ' (VISÃO FILIAL)' : ' (VISÃO COMPLETA MATRIZ)'}
+            </span>
+
+            <Link to="/producao/unidades">
+              <Button
+                type="button"
+                className="h-10 px-4 rounded-xl bg-transparent border border-white text-white text-xs font-bold uppercase flex items-center gap-2 shadow-none hover:!bg-[rgba(255,255,255,0.12)] hover:!text-white"
+              >
+                <Factory className="h-3.5 w-3.5 text-white" />
+                <span>UNIDADES OPERACIONAIS</span>
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
 
-      {/* Painel Resumo no Topo — Compacto */}
+      {/* Painel Resumo no Topo — Padrão azul #2070A0 com escrita branca (identidade do sistema) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div className="p-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] shadow-2xs space-y-0.5">
-          <p className="text-[10px] font-bold text-[#B45309] uppercase">
-            PENDENTES / ENV. PRODUÇÃO
-          </p>
-          <p className="text-lg font-serif italic font-bold text-[#92400E]">{stats.pendentes}</p>
+        <div className="p-2.5 rounded-xl bg-[#2070A0] border border-[#154C6D] shadow-2xs space-y-0.5">
+          <p className="text-[10px] font-bold text-white uppercase">PENDENTES / ENV. PRODUÇÃO</p>
+          <p className="text-lg font-serif italic font-bold text-white">{stats.pendentes}</p>
         </div>
 
-        <div className="p-2.5 rounded-xl bg-[#E0F2FE] border border-[#BAE6FD] shadow-2xs space-y-0.5">
-          <p className="text-[10px] font-bold text-[#0369A1] uppercase">EM PRODUÇÃO</p>
-          <p className="text-lg font-serif italic font-bold text-[#0284C7]">{stats.emProducao}</p>
+        <div className="p-2.5 rounded-xl bg-[#2070A0] border border-[#154C6D] shadow-2xs space-y-0.5">
+          <p className="text-[10px] font-bold text-white uppercase">EM PRODUÇÃO</p>
+          <p className="text-lg font-serif italic font-bold text-white">{stats.emProducao}</p>
         </div>
 
-        <div className="p-2.5 rounded-xl bg-[#DCFCE7] border border-[#86EFAC] shadow-2xs space-y-0.5">
-          <p className="text-[10px] font-bold text-[#15803D] uppercase">FINALIZADO</p>
-          <p className="text-lg font-serif italic font-bold text-[#16A34A]">{stats.finalizados}</p>
+        <div className="p-2.5 rounded-xl bg-[#2070A0] border border-[#154C6D] shadow-2xs space-y-0.5">
+          <p className="text-[10px] font-bold text-white uppercase">FINALIZADO</p>
+          <p className="text-lg font-serif italic font-bold text-white">{stats.finalizados}</p>
         </div>
 
-        <div className="p-2.5 rounded-xl bg-[#FFEDD5] border border-[#FDBA74] shadow-2xs space-y-0.5">
-          <p className="text-[10px] font-bold text-[#C2410C] uppercase">RETRABALHO</p>
-          <p className="text-lg font-serif italic font-bold text-[#EA580C]">{stats.retrabalho}</p>
+        <div className="p-2.5 rounded-xl bg-[#2070A0] border border-[#154C6D] shadow-2xs space-y-0.5">
+          <p className="text-[10px] font-bold text-white uppercase">RETRABALHO</p>
+          <p className="text-lg font-serif italic font-bold text-white">{stats.retrabalho}</p>
         </div>
       </div>
 
@@ -2156,7 +2330,7 @@ export default function ProducaoDistribuicao() {
           <div className="overflow-x-auto w-full">
             <table className="w-full min-w-[680px] text-left text-xs">
               <thead>
-                <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
+                <tr className="bg-[#2070A0] border-b border-[#154C6D] text-white font-semibold uppercase sticky top-0 z-10">
                   <th className="py-2.5 px-4 font-semibold uppercase min-w-[150px]">Nº OS</th>
                   <th className="py-2.5 px-4 font-semibold uppercase min-w-[120px]">DATA</th>
                   <th className="py-2.5 px-4 font-semibold uppercase min-w-[140px]">STATUS</th>
