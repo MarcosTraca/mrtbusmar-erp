@@ -913,6 +913,7 @@ export default function PropostasServico() {
         <div className="flex items-center gap-2 shrink-0">
           {(isAdmin || canExport) && (
             <ExportDataButton
+              headerAction
               filename="PROPOSTAS_COMERCIAIS_MRT_BUSMAR"
               columns={[
                 {
@@ -960,7 +961,6 @@ export default function PropostasServico() {
             <ImportDataModal
               title="IMPORTAÇÃO DE PROPOSTAS DE SERVIÇO"
               headerAction
-              buttonText="IMPORTAR"
               templateFilename="MODELO_IMPORTACAO_PROPOSTAS"
               columns={proposalImportColumns}
               onImport={handleBatchImportProposals}

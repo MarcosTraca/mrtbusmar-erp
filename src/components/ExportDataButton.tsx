@@ -95,7 +95,10 @@ export function ExportDataButton<T = any>({
       style={headerAction ? HEADER_BTN_STYLE : undefined}
       aria-label={tooltipText}
     >
-      <Download className="h-4 w-4" />
+      <Download
+        className="h-4 w-4 text-white"
+        style={headerAction ? { color: '#FFFFFF' } : undefined}
+      />
     </Button>
   )
 

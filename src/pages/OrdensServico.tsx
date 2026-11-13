@@ -981,6 +981,7 @@ export default function OrdensServico() {
         <div className="flex items-center gap-2 shrink-0">
           {(isAdmin || canExport) && (
             <ExportDataButton
+              headerAction
               filename="ORDENS_DE_SERVICO_MRT_BUSMAR"
               columns={[
                 {
@@ -1030,7 +1031,6 @@ export default function OrdensServico() {
             <ImportDataModal
               title="IMPORTAÇÃO DE ORDENS DE SERVIÇO"
               headerAction
-              buttonText="IMPORTAR"
               templateFilename="MODELO_IMPORTACAO_ORDENS_SERVICO"
               columns={orderImportColumns}
               onImport={handleBatchImportOrders}
