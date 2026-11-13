@@ -381,23 +381,23 @@ export default function Etiquetas() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.code === 'Escape') {
-        if (isTemplateModalOpen) {
-          setIsTemplateModalOpen(false)
+        // Se QUALQUER overlay/subdialog estiver aberto, o ESC fecha só o overlay
+        // (o Radix fecha o próprio Dialog/Select) e NUNCA sai do editor inteiro.
+        if (
+          isTemplateModalOpen ||
+          isProductModalOpen ||
+          isNewPresetDialogOpen ||
+          isOsModalOpen ||
+          isCalibrationModalOpen ||
+          document.querySelector('[role="dialog"][data-state="open"]') ||
+          document.querySelector('[role="alertdialog"][data-state="open"]') ||
+          document.querySelector('[data-radix-popper-content-wrapper]') ||
+          document.querySelector('[role="listbox"][data-state="open"]') ||
+          document.querySelector('[role="menu"][data-state="open"]')
+        ) {
           return
         }
-        if (isProductModalOpen) {
-          setIsProductModalOpen(false)
-          return
-        }
-        if (isNewPresetDialogOpen) {
-          setIsNewPresetDialogOpen(false)
-          return
-        }
-        if (isOsModalOpen) {
-          setIsOsModalOpen(false)
-          return
-        }
-        // Se nenhum modal estiver aberto, fecha a tela voltando para a página anterior / painel
+        // Se nenhum modal/overlay estiver aberto, fecha a tela voltando para a página anterior / painel
         if (window.history.length > 1) {
           navigate(-1)
         } else {
@@ -410,7 +410,14 @@ export default function Etiquetas() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isTemplateModalOpen, isProductModalOpen, isNewPresetDialogOpen, isOsModalOpen, navigate])
+  }, [
+    isTemplateModalOpen,
+    isProductModalOpen,
+    isNewPresetDialogOpen,
+    isOsModalOpen,
+    isCalibrationModalOpen,
+    navigate,
+  ])
 
   const loadTemplatesAndSeed = async () => {
     setLoadingTemplates(true)
@@ -3339,7 +3346,7 @@ export default function Etiquetas() {
 
       {/* MODAL 1: SALVAR / CARREGAR MODELOS (TEMPLATES) */}
       <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)] max-w-md overflow-x-hidden min-w-0 rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-18rem)] max-w-lg overflow-x-hidden min-w-0 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl">
               Modelos de Etiquetas Salvos
@@ -3501,14 +3508,14 @@ export default function Etiquetas() {
                     return (
                       <div
                         key={tpl.id}
-                        className={`p-2.5 rounded-xl border transition-colors flex items-center justify-between gap-2 text-xs min-w-0 max-w-full overflow-x-hidden ${
+                        className={`p-2.5 rounded-xl border transition-colors flex flex-wrap items-center justify-between gap-2 text-xs min-w-0 max-w-full ${
                           isDefault
                             ? 'border-[#5B8C51] bg-[#F4F8F2]'
                             : 'border-[#DCE8D6] bg-white hover:bg-[#F4F8F2]'
                         }`}
                       >
-                        <div className="min-w-0 pr-2">
-                          <div className="font-semibold text-[#22301E] flex items-center gap-1.5 truncate">
+                        <div className="min-w-0 pr-2 flex-1 basis-48">
+                          <div className="font-semibold text-[#22301E] flex flex-wrap items-center gap-1.5 min-w-0">
                             <span className="truncate">{tpl.name}</span>
                             {isDefault && (
                               <span className="text-[9px] bg-[#2D5A27] text-white px-1.5 py-0.2 rounded-md font-bold shrink-0">
@@ -3775,7 +3782,7 @@ export default function Etiquetas() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-2">
+          <div className="space-y-4 py-2 min-w-0">
             {/* Status atual */}
             <div className="p-3 bg-[#F4F8F2] rounded-2xl border border-[#DCE8D6] text-xs space-y-1">
               <div className="flex items-center justify-between font-bold text-[#2D5A27]">
@@ -3817,20 +3824,20 @@ export default function Etiquetas() {
             </div>
 
             {/* Inputs de medição */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
               <div>
                 <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
                   Largura medida do quadrado (alvo 33mm)
                 </Label>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0 w-full">
                   <Input
                     type="text"
                     value={measuredWidthInput}
                     onChange={(e) => setMeasuredWidthInput(e.target.value)}
                     placeholder="ex: 22"
-                    className="h-9 text-xs font-mono font-bold text-center rounded-xl"
+                    className="h-9 min-w-0 w-full text-xs font-mono font-bold text-center rounded-xl"
                   />
-                  <span className="text-xs text-gray-500">mm</span>
+                  <span className="text-xs text-gray-500 shrink-0">mm</span>
                 </div>
               </div>
 
@@ -3838,15 +3845,15 @@ export default function Etiquetas() {
                 <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
                   Altura medida do quadrado (alvo 33mm)
                 </Label>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0 w-full">
                   <Input
                     type="text"
                     value={measuredHeightInput}
                     onChange={(e) => setMeasuredHeightInput(e.target.value)}
                     placeholder="ex: 22"
-                    className="h-9 text-xs font-mono font-bold text-center rounded-xl"
+                    className="h-9 min-w-0 w-full text-xs font-mono font-bold text-center rounded-xl"
                   />
-                  <span className="text-xs text-gray-500">mm</span>
+                  <span className="text-xs text-gray-500 shrink-0">mm</span>
                 </div>
               </div>
 
@@ -3854,15 +3861,15 @@ export default function Etiquetas() {
                 <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
                   Distância da borda esquerda
                 </Label>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0 w-full">
                   <Input
                     type="text"
                     value={measuredOffsetXInput}
                     onChange={(e) => setMeasuredOffsetXInput(e.target.value)}
                     placeholder="ex: 0"
-                    className="h-9 text-xs font-mono font-bold text-center rounded-xl"
+                    className="h-9 min-w-0 w-full text-xs font-mono font-bold text-center rounded-xl"
                   />
-                  <span className="text-xs text-gray-500">mm</span>
+                  <span className="text-xs text-gray-500 shrink-0">mm</span>
                 </div>
               </div>
 
@@ -3870,15 +3877,15 @@ export default function Etiquetas() {
                 <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
                   Distância da borda superior
                 </Label>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0 w-full">
                   <Input
                     type="text"
                     value={measuredOffsetYInput}
                     onChange={(e) => setMeasuredOffsetYInput(e.target.value)}
                     placeholder="ex: 0"
-                    className="h-9 text-xs font-mono font-bold text-center rounded-xl"
+                    className="h-9 min-w-0 w-full text-xs font-mono font-bold text-center rounded-xl"
                   />
-                  <span className="text-xs text-gray-500">mm</span>
+                  <span className="text-xs text-gray-500 shrink-0">mm</span>
                 </div>
               </div>
             </div>
@@ -3914,6 +3921,106 @@ export default function Etiquetas() {
                 2. Salvar Calibração
               </Button>
             </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL 5: CARREGAR OS (VARIÁVEIS DA ETIQUETA) */}
+      <Dialog open={isOsModalOpen} onOpenChange={setIsOsModalOpen}>
+        <DialogContent className="w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)] max-w-lg overflow-x-hidden min-w-0 rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl flex items-center gap-2">
+              <ClipboardList className="h-5 w-5 text-[#5B8C51]" />
+              Carregar Ordem de Serviço
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Selecione uma OS para preencher as variáveis da etiqueta ({'{os_numero}'},{' '}
+              {'{cliente}'}, {'{vendedor}'}, {'{data}'}, etc.).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-1 min-w-0">
+            <div className="relative">
+              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#6E7A68]" />
+              <Input
+                value={osSearchQuery}
+                onChange={(e) => setOsSearchQuery(e.target.value)}
+                placeholder="Buscar por nº, cliente, descrição ou OC..."
+                className="h-9 pl-9 text-xs rounded-xl"
+              />
+            </div>
+
+            <div className="max-h-72 overflow-y-auto space-y-1.5 min-w-0">
+              {loadingServiceOrders ? (
+                <div className="text-center py-6 text-xs text-gray-500">
+                  <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-[#5B8C51]" />
+                  Carregando ordens de serviço...
+                </div>
+              ) : filteredServiceOrders.length === 0 ? (
+                <div className="text-center py-6 text-xs text-gray-500">
+                  {serviceOrdersList.length === 0
+                    ? 'Nenhuma Ordem de Serviço cadastrada.'
+                    : 'Nenhuma OS encontrada para a busca.'}
+                </div>
+              ) : (
+                filteredServiceOrders.map((os) => {
+                  const officialNum = formatOrderOfficialNumber(
+                    os.number,
+                    os.order_seq,
+                    os.order_year,
+                  )
+                  const clientName =
+                    os.expand?.client?.trade_name || os.expand?.client?.name || os.client || ''
+                  const isSelected = selectedOsId === os.id
+                  return (
+                    <button
+                      key={os.id}
+                      type="button"
+                      onClick={() => setSelectedOsId(os.id)}
+                      className={`w-full text-left p-2.5 rounded-xl border transition-colors min-w-0 ${
+                        isSelected
+                          ? 'border-[#5B8C51] bg-[#F4F8F2]'
+                          : 'border-[#DCE8D6] bg-white hover:bg-[#F4F8F2]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 min-w-0 flex-wrap">
+                        <span className="font-semibold text-[#22301E] text-xs truncate min-w-0">
+                          {officialNum}
+                        </span>
+                        {isSelected && (
+                          <span className="text-[9px] bg-[#2D5A27] text-white px-1.5 py-0.5 rounded-md font-bold shrink-0">
+                            Selecionada
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-[#6E7A68] mt-0.5 truncate min-w-0">
+                        {clientName || 'Sem cliente'}
+                        {os.description ? ` · ${os.description}` : ''}
+                      </div>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>
+
+          <DialogFooter className="flex flex-row items-center justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsOsModalOpen(false)}
+              className="rounded-xl text-xs"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={handleApplyOsBind}
+              disabled={!selectedOsId}
+              className="rounded-xl text-xs bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
+            >
+              Aplicar Dados da OS
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
