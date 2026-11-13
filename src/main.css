@@ -100,7 +100,7 @@
     --sidebar-foreground: 210 25% 92%;
     --sidebar-primary: 202 67% 48%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 212 32% 18%;
+    --sidebar-accent: 212 32% 19%;
     --sidebar-accent-foreground: 202 75% 75%;
     --sidebar-border: 212 28% 20%;
     --sidebar-ring: 202 67% 48%;
@@ -354,10 +354,21 @@
     padding-right: 0 !important;
   }
 
-  /* Remove sombras e margens desnecessárias em impressora */
-  * {
-    box-shadow: none !important;
-    text-shadow: none !important;
+  /* ==========================================================================
+     FOLHA EM BRANCO EXCEDENTE NA IMPRESSÃO DA OS (0.0.682)
+     A raiz do impresso da OS tinha minHeight 297mm (altura do papel A4 inteiro).
+     Como @page já reserva margens (8mm + 10mm), a área útil é ~279mm — o
+     bloco de 297mm nunca cabia e qualquer OS que ocupasse uma página gerava
+     uma SEGUNDA folha em branco. A folha agora cresce pelo fluxo do conteúdo
+     (quebra de página natural nas OS longas) e padding/margens laterais são
+     zerados em impressão (equivalente à correção .print-content-area).
+     ========================================================================== */
+  #os-print-area {
+    min-height: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
   }
 
   /* ==========================================================================

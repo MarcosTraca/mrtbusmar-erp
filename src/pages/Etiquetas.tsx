@@ -3264,7 +3264,7 @@ export default function Etiquetas() {
 
       {/* MODAL 1: SALVAR / CARREGAR MODELOS (TEMPLATES) */}
       <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)] max-w-md overflow-x-hidden min-w-0 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl">
               Modelos de Etiquetas Salvos
@@ -3315,12 +3315,12 @@ export default function Etiquetas() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <Input
                 placeholder="Ex.: Etiqueta Elgin 50x25 Produtos"
                 value={templateNameInput}
                 onChange={(e) => setTemplateNameInput(e.target.value)}
-                className="h-9 text-xs rounded-xl"
+                className="h-9 text-xs rounded-xl flex-1 min-w-0"
               />
               <Button
                 type="button"
@@ -3426,7 +3426,7 @@ export default function Etiquetas() {
                     return (
                       <div
                         key={tpl.id}
-                        className={`p-2.5 rounded-xl border transition-colors flex items-center justify-between text-xs ${
+                        className={`p-2.5 rounded-xl border transition-colors flex items-center justify-between gap-2 text-xs min-w-0 max-w-full overflow-x-hidden ${
                           isDefault
                             ? 'border-[#5B8C51] bg-[#F4F8F2]'
                             : 'border-[#DCE8D6] bg-white hover:bg-[#F4F8F2]'
@@ -3451,8 +3451,8 @@ export default function Etiquetas() {
                               </span>
                             )}
                           </div>
-                          <div className="text-[10px] text-[#6E7A68] flex items-center gap-2 mt-0.5">
-                            <span>
+                          <div className="text-[10px] text-[#6E7A68] flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 min-w-0">
+                            <span className="whitespace-nowrap">
                               {tpl.width_mm}x{tpl.height_mm} mm ·{' '}
                               {Array.isArray(tpl.elements) ? tpl.elements.length : 0} elementos
                             </span>
@@ -3460,7 +3460,7 @@ export default function Etiquetas() {
                               <button
                                 type="button"
                                 onClick={(e) => handleSetTemplateAsDefault(tpl, e)}
-                                className="text-[10px] text-[#2D5A27] hover:underline font-semibold"
+                                className="text-[10px] text-[#2D5A27] hover:underline font-semibold whitespace-nowrap"
                                 title={`Definir como modelo padrão para ${
                                   dest === 'vendas_producao'
                                     ? 'OS'
@@ -3472,19 +3472,19 @@ export default function Etiquetas() {
                                 Tornar Padrão
                               </button>
                             ) : (
-                              <span className="text-[10px] text-[#2D5A27] font-semibold">
+                              <span className="text-[10px] text-[#2D5A27] font-semibold whitespace-nowrap">
                                 ✓ Modelo Padrão ({dest === 'vendas_producao' ? 'OS' : dest})
                               </span>
                             )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
                             onClick={() => handleLoadTemplate(tpl)}
-                            className="h-7 px-2.5 text-xs rounded-lg text-[#3F6B37] border-[#8FB887]"
+                            className="h-7 px-2.5 text-xs rounded-lg text-[#3F6B37] border-[#8FB887] whitespace-nowrap"
                           >
                             Carregar
                           </Button>
@@ -3493,7 +3493,7 @@ export default function Etiquetas() {
                             size="sm"
                             variant="ghost"
                             onClick={() => handleDuplicateTemplate(tpl)}
-                            className="h-7 px-2 text-xs rounded-lg text-gray-600 hover:text-[#2D5A27] hover:bg-[#EDF4E9]"
+                            className="h-7 px-2 text-xs rounded-lg text-gray-600 hover:text-[#2D5A27] hover:bg-[#EDF4E9] whitespace-nowrap"
                             title="Duplicar como variação"
                           >
                             <Copy className="h-3.5 w-3.5 mr-1" />
@@ -3530,7 +3530,7 @@ export default function Etiquetas() {
 
       {/* MODAL 2: VINCULAR COM DADOS DO SISTEMA (PRODUTOS / CLIENTES) */}
       <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)] max-w-md overflow-x-hidden min-w-0 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl">
               Vincular com Produto Cadastrado
@@ -3602,7 +3602,7 @@ export default function Etiquetas() {
 
       {/* MODAL 3: CRIAR NOVO TAMANHO DE ETIQUETA (PRESET CUSTOMIZADO) */}
       <Dialog open={isNewPresetDialogOpen} onOpenChange={setIsNewPresetDialogOpen}>
-        <DialogContent className="max-w-sm rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)] max-w-sm overflow-x-hidden min-w-0 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-lg">
               Novo Tamanho de Etiqueta
@@ -3688,7 +3688,7 @@ export default function Etiquetas() {
 
       {/* MODAL 4: CALIBRAÇÃO GUIADA POR RÉGUA (ELGIN L42 PRO) */}
       <Dialog open={isCalibrationModalOpen} onOpenChange={setIsCalibrationModalOpen}>
-        <DialogContent className="max-w-lg rounded-3xl">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)] max-w-lg overflow-x-hidden min-w-0 rounded-3xl">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl flex items-center gap-2 text-[#22301E]">
               <Crosshair className="h-5 w-5 text-[#5B8C51]" />

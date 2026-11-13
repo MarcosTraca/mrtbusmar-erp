@@ -96,8 +96,8 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     return (
       <div
         ref={ref}
+        id="os-print-area"
         className="w-full bg-white text-gray-900 p-8 font-sans leading-relaxed text-xs print:p-6"
-        style={{ minHeight: '297mm' }}
       >
         {/* CABEÇALHO */}
         <div className="flex justify-between items-start border-b-2 border-[#2070A0] pb-3 mb-4">
