@@ -523,6 +523,13 @@ export default function Layout() {
       icon: Landmark,
       visible: isMenuVisible('patrimonio'),
     },
+    {
+      key: 'sugestoes_ideias',
+      name: 'Sugestões e Ideias',
+      path: '/sugestoes-ideias',
+      icon: Lightbulb,
+      visible: isMenuVisible('sugestoes_ideias'),
+    },
   ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
   // Pasta Sistema (itens administrativos agrupados).
@@ -550,12 +557,6 @@ export default function Layout() {
       name: 'Alterações do Sistema',
       path: '/alteracoes-sistema',
       icon: FileCode2,
-    },
-    {
-      key: 'sugestoes_ideias',
-      name: 'Sugestões e Ideias',
-      path: '/sugestoes-ideias',
-      icon: Lightbulb,
     },
   ].filter((item: SidebarItem) =>
     item.visible !== undefined ? item.visible : isMenuVisible(item.key),

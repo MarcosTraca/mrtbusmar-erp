@@ -17,6 +17,7 @@ import {
   Wrench,
   Volume2,
   VolumeX,
+  Lightbulb,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -438,6 +439,9 @@ export function NotificationBell() {
       // NOVO CHAMADO EM CONTROLE DE MANUTENÇÃO (visual, sem som)
       case 'maintenance_request':
         return <Wrench className="h-4 w-4 text-[#2070A0] shrink-0" />
+      // NOVA SUGESTÃO EM SUGESTÕES E IDEIAS (visual)
+      case 'suggestion':
+        return <Lightbulb className="h-4 w-4 text-[#F59E0B] shrink-0" />
       case 'credit_analysis_requested':
       case 'credit_release_requested':
         return <CreditCard className="h-4 w-4 text-[#2070A0] shrink-0" />

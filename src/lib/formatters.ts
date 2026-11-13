@@ -58,6 +58,33 @@ export function formatDate2Digits(dateVal?: string | Date | null): string {
   }
 }
 
+/**
+ * Converte datas flexíveis (DD/MM/AAAA, DD-MM-AAAA, AAAA-MM-DD) para o formato ISO AAAA-MM-DD.
+ * Retorna string vazia quando não é possível interpretar a data — usado na importação em lote.
+ */
+export function parseFlexibleDateToISO(value?: string | null): string {
+  if (!value) return ''
+  const t = String(value).trim()
+  if (!t) return ''
+  const br = t.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/)
+  if (br) {
+    let y = br[3]
+    if (y.length === 2) y = `20${y}`
+    const dd = Number(br[1])
+    const mm = Number(br[2])
+    const yy = Number(y)
+    if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yy >= 1900) {
+      return `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`
+    }
+    return ''
+  }
+  const iso = t.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`
+  const parsed = new Date(t)
+  if (!isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10)
+  return ''
+}
+
 export function formatDateTime2Digits(dateVal?: string | Date | null): string {
   if (!dateVal) return '-'
   try {
