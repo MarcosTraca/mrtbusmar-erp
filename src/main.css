@@ -246,19 +246,19 @@
     margin: 8mm 8mm 10mm 8mm;
   }
 
-  /* Preserva configuração de etiquetas térmicas Elgin */
+  /* Preserva configuração de etiquetas térmicas 100 x 50 mm (paisagem) */
   body:has(.label-print-root),
   html:has(.label-print-root) {
     font-size: initial !important;
     line-height: normal !important;
     margin: 0 !important;
     padding: 0 !important;
-    width: 104.1mm !important;
-    height: 50.8mm !important;
-    min-width: 104.1mm !important;
-    max-width: 104.1mm !important;
-    min-height: 50.8mm !important;
-    max-height: 50.8mm !important;
+    width: 100mm !important;
+    height: 50mm !important;
+    min-width: 100mm !important;
+    max-width: 100mm !important;
+    min-height: 50mm !important;
+    max-height: 50mm !important;
     overflow: hidden !important;
   }
 

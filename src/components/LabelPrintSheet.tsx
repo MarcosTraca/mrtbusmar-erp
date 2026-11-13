@@ -17,8 +17,8 @@ interface LabelPrintSheetProps {
 
 /**
  * Pipeline de Impressão 1:1 Estilo BarTender:
- * Rasteriza as etiquetas no Canvas exatamente na geometria nativa do cabeçote Elgin L42 Pro
- * (832 x 406 dots a 203 DPI = 104,1 x 50,8 mm) e imprime o bitmap resultante ocupando
+ * Rasteriza as etiquetas no Canvas exatamente na geometria da etiqueta térmica 100 x 50 mm
+ * (800 x 400 dots a 203 DPI = 100 x 50 mm) e imprime o bitmap resultante ocupando
  * 100% da folha física com margens zeradas. Evita qualquer reescalonamento, rotação ou corte
  * do motor de renderização HTML do navegador.
  */
@@ -47,11 +47,10 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     }
   })
 
-  // Geometria física da folha térmica:
-  // Papel físico Elgin L42: 104,1 mm x 50,8 mm (paisagem natural, largura > altura).
+  // Geometria física da etiqueta térmica 100 x 50 mm (paisagem natural, largura > altura).
   const isPortrait = config.orientation === 'portrait'
-  const paperPhysicalWidthMm = isPortrait ? 50.8 : 104.1
-  const paperPhysicalHeightMm = isPortrait ? 104.1 : 50.8
+  const paperPhysicalWidthMm = isPortrait ? 50 : 100
+  const paperPhysicalHeightMm = isPortrait ? 100 : 50
 
   const pageWidth = `${paperPhysicalWidthMm}mm`
   const pageHeight = `${paperPhysicalHeightMm}mm`

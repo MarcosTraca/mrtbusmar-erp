@@ -35,7 +35,7 @@ import {
   type LabelCalibrationData,
   DEFAULT_CALIBRATION,
 } from '@/services/labelCalibration'
-import { Sliders, RotateCcw, Crosshair } from 'lucide-react'
+import { Sliders, RotateCcw, Crosshair, Maximize2 } from 'lucide-react'
 
 export interface QuickLabelItemOption {
   id: string
@@ -276,12 +276,12 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const activeTemplate = templates.find((t) => t.id === selectedTemplateId)
 
   // Configuração para impressão: se for OS com lista expandida, copies é 1 (já que a lista expandida já contém a contagem exata por item)
-  // v0.0.186: Área útil imprimível de 98 x 49 mm na folha de 104,1 x 50,8 mm com margens zeradas
+  // v0.0.675: Etiqueta térmica padrão MRT de 100 x 50 mm (paisagem), largura TOTAL da etiqueta com margens zeradas
   // Para OS, a orientação é estritamente landscape (horizontal) sem rotação (0°).
   const effectiveOrientation = targetType === 'os' ? 'landscape' : orientation
   const activeConfig: LabelConfig = {
-    width_mm: targetType === 'os' ? 98 : activeTemplate?.width_mm || 98,
-    height_mm: targetType === 'os' ? 49 : activeTemplate?.height_mm || 49,
+    width_mm: targetType === 'os' ? 100 : activeTemplate?.width_mm || 100,
+    height_mm: targetType === 'os' ? 50 : activeTemplate?.height_mm || 50,
     marginTop_mm: 0,
     marginBottom_mm: 0,
     marginLeft_mm: 0,
@@ -471,6 +471,36 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     })
   }
 
+  // Ajuste fino de escala horizontal: quando a etiqueta sai pela metade da largura,
+  // amplia a escala X pelo fator medido (largura real / largura impressa).
+  const handleAdjustScaleX = async () => {
+    const realWidth = parseFloat((measuredWidthInput || '').replace(',', '.'))
+    if (!realWidth || realWidth <= 10) {
+      toast({
+        title: 'Medida inválida',
+        description: 'Informe a largura real impressa (em mm) para calcular o ajuste.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const base = calibration.is_active && calibration.scale_x > 0 ? calibration.scale_x : 1.0
+    const newScaleX = Number((base * (100 / realWidth)).toFixed(4))
+
+    const updated: LabelCalibrationData = {
+      ...calibration,
+      scale_x: newScaleX,
+      is_active: true,
+    }
+    await saveCalibration(updated)
+    setCalibration(updated)
+
+    toast({
+      title: 'Escala X ajustada!',
+      description: `Nova escala X: ${newScaleX.toFixed(4)} (etiqueta 100mm ÷ ${realWidth}mm impressos). Imprima novamente para conferir.`,
+    })
+  }
+
   // Redefinir calibração para padrão
   const handleResetCalibration = async () => {
     const res = await resetCalibration()
@@ -511,8 +541,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                   copies: 1,
                   marginLeft_mm: 0,
                   marginTop_mm: 0,
-                  width_mm: 104.1,
-                  height_mm: 50.8,
+                  width_mm: 100,
+                  height_mm: 50,
                 }
               : activeConfig
           }
@@ -1168,6 +1198,25 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                         2. Aplicar e Salvar Calibração
                       </Button>
                     </div>
+
+                    {/* Correção rápida de largura: etiqueta saindo pela metade da horizontal */}
+                    <div className="flex items-center gap-2 flex-wrap rounded-xl bg-white border border-amber-300 p-2">
+                      <span className="text-[11px] text-[#445240] leading-snug flex-1 min-w-[200px]">
+                        <strong>Etiqueta saindo pela metade da largura?</strong> Meça a largura
+                        impressa do padrão (ex: 50mm de 100mm) e clique em corrigir — o sistema
+                        amplia a escala X automaticamente.
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAdjustScaleX}
+                        className="h-7 rounded-xl border-amber-500 text-amber-700 text-[11px] font-bold flex items-center gap-1 bg-white"
+                      >
+                        <Maximize2 className="h-3 w-3" />
+                        <span>Corrigir largura pela régua</span>
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1176,7 +1225,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAFDF9] border border-[#8FB887]/40 text-[11px] text-[#445240]">
                 <Info className="h-4 w-4 text-[#5B8C51] shrink-0" />
                 <span>
-                  Impressão térmica rasterizada 1:1 para Elgin L42 (104,1 × 50,8 mm a 203 DPI). Na
+                  Impressão térmica rasterizada 1:1 na etiqueta 100 × 50 mm (paisagem, 203 DPI). Na
                   caixa de impressão do navegador, mantenha as <strong>Margens em Nenhuma</strong> e
                   escala em <strong>Padrão (100%)</strong>.
                 </span>

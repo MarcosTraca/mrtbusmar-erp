@@ -5,13 +5,15 @@ import { resolveLabelContent } from '@/lib/labelUtils'
 import { getLocalCalibration, type LabelCalibrationData } from '@/services/labelCalibration'
 
 /**
- * Dimensões físicas e resolução padrão do cabeçote Elgin L42 Pro / BarTender:
- * 104,1 mm x 50,8 mm a 203 DPI (8 dots/mm) = 832 x 406 pixels (dots)
- * Área útil de conteúdo calibrada: 98,0 mm x 49,0 mm = 784 x 392 dots
+ * Dimensões físicas e resolução padrão da etiqueta MRT 100 x 50 mm (paisagem):
+ * 100 mm x 50 mm a 203 DPI (8 dots/mm) = 800 x 400 pixels (dots)
+ * Escala 1:1 — 1 mm do layout = 8 dots no canvas (ratio 2:1 da etiqueta).
  */
 export const ELGIN_DOTS_PER_MM = 8.0 // 203 DPI / 25.4 mm
-export const ELGIN_CANVAS_WIDTH = 832 // 104 mm x 8 (arredondamento oficial 832 ou 830)
-export const ELGIN_CANVAS_HEIGHT = 406 // 50.8 mm x 8
+export const LABEL_WIDTH_MM = 100.0
+export const LABEL_HEIGHT_MM = 50.0
+export const ELGIN_CANVAS_WIDTH = 800 // 100 mm x 8 dots/mm
+export const ELGIN_CANVAS_HEIGHT = 400 // 50 mm x 8 dots/mm
 
 export interface RasterizeOptions {
   widthDots?: number
@@ -63,7 +65,7 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
 
 /**
  * Rasteriza uma única etiqueta diretamente em um HTMLCanvasElement
- * com resolução 1:1 exata para a cabeça de impressão térmica Elgin L42 Pro (832 x 406 dots).
+ * com resolução 1:1 exata para a etiqueta térmica 100 x 50 mm (800 x 400 dots a 8 dots/mm).
  */
 export async function rasterizeLabelToCanvas(
   elements: LabelElement[],
@@ -73,11 +75,10 @@ export async function rasterizeLabelToCanvas(
 ): Promise<HTMLCanvasElement> {
   const isPortrait = config.orientation === 'portrait'
 
-  // Dimensões exatas em dots do cabeçote Elgin L42 Pro:
-  // Paisagem (landscape natural): 832 x 406 dots (104,1 x 50,8 mm a 203 DPI = 8 dots/mm)
-  // Retrato (portrait): 406 x 832 dots
-  // Proporção física exata 832:406 (2.049:1) igual ao papel 104,1 x 50,8 mm.
-  const totalWidthDots = isPortrait ? 406 : ELGIN_CANVAS_WIDTH
+  // Dimensões exatas em dots da etiqueta 100 x 50 mm:
+  // Paisagem (landscape natural): 800 x 400 dots (100 x 50 mm a 203 DPI = 8 dots/mm) — ratio 2:1
+  // Retrato (portrait): 400 x 800 dots
+  const totalWidthDots = isPortrait ? ELGIN_CANVAS_HEIGHT : ELGIN_CANVAS_WIDTH
   const totalHeightDots = isPortrait ? ELGIN_CANVAS_WIDTH : ELGIN_CANVAS_HEIGHT
 
   const canvas = document.createElement('canvas')
@@ -300,7 +301,7 @@ export async function rasterizeLabelToCanvas(
 }
 
 /**
- * Converte um lote de etiquetas em dataURLs (PNGs em resolução nativa 832x406)
+ * Converte um lote de etiquetas em dataURLs (PNGs em resolução nativa 800x400 dots = 100x50 mm)
  */
 export async function rasterizeLabelBatch(
   elements: LabelElement[],

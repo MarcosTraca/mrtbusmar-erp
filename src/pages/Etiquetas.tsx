@@ -126,8 +126,8 @@ interface PresetItem {
 }
 
 const DEFAULT_PRESETS: PresetItem[] = [
-  { label: '98 x 49 mm (Área útil / Papel 104,1 x 50,8 mm)', width: 98, height: 49 },
-  { label: '104,1 x 50,8 mm (Papel Físico)', width: 104.1, height: 50.8 },
+  { label: '100 x 50 mm (Etiqueta MRT paisagem - largura total)', width: 100, height: 50 },
+  { label: '98 x 49 mm', width: 98, height: 49 },
   { label: '50 x 30 mm', width: 50, height: 30 },
   { label: '97 x 50 mm (Padrão Elgin L42 / OS MRT)', width: 97, height: 50 },
   { label: '100 x 50 mm (Padrão Elgin / OS MRT)', width: 100, height: 50 },
@@ -174,18 +174,18 @@ export default function Etiquetas() {
       .catch((err) => console.warn('Erro ao carregar calibração em Etiquetas:', err))
   }, [])
 
-  // 1. Configuração da etiqueta (padrão gravado no sistema ou 97 x 50 mm da Elgin L42 Pro)
+  // 1. Configuração da etiqueta (padrão gravado no sistema ou 100 x 50 mm da etiqueta MRT)
   const [config, setConfig] = useState<LabelConfig>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_CONFIG_KEY)
       if (saved) {
         return JSON.parse(saved)
       }
-      // Se não houver config local, usa o tamanho padrão do sistema configurado (97x50mm)
+      // Se não houver config local, usa o tamanho padrão do sistema (100x50mm paisagem)
       const defaultSize = getDefaultLabelSize()
       return {
         ...DEFAULT_LABEL_CONFIG,
-        width_mm: defaultSize.width || 97,
+        width_mm: defaultSize.width || 100,
         height_mm: defaultSize.height || 50,
       }
     } catch {
@@ -194,7 +194,7 @@ export default function Etiquetas() {
     const defaultSize = getDefaultLabelSize()
     return {
       ...DEFAULT_LABEL_CONFIG,
-      width_mm: defaultSize.width || 97,
+      width_mm: defaultSize.width || 100,
       height_mm: defaultSize.height || 50,
     }
   })
@@ -1486,8 +1486,8 @@ export default function Etiquetas() {
                 copies: 1,
                 marginLeft_mm: 0,
                 marginTop_mm: 0,
-                width_mm: 104.1,
-                height_mm: 50.8,
+                width_mm: 100,
+                height_mm: 50,
               }
             : config
         }

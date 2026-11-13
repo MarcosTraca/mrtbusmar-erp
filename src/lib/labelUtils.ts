@@ -9,11 +9,11 @@ export interface DefaultSizeConfig {
   label?: string
 }
 
-// Geometria padrão física da folha térmica e da área útil imprimível (v0.0.186)
-export const PHYSICAL_PAPER_WIDTH_MM = 104.1
-export const PHYSICAL_PAPER_HEIGHT_MM = 50.8
-export const USABLE_AREA_WIDTH_MM = 98.0
-export const USABLE_AREA_HEIGHT_MM = 49.0
+// Geometria padrão física da etiqueta térmica MRT 100 x 50 mm (paisagem, v0.0.675)
+export const PHYSICAL_PAPER_WIDTH_MM = 100.0
+export const PHYSICAL_PAPER_HEIGHT_MM = 50.0
+export const USABLE_AREA_WIDTH_MM = 100.0
+export const USABLE_AREA_HEIGHT_MM = 50.0
 
 export function getDefaultLabelSize(): DefaultSizeConfig {
   try {
@@ -27,7 +27,7 @@ export function getDefaultLabelSize(): DefaultSizeConfig {
   } catch {
     /* ignore */
   }
-  return { width: 98, height: 49, label: '98 x 49 mm (Área útil / Papel 104,1 x 50,8 mm)' }
+  return { width: 100, height: 50, label: '100 x 50 mm (Etiqueta padrão MRT paisagem)' }
 }
 
 export function setDefaultLabelSize(size: DefaultSizeConfig): void {
@@ -262,15 +262,15 @@ export function resolveLabelContent(
 }
 
 /**
- * Adequa os elementos de qualquer modelo para Ordem de Serviço na área útil 98 x 49 mm:
+ * Adequa os elementos de qualquer modelo para Ordem de Serviço na área útil 100 x 50 mm:
  * Mantém o cabeçalho no topo (logo / razão social) e dispõe as informações completas da OS
  * logo abaixo do cabeçalho de forma limpa, compacta e legível (nº OS, data, cliente, vendedor,
  * proposta, OC/PC, código, descrição da peça e quantidade).
  */
 export function buildStructuredOSElements(
   baseElements: any[] = [],
-  _widthMm: number = 98,
-  _heightMm: number = 49,
+  _widthMm: number = 100,
+  _heightMm: number = 50,
 ): any[] {
   // SE O USUÁRIO JÁ TEM ELEMENTOS SALVOS NO MODELO:
   // Preserva integralmente os elementos salvos pelo usuário (posições, textos, fontes, tamanhos, logo).

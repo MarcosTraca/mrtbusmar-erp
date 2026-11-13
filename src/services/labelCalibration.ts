@@ -20,14 +20,14 @@ const LOCAL_STORAGE_CALIBRATION_KEY = 'mrt_label_calibration_v1'
 
 export const DEFAULT_CALIBRATION: LabelCalibrationData = {
   printer_name: 'Elgin L42 Pro',
-  scale_x: 1.4348,
-  scale_y: 1.0645,
-  offset_x_mm: -4.0,
-  offset_y_mm: -14.0,
-  measured_width_mm: 23.0,
-  measured_height_mm: 31.0,
-  measured_offset_x_mm: 4.0,
-  measured_offset_y_mm: 14.0,
+  scale_x: 1.0,
+  scale_y: 1.0,
+  offset_x_mm: 0.0,
+  offset_y_mm: 0.0,
+  measured_width_mm: 33.0,
+  measured_height_mm: 33.0,
+  measured_offset_x_mm: 0.0,
+  measured_offset_y_mm: 0.0,
   is_active: true,
 }
 
@@ -41,19 +41,16 @@ export function getLocalCalibration(): LabelCalibrationData {
     if (raw) {
       const parsed = JSON.parse(raw)
       if (parsed && typeof parsed.scale_x === 'number') {
-        // Se no cache local ainda estiver a calibração neutra legada (1.0 / 1.0 / 0 / 0),
-        // ou a calibração anterior invertida (scale_x: 1.0645 e scale_y: 1.4348),
-        // atualiza automaticamente para a DEFAULT_CALIBRATION corrigida da Elgin L42 Pro (X: 1.4348, Y: 1.0645)
-        const isLegacyNeutral =
-          parsed.scale_x === 1.0 &&
-          parsed.scale_y === 1.0 &&
-          parsed.offset_x_mm === 0 &&
-          parsed.offset_y_mm === 0 &&
-          parsed.measured_width_mm === 33
-        const isInvertedLegacy =
-          Number(parsed.scale_x?.toFixed(4)) === 1.0645 &&
+        // Se no cache local ainda tiver qualquer fator legado (1.4348 / 1.0645 — inclusive a
+        // versão invertida), atualiza automaticamente para a calibração neutra 1:1 da etiqueta
+        // 100 x 50 mm (escala 1.0 e offsets 0) — o rasterizador agora é 1:1 exato.
+        const isLegacyX =
+          Number(parsed.scale_x?.toFixed(4)) === 1.4348 ||
+          Number(parsed.scale_x?.toFixed(4)) === 1.0645
+        const isLegacyY =
+          Number(parsed.scale_y?.toFixed(4)) === 1.0645 ||
           Number(parsed.scale_y?.toFixed(4)) === 1.4348
-        if (isLegacyNeutral || isInvertedLegacy) {
+        if (isLegacyX || isLegacyY) {
           cachedCalibration = { ...DEFAULT_CALIBRATION }
           setLocalCalibration(cachedCalibration)
           return cachedCalibration
@@ -306,7 +303,7 @@ export function buildCalibrationElements(): import('@/services/labelTemplates').
     y_mm: 44,
     width_mm: 66,
     height_mm: 5,
-    content: 'ELGIN L42 PRO · 832×406 DOTS · 203 DPI (8 DOTS/MM) · PAPEL 104,1×50,8mm',
+    content: 'ELGIN L42 PRO · 800×400 DOTS · 203 DPI (8 DOTS/MM) · ETIQUETA 100×50mm',
     fontSize: 7,
     fontFamily: 'Arial',
     fontWeight: 'bold',
