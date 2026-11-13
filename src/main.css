@@ -239,16 +239,34 @@
   }
 }
 
-/* Regras de Impressão Limpa (@media print) para Ficha do Cliente e Relatórios */
+/* ==========================================================================
+   IMPRESSÃO DIRETA DE ETIQUETAS TÉRMICAS (v0.0.679) — SEM CAMINHO DE PDF
+   Na tela a folha (.label-print-root, portal no body) fica oculta. Na
+   impressão, TODO o sistema (#root e o próprio body) é ocultado e SÓ a folha
+   aparece — assim o window.print() sai direto na impressora de etiquetas
+   (papel térmico), não como PDF de página.
+   ========================================================================== */
+.label-print-root {
+  display: none;
+}
+
 @media print {
+  body:has(.label-print-root) .label-print-root {
+    display: block !important;
+  }
+
+  body:has(.label-print-root) #root,
+  body:has(.label-print-root) > *:not(.label-print-root):not(script):not(style) {
+    display: none !important;
+  }
+
   @page {
     size: A4 portrait;
     margin: 8mm 8mm 10mm 8mm;
   }
 
   /* Preserva configuração de etiquetas térmicas 100 x 50 mm (paisagem) */
-  body:has(.label-print-root),
-  html:has(.label-print-root) {
+  body:has(.label-print-root) {
     font-size: initial !important;
     line-height: normal !important;
     margin: 0 !important;
@@ -260,6 +278,27 @@
     min-height: 50mm !important;
     max-height: 50mm !important;
     overflow: hidden !important;
+  }
+
+  .label-print-root {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 0 !important;
+  }
+
+  .label-print-root img {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .label-print-root img:last-child {
+    page-break-after: auto;
+    break-after: auto;
   }
 
   aside,

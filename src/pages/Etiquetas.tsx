@@ -1380,15 +1380,15 @@ export default function Etiquetas() {
     })
   }
 
-  // Disparo da impressão 1:1 via navegador (rasterizado pelo LabelPrintSheet)
+  // Impressão DIRETA na impressora térmica (v0.0.679 — sem caminho de PDF):
+  // incrementa o seq de pedido e o LabelPrintSheet dispara o window.print()
+  // sozinho, só depois de rasterizar e carregar as etiquetas no portal.
   const [isPrintingDirect, setIsPrintingDirect] = useState(false)
+  const [printRequestSeq, setPrintRequestSeq] = useState(0)
   const handlePrint = () => {
     setIsCalibratingSheetActive(false)
     setIsPrintingDirect(true)
-    setTimeout(() => {
-      window.print()
-      setIsPrintingDirect(false)
-    }, 400)
+    setPrintRequestSeq((s) => s + 1)
   }
 
   // Imprimir Padrão de Calibração
@@ -1399,10 +1399,7 @@ export default function Etiquetas() {
       title: 'Gerando Padrão de Calibração...',
       description: 'Imprima na Elgin e meça com régua o quadrado de 33mm.',
     })
-    setTimeout(() => {
-      window.print()
-      setIsPrintingDirect(false)
-    }, 550)
+    setPrintRequestSeq((s) => s + 1)
   }
 
   const handleSaveCalibration = async () => {
@@ -1504,6 +1501,8 @@ export default function Etiquetas() {
         }
         calibration={calibration}
         skipCalibration={isCalibratingSheetActive}
+        printRequestSeq={printRequestSeq}
+        onAfterPrint={() => setIsPrintingDirect(false)}
       />
 
       {/* Topo / Cabeçalho da Página: Título e Botões na HORIZONTAL na mesma linha */}

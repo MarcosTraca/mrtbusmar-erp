@@ -1,16 +1,21 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { rasterizeLabelBatch } from '@/lib/labelRasterizer'
 import type { LabelCalibrationData } from '@/services/labelCalibration'
 
 /**
- * Folha de impressão térmica das etiquetas (v0.0.676).
+ * Folha de impressão térmica das etiquetas (v0.0.679).
  *
- * FLUXO À PROVA DE FOLHA EM BRANCO:
+ * IMPRESSÃO DIRETA NA IMPRESSORA DE ETIQUETAS — SEM CAMINHO DE PDF:
  * 1. Rasteriza TODAS as etiquetas em dataURLs (aguardando document.fonts.ready).
- * 2. Só monta os <img> quando TODAS as imagens existem (src não-vazio).
- * 3. Só dispara window.print() depois que cada <img> dispare onload/onerror
- *    (e após um respiro de 1 frame para o layout estabilizar).
- * 4. Comunica o estado ao pai via onRasterizing (para bloquear botão/desabilitar).
+ * 2. Só monta a folha (.label-print-root) quando TODAS as imagens existem.
+ * 3. Só dispara window.print() quando o pai pediu (printRequestSeq) E cada <img>
+ *    disparou onload/onerror — nada de setTimeout cego imprimindo a página.
+ * 4. A folha vai em createPortal(document.body): fora do #root, o @media print
+ *    oculta TODO o sistema e mostra apenas as imagens das etiquetas, no tamanho
+ *    físico exato (100 x 50 mm), page por etiqueta.
+ * 5. Durante a sessão de impressão injeta @page { size: 100mm 50mm; margin: 0 }
+ *    para o navegador já abrir no papel térmico correto (removido ao terminar).
  */
 export interface LabelPrintSheetProps {
   config: {
@@ -27,8 +32,9 @@ export interface LabelPrintSheetProps {
   calibration?: LabelCalibrationData | null
   skipCalibration?: boolean
   onRasterizing?: (isRasterizing: boolean) => void
-  /** Disparo manual: quando true, o componente aguarda imagens e chama window.print() sozinho */
+  /** Disparo manual: incrementar este número pede a impressão direta (window.print) */
   printRequestSeq?: number
+  /** Chamado após a caixa de impressão fechar (impresso ou cancelado) */
   onAfterPrint?: () => void
 }
 
@@ -46,12 +52,12 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   const [imageUrls, setImageUrls] = useState<string[]>([])
   const [ready, setReady] = useState(false)
   const [imagesLoaded, setImagesLoaded] = useState(0)
+  const [printRequested, setPrintRequested] = useState(false)
+  const [printSession, setPrintSession] = useState(false)
   const seqRef = useRef(0)
-  const printRequestedRef = useRef(false)
 
   const doRasterize = useCallback(async () => {
     const mySeq = ++seqRef.current
-    printRequestedRef.current = false
     setImagesLoaded(0)
     onRasterizing?.(true)
 
@@ -89,32 +95,65 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     doRasterize()
   }, [doRasterize, elements])
 
-  // Rasterização assíncrona — dispara o print assim que as imagens terminarem de carregar
+  // Pedido de impressão direta vindo do pai (botão "Imprimir")
   useEffect(() => {
-    if (!ready || imagesLoaded < imageUrls.length || imageUrls.length === 0) return
     if (!printRequestSeq) return
+    setPrintRequested(true)
+  }, [printRequestSeq])
+
+  // Só imprime quando as imagens da etiqueta estão prontas E carregadas no DOM
+  useEffect(() => {
+    if (!printRequested) return
+    if (!ready || imageUrls.length === 0 || imagesLoaded < imageUrls.length) return
+    setPrintRequested(false)
+    setPrintSession(true)
     const t = setTimeout(() => {
       window.print()
-      onAfterPrint?.()
     }, 150)
     return () => clearTimeout(t)
-  }, [ready, imagesLoaded, imageUrls.length, printRequestSeq, onAfterPrint])
+  }, [printRequested, ready, imagesLoaded, imageUrls.length])
+
+  // Sessão de impressão: @page térmico + reset no afterprint
+  useEffect(() => {
+    if (!printSession) return
+    const w = Number(config?.width_mm) || 100
+    const h = Number(config?.height_mm) || 50
+    const style = document.createElement('style')
+    style.setAttribute('data-label-print-page', 'true')
+    style.textContent = `@media print { @page { size: ${w}mm ${h}mm; margin: 0; } }`
+    document.head.appendChild(style)
+
+    const handleAfterPrint = () => {
+      setPrintSession(false)
+      onAfterPrint?.()
+    }
+    window.addEventListener('afterprint', handleAfterPrint)
+    return () => {
+      style.remove()
+      window.removeEventListener('afterprint', handleAfterPrint)
+    }
+  }, [printSession, config?.width_mm, config?.height_mm, onAfterPrint])
 
   if (!ready || imageUrls.length === 0) {
     return null
   }
 
-  return (
-    <div className="label-print-sheet" style={{ display: 'none' }}>
+  const wMm = Number(config?.width_mm) || 100
+  const hMm = Number(config?.height_mm) || 50
+
+  return createPortal(
+    <div className="label-print-root" aria-hidden="true">
       {imageUrls.map((url, i) => (
         <img
           key={i}
           src={url}
           alt={`Etiqueta ${i + 1}`}
+          style={{ width: `${wMm}mm`, height: `${hMm}mm` }}
           onLoad={() => setImagesLoaded((n) => n + 1)}
           onError={() => setImagesLoaded((n) => n + 1)}
         />
       ))}
-    </div>
+    </div>,
+    document.body,
   )
 }

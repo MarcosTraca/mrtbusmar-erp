@@ -398,16 +398,15 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     return normalizeLabelVariables(rawVars)
   }, [itemsVariablesList, defaultVariables])
 
-  // Acionar impressão direta: aguarda renderização completa do canvas e imagens no Portal
+  // Impressão DIRETA na impressora térmica (sem caminho de PDF): incrementa o
+  // seq de pedido e o LabelPrintSheet dispara o window.print() sozinho, só
+  // depois de rasterizar e carregar todas as etiquetas no portal de impressão.
+  const [printRequestSeq, setPrintRequestSeq] = useState(0)
   const handlePrint = () => {
     if (!activeTemplate) return
     setIsCalibratingSheetActive(false)
     setIsPrinting(true)
-    // Tempo seguro para carregar imagens, fontes e desenhar o canvas em alta definição
-    setTimeout(() => {
-      window.print()
-      setIsPrinting(false)
-    }, 600)
+    setPrintRequestSeq((s) => s + 1)
   }
 
   // Imprimir Padrão de Calibração (quadrado de 33mm, réguas e texto fonte 10)
@@ -557,6 +556,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
           }
           calibration={calibration}
           skipCalibration={isCalibratingSheetActive}
+          printRequestSeq={printRequestSeq}
+          onAfterPrint={() => setIsPrinting(false)}
         />
       )}
 
