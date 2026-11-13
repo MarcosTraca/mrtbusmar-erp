@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { rasterizeLabelBatch } from '@/lib/labelRasterizer'
 import type { LabelCalibrationData } from '@/services/labelCalibration'
+import { getLabelRotate90Enabled, CSS_ROTATE90_IMG } from '@/lib/labelRotation'
 
 /**
  * Folha de impressão térmica das etiquetas (v0.0.685).
@@ -44,6 +45,15 @@ export interface LabelPrintSheetProps {
   skipCalibration?: boolean
   /** URL da logo do cadastro da empresa (company_profile) — fallback para elementos de imagem sem fonte */
   companyLogoUrl?: string | null
+  /**
+   * 0.0.690 — Rotação 90° do conteúdo na FOLHA térmica (Elgin L42 Pro).
+   * `true`  = folha/retrato (50×100 mm) — o papel do driver é 2×4" vertical;
+   * `false` = folha/paisagem (100×50 mm) — caminho antigo;
+   * `undefined` = segue o padrão global (localStorage, default LIGADO).
+   * A pré-visualização da tela NUNCA é afetada: o rasterizador gira apenas a
+   * imagem que vai para o papel.
+   */
+  rotate90Override?: boolean
   onRasterizing?: (isRasterizing: boolean) => void
   /** Disparo manual: incrementar este número pede a impressão direta (window.print) */
   printRequestSeq?: number
@@ -64,6 +74,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   calibration,
   skipCalibration,
   companyLogoUrl,
+  rotate90Override,
   onRasterizing,
   printRequestSeq,
   onAfterPrint,
@@ -98,6 +109,8 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
         calibration: calibration || undefined,
         skipCalibration: !!skipCalibration,
         companyLogoUrl: companyLogoUrl || undefined,
+        // 0.0.690: rotação na IMAGEM para a folha térmica (não afeta o preview)
+        rotate90: rotate90Override ?? getLabelRotate90Enabled(),
       })
 
       if (seqRef.current !== mySeq) return
@@ -122,6 +135,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     calibration,
     skipCalibration,
     companyLogoUrl,
+    rotate90Override,
   ])
 
   // Rasteriza sempre que os elementos/variáveis mudarem
@@ -172,11 +186,18 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   // preso esperando imagem) e 60s libera o botão caso o afterprint não venha.
   useEffect(() => {
     if (!printRequested) return
+    // 0.0.690 — @page segue a FOLHA:
+    // • ROTAÇÃO LIGADA  → folha RETRATO: @page "50mm 100mm" (paper 2×4" vertical
+    //   do driver) e a imagem JÁ VAI GIRADA 90° dentro dela (rotate(90deg));
+    // • ROTAÇÃO DESLIGADA → folha PAISAGEM: @page "100mm 50mm" (caminho antigo).
+    const rotate = rotate90Override ?? getLabelRotate90Enabled()
     const w = Number(config?.width_mm) || 100
     const h = Number(config?.height_mm) || 50
+    const pageW = rotate ? h : w
+    const pageH = rotate ? w : h
     const style = document.createElement('style')
     style.setAttribute('data-label-print-page', 'true')
-    style.textContent = `@media print { @page { size: ${w}mm ${h}mm; margin: 0; } .label-print-root, .label-print-root img { display: block; box-sizing: border-box; max-width: none !important; max-height: none !important; min-width: ${w}mm !important; min-height: ${h}mm !important; width: ${w}mm !important; height: ${h}mm !important; transform: none !important; zoom: 1 !important; } }`
+    style.textContent = `@media print { @page { size: ${pageW}mm ${pageH}mm; margin: 0; } .label-print-root, .label-print-root img { display: block; box-sizing: border-box; max-width: none !important; max-height: none !important; min-width: ${pageW}mm !important; min-height: ${pageH}mm !important; width: ${pageW}mm !important; height: ${pageH}mm !important; zoom: 1 !important; } }`
     document.head.appendChild(style)
 
     const handleAfterPrint = () => {
@@ -207,14 +228,24 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
       clearTimeout(release)
       window.removeEventListener('afterprint', handleAfterPrint)
     }
-  }, [printRequested, config?.width_mm, config?.height_mm])
+  }, [printRequested, config?.width_mm, config?.height_mm, rotate90Override])
 
   if (!ready || imageUrls.length === 0) {
     return null
   }
 
+  // 0.0.690 — FOLHA TÉRMICA EM RETRATO (Elgin L42 Pro, papel 2×4" vertical):
+  // a imagem rasterizada JÁ SAI GIRADA 90° do rasterizador (conteúdo desenhado
+  // em paisagem 100×50 vira retrato 50×100 no papel). O <img> é renderizado
+  // nas dimensões da FOLHA — 50 mm de largura × 100 mm de altura, uma página
+  // por etiqueta (page-break após cada uma) — exatamente o que o driver espera.
+  // A pré-visualização da TELA NÃO PASSA POR AQUI (continua 100×50 paisagem).
+  // Desligável para teste via rotate90Override=false (ou toggle no modal).
+  const shouldRotate = rotate90Override ?? getLabelRotate90Enabled()
   const wMm = Number(config?.width_mm) || 100
   const hMm = Number(config?.height_mm) || 50
+  const sheetW = shouldRotate ? hMm : wMm
+  const sheetH = shouldRotate ? wMm : hMm
 
   return createPortal(
     <div className="label-print-root" aria-hidden="true">
@@ -223,13 +254,21 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           key={i}
           src={url}
           alt={`Etiqueta ${i + 1}`}
-          style={{
-            width: `${wMm}mm`,
-            height: `${hMm}mm`,
-            maxWidth: 'none',
-            maxHeight: 'none',
-            display: 'block',
-          }}
+          style={
+            shouldRotate
+              ? {
+                  ...CSS_ROTATE90_IMG,
+                  width: `${sheetW}mm`,
+                  height: `${sheetH}mm`,
+                }
+              : {
+                  width: `${wMm}mm`,
+                  height: `${hMm}mm`,
+                  maxWidth: 'none',
+                  maxHeight: 'none',
+                  display: 'block',
+                }
+          }
           onLoad={() => setImagesLoaded((n) => n + 1)}
           onError={() => setImagesLoaded((n) => n + 1)}
         />

@@ -1,5 +1,6 @@
 import { resolveLabelContent, normalizeLabelVariables } from './labelUtils'
 import type { LabelCalibrationData } from '@/services/labelCalibration'
+import { rotateCanvas90 } from './labelRotation'
 
 /**
  * Rasterizador de etiquetas para canvas — v0.0.676
@@ -418,13 +419,20 @@ export async function rasterizeLabelToCanvas(
     companyLogoUrl?: string
     /** Uso interno do lote: logo pré-carregada uma única vez para todo o lote */
     _companyLogoImg?: HTMLImageElement | null
+    /**
+     * 0.0.690 — Rotaciona o conteúdo 90° na própria imagem (Elgin L42 Pro).
+     * A etiqueta continua sendo desenhada em paisagem 100×50 (800×400 dots);
+     * o canvas DEVOLVIDO sai em retrato (400×800 dots = 50×100 mm no papel).
+     * Pré-visualização da tela NUNCA passa aqui.
+     */
+    rotate90?: boolean
   },
 ): Promise<HTMLCanvasElement> {
   const widthMm = Number(config?.width_mm) || 100
   const heightMm = Number(config?.height_mm) || 50
   const scale = 2 // supersampling para nitidez (mantém proporção 1:1 no papel)
 
-  const canvas = document.createElement('canvas')
+  let canvas = document.createElement('canvas')
   canvas.width = mmToDots(widthMm) * scale
   canvas.height = mmToDots(heightMm) * scale
 
@@ -529,6 +537,11 @@ export async function rasterizeLabelToCanvas(
     }
   }
 
+  // 0.0.690: rotação 90° para a impressão térmica (folha sai em retrato 50×100)
+  if (options?.rotate90) {
+    canvas = rotateCanvas90(canvas)
+  }
+
   return canvas
 }
 
@@ -545,6 +558,8 @@ export async function rasterizeLabelBatch(
     skipCalibration?: boolean
     signal?: { cancelled?: boolean }
     companyLogoUrl?: string
+    /** 0.0.690 — rotação 90° do conteúdo na imagem impressa (Elgin L42 Pro) */
+    rotate90?: boolean
   },
 ): Promise<string[]> {
   // Uma única espera de fontes para todo o lote

@@ -36,7 +36,8 @@ import {
   type LabelCalibrationData,
   DEFAULT_CALIBRATION,
 } from '@/services/labelCalibration'
-import { Sliders, RotateCcw, Crosshair, Maximize2 } from 'lucide-react'
+import { Sliders, RotateCcw, Crosshair, Maximize2, RefreshCw } from 'lucide-react'
+import { getLabelRotate90Enabled, setLabelRotate90Enabled } from '@/lib/labelRotation'
 
 export interface QuickLabelItemOption {
   id: string
@@ -88,6 +89,24 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const [measuredOffsetYInput, setMeasuredOffsetYInput] = useState<string>('14')
   const [isPrintingCalibration, setIsPrintingCalibration] = useState<boolean>(false)
   const [isCalibratingSheetActive, setIsCalibratingSheetActive] = useState<boolean>(false)
+  // 0.0.690 — Rotação 90° do conteúdo na imagem impressa (correção "sai na
+  // vertical" da Elgin L42 Pro). Padrão LIGADO; desligável para teste e
+  // persistido em localStorage. A pré-visualização da tela NUNCA muda.
+  const [rotate90, setRotate90] = useState<boolean>(true)
+  useEffect(() => {
+    if (isOpen) setRotate90(getLabelRotate90Enabled())
+  }, [isOpen])
+  const handleToggleRotate90 = () => {
+    const next = !rotate90
+    setRotate90(next)
+    setLabelRotate90Enabled(next)
+    toast({
+      title: next ? 'Rotação 90° ATIVADA' : 'Rotação 90° DESATIVADA',
+      description: next
+        ? 'A etiqueta sai em retrato (50×100 mm): gire a etiqueta ao remover da Elgin para ler o conteúdo.'
+        : 'Volta a sair em paisagem 100×50 mm (caminho antigo). Use apenas para teste.',
+    })
+  }
 
   // Carregar calibração ativa ao abrir
   useEffect(() => {
@@ -590,6 +609,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
           calibration={calibration}
           skipCalibration={isCalibratingSheetActive}
           companyLogoUrl={companyLogoUrl}
+          rotate90Override={rotate90}
           printRequestSeq={printRequestSeq}
           onAfterPrint={() => {
             setIsPrinting(false)
@@ -1230,14 +1250,28 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                 )}
               </div>
 
-              {/* Dica da impressora Elgin L42 */}
+              {/* Rotação 90° (Elgin L42 Pro, papel 2×4" vertical) — desligável para teste */}
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAFDF9] border border-[#8FB887]/40 text-[11px] text-[#445240]">
                 <Info className="h-4 w-4 text-[#5B8C51] shrink-0" />
-                <span>
-                  Impressão térmica rasterizada 1:1 na etiqueta 100 × 50 mm (paisagem, 203 DPI). Na
-                  caixa de impressão do navegador, mantenha as <strong>Margens em Nenhuma</strong> e
-                  escala em <strong>Padrão (100%)</strong>.
+                <span className="flex-1 min-w-[220px]">
+                  <strong>Rotação 90° ligada:</strong> no papel 2×4 a etiqueta sai em retrato
+                  (50×100 mm) com o conteúdo girado — gire a etiqueta ao remover da impressora para
+                  ler correto.
                 </span>
+                <Button
+                  type="button"
+                  variant={rotate90 ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={handleToggleRotate90}
+                  className={
+                    rotate90
+                      ? 'h-7 rounded-xl bg-[#2D5A27] hover:bg-[#20401C] text-white text-[10px] font-bold flex items-center gap-1 shrink-0'
+                      : 'h-7 rounded-xl border-[#DCE8D6] text-[#6E7A68] text-[10px] font-bold flex items-center gap-1 bg-white shrink-0'
+                  }
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  <span>{rotate90 ? 'Rotação 90°: ON' : 'Rotação 90°: OFF'}</span>
+                </Button>
               </div>
             </div>
           )}
