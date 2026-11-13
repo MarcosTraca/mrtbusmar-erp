@@ -105,6 +105,27 @@ function mmToDots(mm: number): number {
   return Math.round(mm * LABEL_DOTS_PER_MM)
 }
 
+/**
+* Resolve a FONTE de um elemento de imagem (v0.0.685):
+* 1. imageData (data URL do upload) — a fonte real do editor;
+* 2. content resolvido pelas variáveis, SÓ se parecer uma URL/dataURL
+*    (ex.: {logo_empresa} resolvido, http..., blob...);
+* 3. caso contrário, string vazia (o chamador aplica o fallback da logo da
+*    empresa). Nomes como "Logo" nunca mais são tratados como imagem.
+*/
+function resolveImageElementSrc(
+ el: RasterizerLabelElement,
+ vars: Record<string, string>,
+ isPreview?: boolean,
+): string {
+ const direct = String((el as any).imageData || '').trim()
+ if (direct) return direct
+ const resolved = resolveLabelContent(String(el.content || ''), vars, !!isPreview).trim()
+ if (!resolved) return ''
+ if (/^(data:|https?:|blob:|\/)/i.test(resolved)) return resolved
+ return ''
+}
+
 function resolveColor(color?: string, fallback = '#000000'): string {
   if (!color || color === 'transparent') return fallback
   return color
@@ -393,6 +414,10 @@ export async function rasterizeLabelToCanvas(
     calibration?: LabelCalibrationData
     skipCalibration?: boolean
     signal?: { cancelled?: boolean }
+    /** URL da logo do cadastro da empresa (company_profile) — fallback para imagem sem fonte */
+    companyLogoUrl?: string
+    /** Uso interno do lote: logo pré-carregada uma única vez para todo o lote */
+    _companyLogoImg?: HTMLImageElement | null
   },
 ): Promise<HTMLCanvasElement> {
   const widthMm = Number(config?.width_mm) || 100
@@ -437,13 +462,23 @@ export async function rasterizeLabelToCanvas(
     (a, b) => (Number(a?.zIndex) || 0) - (Number(b?.zIndex) || 0),
   )
 
-  // PRÉ-CARREGA IMAGENS antes de desenhar
-  const imageEls = sorted.filter((el) => el?.type === 'image' && el.content)
+  // PRÉ-CARREGA IMAGENS antes de desenhar.
+  // v0.0.685: a fonte da imagem é SEMPRE o imageData (data URL do upload do
+  // editor). O `content` era o NOME do arquivo ("Logo") — nunca uma URL — e por
+  // isso a logo não saía no papel (nem no espelho, que usava o mesmo caminho).
+  // Fallback: elementos de imagem sem fonte válida recebem a logo da empresa
+  // (company_profile), pré-carregada uma única vez por lote.
+  let companyImg = options?._companyLogoImg ?? null
+  if (companyImg === null && options?.companyLogoUrl) {
+    companyImg = await loadImageElement(options.companyLogoUrl)
+  }
+  const imageEls = sorted.filter((el) => el?.type === 'image')
   const imageMap = new Map<string, HTMLImageElement | null>()
   await Promise.all(
     imageEls.map(async (el) => {
-      const src = resolveLabelContent(String(el.content || ''), vars, options?.isPreview)
+      const src = resolveImageElementSrc(el, vars, options?.isPreview)
       if (src) imageMap.set(el.id || src, await loadImageElement(src))
+      else if (companyImg) imageMap.set(el.id || 'company-logo', companyImg)
     }),
   )
 
@@ -456,6 +491,8 @@ export async function rasterizeLabelToCanvas(
           drawTextElement(ctx, el, vars, !!options?.isPreview)
           break
         case 'rectangle':
+        case 'square':
+        case 'oblong':
         case 'ellipse':
           drawRectOrEllipse(ctx, el)
           break
@@ -469,8 +506,8 @@ export async function rasterizeLabelToCanvas(
           drawQrCodeOnCanvas(ctx, el, vars, !!options?.isPreview)
           break
         case 'image': {
-          const src = resolveLabelContent(String(el.content || ''), vars, !!options?.isPreview)
-          const img = src ? imageMap.get(el.id || src) : null
+          const src = resolveImageElementSrc(el, vars, !!options?.isPreview)
+          const img = (src ? imageMap.get(el.id || src) : null) || companyImg
           if (img) {
             const x = mmToDots(Number(el.x_mm) || 0)
             const y = mmToDots(Number(el.y_mm) || 0)
@@ -507,6 +544,7 @@ export async function rasterizeLabelBatch(
     calibration?: LabelCalibrationData
     skipCalibration?: boolean
     signal?: { cancelled?: boolean }
+    companyLogoUrl?: string
   },
 ): Promise<string[]> {
   // Uma única espera de fontes para todo o lote
@@ -516,6 +554,17 @@ export async function rasterizeLabelBatch(
     /* fallback silencioso */
   }
 
+  // Logo da empresa pré-carregada UMA vez para o lote inteiro (fallback das
+  // imagens sem fonte). Se falhar, segue sem logo sem interromper o lote.
+  let companyLogoImg: HTMLImageElement | null = null
+  if (options?.companyLogoUrl) {
+    try {
+      companyLogoImg = await loadImageElement(options.companyLogoUrl)
+    } catch {
+      companyLogoImg = null
+    }
+  }
+
   const out: string[] = []
   for (const vars of variablesList) {
     if (options?.signal?.cancelled) break
@@ -523,6 +572,7 @@ export async function rasterizeLabelBatch(
     const canvas = await rasterizeLabelToCanvas(elements, normVars, config, {
       ...options,
       isPreview: !!options?.isPreview,
+      _companyLogoImg: companyLogoImg,
     })
     out.push(canvas.toDataURL('image/png'))
   }

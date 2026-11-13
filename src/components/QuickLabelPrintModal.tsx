@@ -20,6 +20,7 @@ import {
   type LabelElement,
 } from '@/services/labelTemplates'
 import { LabelPrintSheet } from './LabelPrintSheet'
+import { getCompanyProfile, getCompanyLogoUrl } from '@/services/companyProfile'
 import { LabelPreviewCanvas } from './LabelPreviewCanvas'
 import {
   getDefaultLabelSize,
@@ -539,6 +540,24 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
 
   const calibrationElements = useMemo(() => buildCalibrationElements(), [])
 
+  // v0.0.685: logo da empresa (company_profile) como fallback das imagens da etiqueta
+  const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!isOpen) return
+    let alive = true
+    getCompanyProfile()
+      .then((profile) => {
+        if (!alive) return
+        setCompanyLogoUrl(getCompanyLogoUrl(profile))
+      })
+      .catch(() => {
+        if (alive) setCompanyLogoUrl(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [isOpen])
+
   return (
     <>
       {/* Componente de impressão injetado na árvore quando ativo.
@@ -569,6 +588,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
           }
           calibration={calibration}
           skipCalibration={isCalibratingSheetActive}
+          companyLogoUrl={companyLogoUrl}
           printRequestSeq={printRequestSeq}
           onAfterPrint={() => setIsPrinting(false)}
         />

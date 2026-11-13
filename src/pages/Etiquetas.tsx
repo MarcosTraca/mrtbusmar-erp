@@ -82,7 +82,7 @@ import {
 } from '@/services/labelTemplates'
 import { LabelElementRenderer } from '@/components/LabelElementRenderer'
 import { LabelPrintSheet } from '@/components/LabelPrintSheet'
-import { LabelPreviewCanvas } from '@/components/LabelPreviewCanvas'
+import { getCompanyProfile, getCompanyLogoUrl } from '@/services/companyProfile'
 import { formatCurrencyBRL } from '@/lib/formatters'
 import {
   getActiveCalibration,
@@ -1511,18 +1511,23 @@ export default function Etiquetas() {
     [variables, config.copies],
   )
 
-  // Cópias com debounce (400ms) para o ESPELHO DA IMPRESSÃO: rasterizar o
-  // preview a cada frame do arrasto/tecla travava o editor.
-  const [mirrorElements, setMirrorElements] = useState<LabelElement[]>(elements)
+  // v0.0.685: Logo da empresa (company_profile) para a rasterização térmica —
+  // carregada uma única vez; falha de rede apenas remove a logo, nunca quebra.
+  const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(null)
   useEffect(() => {
-    const t = setTimeout(() => setMirrorElements(elements), 400)
-    return () => clearTimeout(t)
-  }, [elements])
-  const [mirrorVariables, setMirrorVariables] = useState<Record<string, string>>(variables)
-  useEffect(() => {
-    const t = setTimeout(() => setMirrorVariables(variables), 400)
-    return () => clearTimeout(t)
-  }, [variables])
+    let alive = true
+    getCompanyProfile()
+      .then((profile) => {
+        if (!alive) return
+        setCompanyLogoUrl(getCompanyLogoUrl(profile))
+      })
+      .catch(() => {
+        if (alive) setCompanyLogoUrl(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const selectedElement = elements.find((el) => el.id === selectedElementId)
 
@@ -1547,6 +1552,7 @@ export default function Etiquetas() {
         variablesList={isCalibratingSheetActive ? CALIBRATION_VARS_LIST : sheetVariablesList}
         calibration={calibration}
         skipCalibration={isCalibratingSheetActive}
+        companyLogoUrl={companyLogoUrl}
         printRequestSeq={printRequestSeq}
         onAfterPrint={() => setIsPrintingDirect(false)}
       />
@@ -3291,28 +3297,6 @@ export default function Etiquetas() {
                   )
                 })}
               </div>
-            </div>
-
-            {/* ESPELHO DA IMPRESSÃO (v0.0.683): miniatura rasterizada pelo MESMO
-                caminho da impressão térmica (rasterizeLabelToCanvas) — o que
-                aparece aqui é exatamente o que sai no papel. */}
-            <div className="pt-3 border-t border-[#F0F5EE] dark:border-[#222B20] min-w-0 max-w-full">
-              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase tracking-wide block mb-2">
-                Espelho da impressão (o que sai no papel)
-              </span>
-              <div className="flex items-center justify-center p-3 bg-[#EBF0E8] dark:bg-[#0F140E] rounded-2xl min-w-0 max-w-full overflow-x-hidden">
-                <LabelPreviewCanvas
-                  elements={mirrorElements}
-                  variables={mirrorVariables}
-                  config={config}
-                  calibration={calibration}
-                  maxHeightPx={170}
-                />
-              </div>
-              <p className="text-[10px] text-[#6E7A68] mt-1.5">
-                Renderizado pelo mesmo rasterizador da impressora térmica — os balões mostram os
-                nomes completos, sem cortes, igual à impressão.
-              </p>
             </div>
 
             {/* Rodapé com atalhos de impressão */}
