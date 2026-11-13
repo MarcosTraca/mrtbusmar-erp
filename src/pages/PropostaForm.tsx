@@ -4812,30 +4812,7 @@ export default function PropostaForm() {
                 {officialNumber}
               </span>
 
-              {/* Link Abrir OS ao lado dos banners - direciona para edição técnica */}
-              {refOrderNumber.trim() ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    const linked = availableOrders.find(
-                      (o) => o.number?.trim() === refOrderNumber.trim(),
-                    )
-                    if (linked?.id) {
-                      navigate(`/ordens-servico/${linked.id}`)
-                    } else {
-                      navigate(`/ordens-servico?q=${encodeURIComponent(refOrderNumber.trim())}`)
-                    }
-                  }}
-                  className="h-7 px-2.5 rounded-lg border-white/40 text-white hover:bg-white/15 font-semibold text-xs flex items-center gap-1 shadow-none"
-                  title="Abrir Ordem de Serviço vinculada (Edição Técnica)"
-                >
-                  <ArrowRightLeft className="h-3 w-3 text-white" />
-                  <span>Abrir OS ({refOrderNumber.trim()})</span>
-                </Button>
-              ) : null}
-
-              {/* Nota de avaliação do cliente mantida no cabeçalho */}
+              {/* Nota de avaliação do cliente mantida no cabeçalho (agora na 1ª posição) */}
               {rating ? (
                 <span
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] shadow-2xs"
@@ -4864,6 +4841,29 @@ export default function PropostaForm() {
                   <span>Sem avaliação</span>
                 </span>
               )}
+
+              {/* Link Abrir OS ao lado dos banners - direciona para edição técnica (agora na 2ª posição) */}
+              {refOrderNumber.trim() ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const linked = availableOrders.find(
+                      (o) => o.number?.trim() === refOrderNumber.trim(),
+                    )
+                    if (linked?.id) {
+                      navigate(`/ordens-servico/${linked.id}`)
+                    } else {
+                      navigate(`/ordens-servico?q=${encodeURIComponent(refOrderNumber.trim())}`)
+                    }
+                  }}
+                  className="h-7 px-2.5 rounded-lg border-white/40 text-white hover:bg-white/15 font-semibold text-xs flex items-center gap-1 shadow-none"
+                  title="Abrir Ordem de Serviço vinculada (Edição Técnica)"
+                >
+                  <ArrowRightLeft className="h-3 w-3 text-white" />
+                  <span>Abrir OS ({refOrderNumber.trim()})</span>
+                </Button>
+              ) : null}
             </div>
             <p className="text-xs text-white/85">
               Ficha técnica ampliada da Proposta de Serviço · MRT Busmar Corte e Dobra RJ

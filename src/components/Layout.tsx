@@ -2151,7 +2151,7 @@ export default function Layout() {
           style={{
             paddingLeft: isMobileScreen ? undefined : `${contentPaddingLeft}px`,
           }}
-          className="flex-1 flex flex-col min-w-0 transition-[padding] duration-200"
+          className="print-content-area flex-1 flex flex-col min-w-0 transition-[padding] duration-200"
         >
           {/* Header Superior Fixo */}
           <header className="print-hide sticky top-0 z-30 bg-white dark:bg-[#111A24] shadow-xs border-b border-[#D6E3EE] dark:border-[#203144] print:hidden">

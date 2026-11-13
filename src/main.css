@@ -301,6 +301,20 @@
     max-width: 100% !important;
   }
 
+  /* ==========================================================================
+     OS IMPRESSA DESLOCADA PARA A DIREITA (0.0.678)
+     O wrapper de conteúdo do Layout recebe padding-left INLINE (= largura da
+     sidebar) para afastar o conteúdo do menu na tela. Na impressão o aside é
+     ocultado, mas o padding inline continuava valendo: a folha saía com margem
+     branca grande à esquerda e o conteúdo comprimido no restante da largura.
+     Aqui o padding lateral do wrapper (inline ou de classe) é zerado APENAS
+     durante a impressão — nada muda na tela.
+     ========================================================================== */
+  .print-content-area {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
   /* Remove sombras e margens desnecessárias em impressora */
   * {
     box-shadow: none !important;
