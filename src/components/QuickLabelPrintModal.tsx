@@ -20,7 +20,7 @@ import {
   type LabelElement,
 } from '@/services/labelTemplates'
 import { LabelPrintSheet } from './LabelPrintSheet'
-import { LabelElementRenderer } from './LabelElementRenderer'
+import { LabelPreviewCanvas } from './LabelPreviewCanvas'
 import {
   getDefaultLabelSize,
   getDefaultTemplateForDestination,
@@ -982,45 +982,15 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                     </span>
                   </div>
                   <div className="p-3 bg-[#EBF0E8] rounded-2xl flex items-center justify-center overflow-auto max-h-56 border border-[#DCE8D6]">
-                    <div
-                      style={{
-                        width: `${activeConfig.width_mm * 3.78}px`,
-                        height: `${activeConfig.height_mm * 3.78}px`,
-                        backgroundColor: '#ffffff',
-                        position: 'relative',
-                        boxShadow: '0 4px 14px rgba(0,0,0,0.08)',
-                        outline: '1px solid #5B8C51',
-                        overflow: 'hidden',
-                        boxSizing: 'border-box',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {activeElements.map((el) => {
-                        const previewScale = 3.78
-                        return (
-                          <div
-                            key={el.id}
-                            style={{
-                              position: 'absolute',
-                              left: `${el.x_mm * previewScale}px`,
-                              top: `${el.y_mm * previewScale}px`,
-                              width: `${el.width_mm * previewScale}px`,
-                              height: `${el.height_mm * previewScale}px`,
-                              transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
-                              boxSizing: 'border-box',
-                              overflow: 'hidden',
-                            }}
-                          >
-                            <LabelElementRenderer
-                              element={el}
-                              variables={previewVariables}
-                              scale={previewScale}
-                              isPreview={true}
-                            />
-                          </div>
-                        )
-                      })}
-                    </div>
+                    {/* v0.0.677: miniatura rasterizada 1:1 pelo MESMO caminho da impressão
+                        (canvas 800×400, auto-fit de nomes) — o que se vê é o que sai no papel */}
+                    <LabelPreviewCanvas
+                      elements={activeElements}
+                      variables={previewVariables}
+                      config={activeConfig}
+                      calibration={calibration}
+                      maxHeightPx={190}
+                    />
                   </div>
                 </div>
               )}
