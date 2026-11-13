@@ -4,13 +4,15 @@ import { rasterizeLabelBatch } from '@/lib/labelRasterizer'
 import type { LabelCalibrationData } from '@/services/labelCalibration'
 
 /**
- * Folha de impressão térmica das etiquetas (v0.0.679).
+ * Folha de impressão térmica das etiquetas (v0.0.680).
  *
  * IMPRESSÃO DIRETA NA IMPRESSORA DE ETIQUETAS — SEM CAMINHO DE PDF:
  * 1. Rasteriza TODAS as etiquetas em dataURLs (aguardando document.fonts.ready).
  * 2. Só monta a folha (.label-print-root) quando TODAS as imagens existem.
- * 3. Só dispara window.print() quando o pai pediu (printRequestSeq) E cada <img>
- *    disparou onload/onerror — nada de setTimeout cego imprimindo a página.
+ * 3. Dispara window.print() quando o pai pediu (printRequestSeq) após as
+ *    <img> carregarem — COM TIMEOUT DE SEGURANÇA (8s): se alguma imagem nunca
+ *    sinalizar onload/onerror (cache, dataURL, bug do Chromium), a impressão
+ *    dispara mesmo assim. A impressão NUNCA fica presa esperando.
  * 4. A folha vai em createPortal(document.body): fora do #root, o @media print
  *    oculta TODO o sistema e mostra apenas as imagens das etiquetas, no tamanho
  *    físico exato (100 x 50 mm), page por etiqueta.
@@ -38,6 +40,9 @@ export interface LabelPrintSheetProps {
   onAfterPrint?: () => void
 }
 
+/** Tempo máximo de espera pelo onload das imagens antes de imprimir assim mesmo */
+const IMAGE_LOAD_TIMEOUT_MS = 8000
+
 export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   config,
   elements,
@@ -55,6 +60,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   const [printRequested, setPrintRequested] = useState(false)
   const [printSession, setPrintSession] = useState(false)
   const seqRef = useRef(0)
+  const firingRef = useRef(false)
 
   const doRasterize = useCallback(async () => {
     const mySeq = ++seqRef.current
@@ -102,18 +108,55 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   }, [printRequestSeq])
 
   // Só imprime quando as imagens da etiqueta estão prontas E carregadas no DOM
+  // (ou quando o timeout de segurança expira — nunca fica preso esperando).
   useEffect(() => {
     if (!printRequested) return
     if (!ready || imageUrls.length === 0 || imagesLoaded < imageUrls.length) return
+
     setPrintRequested(false)
     setPrintSession(true)
+
     const t = setTimeout(() => {
-      window.print()
+      firingRef.current = true
+      try {
+        window.print()
+      } catch (err) {
+        console.error('Erro ao disparar window.print():', err)
+        setPrintSession(false)
+        onAfterPrint?.()
+      }
     }, 150)
     return () => clearTimeout(t)
-  }, [printRequested, ready, imagesLoaded, imageUrls.length])
+  }, [printRequested, ready, imagesLoaded, imageUrls.length, onAfterPrint])
 
-  // Sessão de impressão: @page térmico + reset no afterprint
+  // Timeout de segurança: se o printRequested ficou > 8s sem conseguir disparar
+  // (rasterização lenta, imagens que nunca sinalizam load), força o disparo
+  // com o que já estiver montado — o spinner do modal nunca fica eterno.
+  useEffect(() => {
+    if (!printRequested) return
+    const safety = setTimeout(() => {
+      if (!firingRef.current) {
+        console.warn('LabelPrintSheet: timeout de segurança — disparando impressão mesmo assim')
+        setPrintRequested(false)
+        setPrintSession(true)
+        setTimeout(() => {
+          firingRef.current = true
+          try {
+            window.print()
+          } catch (err) {
+            console.error('Erro ao disparar window.print() (timeout):', err)
+            setPrintSession(false)
+            onAfterPrint?.()
+          }
+        }, 150)
+      }
+    }, IMAGE_LOAD_TIMEOUT_MS)
+    return () => clearTimeout(safety)
+  }, [printRequested, onAfterPrint])
+
+  // Sessão de impressão: @page térmico + reset no afterprint.
+  // Rede de segurança EXTRA: se o navegador não disparar afterprint (bug,
+  // impressão silenciosa, extensão), libera o spinner após 60s.
   useEffect(() => {
     if (!printSession) return
     const w = Number(config?.width_mm) || 100
@@ -128,8 +171,12 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
       onAfterPrint?.()
     }
     window.addEventListener('afterprint', handleAfterPrint)
+    const fallback = setTimeout(() => {
+      handleAfterPrint()
+    }, 60000)
     return () => {
       style.remove()
+      clearTimeout(fallback)
       window.removeEventListener('afterprint', handleAfterPrint)
     }
   }, [printSession, config?.width_mm, config?.height_mm, onAfterPrint])

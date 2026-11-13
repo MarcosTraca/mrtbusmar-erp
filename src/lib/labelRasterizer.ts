@@ -45,9 +45,21 @@ function loadImageElement(src: string): Promise<HTMLImageElement | null> {
       return
     }
     const img = new Image()
+    // crossOrigin em dataURL é inócuo, mas em alguns navegadores/versões
+    // (bug conhecido do Chromium) o onload de <img crossOrigin> com dataURL
+    // simplesmente NUNCA dispara — travando Promise.all no pré-carregamento.
     img.crossOrigin = 'anonymous'
-    img.onload = () => resolve(img)
-    img.onerror = () => resolve(null)
+    // Rede de segurança: se o load nunca disparar (dataURL/crossOrigin),
+    // resolve com timeout em vez de travar a rasterização para sempre.
+    const timer = setTimeout(() => resolve(null), 4000)
+    img.onload = () => {
+      clearTimeout(timer)
+      resolve(img)
+    }
+    img.onerror = () => {
+      clearTimeout(timer)
+      resolve(null)
+    }
     img.src = src
   })
 }

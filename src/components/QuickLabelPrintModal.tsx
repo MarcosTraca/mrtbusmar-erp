@@ -149,6 +149,17 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     }
   }
 
+  // Reset do estado de impressão quando o modal fecha — o botão nunca
+  // pode ficar travado em spinner (mesmo se a caixa de impressão for
+  // cancelada, der erro ou o navegador não disparar afterprint).
+  useEffect(() => {
+    if (!isOpen) {
+      setIsPrinting(false)
+      setPrintRequestSeq(0)
+      setIsCalibratingSheetActive(false)
+    }
+  }, [isOpen])
+
   // Fechar o modal com a tecla ESC
   useEffect(() => {
     if (!isOpen) return
@@ -530,8 +541,10 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
 
   return (
     <>
-      {/* Componente de impressão injetado na árvore quando ativo */}
-      {isOpen && activeTemplate && (
+      {/* Componente de impressão injetado na árvore quando ativo.
+          Monta ASSIM QUE O MODAL ABRE (não depende do clique em Imprimir):
+          ao clicar, a rasterização já está concluída e o disparo é imediato. */}
+      {isOpen && (
         <LabelPrintSheet
           config={
             isCalibratingSheetActive
