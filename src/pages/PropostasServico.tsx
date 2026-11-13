@@ -84,7 +84,7 @@ import {
 } from '@/components/EmailClientChoiceModal'
 import { Textarea } from '@/components/ui/textarea'
 import { Ban, X, Paperclip, Upload, RotateCcw } from 'lucide-react'
-import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
+import { formatCurrencyBRL, formatDate2Digits, parseCurrencyInput } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
 import { getCommercialSellers, type SellerModel } from '@/services/sellers'

@@ -68,6 +68,7 @@ import {
   buildOrderFinishedMessageBody,
   uploadOrderAttachment,
   recordOrderSentOrPrinted,
+  createServiceOrder,
   type ServiceOrderModel,
   type ServiceOrderStatus,
 } from '@/services/serviceOrders'
@@ -90,7 +91,12 @@ import {
   type EmailClientOption,
 } from '@/components/EmailClientChoiceModal'
 import { Textarea } from '@/components/ui/textarea'
-import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
+import {
+  formatCurrencyBRL,
+  formatDate2Digits,
+  parseCurrencyInput,
+  parseFlexibleDateToISO,
+} from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getCommercialSellers, type SellerModel } from '@/services/sellers'
 
@@ -109,8 +115,10 @@ import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { ExportDataButton } from '@/components/ExportDataButton'
-import type { ExportColumn } from '@/lib/exportUtils'
+import { ImportDataModal } from '@/components/ImportDataModal'
+import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import { isCashOrDividedCash } from '@/services/serviceProposals'
 
 // Badge verde PRONTA / FINALIZADO — mesmo padrão visual dos chips da unidade de execução
 const CHIP_READY_CLASS =
@@ -862,6 +870,92 @@ export default function OrdensServico() {
   const formatBRL = (val?: number) => formatCurrencyBRL(val)
   const formatDate = (dateStr?: string) => formatDate2Digits(dateStr)
 
+  // Modal de importação em lote de ordens de serviço
+  const orderImportColumns: ImportColumnDefinition[] = [
+    {
+      key: 'client_name',
+      label: 'CLIENTE (NOME EXATO DO CADASTRO)',
+      required: true,
+      example: 'INDÚSTRIA E COMÉRCIO SILVA LTDA',
+    },
+    {
+      key: 'issue_date',
+      label: 'DATA EMISSÃO (DD/MM/AAAA)',
+      example: '12/11/2026',
+      validate: (v) => {
+        if (v.trim() && !parseFlexibleDateToISO(v)) return 'DATA INVÁLIDA (USE DD/MM/AAAA)'
+        return null
+      },
+    },
+    { key: 'service_type', label: 'TIPO DE SERVIÇO', example: 'CORTE' },
+    {
+      key: 'item_name',
+      label: 'ITEM / SERVIÇO',
+      required: true,
+      example: 'CORTE CHAPA 250X120',
+    },
+    { key: 'quantity', label: 'QUANTIDADE', required: true, example: '10' },
+    { key: 'unit_price', label: 'VALOR UNITÁRIO (R$)', example: '125,50' },
+    { key: 'payment_term', label: 'CONDIÇÃO DE PAGAMENTO', example: 'A VISTA' },
+    { key: 'order_responsible', label: 'RESPONSÁVEL COMERCIAL', example: 'JOAO DA SILVA' },
+  ]
+
+  const handleBatchImportOrders = async (rows: Record<string, string>[]) => {
+    let imported = 0
+    let failed = 0
+    const errors: string[] = []
+
+    for (const r of rows) {
+      try {
+        const clientName = (r.client_name || '').trim().toUpperCase()
+        if (!clientName) throw new Error('INFORME O CLIENTE')
+        const client = clients.find((c) => (c.name || '').trim().toUpperCase() === clientName)
+        if (!client) {
+          throw new Error(`CLIENTE "${clientName}" NÃO ENCONTRADO NO CADASTRO`)
+        }
+
+        const quantity = parseCurrencyInput(r.quantity)
+        if (quantity <= 0) throw new Error('QUANTIDADE DEVE SER MAIOR QUE ZERO')
+
+        const unitPrice = parseCurrencyInput(r.unit_price)
+        const issueDateISO =
+          parseFlexibleDateToISO(r.issue_date) || new Date().toISOString().slice(0, 10)
+        const paymentTerm = (r.payment_term || '').trim().toUpperCase() || 'A VISTA'
+
+        const item = {
+          name: (r.item_name || 'ITEM IMPORTADO').trim().toUpperCase(),
+          quantity,
+          unitPrice,
+          subtotal: quantity * unitPrice,
+          serviceTypes: r.service_type ? [r.service_type.trim().toUpperCase()] : [],
+        }
+        const total = item.subtotal
+
+        await createServiceOrder({
+          client: client.id,
+          issue_date: issueDateISO,
+          service_type: (r.service_type || '').trim().toUpperCase(),
+          payment_term: paymentTerm,
+          payment_modality: isCashOrDividedCash(paymentTerm) ? 'A VISTA' : undefined,
+          order_responsible: (r.order_responsible || '').trim().toUpperCase(),
+          responsible: (r.order_responsible || '').trim().toUpperCase(),
+          status: 'EM PRODUÇÃO',
+          description: item.name,
+          items: [item],
+          total,
+        } as any)
+        imported++
+      } catch (err: any) {
+        failed++
+        errors.push(
+          `LINHA "${r.client_name || r.item_name || '?'}": ${err?.message || 'FALHA AO GRAVAR'}`,
+        )
+      }
+    }
+
+    return { imported, failed, errors }
+  }
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Topo — Cabeçalho Azul Oficial MRT Busmar #2070A0 (Compacto) */}
@@ -929,6 +1023,19 @@ export default function OrdensServico() {
               ]}
               data={orders}
               tooltipText="EXPORTAR ORDENS DE SERVIÇO (CSV / EXCEL)"
+            />
+          )}
+
+          {(isAdmin || canAdd) && (
+            <ImportDataModal
+              title="IMPORTAÇÃO DE ORDENS DE SERVIÇO"
+              headerAction
+              buttonText="IMPORTAR"
+              templateFilename="MODELO_IMPORTACAO_ORDENS_SERVICO"
+              columns={orderImportColumns}
+              onImport={handleBatchImportOrders}
+              onSuccess={loadData}
+              buttonTooltip="IMPORTAR ORDENS DE SERVIÇO (CSV / EXCEL)"
             />
           )}
 

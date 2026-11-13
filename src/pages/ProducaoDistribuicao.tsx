@@ -2269,12 +2269,12 @@ export default function ProducaoDistribuicao() {
         <DialogContent className="w-[98vw] max-w-[96vw] xl:max-w-7xl max-h-[92vh] rounded-2xl border-[#DCE8D6] p-0 flex flex-col bg-[#FBFDFB] shadow-2xl overflow-hidden focus:outline-none my-auto uppercase">
           {selectedOrder && (
             <div className="flex flex-col max-h-[92vh] overflow-hidden uppercase">
-              {/* Cabeçalho Compacto do Modal */}
-              <div className="px-4 py-2.5 sm:px-5 sm:py-2.5 pr-14 border-b border-[#DCE8D6] bg-white shrink-0">
+              {/* Cabeçalho Compacto do Modal — Azul Oficial #2070A0 com texto/ícones brancos */}
+              <div className="px-4 py-2.5 sm:px-5 sm:py-2.5 pr-14 border-b border-[#154C6D] bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] shrink-0">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 flex-wrap min-w-0">
-                    <Layers className="h-5 w-5 text-[#2070A0] shrink-0" />
-                    <DialogTitle className="font-serif italic font-bold text-base sm:text-lg text-[#22301E] uppercase truncate">
+                    <Layers className="h-5 w-5 text-white shrink-0" />
+                    <DialogTitle className="font-serif italic font-bold text-base sm:text-lg text-white uppercase truncate">
                       DISTRIBUIÇÃO DA OS{' '}
                       {formatOrderOfficialNumber(
                         selectedOrder.number,
@@ -2288,15 +2288,15 @@ export default function ProducaoDistribuicao() {
                     <Badge
                       className={`font-bold uppercase text-[10px] px-2.5 py-0.5 shadow-2xs ${
                         isUserFilial
-                          ? 'bg-[#B45309] text-white border border-[#92400E]'
-                          : 'bg-[#2070A0] text-white border border-[#185880]'
+                          ? 'bg-white/20 text-white border border-white/40'
+                          : 'bg-white/25 text-white border border-white/50'
                       }`}
                     >
                       {isUserFilial ? 'VISÃO FILIAL — STATUS DE PRODUÇÃO' : 'DEFINIÇÃO PELA MATRIZ'}
                     </Badge>
                     <Badge
                       variant="outline"
-                      className="border-[#A5CBE3] text-[#2070A0] font-mono text-[10px] px-2 py-0.5 uppercase"
+                      className="border-white/40 bg-white/15 text-white font-mono text-[10px] px-2 py-0.5 uppercase"
                     >
                       {itemsAllocation.filter((it) => shouldDisplayItem(it)).length}{' '}
                       {itemsAllocation.filter((it) => shouldDisplayItem(it)).length === 1
@@ -2307,13 +2307,13 @@ export default function ProducaoDistribuicao() {
                 </div>
 
                 {/* Subtítulo / Instrução */}
-                <DialogDescription className="text-xs text-[#2070A0] bg-[#EFF6FA] border border-[#A5CBE3] rounded-lg px-3 py-1.5 mt-2 flex items-center justify-between gap-2 uppercase">
+                <DialogDescription className="text-xs text-white/90 bg-white/10 border border-white/25 rounded-lg px-3 py-1.5 mt-2 flex items-center justify-between gap-2 uppercase">
                   <span>
                     {isUserFilial
                       ? 'VISUALIZAÇÃO EXCLUSIVA DE SERVIÇOS DESTINADOS À FILIAL. DESTINOS DEFINIDOS PELA MATRIZ FICAM BLOQUEADOS. ATUALIZE O STATUS DA PRODUÇÃO DAS SUAS TAGS.'
                       : 'DISTRIBUIÇÃO AUTOMÁTICA CONFORME O CADASTRO DO TIPO DE SERVIÇO (MATRIZ / FILIAL / TERCEIRIZADO). ALTERAÇÕES MANUAIS PERSISTEM E A BAIXA DO TERCEIRIZADO É FEITA PELA MATRIZ.'}
                   </span>
-                  <span className="text-[10px] text-[#185880] font-mono shrink-0 hidden md:inline">
+                  <span className="text-[10px] text-white font-mono shrink-0 hidden md:inline">
                     {isUserFilial ? 'PRODUÇÃO FILIAL' : 'DISTRIBUIÇÃO MATRIZ'}
                   </span>
                 </DialogDescription>
@@ -2334,7 +2334,7 @@ export default function ProducaoDistribuicao() {
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[900px] text-left text-xs">
                         <thead>
-                          <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-semibold uppercase">
+                          <tr className="bg-[#2070A0] border-b border-[#154C6D] text-white font-semibold uppercase sticky top-0 z-10">
                             <th className="py-2.5 px-2.5 text-center w-12">#</th>
                             <th className="py-2.5 px-2.5 text-center w-24">QUANTIDADE</th>
                             <th className="py-2.5 px-3 min-w-[360px]">
