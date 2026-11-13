@@ -68,6 +68,7 @@ import { getItems, type ItemModel } from '@/services/items'
 import { getClients, type ClientModel } from '@/services/clients'
 import {
   getServiceOrders,
+  getServiceOrderById,
   formatOrderOfficialNumber,
   type ServiceOrderModel,
 } from '@/services/serviceOrders'
@@ -454,6 +455,8 @@ export default function Etiquetas() {
   // Abre modal de vincular Ordem de Serviço e busca lista atualizada
   const handleOpenOsModal = async () => {
     setIsOsModalOpen(true)
+    setOsSearchQuery('')
+    setSelectedOsId('')
     setLoadingServiceOrders(true)
     try {
       const list = await getServiceOrders()
@@ -1300,9 +1303,11 @@ export default function Etiquetas() {
   }
 
   // Vinculação automática com Ordem de Serviço cadastrada
-  const handleApplyOsBind = () => {
-    const os = serviceOrdersList.find((o) => o.id === selectedOsId)
-    if (!os) {
+  const [isApplyingOs, setIsApplyingOs] = useState(false)
+  const handleApplyOsBind = async () => {
+    if (isApplyingOs) return
+    const osBase = serviceOrdersList.find((o) => o.id === selectedOsId)
+    if (!osBase) {
       toast({
         title: 'Selecione uma Ordem de Serviço',
         description: 'Escolha uma OS da lista para vincular os dados.',
@@ -1311,86 +1316,165 @@ export default function Etiquetas() {
       return
     }
 
-    const officialNum = formatOrderOfficialNumber(os.number, os.order_seq, os.order_year)
-    const c = os.expand?.client
-    const clientName = c?.trade_name || c?.name || os.client || ''
-
-    // Data formatada
-    let dateStr = ''
-    if (os.issue_date) {
+    setIsApplyingOs(true)
+    try {
+      // v0.0.688: a lista do modal vem de getServiceOrders() sem expand/itens
+      // parseados — cliente, vendedor e itens saíam vazios. Rebusca a OS COMPLETA
+      // (expand client/responsible_user + itens normalizados) antes de aplicar.
+      let os = osBase
       try {
-        const d = new Date(os.issue_date)
-        if (!isNaN(d.getTime())) {
-          dateStr = d.toLocaleDateString('pt-BR')
-        }
-      } catch {
-        /* ignore */
+        os = await getServiceOrderById(osBase.id)
+      } catch (err) {
+        console.warn('Erro ao buscar dados completos da OS:', err)
       }
+
+      const officialNum = formatOrderOfficialNumber(os.number, os.order_seq, os.order_year)
+      const c = os.expand?.client
+      const clientName = c?.trade_name || c?.name || os.client || ''
+
+      // Data formatada
+      let dateStr = ''
+      if (os.issue_date) {
+        try {
+          const d = new Date(os.issue_date)
+          if (!isNaN(d.getTime())) {
+            dateStr = d.toLocaleDateString('pt-BR')
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      if (!dateStr) {
+        dateStr = new Date().toLocaleDateString('pt-BR')
+      }
+
+      // Vendedor / Responsável
+      const seller =
+        os.order_responsible ||
+        os.responsible ||
+        os.expand?.responsible_user?.name ||
+        'Marcos Traça'
+
+      // Pedido de compra / OC: caso tenha traz, se não vir em branco
+      const rawOc = os.purchase_order_number || ''
+      const ocValue =
+        rawOc && rawOc.trim().toLowerCase() !== 'e-mail' && rawOc.trim() !== '-' ? rawOc.trim() : ''
+
+      // Proposta
+      const propostaValue = os.ref_proposal_number || ''
+
+      // Itens da OS: para a miniatura e editor, preencher com os dados do 1º item da OS
+      const items = os.items && Array.isArray(os.items) ? os.items : []
+      const firstItem = items[0]
+      const descrPeca = firstItem?.name || firstItem?.description || os.description || ''
+      const firstQt = Number(firstItem?.quantity) || 0
+      const qtPecasStr =
+        firstQt > 0
+          ? `${firstQt} ${firstItem?.unit || 'UND'}`
+          : items.length > 0
+            ? `${items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)} UND`
+            : '0 UND'
+
+      const enderecoObra = ''
+
+      // Solicitante
+      const solicitante = c?.contact_person || 'Comercial'
+
+      // Código do 1º item da OS
+      const firstItemCode = firstItem
+        ? firstItem.code ||
+          (firstItem.itemId ? String(firstItem.itemId).slice(-8).toUpperCase() : '')
+        : ''
+      const codigoVal = firstItemCode || ''
+
+      // Zera TODOS os sinônimos antes de gravar: resíduos normalizados de uma
+      // vinculação anterior (numero_proposta, descricao, ps, numero, cliente etc.)
+      // tinham precedência no normalizeLabelVariables e mascaravam os valores
+      // novos — por isso a OS escolhida não aparecia nos campos/na pré-visualização.
+      // (Espalhado via objeto: chaves duplicadas no mesmo literal quebram o tsc.)
+      const clearedOsSynonyms: Record<string, string> = {}
+      const synonymKeys = [
+        'cliente',
+        'nome_cliente',
+        'client',
+        'os_numero',
+        'os',
+        'numero_os',
+        'numero',
+        'ordem_servico',
+        'so_number',
+        'data',
+        'data_emissao',
+        'emissao',
+        'data_os',
+        'vendedor',
+        'responsavel',
+        'vendedor_nome',
+        'proposta',
+        'numero_proposta',
+        'proposta_numero',
+        'ps',
+        'oc',
+        'ordem_compra',
+        'pc',
+        'pedido_compra',
+        'numero_oc',
+        'codigo',
+        'cod',
+        'ref',
+        'codigo_peca',
+        'codigo_item',
+        'descricao_peca',
+        'descricao',
+        'peca',
+        'servico',
+        'item',
+        'produto',
+        'descricao_do_item',
+        'qt_pecas',
+        'quantidade',
+        'qtd',
+        'qtde',
+        'pecas',
+        'qt',
+        'solicitante',
+        'contato',
+        'endereco_obra',
+      ]
+      synonymKeys.forEach((k) => {
+        clearedOsSynonyms[k] = ''
+      })
+
+      setVariables((prev) =>
+        normalizeLabelVariables({
+          ...prev,
+          ...clearedOsSynonyms,
+          // Valores novos POR ÚLTIMO — vencem qualquer resíduo de sessão anterior:
+          os_numero: officialNum,
+          cliente: clientName,
+          vendedor: seller,
+          data: dateStr,
+          proposta: propostaValue,
+          oc: ocValue,
+          descricao_peca: descrPeca,
+          qt_pecas: qtPecasStr,
+          codigo: codigoVal,
+          solicitante,
+          endereco_obra: enderecoObra,
+          elev: 'E-01',
+          sequencial: '1',
+          sequencial_total: `1/${config.copies || 1}`,
+        }),
+      )
+
+      setIsOsModalOpen(false)
+      toast({
+        title: 'Ordem de Serviço vinculada!',
+        description: `Variáveis da OS ${officialNum} aplicadas com sucesso.`,
+      })
+    } finally {
+      setIsApplyingOs(false)
     }
-    if (!dateStr) {
-      dateStr = new Date().toLocaleDateString('pt-BR')
-    }
-
-    // Vendedor / Responsável
-    const seller =
-      os.order_responsible || os.responsible || os.expand?.responsible_user?.name || 'Marcos Traça'
-
-    // Pedido de compra / OC: caso tenha traz, se não vir em branco
-    const rawOc = os.purchase_order_number || ''
-    const ocValue =
-      rawOc && rawOc.trim().toLowerCase() !== 'e-mail' && rawOc.trim() !== '-' ? rawOc.trim() : ''
-
-    // Proposta
-    const propostaValue = os.ref_proposal_number || ''
-
-    // Itens da OS: para a miniatura e editor, preencher com os dados do 1º item da OS
-    const items = os.items && Array.isArray(os.items) ? os.items : []
-    const firstItem = items[0]
-    const descrPeca = firstItem?.name || firstItem?.description || os.description || ''
-    const firstQt = Number(firstItem?.quantity) || 0
-    const qtPecasStr =
-      firstQt > 0
-        ? `${firstQt} ${firstItem?.unit || 'UND'}`
-        : items.length > 0
-          ? `${items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)} UND`
-          : '0 UND'
-
-    const enderecoObra = ''
-
-    // Solicitante
-    const solicitante = c?.contact_person || 'Comercial'
-
-    // Código do 1º item da OS
-    const firstItemCode = firstItem
-      ? firstItem.code || (firstItem.itemId ? String(firstItem.itemId).slice(-8).toUpperCase() : '')
-      : ''
-    const codigoVal = firstItemCode || ''
-
-    setVariables((prev) =>
-      normalizeLabelVariables({
-        ...prev,
-        os_numero: officialNum,
-        cliente: clientName || prev.cliente,
-        vendedor: seller,
-        data: dateStr,
-        proposta: propostaValue,
-        oc: ocValue,
-        descricao_peca: descrPeca || prev.descricao_peca,
-        qt_pecas: qtPecasStr,
-        endereco_obra: '',
-        solicitante,
-        codigo: codigoVal,
-        elev: 'E-01',
-        sequencial: '1',
-        sequencial_total: `1/${config.copies || 1}`,
-      }),
-    )
-
-    setIsOsModalOpen(false)
-    toast({
-      title: 'Ordem de Serviço vinculada!',
-      description: `Variáveis da OS ${officialNum} aplicadas com sucesso.`,
-    })
   }
 
   // Impressão DIRETA na impressora térmica (v0.0.679 — sem caminho de PDF):
@@ -4000,9 +4084,10 @@ export default function Etiquetas() {
             <Button
               type="button"
               onClick={handleApplyOsBind}
-              disabled={!selectedOsId}
-              className="rounded-xl text-xs bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
+              disabled={!selectedOsId || isApplyingOs}
+              className="rounded-xl text-xs bg-[#5B8C51] hover:bg-[#3F6B37] text-white flex items-center gap-1.5"
             >
+              {isApplyingOs && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Aplicar Dados da OS
             </Button>
           </DialogFooter>
