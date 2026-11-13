@@ -76,10 +76,12 @@ export const LabelPreviewCanvas: React.FC<LabelPreviewCanvasProps> = ({
 
   return (
     <div
+      className="min-w-0"
       style={{
         width: `${displayWidth}px`,
         height: `${displayHeight}px`,
         maxWidth: '100%',
+        maxHeight: maxHeightPx ? '100%' : undefined,
         position: 'relative',
       }}
     >
@@ -90,6 +92,8 @@ export const LabelPreviewCanvas: React.FC<LabelPreviewCanvasProps> = ({
           style={{
             width: '100%',
             height: '100%',
+            objectFit: 'contain',
+            objectPosition: 'center',
             display: 'block',
             imageRendering: 'auto',
             boxShadow: '0 4px 14px rgba(0,0,0,0.08)',

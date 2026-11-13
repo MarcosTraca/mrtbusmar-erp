@@ -575,7 +575,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
       )}
 
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 border-[#DCE8D6] bg-white text-[#22301E]">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-3xl p-6 border-[#DCE8D6] bg-white text-[#22301E] w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)] lg:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-2xl font-bold flex items-center gap-2 text-[#22301E]">
               <Printer className="h-6 w-6 text-[#5B8C51]" />
@@ -995,7 +995,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                       {activeConfig.width_mm} × {activeConfig.height_mm} mm
                     </span>
                   </div>
-                  <div className="p-3 bg-[#EBF0E8] rounded-2xl flex items-center justify-center overflow-auto max-h-56 border border-[#DCE8D6]">
+                  <div className="p-3 bg-[#EBF0E8] rounded-2xl flex items-center justify-center overflow-x-hidden overflow-y-auto max-h-56 border border-[#DCE8D6] w-full max-w-full min-w-0">
                     {/* v0.0.677: miniatura rasterizada 1:1 pelo MESMO caminho da impressão
                         (canvas 800×400, auto-fit de nomes) — o que se vê é o que sai no papel */}
                     <LabelPreviewCanvas

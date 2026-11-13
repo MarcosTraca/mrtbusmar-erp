@@ -1473,7 +1473,7 @@ export default function Etiquetas() {
   })
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-fade-in print:p-0">
+    <div className="space-y-6 w-full max-w-full pb-16 animate-fade-in print:p-0 min-w-0 overflow-x-clip">
       {/* Componente Invisível na Tela que Renderiza as Cópias para o window.print() */}
       <LabelPrintSheet
         config={
@@ -1612,9 +1612,9 @@ export default function Etiquetas() {
       </div>
 
       {/* Grid de 2 Colunas: Configurações & Elementos (Esquerda) vs Canvas de Pré-Visualização (Direita) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 print:hidden">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 xl:gap-6 print:hidden min-w-0 max-w-full">
         {/* Painel Esquerdo: 5 Colunas */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="xl:col-span-5 space-y-5 min-w-0">
           {/* Aba de Controles */}
           <div className="bg-white dark:bg-[#161D15] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-2xs">
             <Tabs defaultValue="elementos">
@@ -3059,8 +3059,8 @@ export default function Etiquetas() {
         </div>
 
         {/* Painel Direito: Canvas de Pré-Visualização Interativo (7 Colunas) */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="bg-white dark:bg-[#161D15] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-2xs space-y-3">
+        <div className="xl:col-span-7 space-y-4 min-w-0 w-full">
+          <div className="bg-white dark:bg-[#161D15] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-2xs space-y-3 w-full max-w-full min-w-0">
             {/* Barra Superior do Canvas: Dimensão Atual + Zoom */}
             <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-[#F0F5EE] dark:border-[#222B20]">
               <div className="flex items-center gap-2">
@@ -3122,7 +3122,7 @@ export default function Etiquetas() {
             </p>
 
             {/* Container Centralizado com Scroll se o tamanho for grande */}
-            <div className="overflow-auto p-6 bg-[#EBF0E8] dark:bg-[#0F140E] rounded-2xl flex items-center justify-center min-h-[380px]">
+            <div className="overflow-x-hidden overflow-y-auto p-6 bg-[#EBF0E8] dark:bg-[#0F140E] rounded-2xl flex items-center justify-center min-h-[380px] max-w-full">
               {/* O CANVAS DA ETIQUETA */}
               <div
                 ref={canvasRef}
