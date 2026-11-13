@@ -3330,7 +3330,7 @@ export default function Etiquetas() {
 
       {/* MODAL 1: SALVAR / CARREGAR MODELOS (TEMPLATES) */}
       <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-18rem)] max-w-lg overflow-x-hidden min-w-0 rounded-2xl">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-[min(40rem,calc(100vw-2rem))] max-h-[90vh] overflow-y-auto overflow-x-hidden min-w-0 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl">
               Modelos de Etiquetas Salvos
@@ -3911,7 +3911,7 @@ export default function Etiquetas() {
 
       {/* MODAL 5: CARREGAR OS (VARIÁVEIS DA ETIQUETA) */}
       <Dialog open={isOsModalOpen} onOpenChange={setIsOsModalOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)] max-w-lg overflow-x-hidden min-w-0 rounded-2xl">
+        <DialogContent className="max-w-[min(90vw,28rem)] w-[calc(100vw-2rem)] overflow-x-hidden min-w-0 rounded-2xl">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl flex items-center gap-2">
               <ClipboardList className="h-5 w-5 text-[#5B8C51]" />

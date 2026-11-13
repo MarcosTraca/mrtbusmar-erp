@@ -176,7 +176,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     const h = Number(config?.height_mm) || 50
     const style = document.createElement('style')
     style.setAttribute('data-label-print-page', 'true')
-    style.textContent = `@media print { @page { size: ${w}mm ${h}mm; margin: 0; } }`
+    style.textContent = `@media print { @page { size: ${w}mm ${h}mm; margin: 0; } .label-print-root, .label-print-root img { display: block; box-sizing: border-box; max-width: none !important; max-height: none !important; min-width: ${w}mm !important; min-height: ${h}mm !important; width: ${w}mm !important; height: ${h}mm !important; transform: none !important; zoom: 1 !important; } }`
     document.head.appendChild(style)
 
     const handleAfterPrint = () => {
@@ -223,7 +223,13 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           key={i}
           src={url}
           alt={`Etiqueta ${i + 1}`}
-          style={{ width: `${wMm}mm`, height: `${hMm}mm` }}
+          style={{
+            width: `${wMm}mm`,
+            height: `${hMm}mm`,
+            maxWidth: 'none',
+            maxHeight: 'none',
+            display: 'block',
+          }}
           onLoad={() => setImagesLoaded((n) => n + 1)}
           onError={() => setImagesLoaded((n) => n + 1)}
         />
