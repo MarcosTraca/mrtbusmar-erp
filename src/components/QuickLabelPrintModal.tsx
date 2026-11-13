@@ -422,6 +422,10 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   }
 
   // Imprimir Padrão de Calibração (quadrado de 33mm, réguas e texto fonte 10)
+  // v0.0.689: passa pelo MESMO pipeline da impressão normal (printRequestSeq →
+  // LabelPrintSheet injeta @page 100mm 50mm margin 0). O window.print() direto
+  // imprimia sob o @page A4 global (margens 8/10mm) — o padrão saía comprimido
+  // na etiqueta térmica e a régua media errado.
   const handlePrintCalibrationPattern = () => {
     setIsCalibratingSheetActive(true)
     setIsPrintingCalibration(true)
@@ -429,10 +433,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
       title: 'Gerando Padrão de Calibração...',
       description: 'Imprima na Elgin e meça com régua o quadrado de 33mm e os recuos.',
     })
-    setTimeout(() => {
-      window.print()
-      setIsPrintingCalibration(false)
-    }, 650)
+    setPrintRequestSeq((s) => s + 1)
   }
 
   // Salvar novas medidas da calibração
@@ -590,12 +591,16 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
           skipCalibration={isCalibratingSheetActive}
           companyLogoUrl={companyLogoUrl}
           printRequestSeq={printRequestSeq}
-          onAfterPrint={() => setIsPrinting(false)}
+          onAfterPrint={() => {
+            setIsPrinting(false)
+            setIsPrintingCalibration(false)
+            setIsCalibratingSheetActive(false)
+          }}
         />
       )}
 
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-3xl p-6 border-[#DCE8D6] bg-white text-[#22301E] w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)] lg:max-w-2xl">
+        <DialogContent className="sm:max-w-2xl lg:max-w-3xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-3xl p-6 border-[#DCE8D6] bg-white text-[#22301E] w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)]">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-2xl font-bold flex items-center gap-2 text-[#22301E]">
               <Printer className="h-6 w-6 text-[#5B8C51]" />
@@ -1110,68 +1115,68 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                       </ol>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      <div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 min-w-0">
+                      <div className="min-w-0">
                         <Label className="text-[10px] font-bold text-gray-700 block mb-0.5">
                           Largura medida (alvo 33mm)
                         </Label>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 min-w-0 w-full">
                           <Input
                             type="text"
                             value={measuredWidthInput}
                             onChange={(e) => setMeasuredWidthInput(e.target.value)}
                             placeholder="ex: 22"
-                            className="h-8 text-xs font-mono font-bold text-center bg-white"
+                            className="h-8 min-w-0 w-full text-xs font-mono font-bold text-center bg-white"
                           />
-                          <span className="text-[10px] text-gray-500">mm</span>
+                          <span className="text-[10px] text-gray-500 shrink-0">mm</span>
                         </div>
                       </div>
 
-                      <div>
+                      <div className="min-w-0">
                         <Label className="text-[10px] font-bold text-gray-700 block mb-0.5">
                           Altura medida (alvo 33mm)
                         </Label>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 min-w-0 w-full">
                           <Input
                             type="text"
                             value={measuredHeightInput}
                             onChange={(e) => setMeasuredHeightInput(e.target.value)}
                             placeholder="ex: 22"
-                            className="h-8 text-xs font-mono font-bold text-center bg-white"
+                            className="h-8 min-w-0 w-full text-xs font-mono font-bold text-center bg-white"
                           />
-                          <span className="text-[10px] text-gray-500">mm</span>
+                          <span className="text-[10px] text-gray-500 shrink-0">mm</span>
                         </div>
                       </div>
 
-                      <div>
+                      <div className="min-w-0">
                         <Label className="text-[10px] font-bold text-gray-700 block mb-0.5">
                           Recuo da borda esquerda
                         </Label>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 min-w-0 w-full">
                           <Input
                             type="text"
                             value={measuredOffsetXInput}
                             onChange={(e) => setMeasuredOffsetXInput(e.target.value)}
                             placeholder="ex: 0 ou 10"
-                            className="h-8 text-xs font-mono font-bold text-center bg-white"
+                            className="h-8 min-w-0 w-full text-xs font-mono font-bold text-center bg-white"
                           />
-                          <span className="text-[10px] text-gray-500">mm</span>
+                          <span className="text-[10px] text-gray-500 shrink-0">mm</span>
                         </div>
                       </div>
 
-                      <div>
+                      <div className="min-w-0">
                         <Label className="text-[10px] font-bold text-gray-700 block mb-0.5">
                           Recuo do topo
                         </Label>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 min-w-0 w-full">
                           <Input
                             type="text"
                             value={measuredOffsetYInput}
                             onChange={(e) => setMeasuredOffsetYInput(e.target.value)}
                             placeholder="ex: 0"
-                            className="h-8 text-xs font-mono font-bold text-center bg-white"
+                            className="h-8 min-w-0 w-full text-xs font-mono font-bold text-center bg-white"
                           />
-                          <span className="text-[10px] text-gray-500">mm</span>
+                          <span className="text-[10px] text-gray-500 shrink-0">mm</span>
                         </div>
                       </div>
                     </div>
@@ -1242,7 +1247,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
               type="button"
               variant="outline"
               onClick={onClose}
-              className="rounded-xl text-xs border-[#DCE8D6]"
+              className="rounded-xl text-xs border-[#DCE8D6] shrink-0"
             >
               Fechar
             </Button>

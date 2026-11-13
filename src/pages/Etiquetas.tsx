@@ -1638,7 +1638,10 @@ export default function Etiquetas() {
         skipCalibration={isCalibratingSheetActive}
         companyLogoUrl={companyLogoUrl}
         printRequestSeq={printRequestSeq}
-        onAfterPrint={() => setIsPrintingDirect(false)}
+        onAfterPrint={() => {
+          setIsPrintingDirect(false)
+          setIsCalibratingSheetActive(false)
+        }}
       />
 
       {/* Topo / Cabeçalho da Página: Título e Botões na HORIZONTAL na mesma linha */}
@@ -3838,7 +3841,7 @@ export default function Etiquetas() {
 
       {/* MODAL 4: CALIBRAÇÃO GUIADA POR RÉGUA (ELGIN L42 PRO) */}
       <Dialog open={isCalibrationModalOpen} onOpenChange={setIsCalibrationModalOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)] max-w-lg overflow-x-hidden min-w-0 rounded-3xl">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:w-[calc(100vw-3rem)] lg:w-[calc(100vw-16rem)] sm:max-w-2xl lg:max-w-3xl overflow-x-hidden min-w-0 rounded-3xl">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl flex items-center gap-2 text-[#22301E]">
               <Crosshair className="h-5 w-5 text-[#5B8C51]" />
@@ -3852,23 +3855,35 @@ export default function Etiquetas() {
 
           <div className="space-y-4 py-2 min-w-0">
             {/* Status atual */}
-            <div className="p-3 bg-[#F4F8F2] rounded-2xl border border-[#DCE8D6] text-xs space-y-1">
-              <div className="flex items-center justify-between font-bold text-[#2D5A27]">
-                <span>Status da Calibração Ativa:</span>
-                <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded-md border border-[#CDE0C7]">
+            <div className="p-3 bg-[#F4F8F2] rounded-2xl border border-[#DCE8D6] text-xs space-y-1 min-w-0">
+              <div className="flex items-center justify-between gap-2 font-bold text-[#2D5A27] min-w-0">
+                <span className="truncate">Status da Calibração Ativa:</span>
+                <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded-md border border-[#CDE0C7] shrink-0">
                   {calibration.is_active ? 'HABILITADA' : 'DESABILITADA'}
                 </span>
               </div>
-              <div className="text-[11px] text-gray-700">
-                Fator Escala X:{' '}
-                <strong className="font-mono">{calibration.scale_x.toFixed(4)}x</strong> | Escala Y:{' '}
-                <strong className="font-mono">{calibration.scale_y.toFixed(4)}x</strong>
+              <div className="flex items-center justify-between gap-2 text-[11px] text-gray-700 min-w-0 flex-wrap">
+                <span className="truncate">
+                  Fator Escala X:{' '}
+                  <strong className="font-mono">{calibration.scale_x.toFixed(4)}x</strong>
+                </span>
+                <span className="truncate">
+                  Escala Y: <strong className="font-mono">{calibration.scale_y.toFixed(4)}x</strong>
+                </span>
               </div>
-              <div className="text-[11px] text-gray-700">
-                Compensação Recuo X:{' '}
-                <strong className="font-mono">{(calibration.offset_x_mm || 0).toFixed(1)}mm</strong>{' '}
-                | Recuo Y:{' '}
-                <strong className="font-mono">{(calibration.offset_y_mm || 0).toFixed(1)}mm</strong>
+              <div className="flex items-center justify-between gap-2 text-[11px] text-gray-700 min-w-0 flex-wrap">
+                <span className="truncate">
+                  Compensação Recuo X:{' '}
+                  <strong className="font-mono">
+                    {(calibration.offset_x_mm || 0).toFixed(1)}mm
+                  </strong>
+                </span>
+                <span className="truncate">
+                  Recuo Y:{' '}
+                  <strong className="font-mono">
+                    {(calibration.offset_y_mm || 0).toFixed(1)}mm
+                  </strong>
+                </span>
               </div>
             </div>
 
@@ -3893,8 +3908,11 @@ export default function Etiquetas() {
 
             {/* Inputs de medição */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
-              <div>
-                <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
+              <div className="min-w-0">
+                <Label
+                  className="text-[11px] font-bold text-[#22301E] block mb-1 truncate"
+                  title="Largura medida do quadrado (alvo 33mm)"
+                >
                   Largura medida do quadrado (alvo 33mm)
                 </Label>
                 <div className="flex items-center gap-1 min-w-0 w-full">
@@ -3909,8 +3927,11 @@ export default function Etiquetas() {
                 </div>
               </div>
 
-              <div>
-                <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
+              <div className="min-w-0">
+                <Label
+                  className="text-[11px] font-bold text-[#22301E] block mb-1 truncate"
+                  title="Altura medida do quadrado (alvo 33mm)"
+                >
                   Altura medida do quadrado (alvo 33mm)
                 </Label>
                 <div className="flex items-center gap-1 min-w-0 w-full">
@@ -3925,8 +3946,11 @@ export default function Etiquetas() {
                 </div>
               </div>
 
-              <div>
-                <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
+              <div className="min-w-0">
+                <Label
+                  className="text-[11px] font-bold text-[#22301E] block mb-1 truncate"
+                  title="Distância da borda esquerda"
+                >
                   Distância da borda esquerda
                 </Label>
                 <div className="flex items-center gap-1 min-w-0 w-full">
@@ -3941,8 +3965,11 @@ export default function Etiquetas() {
                 </div>
               </div>
 
-              <div>
-                <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
+              <div className="min-w-0">
+                <Label
+                  className="text-[11px] font-bold text-[#22301E] block mb-1 truncate"
+                  title="Distância da borda superior"
+                >
                   Distância da borda superior
                 </Label>
                 <div className="flex items-center gap-1 min-w-0 w-full">
@@ -3959,24 +3986,24 @@ export default function Etiquetas() {
             </div>
           </div>
 
-          <DialogFooter className="flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap pt-2">
+          <DialogFooter className="flex items-center justify-between gap-2 flex-wrap pt-2">
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={handleResetCalibration}
-              className="text-xs text-gray-600 hover:text-red-700"
+              className="text-xs text-gray-600 hover:text-red-700 shrink-0"
             >
               Redefinir Padrão
             </Button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={handlePrintCalibrationPattern}
-                className="h-9 rounded-xl border-[#5B8C51] text-[#2D5A27] text-xs font-bold"
+                className="h-9 rounded-xl border-[#5B8C51] text-[#2D5A27] text-xs font-bold shrink-0"
               >
                 1. Imprimir Padrão
               </Button>
@@ -3984,7 +4011,7 @@ export default function Etiquetas() {
                 type="button"
                 size="sm"
                 onClick={handleSaveCalibration}
-                className="h-9 rounded-xl bg-[#2D5A27] hover:bg-[#20401C] text-white text-xs font-bold"
+                className="h-9 rounded-xl bg-[#2D5A27] hover:bg-[#20401C] text-white text-xs font-bold shrink-0"
               >
                 2. Salvar Calibração
               </Button>
