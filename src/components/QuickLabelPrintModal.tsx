@@ -89,13 +89,34 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const [measuredOffsetYInput, setMeasuredOffsetYInput] = useState<string>('14')
   const [isPrintingCalibration, setIsPrintingCalibration] = useState<boolean>(false)
   const [isCalibratingSheetActive, setIsCalibratingSheetActive] = useState<boolean>(false)
-  // 0.0.690 — Rotação 90° do conteúdo na imagem impressa (correção "sai na
-  // vertical" da Elgin L42 Pro). Padrão LIGADO; desligável para teste e
-  // persistido em localStorage. A pré-visualização da tela NUNCA muda.
+  // 0.0.690/0.0.698 — Rotação 90° do conteúdo na imagem impressa (Elgin L42 Pro,
+  // papel 2×4" retrato): a etiqueta sai girada (legível girando a peça), ÚNICA
+  // rotação da cadeia — feita no RASTERIZADOR (rotateCanvas90 sobre o canvas
+  // final), nunca em CSS sobre a imagem. 0.0.698: o SELETOR "Horizontal /
+  // Vertical" do bloco de cópias agora controla a MESMA rotação (era apenas
+  // visual — "Vertical" não afetava a impressão e a impressão saía conforme o
+  // toggle dedicado). Persistido em localStorage; preview da tela NUNCA gira.
   const [rotate90, setRotate90] = useState<boolean>(true)
   useEffect(() => {
     if (isOpen) setRotate90(getLabelRotate90Enabled())
   }, [isOpen])
+  const handleSetOrientation = (next: 'landscape' | 'portrait') => {
+    setOrientation(next)
+    // 0.0.698: "Horizontal" = etiqueta deitada (rotação 90° no rasterizador, sai
+    // legível girando a peça); "Vertical" = caminho antigo (sem rotação).
+    const rotate = next === 'landscape'
+    setRotate90(rotate)
+    setLabelRotate90Enabled(rotate)
+    setOrientationTouched(true)
+  }
+  // Se o usuário já escolheu uma orientação nesta sessão, não sobrescrever com
+  // o estado do localStorage ao trocar de modelo/aba.
+  const [orientationTouched, setOrientationTouched] = useState(false)
+  // 0.0.698: o seletor e o toggle dedicado são UM controle só — qualquer mudança
+  // da rotação reflete no seletor (Horizontal = rotacionada, Vertical = direta).
+  useEffect(() => {
+    setOrientation(rotate90 ? 'landscape' : 'portrait')
+  }, [rotate90])
   const handleToggleRotate90 = () => {
     const next = !rotate90
     setRotate90(next)
@@ -241,8 +262,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
             setSelectedTemplateId(foundDefault.id)
             // Para etiquetas de OS, a orientação é estritamente landscape (horizontal 104,1 x 50,8 mm)
             if (targetType === 'os') {
-              setOrientation('landscape')
-            } else {
+              if (!orientationTouched) setOrientation('landscape')
+            } else if (!orientationTouched) {
               const tplCfg = typeof foundDefault.config === 'object' ? foundDefault.config : {}
               if (tplCfg?.orientation) {
                 setOrientation(tplCfg.orientation)
@@ -273,8 +294,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
           setSelectedTemplateId(candidateList[0].id)
           // Para etiquetas de OS, a orientação é estritamente landscape (horizontal 104,1 x 50,8 mm)
           if (targetType === 'os') {
-            setOrientation('landscape')
-          } else {
+            if (!orientationTouched) setOrientation('landscape')
+          } else if (!orientationTouched) {
             const firstTpl = candidateList[0]
             const tplCfg = typeof firstTpl.config === 'object' ? firstTpl.config : {}
             if (tplCfg?.orientation) {
@@ -295,7 +316,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     return () => {
       isMounted = false
     }
-  }, [isOpen, targetType, suggestedTemplateName])
+  }, [isOpen, targetType, suggestedTemplateName, orientationTouched])
 
   // Lista de templates filtrada pela aba selecionada no modal
   const filteredTemplates = useMemo(() => {
@@ -905,7 +926,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setOrientation('landscape')}
+                        onClick={() => handleSetOrientation('landscape')}
                         className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-all ${
                           orientation === 'landscape'
                             ? 'bg-[#EDF4E9] border-[#5B8C51] text-[#2D5A27]'
@@ -916,7 +937,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setOrientation('portrait')}
+                        onClick={() => handleSetOrientation('portrait')}
                         className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-all ${
                           orientation === 'portrait'
                             ? 'bg-[#EDF4E9] border-[#5B8C51] text-[#2D5A27]'

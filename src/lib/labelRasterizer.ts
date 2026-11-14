@@ -496,6 +496,12 @@ export async function rasterizeLabelToCanvas(
   const ctx = canvas.getContext('2d')
   if (!ctx) return canvas
 
+  // 0.0.698: normaliza as variáveis TAMBÉM neste caminho unitário (usado pela
+  // miniatura/LabelPreviewCanvas) — o lote (rasterizeLabelBatch) já normalizava,
+  // mas aqui não: tokens {cliente}, {os_numero} etc. e datas ISO chegavam crus
+  // ao preview. Paridade total: miniatura rasteriza exatamente o que imprime.
+  const normVars = normalizeLabelVariables(vars || {})
+
   // FONTE: aguarda document.fonts.ready antes de desenhar qualquer texto —
   // causa clássica de folha em branco / texto ausente.
   try {
@@ -546,7 +552,7 @@ export async function rasterizeLabelToCanvas(
   const imageMap = new Map<string, HTMLImageElement | null>()
   await Promise.all(
     imageEls.map(async (el) => {
-      const src = resolveImageElementSrc(el, vars, options?.isPreview)
+      const src = resolveImageElementSrc(el, normVars, options?.isPreview)
       if (src) imageMap.set(el.id || src, await loadImageElement(src))
       else if (companyImg) imageMap.set(el.id || 'company-logo', companyImg)
     }),
@@ -558,7 +564,7 @@ export async function rasterizeLabelToCanvas(
     try {
       switch (el.type) {
         case 'text':
-          drawTextElement(ctx, el, vars, !!options?.isPreview)
+          drawTextElement(ctx, el, normVars, !!options?.isPreview)
           break
         case 'rectangle':
         case 'square':
@@ -570,13 +576,13 @@ export async function rasterizeLabelToCanvas(
           drawRectOrEllipse(ctx, { ...el, fillColor: el.fillColor || '#000000' })
           break
         case 'barcode':
-          drawBarcodeOnCanvas(ctx, el, vars, !!options?.isPreview)
+          drawBarcodeOnCanvas(ctx, el, normVars, !!options?.isPreview)
           break
         case 'qrcode':
-          drawQrCodeOnCanvas(ctx, el, vars, !!options?.isPreview)
+          drawQrCodeOnCanvas(ctx, el, normVars, !!options?.isPreview)
           break
         case 'image': {
-          const src = resolveImageElementSrc(el, vars, !!options?.isPreview)
+          const src = resolveImageElementSrc(el, normVars, !!options?.isPreview)
           const img = (src ? imageMap.get(el.id || src) : null) || companyImg
           if (img) {
             const x = mmToDots(Number(el.x_mm) || 0)

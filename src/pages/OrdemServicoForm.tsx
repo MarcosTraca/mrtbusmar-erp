@@ -7219,6 +7219,7 @@ export function OrdemServicoForm() {
           proposta: propostaValue,
           oc: ocValue,
           cliente: clientName,
+          cliente_fallback_os: osClientName,
         })
 
         // Dados do 1º item para padrão inicial / fallback
@@ -7235,11 +7236,16 @@ export function OrdemServicoForm() {
               ? `${itemsArr.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)} UND`
               : '0 UND'
 
+        // 0.0.698: clientName e solicitante com fallback para o registro da OS —
+        // quando o cadastro do cliente não foi hidratado (selectedClient null),
+        // a etiqueta saía com cliente em BRANCO. Ordem de carga no histórico:
+        // carregar a OS → hidratar o cliente → abrir o modal de etiquetas.
+        const osClientName = clientName || orderRecord?.client_name || orderRecord?.clientName || ''
         const solicitante =
           selectedClient?.contact_person ||
           selectedClient?.purchase_contact ||
           orderRecord?.solicitante ||
-          'Comercial'
+          (clientName ? clientName : 'Comercial')
 
         const firstItemCode =
           itemsArr.length > 0
@@ -7271,7 +7277,7 @@ export function OrdemServicoForm() {
             items={rawItemsForLabel}
             defaultVariables={{
               os_numero: osNumeral,
-              cliente: clientName,
+              cliente: osClientName,
               data: dateStr,
               vendedor: seller,
               proposta: propostaValue,
