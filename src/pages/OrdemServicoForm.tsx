@@ -7198,8 +7198,28 @@ export function OrdemServicoForm() {
           user?.name ||
           'Marcos Traça'
 
-        const ocValue = purchaseOrderNumber || orderRecord?.purchase_order_number || 'e-mail'
-        const propostaValue = refProposalNumber || orderRecord?.ref_proposal_number || '-'
+        // 0.0.696: extrai só o numeral "x/26" de textos como "OS nº 1/26" / "PS nº 12/26"
+        const extractNumericRef = (raw?: string | null): string => {
+          const m = String(raw || '').match(/(\d{1,4})\s*\/\s*(\d{2,4})/)
+          if (m) return `${m[1]}/${m[2].slice(-2)}`
+          return String(raw || '')
+            .replace(/^(os|ps|n[ºo°]?)\s*/gi, '')
+            .trim()
+        }
+        // OC sem fallback "e-mail" (e-mail removido dos dados que serão impressos)
+        const ocValue = purchaseOrderNumber || orderRecord?.purchase_order_number || ''
+        const propostaValue =
+          extractNumericRef(refProposalNumber || orderRecord?.ref_proposal_number) || '-'
+        const osNumeral =
+          orderSeq > 0
+            ? `${orderSeq}/${String(orderYear).slice(-2)}`
+            : extractNumericRef(officialNumber)
+        console.log('[LABEL-OS] janela IMPRIMIR ETIQUETAS da OS — variáveis calculadas', {
+          os_numero: osNumeral,
+          proposta: propostaValue,
+          oc: ocValue,
+          cliente: clientName,
+        })
 
         // Dados do 1º item para padrão inicial / fallback
         const itemsArr = items && Array.isArray(items) ? items : []
@@ -7250,7 +7270,7 @@ export function OrdemServicoForm() {
             targetType="os"
             items={rawItemsForLabel}
             defaultVariables={{
-              os_numero: officialNumber,
+              os_numero: osNumeral,
               cliente: clientName,
               data: dateStr,
               vendedor: seller,

@@ -469,15 +469,27 @@ export default function Etiquetas() {
 
   // Abre modal de vincular Ordem de Serviço e busca lista atualizada
   const handleOpenOsModal = async () => {
+    console.log('[LABEL-OS] clique — abrir janela CARREGAR OS (editor /etiquetas)')
     setIsOsModalOpen(true)
     setOsSearchQuery('')
     setSelectedOsId('')
     setLoadingServiceOrders(true)
     try {
       const list = await getServiceOrders()
+      console.log('[LABEL-OS] busca no banco concluída — OS listadas:', list.length, {
+        primeiras: list.slice(0, 5).map((o) => ({
+          id: o.id,
+          numero: o.number,
+          seq: o.order_seq,
+          ano: o.order_year,
+        })),
+      })
       setServiceOrdersList(list)
+      if (list.length === 0) {
+        console.warn('[LABEL-OS] busca no banco retornou 0 OS — cadeia para aqui (lista vazia)')
+      }
     } catch (err) {
-      console.warn('Erro ao carregar ordens de serviço:', err)
+      console.warn('[LABEL-OS] ERRO na busca das ordens de serviço:', err)
       toast({
         title: 'Erro ao carregar ordens de serviço',
         description: 'Não foi possível listar as ordens cadastradas.',
@@ -1343,7 +1355,18 @@ export default function Etiquetas() {
         console.warn('Erro ao buscar dados completos da OS:', err)
       }
 
+      console.log('[LABEL-OS] aplicar — OS completa buscada', {
+        id: os.id,
+        numero: os.number,
+        order_seq: os.order_seq,
+        order_year: os.order_year,
+        proposta: os.ref_proposal_number,
+        itens: Array.isArray(os.items) ? os.items.length : 0,
+      })
+      // 0.0.696: a etiqueta leva SÓ o numeral "x/26" (sem o prefixo "OS nº"/"PS nº")
       const officialNum = formatOrderOfficialNumber(os.number, os.order_seq, os.order_year)
+        .replace(/^OS\s*n[ºo°]?\s*/i, '')
+        .trim()
       const c = os.expand?.client
       const clientName = c?.trade_name || c?.name || os.client || ''
 
@@ -1376,7 +1399,12 @@ export default function Etiquetas() {
         rawOc && rawOc.trim().toLowerCase() !== 'e-mail' && rawOc.trim() !== '-' ? rawOc.trim() : ''
 
       // Proposta
-      const propostaValue = os.ref_proposal_number || ''
+      // 0.0.696: só o numeral "x/26" — "PS nº 1/26" vinha inteiro do cadastro
+      const propostaValue = String(os.ref_proposal_number || '').match(/(\d{1,4})\s*\/\s*(\d{2,4})/)
+        ? (String(os.ref_proposal_number).match(/(\d{1,4})\s*\/\s*(\d{2,4})/) as RegExpMatchArray)
+            .slice(1, 3)
+            .join('/')
+        : ''
 
       // Itens da OS: para a miniatura e editor, preencher com os dados do 1º item da OS
       const items = os.items && Array.isArray(os.items) ? os.items : []
@@ -1481,6 +1509,13 @@ export default function Etiquetas() {
           sequencial_total: `1/${config.copies || 1}`,
         }),
       )
+
+      console.log('[LABEL-OS] aplicar — bind concluído no estado do editor', {
+        os_numero: officialNum,
+        cliente: clientName,
+        proposta: propostaValue,
+        descricao_peca: descrPeca,
+      })
 
       setIsOsModalOpen(false)
       toast({
