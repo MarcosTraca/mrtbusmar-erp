@@ -1134,7 +1134,11 @@ export async function downloadFinanceAttachment(
     a.download = fileName
     document.body.appendChild(a)
     a.click()
-    document.body.removeChild(a)
+    try {
+      document.body.removeChild(a)
+    } catch {
+      /* nó já removido fora do controle deste código */
+    }
     setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
   } catch (err) {
     console.warn('Fallback download direto:', err)
@@ -1144,7 +1148,11 @@ export async function downloadFinanceAttachment(
     a.target = '_blank'
     document.body.appendChild(a)
     a.click()
-    document.body.removeChild(a)
+    try {
+      document.body.removeChild(a)
+    } catch {
+      /* nó já removido fora do controle deste código */
+    }
   }
 }
 

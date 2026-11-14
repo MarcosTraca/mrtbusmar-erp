@@ -48,7 +48,13 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   a.download = filename
   document.body.appendChild(a)
   a.click()
-  document.body.removeChild(a)
+  // removeChild pode falhar ("não é filho desse nó") se algo externo mexeu no body
+  // entre o append e o click — o download já disparou, então apenas ignore.
+  try {
+    document.body.removeChild(a)
+  } catch {
+    /* nó já removido fora do controle deste código */
+  }
   setTimeout(() => URL.revokeObjectURL(blobUrl), 3000)
 }
 
@@ -149,7 +155,11 @@ export async function downloadAttachmentSafely(att: {
       a.target = '_blank'
       document.body.appendChild(a)
       a.click()
-      document.body.removeChild(a)
+      try {
+        document.body.removeChild(a)
+      } catch {
+        /* nó já removido fora do controle deste código */
+      }
       return
     }
   }

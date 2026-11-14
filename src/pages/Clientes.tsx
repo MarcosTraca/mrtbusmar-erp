@@ -324,7 +324,7 @@ export default function Clientes() {
     setFiscalDocsLoading(true)
     setFiscalDocsClient(client)
     try {
-      const entriesList = await getFinanceEntries({ clientId: client.id, type: 'receivable' })
+      const entriesList = await getFinanceEntries({ clientId: client.id })
       setFiscalDocsEntries(entriesList)
     } catch (err) {
       console.warn('Erro ao carregar lançamentos do cliente para envio fiscal:', err)

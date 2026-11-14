@@ -37,7 +37,7 @@ export interface FinanceEntryRowProps {
   handleRevertQuotation: (entry: FinanceEntryModel) => void
   handleOpenReceiptModal: (entry: FinanceEntryModel) => void
   handleDeleteEntryClick: (entry: FinanceEntryModel) => void
-  handleOpenFiscalDocsModal?: (clientId?: string | null) => void
+  handleOpenFiscalDocsModal?: (clientId?: string | null, entryId?: string | null) => void
 }
 
 export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
@@ -377,23 +377,21 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
             </Button>
           )}
 
-          {attachments.length > 0 && (
+          {handleOpenFiscalDocsModal && (
             <div className="flex items-center gap-1">
-              {handleOpenFiscalDocsModal && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  title="ENVIAR NF / XML / BOLETO — DOCUMENTOS DO FINANCEIRO"
-                  aria-label="ENVIAR NF / XML / BOLETO"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleOpenFiscalDocsModal(entry.client || null)
-                  }}
-                  className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838]"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                </Button>
-              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                title="ENVIAR NF / XML / BOLETO — DOCUMENTOS DO FINANCEIRO"
+                aria-label="ENVIAR NF / XML / BOLETO"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleOpenFiscalDocsModal(entry.client || null, entry.id)
+                }}
+                className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838]"
+              >
+                <FileText className="h-3.5 w-3.5" />
+              </Button>
             </div>
           )}
 

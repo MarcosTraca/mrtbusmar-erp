@@ -276,17 +276,21 @@ export default function Financeiro() {
   // Modal de Envio de Documentos Fiscais (NF / XML / Boleto) — Imprimir/Baixar, WhatsApp e E-mail
   const [fiscalDocsModalOpen, setFiscalDocsModalOpen] = useState(false)
   const [fiscalDocsClientId, setFiscalDocsClientId] = useState<string | null>(null)
+  const [fiscalDocsEntryId, setFiscalDocsEntryId] = useState<string | null>(null)
 
   const fiscalDocsEntries = useMemo(
     () =>
-      fiscalDocsClientId
-        ? entries.filter((e) => e.client === fiscalDocsClientId)
-        : entries.filter((e) => (e.attachments || []).length > 0),
-    [entries, fiscalDocsClientId],
+      fiscalDocsEntryId
+        ? entries.filter((e) => e.id === fiscalDocsEntryId)
+        : fiscalDocsClientId
+          ? entries.filter((e) => e.client === fiscalDocsClientId)
+          : entries,
+    [entries, fiscalDocsClientId, fiscalDocsEntryId],
   )
 
-  const handleOpenFiscalDocsModal = (clientId?: string | null) => {
+  const handleOpenFiscalDocsModal = (clientId?: string | null, entryId?: string | null) => {
     setFiscalDocsClientId(clientId || null)
+    setFiscalDocsEntryId(entryId || null)
     setFiscalDocsModalOpen(true)
   }
 
@@ -1962,7 +1966,11 @@ export default function Financeiro() {
       a.download = `CONTA_A_RECEBER_${safeRef}_${new Date().toISOString().slice(0, 10)}.pdf`
       document.body.appendChild(a)
       a.click()
-      document.body.removeChild(a)
+      try {
+        document.body.removeChild(a)
+      } catch {
+        /* nó já removido fora do controle deste código */
+      }
       setTimeout(() => URL.revokeObjectURL(url), 3000)
 
       toast({
@@ -2555,7 +2563,11 @@ export default function Financeiro() {
       a.download = `${filePrefix}_${new Date().toISOString().slice(0, 10)}.pdf`
       document.body.appendChild(a)
       a.click()
-      document.body.removeChild(a)
+      try {
+        document.body.removeChild(a)
+      } catch {
+        /* nó já removido fora do controle deste código */
+      }
       setTimeout(() => URL.revokeObjectURL(url), 3000)
 
       toast({

@@ -25,7 +25,7 @@ export interface MonthSectionProps {
   handleRevertQuotation: (entry: FinanceEntryModel) => void
   handleOpenReceiptModal: (entry: FinanceEntryModel) => void
   handleDeleteEntryClick: (entry: FinanceEntryModel) => void
-  handleOpenFiscalDocsModal?: (clientId?: string | null) => void
+  handleOpenFiscalDocsModal?: (clientId?: string | null, entryId?: string | null) => void
 }
 
 export const MonthSection: React.FC<MonthSectionProps> = ({

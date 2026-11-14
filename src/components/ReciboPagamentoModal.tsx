@@ -309,309 +309,318 @@ export function ReciboPagamentoModal({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6">
-        <DialogHeader>
-          <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white uppercase flex items-center gap-2">
-            <Printer className="h-5 w-5 text-[#5B8C51]" />
-            IMPRIMIR RECIBO DE PAGAMENTO
-          </DialogTitle>
-          <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96] uppercase">
-            ESCOLHA SE DESEJA IMPRIMIR O RECIBO INTEGRAL DO LANÇAMENTO OU O RECIBO ESPECÍFICO DE UMA
-            PARCELA.
-          </DialogDescription>
-        </DialogHeader>
+    <div>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white uppercase flex items-center gap-2">
+              <Printer className="h-5 w-5 text-[#5B8C51]" />
+              IMPRIMIR RECIBO DE PAGAMENTO
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+              ESCOLHA SE DESEJA IMPRIMIR O RECIBO INTEGRAL DO LANÇAMENTO OU O RECIBO ESPECÍFICO DE
+              UMA PARCELA.
+            </DialogDescription>
+          </DialogHeader>
 
-        {/* ESCOLHA DA MODALIDADE: INTEGRAL OU PARCELA */}
-        <div className="space-y-4 pt-2 text-xs">
-          <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
-            <Label className="font-bold text-xs text-[#22301E] dark:text-white uppercase">
-              SELEÇÃO DO TIPO DE RECIBO
-            </Label>
-            <RadioGroup
-              value={modalidade}
-              onValueChange={(val: any) => {
-                setModalidade(val)
-                if (val === 'parcela' && !selectedEntryId && installmentsList.length > 0) {
-                  setSelectedEntryId(installmentsList[0].id)
-                }
-              }}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
-            >
-              <label
-                htmlFor="recibo-opt-integral"
-                className={`p-3 rounded-xl border-2 flex items-start gap-3 cursor-pointer transition-all ${
-                  modalidade === 'integral'
-                    ? 'bg-white dark:bg-[#20291D] border-[#5B8C51] ring-2 ring-[#5B8C51]/20 shadow-xs'
-                    : 'bg-white/70 dark:bg-[#1A2117] border-[#DCE8D6] dark:border-[#2C3629] hover:border-[#8FB887]'
-                }`}
+          {/* ESCOLHA DA MODALIDADE: INTEGRAL OU PARCELA */}
+          <div className="space-y-4 pt-2 text-xs">
+            <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
+              <Label className="font-bold text-xs text-[#22301E] dark:text-white uppercase">
+                SELEÇÃO DO TIPO DE RECIBO
+              </Label>
+              <RadioGroup
+                value={modalidade}
+                onValueChange={(val: any) => {
+                  setModalidade(val)
+                  if (val === 'parcela' && !selectedEntryId && installmentsList.length > 0) {
+                    setSelectedEntryId(installmentsList[0].id)
+                  }
+                }}
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
               >
-                <RadioGroupItem value="integral" id="recibo-opt-integral" className="mt-0.5" />
-                <div className="space-y-0.5 min-w-0">
-                  <span className="font-bold text-xs text-[#22301E] dark:text-white uppercase block">
-                    RECIBO INTEGRAL (TOTAL)
-                  </span>
-                  <span className="font-mono font-bold text-sm text-[#3F6B37] dark:text-[#8FC982] block">
-                    {formatCurrencyBRL(totalIntegral)}
-                  </span>
-                  <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase block">
-                    EMITE O RECIBO DO VALOR TOTAL CONSOLIDADO
-                  </span>
-                </div>
-              </label>
-
-              <label
-                htmlFor="recibo-opt-parcela"
-                className={`p-3 rounded-xl border-2 flex items-start gap-3 cursor-pointer transition-all ${
-                  modalidade === 'parcela'
-                    ? 'bg-white dark:bg-[#20291D] border-[#5B8C51] ring-2 ring-[#5B8C51]/20 shadow-xs'
-                    : 'bg-white/70 dark:bg-[#1A2117] border-[#DCE8D6] dark:border-[#2C3629] hover:border-[#8FB887]'
-                }`}
-              >
-                <RadioGroupItem value="parcela" id="recibo-opt-parcela" className="mt-0.5" />
-                <div className="space-y-0.5 min-w-0">
-                  <span className="font-bold text-xs text-[#22301E] dark:text-white uppercase block">
-                    RECIBO DA PARCELA
-                  </span>
-                  <span className="font-mono font-bold text-sm text-[#3F6B37] dark:text-[#8FC982] block">
-                    {modalidade === 'parcela' && activeInstallment
-                      ? formatCurrencyBRL(activeInstallment.amount)
-                      : 'ESCOLHER PARCELA'}
-                  </span>
-                  <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase block">
-                    EMITE O RECIBO DA PARCELA INDIVIDUAL
-                  </span>
-                </div>
-              </label>
-            </RadioGroup>
-
-            {/* SELEÇÃO DA PARCELA ESPECÍFICA */}
-            {modalidade === 'parcela' && (
-              <div className="pt-2 border-t border-[#DCE8D6] dark:border-[#2C3629] space-y-2">
-                <Label className="font-semibold text-[11px] text-[#22301E] dark:text-white uppercase">
-                  SELECIONE A PARCELA A SER IMPRESSA:
-                </Label>
-                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                  {installmentsList.map((inst, idx) => {
-                    const isSelected =
-                      selectedEntryId === inst.id ||
-                      (!selectedEntryId && inst.id === entry.id) ||
-                      (!selectedEntryId && idx === 0)
-                    const isInstPaid = Boolean(inst.paid_at || inst.status === 'pago')
-                    const parcelNum = inst.installment_number || idx + 1
-                    const totalNum = inst.total_installments || installmentsList.length
-
-                    return (
-                      <div
-                        key={inst.id}
-                        onClick={() => setSelectedEntryId(inst.id)}
-                        className={`p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
-                          isSelected
-                            ? 'bg-[#EDF4E9] dark:bg-[#20291D] border-[#5B8C51] font-bold ring-1 ring-[#5B8C51]'
-                            : 'bg-white dark:bg-[#1A2117] border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono text-xs text-[#3F6B37] dark:text-[#8FC982] uppercase">
-                            PARCELA {formatZeroPad(parcelNum, 2)} / {formatZeroPad(totalNum, 2)}
-                          </span>
-                          <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
-                            VENC: {formatDate2Digits(inst.due_date)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono text-xs font-bold text-[#22301E] dark:text-white">
-                            {formatCurrencyBRL(inst.amount)}
-                          </span>
-                          {isInstPaid ? (
-                            <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7] uppercase">
-                              PAGA
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D] uppercase">
-                              EM ABERTO
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* PRÉVIA VISUAL DO RECIBO QUE SERÁ IMPRESSO */}
-          <div className="border-2 border-dashed border-[#8FB887] dark:border-[#3A4C36] rounded-2xl p-4 bg-white dark:bg-[#182015] space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-[#DCE8D6] dark:border-[#2C3629]">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8C51]">
-                PRÉ-VISUALIZAÇÃO DO RECIBO
-              </span>
-              <span className="font-mono text-[11px] font-bold text-[#22301E] dark:text-white uppercase">
-                {numeroReciboFormatado}
-              </span>
-            </div>
-
-            {/* Cabeçalho do Recibo */}
-            <div className="text-center space-y-0.5">
-              {isLoadingProfile ? (
-                <div className="h-10 flex items-center justify-center">
-                  <span className="text-[10px] text-gray-400 uppercase font-mono">
-                    CARREGANDO DADOS DA EMPRESA...
-                  </span>
-                </div>
-              ) : companyProfile && companyHeaderName ? (
-                <>
-                  <h3 className="font-bold text-sm tracking-wide text-[#22301E] dark:text-white uppercase">
-                    {companyHeaderName}
-                  </h3>
-                  {companyLegalName &&
-                    companyTradeName &&
-                    companyLegalName !== companyTradeName && (
-                      <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
-                        {companyLegalName}
-                      </p>
-                    )}
-                  {(companyCnpj || companyCityState) && (
-                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] font-mono uppercase">
-                      {[companyCnpj ? `CNPJ: ${companyCnpj}` : '', companyCityState]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  )}
-                  {companyFullAddress && (
-                    <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
-                      {companyFullAddress}
-                    </p>
-                  )}
-                  {companyContacts && (
-                    <p className="text-[10px] text-[#5B8C51] font-semibold uppercase">
-                      {companyContacts}
-                    </p>
-                  )}
-                </>
-              ) : null}
-            </div>
-
-            {/* Badge de Valor em Destaque */}
-            <div className="p-3 rounded-xl bg-[#EDF4E9] dark:bg-[#20291D] border border-[#8FB887]/50 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
-                  VALOR DO RECIBO:
-                </span>
-                <span className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white">
-                  {formatCurrencyBRL(valorRecibo)}
-                </span>
-              </div>
-              <div className="text-right">
-                <span className="text-[10px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
-                  STATUS:
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase border ${
-                    isQuitado
-                      ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
-                      : 'bg-[#FFF8E6] text-[#A66C06] border-[#FCE19D]'
+                <label
+                  htmlFor="recibo-opt-integral"
+                  className={`p-3 rounded-xl border-2 flex items-start gap-3 cursor-pointer transition-all ${
+                    modalidade === 'integral'
+                      ? 'bg-white dark:bg-[#20291D] border-[#5B8C51] ring-2 ring-[#5B8C51]/20 shadow-xs'
+                      : 'bg-white/70 dark:bg-[#1A2117] border-[#DCE8D6] dark:border-[#2C3629] hover:border-[#8FB887]'
                   }`}
                 >
-                  {isQuitado ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-                  {statusLabel}
-                </span>
-              </div>
-            </div>
+                  <RadioGroupItem value="integral" id="recibo-opt-integral" className="mt-0.5" />
+                  <div className="space-y-0.5 min-w-0">
+                    <span className="font-bold text-xs text-[#22301E] dark:text-white uppercase block">
+                      RECIBO INTEGRAL (TOTAL)
+                    </span>
+                    <span className="font-mono font-bold text-sm text-[#3F6B37] dark:text-[#8FC982] block">
+                      {formatCurrencyBRL(totalIntegral)}
+                    </span>
+                    <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase block">
+                      EMITE O RECIBO DO VALOR TOTAL CONSOLIDADO
+                    </span>
+                  </div>
+                </label>
 
-            {/* Declaração de Recebimento / Pagamento */}
-            <div className="p-3 rounded-xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1.5 text-xs text-[#22301E] dark:text-[#E2ECE0]">
-              <p className="leading-relaxed uppercase">
-                {isReceivable ? (
-                  <>
-                    RECEBEMOS DE <strong>{partyName}</strong>
-                    {partyDocument ? ` (CPF/CNPJ: ${partyDocument})` : ''} A IMPORTÂNCIA DE{' '}
-                    <strong>{formatCurrencyBRL(valorRecibo)}</strong> (
-                    <span className="font-semibold italic">{valorExtenso}</span>).
-                  </>
-                ) : (
-                  <>
-                    PAGAMOS A <strong>{partyName}</strong>
-                    {partyDocument ? ` (CPF/CNPJ: ${partyDocument})` : ''} A IMPORTÂNCIA DE{' '}
-                    <strong>{formatCurrencyBRL(valorRecibo)}</strong> (
-                    <span className="font-semibold italic">{valorExtenso}</span>).
-                  </>
-                )}
-              </p>
+                <label
+                  htmlFor="recibo-opt-parcela"
+                  className={`p-3 rounded-xl border-2 flex items-start gap-3 cursor-pointer transition-all ${
+                    modalidade === 'parcela'
+                      ? 'bg-white dark:bg-[#20291D] border-[#5B8C51] ring-2 ring-[#5B8C51]/20 shadow-xs'
+                      : 'bg-white/70 dark:bg-[#1A2117] border-[#DCE8D6] dark:border-[#2C3629] hover:border-[#8FB887]'
+                  }`}
+                >
+                  <RadioGroupItem value="parcela" id="recibo-opt-parcela" className="mt-0.5" />
+                  <div className="space-y-0.5 min-w-0">
+                    <span className="font-bold text-xs text-[#22301E] dark:text-white uppercase block">
+                      RECIBO DA PARCELA
+                    </span>
+                    <span className="font-mono font-bold text-sm text-[#3F6B37] dark:text-[#8FC982] block">
+                      {modalidade === 'parcela' && activeInstallment
+                        ? formatCurrencyBRL(activeInstallment.amount)
+                        : 'ESCOLHER PARCELA'}
+                    </span>
+                    <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase block">
+                      EMITE O RECIBO DA PARCELA INDIVIDUAL
+                    </span>
+                  </div>
+                </label>
+              </RadioGroup>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#DCE8D6] dark:border-[#2C3629] text-[11px] font-mono">
-                <div>
-                  <span className="text-[#6E7A68] dark:text-[#9AAB96] block">REFERENTE A:</span>
-                  <span className="font-bold uppercase text-[#22301E] dark:text-white">
-                    {descricaoReciboLimpa}
-                    {numeroNF ? ` · NF: ${numeroNF}` : ''}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[#6E7A68] dark:text-[#9AAB96] block">
-                    FORMA DE PAGAMENTO:
-                  </span>
-                  <span className="font-bold uppercase text-[#22301E] dark:text-white">
-                    {formaPgto}
-                  </span>
-                </div>
-              </div>
+              {/* SELEÇÃO DA PARCELA ESPECÍFICA */}
+              {modalidade === 'parcela' && (
+                <div className="pt-2 border-t border-[#DCE8D6] dark:border-[#2C3629] space-y-2">
+                  <Label className="font-semibold text-[11px] text-[#22301E] dark:text-white uppercase">
+                    SELECIONE A PARCELA A SER IMPRESSA:
+                  </Label>
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                    {installmentsList.map((inst, idx) => {
+                      const isSelected =
+                        selectedEntryId === inst.id ||
+                        (!selectedEntryId && inst.id === entry.id) ||
+                        (!selectedEntryId && idx === 0)
+                      const isInstPaid = Boolean(inst.paid_at || inst.status === 'pago')
+                      const parcelNum = inst.installment_number || idx + 1
+                      const totalNum = inst.total_installments || installmentsList.length
 
-              {modalidade === 'parcela' && activeInstallment && (
-                <div className="pt-1 text-[11px] font-mono text-[#3F6B37] dark:text-[#8FC982] uppercase">
-                  PARCELA: {formatZeroPad(activeInstallment.installment_number || 1, 2)} DE{' '}
-                  {formatZeroPad(
-                    activeInstallment.total_installments || installmentsList.length,
-                    2,
-                  )}{' '}
-                  · VENCIMENTO: {formatDate2Digits(activeInstallment.due_date)}
+                      return (
+                        <div
+                          key={inst.id}
+                          onClick={() => setSelectedEntryId(inst.id)}
+                          className={`p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
+                            isSelected
+                              ? 'bg-[#EDF4E9] dark:bg-[#20291D] border-[#5B8C51] font-bold ring-1 ring-[#5B8C51]'
+                              : 'bg-white dark:bg-[#1A2117] border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono text-xs text-[#3F6B37] dark:text-[#8FC982] uppercase">
+                              PARCELA {formatZeroPad(parcelNum, 2)} / {formatZeroPad(totalNum, 2)}
+                            </span>
+                            <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                              VENC: {formatDate2Digits(inst.due_date)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="font-mono text-xs font-bold text-[#22301E] dark:text-white">
+                              {formatCurrencyBRL(inst.amount)}
+                            </span>
+                            {isInstPaid ? (
+                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7] uppercase">
+                                PAGA
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D] uppercase">
+                                EM ABERTO
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* Linha de Data e Assinatura */}
-            <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] uppercase">
-              <span className="font-mono text-[#6E7A68] dark:text-[#9AAB96]">
-                {localDataRecibo}
-              </span>
-              <div className="text-center min-w-[200px]">
-                <div className="border-b border-[#22301E] dark:border-white w-48 mx-auto mb-1" />
-                <span className="font-bold text-[10px] text-[#22301E] dark:text-white block">
-                  {companyHeaderName || 'EMITENTE'}
+            {/* PRÉVIA VISUAL DO RECIBO QUE SERÁ IMPRESSO */}
+            <div className="border-2 border-dashed border-[#8FB887] dark:border-[#3A4C36] rounded-2xl p-4 bg-white dark:bg-[#182015] space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-[#DCE8D6] dark:border-[#2C3629]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8C51]">
+                  PRÉ-VISUALIZAÇÃO DO RECIBO
                 </span>
-                <span className="text-[9px] text-[#6E7A68] dark:text-[#9AAB96] block">
-                  {isReceivable
-                    ? 'ASSINATURA DO EMITENTE / BENEFICIÁRIO'
-                    : 'ASSINATURA DO RESPONSÁVEL'}
+                <span className="font-mono text-[11px] font-bold text-[#22301E] dark:text-white uppercase">
+                  {numeroReciboFormatado}
                 </span>
+              </div>
+
+              {/* Cabeçalho do Recibo */}
+              <div className="text-center space-y-0.5">
+                {isLoadingProfile ? (
+                  <div className="h-10 flex items-center justify-center">
+                    <span className="text-[10px] text-gray-400 uppercase font-mono">
+                      CARREGANDO DADOS DA EMPRESA...
+                    </span>
+                  </div>
+                ) : companyProfile && companyHeaderName ? (
+                  <>
+                    <h3 className="font-bold text-sm tracking-wide text-[#22301E] dark:text-white uppercase">
+                      {companyHeaderName}
+                    </h3>
+                    {companyLegalName &&
+                      companyTradeName &&
+                      companyLegalName !== companyTradeName && (
+                        <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                          {companyLegalName}
+                        </p>
+                      )}
+                    {(companyCnpj || companyCityState) && (
+                      <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] font-mono uppercase">
+                        {[companyCnpj ? `CNPJ: ${companyCnpj}` : '', companyCityState]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
+                    {companyFullAddress && (
+                      <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                        {companyFullAddress}
+                      </p>
+                    )}
+                    {companyContacts && (
+                      <p className="text-[10px] text-[#5B8C51] font-semibold uppercase">
+                        {companyContacts}
+                      </p>
+                    )}
+                  </>
+                ) : null}
+              </div>
+
+              {/* Badge de Valor em Destaque */}
+              <div className="p-3 rounded-xl bg-[#EDF4E9] dark:bg-[#20291D] border border-[#8FB887]/50 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                    VALOR DO RECIBO:
+                  </span>
+                  <span className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white">
+                    {formatCurrencyBRL(valorRecibo)}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                    STATUS:
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase border ${
+                      isQuitado
+                        ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
+                        : 'bg-[#FFF8E6] text-[#A66C06] border-[#FCE19D]'
+                    }`}
+                  >
+                    {isQuitado ? (
+                      <CheckCircle2 className="h-3 w-3" />
+                    ) : (
+                      <Clock className="h-3 w-3" />
+                    )}
+                    {statusLabel}
+                  </span>
+                </div>
+              </div>
+
+              {/* Declaração de Recebimento / Pagamento */}
+              <div className="p-3 rounded-xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1.5 text-xs text-[#22301E] dark:text-[#E2ECE0]">
+                <p className="leading-relaxed uppercase">
+                  {isReceivable ? (
+                    <>
+                      RECEBEMOS DE <strong>{partyName}</strong>
+                      {partyDocument ? ` (CPF/CNPJ: ${partyDocument})` : ''} A IMPORTÂNCIA DE{' '}
+                      <strong>{formatCurrencyBRL(valorRecibo)}</strong> (
+                      <span className="font-semibold italic">{valorExtenso}</span>).
+                    </>
+                  ) : (
+                    <>
+                      PAGAMOS A <strong>{partyName}</strong>
+                      {partyDocument ? ` (CPF/CNPJ: ${partyDocument})` : ''} A IMPORTÂNCIA DE{' '}
+                      <strong>{formatCurrencyBRL(valorRecibo)}</strong> (
+                      <span className="font-semibold italic">{valorExtenso}</span>).
+                    </>
+                  )}
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#DCE8D6] dark:border-[#2C3629] text-[11px] font-mono">
+                  <div>
+                    <span className="text-[#6E7A68] dark:text-[#9AAB96] block">REFERENTE A:</span>
+                    <span className="font-bold uppercase text-[#22301E] dark:text-white">
+                      {descricaoReciboLimpa}
+                      {numeroNF ? ` · NF: ${numeroNF}` : ''}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#6E7A68] dark:text-[#9AAB96] block">
+                      FORMA DE PAGAMENTO:
+                    </span>
+                    <span className="font-bold uppercase text-[#22301E] dark:text-white">
+                      {formaPgto}
+                    </span>
+                  </div>
+                </div>
+
+                {modalidade === 'parcela' && activeInstallment && (
+                  <div className="pt-1 text-[11px] font-mono text-[#3F6B37] dark:text-[#8FC982] uppercase">
+                    PARCELA: {formatZeroPad(activeInstallment.installment_number || 1, 2)} DE{' '}
+                    {formatZeroPad(
+                      activeInstallment.total_installments || installmentsList.length,
+                      2,
+                    )}{' '}
+                    · VENCIMENTO: {formatDate2Digits(activeInstallment.due_date)}
+                  </div>
+                )}
+              </div>
+
+              {/* Linha de Data e Assinatura */}
+              <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] uppercase">
+                <span className="font-mono text-[#6E7A68] dark:text-[#9AAB96]">
+                  {localDataRecibo}
+                </span>
+                <div className="text-center min-w-[200px]">
+                  <div className="border-b border-[#22301E] dark:border-white w-48 mx-auto mb-1" />
+                  <span className="font-bold text-[10px] text-[#22301E] dark:text-white block">
+                    {companyHeaderName || 'EMITENTE'}
+                  </span>
+                  <span className="text-[9px] text-[#6E7A68] dark:text-[#9AAB96] block">
+                    {isReceivable
+                      ? 'ASSINATURA DO EMITENTE / BENEFICIÁRIO'
+                      : 'ASSINATURA DO RESPONSÁVEL'}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <DialogFooter className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-bold uppercase"
-          >
-            FECHAR
-          </Button>
+          <DialogFooter className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-bold uppercase"
+            >
+              FECHAR
+            </Button>
 
-          <Button
-            type="button"
-            onClick={handlePrint}
-            className="h-10 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase shadow-sm flex items-center justify-center gap-2"
-          >
-            <Printer className="h-4 w-4" />
-            IMPRIMIR RECIBO (A4)
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-      {/* Documento de impressão renderizado via Portal direto no document.body
-          garante que ao imprimir o recibo o documento saia da logo para baixo,
+            <Button
+              type="button"
+              onClick={handlePrint}
+              className="h-10 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase shadow-sm flex items-center justify-center gap-2"
+            >
+              <Printer className="h-4 w-4" />
+              IMPRIMIR RECIBO (A4)
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Documento de impressão renderizado via Portal direto no document.body (FORA do Dialog:
+          se ficar dentro da subárvore do Dialog, o Radix tenta remover o nó do portal durante
+          a animação de saída e dispara "Failed to execute 'removeChild' on 'Node'").
+          Garante que ao imprimir o recibo o documento saia da logo para baixo,
           sem barra superior, menu lateral ou rodapé do sistema. */}
       {typeof document !== 'undefined' &&
         open &&
@@ -757,6 +766,6 @@ export function ReciboPagamentoModal({
           </div>,
           document.body,
         )}
-    </Dialog>
+    </div>
   )
 }
