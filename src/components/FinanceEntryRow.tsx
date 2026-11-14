@@ -10,17 +10,12 @@ import {
   Receipt,
   Edit2,
   Trash2,
-  Share2,
   FileText,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatOrderOfficialNumber } from '@/services/serviceOrders'
 import { formatProposalOfficialNumber } from '@/services/serviceProposals'
-import {
-  FinanceEntryModel,
-  FinanceAttachmentMeta,
-  FinanceAttachmentCategory,
-} from '@/services/finance'
+import { FinanceEntryModel, FinanceAttachmentMeta } from '@/services/finance'
 import { ServiceOrderModel } from '@/services/serviceOrders'
 import { ClientModel } from '@/services/clients'
 
@@ -42,11 +37,6 @@ export interface FinanceEntryRowProps {
   handleRevertQuotation: (entry: FinanceEntryModel) => void
   handleOpenReceiptModal: (entry: FinanceEntryModel) => void
   handleDeleteEntryClick: (entry: FinanceEntryModel) => void
-  handleOpenSendAttachmentModal: (
-    entry: FinanceEntryModel,
-    fileName: string,
-    category: FinanceAttachmentCategory,
-  ) => void
   handleOpenFiscalDocsModal?: (clientId?: string | null) => void
 }
 
@@ -68,7 +58,6 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
   handleRevertQuotation,
   handleOpenReceiptModal,
   handleDeleteEntryClick,
-  handleOpenSendAttachmentModal,
   handleOpenFiscalDocsModal,
 }) => {
   const isReceivable = entry.type === 'receivable'
@@ -390,26 +379,6 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
 
           {attachments.length > 0 && (
             <div className="flex items-center gap-1">
-              {attachments.map((fileName, idx) => {
-                const meta = attachmentsMeta[idx]
-                const cat = meta?.category || 'Outros'
-                return (
-                  <Button
-                    key={`${fileName}-${idx}`}
-                    variant="ghost"
-                    size="sm"
-                    title={`ENVIAR ${cat.toUpperCase()} AO CLIENTE VIA WHATSAPP / E-MAIL`}
-                    aria-label={`ENVIAR ${cat.toUpperCase()} AO CLIENTE`}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleOpenSendAttachmentModal(entry, fileName, cat)
-                    }}
-                    className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838]"
-                  >
-                    <Share2 className="h-3.5 w-3.5" />
-                  </Button>
-                )
-              })}
               {handleOpenFiscalDocsModal && (
                 <Button
                   variant="ghost"

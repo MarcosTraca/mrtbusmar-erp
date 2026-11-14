@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Calendar, ChevronDown, ChevronRight, TrendingUp, TrendingDown, Layers } from 'lucide-react'
-import { FinanceEntryModel, FinanceAttachmentCategory } from '@/services/finance'
+import { FinanceEntryModel } from '@/services/finance'
 import { ServiceOrderModel } from '@/services/serviceOrders'
 import { ClientModel } from '@/services/clients'
 import { MonthFinancialGroup } from '@/lib/financeGrouping'
@@ -25,11 +25,6 @@ export interface MonthSectionProps {
   handleRevertQuotation: (entry: FinanceEntryModel) => void
   handleOpenReceiptModal: (entry: FinanceEntryModel) => void
   handleDeleteEntryClick: (entry: FinanceEntryModel) => void
-  handleOpenSendAttachmentModal: (
-    entry: FinanceEntryModel,
-    fileName: string,
-    category: FinanceAttachmentCategory,
-  ) => void
   handleOpenFiscalDocsModal?: (clientId?: string | null) => void
 }
 
@@ -52,7 +47,6 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
   handleRevertQuotation,
   handleOpenReceiptModal,
   handleDeleteEntryClick,
-  handleOpenSendAttachmentModal,
   handleOpenFiscalDocsModal,
 }) => {
   const [collapsed, setCollapsed] = useState(false)
@@ -174,7 +168,6 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
                       handleRevertQuotation={handleRevertQuotation}
                       handleOpenReceiptModal={handleOpenReceiptModal}
                       handleDeleteEntryClick={handleDeleteEntryClick}
-                      handleOpenSendAttachmentModal={handleOpenSendAttachmentModal}
                       handleOpenFiscalDocsModal={handleOpenFiscalDocsModal}
                     />
                   ))}
