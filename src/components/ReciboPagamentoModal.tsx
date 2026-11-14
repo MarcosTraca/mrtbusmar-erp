@@ -19,11 +19,8 @@ import {
   numberToWordsBRL,
 } from '@/lib/formatters'
 import type { FinanceEntryModel } from '@/services/finance'
-import {
-  getCompanyProfile,
-  getCompanyLogoUrl,
-  type CompanyProfileModel,
-} from '@/services/companyProfile'
+import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
+import { CompanyLogoImage } from '@/components/CompanyLogoImage'
 
 export interface ReciboPagamentoModalProps {
   open: boolean
@@ -43,7 +40,6 @@ export function ReciboPagamentoModal({
   // Perfil da empresa carregado dinamicamente da coleção company_profile
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
   const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(true)
-  const [logoFailed, setLogoFailed] = useState<boolean>(false)
 
   useEffect(() => {
     let active = true
@@ -282,8 +278,6 @@ export function ReciboPagamentoModal({
   ]
     .filter(Boolean)
     .join(' · ')
-
-  const companyLogoUrl = getCompanyLogoUrl(companyProfile)
 
   // Cidade e estado para linha de data (se cadastrado, senão vazio)
   const localDataRecibo = companyCityState ? `${companyCityState}, ${dataRecibo}` : dataRecibo
@@ -630,16 +624,7 @@ export function ReciboPagamentoModal({
               {/* Cabeçalho Empresa com Logo e Dados */}
               <div className="border-b-2 border-black pb-3 mb-4 flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3 flex-1 min-w-0">
-                  {companyLogoUrl && !logoFailed ? (
-                    <div className="h-14 w-20 max-w-[90px] bg-white rounded flex items-center justify-center shrink-0 overflow-hidden">
-                      <img
-                        src={companyLogoUrl}
-                        alt={companyHeaderName}
-                        onError={() => setLogoFailed(true)}
-                        className="max-h-14 max-w-full w-auto h-auto object-contain"
-                      />
-                    </div>
-                  ) : null}
+                  <CompanyLogoImage profile={companyProfile} boxClassName="h-16 w-28" />
                   <div className="space-y-0.5 min-w-0">
                     {companyHeaderName && (
                       <h1 className="font-bold text-base tracking-wide uppercase leading-tight">

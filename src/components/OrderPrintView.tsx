@@ -106,12 +106,12 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               const logoUrl = getCompanyLogoUrl(companyProfile)
               if (logoUrl && !logoFailed) {
                 return (
-                  <div className="h-16 w-28 max-w-[130px] bg-white rounded-lg flex items-center justify-center shrink-0 pt-0.5 overflow-hidden">
+                  <div className="h-16 w-28 bg-white rounded-lg flex items-center justify-center shrink-0 overflow-hidden">
                     <img
                       src={logoUrl}
                       alt={companyProfile?.legal_name || 'MRT BUSMAR'}
                       onError={() => setLogoFailed(true)}
-                      className="max-h-16 max-w-full w-auto h-auto object-contain bg-white"
+                      className="h-full w-full object-contain bg-white"
                     />
                   </div>
                 )

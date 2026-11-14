@@ -219,12 +219,12 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               const logoUrl = getCompanyLogoUrl(companyProfile)
               if (logoUrl && !logoFailed) {
                 return (
-                  <div className="h-14 w-24 max-w-[110px] bg-white rounded-lg flex items-center justify-center shrink-0 pt-0.5 overflow-hidden">
+                  <div className="h-16 w-28 bg-white rounded-lg flex items-center justify-center shrink-0 overflow-hidden">
                     <img
                       src={logoUrl}
                       alt={companyProfile?.legal_name || 'MRT BUSMAR'}
                       onError={() => setLogoFailed(true)}
-                      className="max-h-14 max-w-full w-auto h-auto object-contain bg-white"
+                      className="h-full w-full object-contain bg-white"
                     />
                   </div>
                 )

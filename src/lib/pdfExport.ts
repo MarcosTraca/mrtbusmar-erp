@@ -164,13 +164,17 @@ export async function exportProposalToPdf(
 
   // Desenha logo ou badge MRT
   if (logoObj) {
-    const targetW = 60
-    const targetH = (logoObj.height / logoObj.width) * targetW
+    // Logo inteira dentro de uma caixa 60x48pt, preservando a proporção (contain, sem corte)
+    const boxW = 60
+    const boxH = 48
+    const scale = Math.min(boxW / logoObj.width, boxH / logoObj.height)
+    const targetW = logoObj.width * scale
+    const targetH = logoObj.height * scale
     doc.drawImage({
       x: marginX,
-      y: currentY + 2,
+      y: currentY + 2 + (boxH - targetH) / 2,
       width: targetW,
-      height: Math.min(targetH, 48),
+      height: targetH,
       imgWidth: logoObj.width,
       imgHeight: logoObj.height,
       rgbBytes: logoObj.rgbBytes,

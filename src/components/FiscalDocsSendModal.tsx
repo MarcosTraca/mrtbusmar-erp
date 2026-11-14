@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -20,6 +20,8 @@ import {
   parseFinanceAttachmentsMeta,
 } from '@/services/finance'
 import type { ClientModel } from '@/services/clients'
+import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
+import { CompanyLogoImage } from '@/components/CompanyLogoImage'
 
 export interface FiscalDocItem {
   entry: FinanceEntryModel
@@ -67,6 +69,14 @@ export const FiscalDocsSendModal: React.FC<FiscalDocsSendModalProps> = ({
   title = 'Enviar NF / XML / Boleto',
 }) => {
   const { toast } = useToast()
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    getCompanyProfile()
+      .then((p) => setCompanyProfile(p))
+      .catch(() => setCompanyProfile(null))
+  }, [open])
 
   const docs = useMemo<FiscalDocItem[]>(() => {
     const out: FiscalDocItem[] = []
@@ -140,6 +150,17 @@ export const FiscalDocsSendModal: React.FC<FiscalDocsSendModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[95vw] sm:max-w-2xl rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#161D15] p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
         <DialogHeader>
+          <div className="flex items-center gap-3 pb-2 border-b-2 border-[#2070A0]">
+            <CompanyLogoImage profile={companyProfile} boxClassName="h-14 w-24" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold uppercase text-[#22301E] dark:text-[#E2ECE0] truncate">
+                {companyProfile?.legal_name || 'MRT BUSMAR'}
+              </p>
+              <p className="text-[10px] uppercase text-[#2070A0] font-medium">
+                Solução em corte e dobra
+              </p>
+            </div>
+          </div>
           <DialogTitle className="font-serif italic font-bold text-lg text-[#2D5A27] dark:text-[#8FC982] flex items-center gap-2">
             <Paperclip className="h-5 w-5" />
             {title}
