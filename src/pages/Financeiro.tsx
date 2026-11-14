@@ -126,6 +126,7 @@ import { TablePagination } from '@/components/TablePagination'
 import { getActiveCostCategories, DEFAULT_COST_CATEGORIES } from '@/services/costCategories'
 import { groupFinanceEntriesByMonth } from '@/lib/financeGrouping'
 import { MonthSection } from '@/components/FinanceMonthSection'
+import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
 import {
   FinanceMonthChips,
   buildLast12Months,
@@ -278,14 +279,9 @@ export default function Financeiro() {
   )
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // Modal de Envio de Anexo ao Cliente (WhatsApp / E-mail)
-  const [sendAttachmentModalOpen, setSendAttachmentModalOpen] = useState(false)
-  const [sendAttachmentTarget, setSendAttachmentTarget] = useState<{
-    entry: FinanceEntryModel
-    fileName: string
-    category: FinanceAttachmentCategory
-  } | null>(null)
-  const [financeCustomNotes, setFinanceCustomNotes] = useState('')
+  // Modal de Envio de Documentos Fiscais (NF / XML / Boleto) — Imprimir/Baixar, WhatsApp e E-mail
+  const [fiscalDocsModalOpen, setFiscalDocsModalOpen] = useState(false)
+  const [fiscalDocsClientId, setFiscalDocsClientId] = useState<string | null>(null)
 
   // Modal Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -330,6 +326,7 @@ export default function Financeiro() {
       tabParam === 'paid'
     ) {
       setActiveTab(tabParam)
+>>>>>>>
     }
 
     const searchParam = searchParams.get('search')
