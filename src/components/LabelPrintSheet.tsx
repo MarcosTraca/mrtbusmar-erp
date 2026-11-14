@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { rasterizeLabelBatch } from '@/lib/labelRasterizer'
 import type { LabelCalibrationData } from '@/services/labelCalibration'
-import { getLabelRotate90Enabled, CSS_ROTATE90_IMG } from '@/lib/labelRotation'
+import { getLabelRotate90Enabled } from '@/lib/labelRotation'
 
 /**
  * Folha de impressão térmica das etiquetas (v0.0.685).
@@ -186,10 +186,12 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   // preso esperando imagem) e 60s libera o botão caso o afterprint não venha.
   useEffect(() => {
     if (!printRequested) return
-    // 0.0.690 — @page segue a FOLHA:
+    // 0.0.690/0.0.697 — @page segue a FOLHA:
     // • ROTAÇÃO LIGADA  → folha RETRATO: @page "50mm 100mm" (paper 2×4" vertical
-    //   do driver) e a imagem JÁ VAI GIRADA 90° dentro dela (rotate(90deg));
+    //   do driver); a imagem JÁ VAI GIRADA 90° do rasterizador (sem CSS rotate).
     // • ROTAÇÃO DESLIGADA → folha PAISAGEM: @page "100mm 50mm" (caminho antigo).
+    // Sem downscale: a imagem é fixada no tamanho físico exato em mm, e a
+    // resolução alta (~3.7×) apenas dá nitidez ao driver da térmica.
     const rotate = rotate90Override ?? getLabelRotate90Enabled()
     const w = Number(config?.width_mm) || 100
     const h = Number(config?.height_mm) || 50
@@ -197,7 +199,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     const pageH = rotate ? w : h
     const style = document.createElement('style')
     style.setAttribute('data-label-print-page', 'true')
-    style.textContent = `@media print { @page { size: ${pageW}mm ${pageH}mm; margin: 0; } .label-print-root, .label-print-root img { display: block; box-sizing: border-box; max-width: none !important; max-height: none !important; min-width: ${pageW}mm !important; min-height: ${pageH}mm !important; width: ${pageW}mm !important; height: ${pageH}mm !important; zoom: 1 !important; } }`
+    style.textContent = `@media print { @page { size: ${pageW}mm ${pageH}mm; margin: 0; } .label-print-root, .label-print-root img { display: block; box-sizing: border-box; max-width: none !important; max-height: none !important; min-width: ${pageW}mm !important; min-height: ${pageH}mm !important; width: ${pageW}mm !important; height: ${pageH}mm !important; object-fit: fill !important; image-rendering: auto !important; zoom: 1 !important; } }`
     document.head.appendChild(style)
 
     const handleAfterPrint = () => {
@@ -234,11 +236,12 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     return null
   }
 
-  // 0.0.690 — FOLHA TÉRMICA EM RETRATO (Elgin L42 Pro, papel 2×4" vertical):
-  // a imagem rasterizada JÁ SAI GIRADA 90° do rasterizador (conteúdo desenhado
-  // em paisagem 100×50 vira retrato 50×100 no papel). O <img> é renderizado
-  // nas dimensões da FOLHA — 50 mm de largura × 100 mm de altura, uma página
-  // por etiqueta (page-break após cada uma) — exatamente o que o driver espera.
+  // 0.0.690/0.0.697 — FOLHA TÉRMICA EM RETRATO (Elgin L42 Pro, papel 2×4" vertical):
+  // a imagem rasterizada JÁ SAI GIRADA 90° DO RASTERIZADOR (rotateCanvas90 sobre o
+  // canvas final, retrato 50×100 no papel). O <img> NÃO aplica rotação CSS: é
+  // renderizado nas dimensões da FOLHA — 50 mm de largura × 100 mm de altura,
+  // uma página por etiqueta (page-break após cada uma) — em resolução máxima
+  // (max-width/height none; NUNCA object-fit: cover, que reescala/corta).
   // A pré-visualização da TELA NÃO PASSA POR AQUI (continua 100×50 paisagem).
   // Desligável para teste via rotate90Override=false (ou toggle no modal).
   const shouldRotate = rotate90Override ?? getLabelRotate90Enabled()
@@ -254,21 +257,20 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           key={i}
           src={url}
           alt={`Etiqueta ${i + 1}`}
-          style={
-            shouldRotate
-              ? {
-                  ...CSS_ROTATE90_IMG,
-                  width: `${sheetW}mm`,
-                  height: `${sheetH}mm`,
-                }
-              : {
-                  width: `${wMm}mm`,
-                  height: `${hMm}mm`,
-                  maxWidth: 'none',
-                  maxHeight: 'none',
-                  display: 'block',
-                }
-          }
+          style={{
+            // Físico em mm (tamanho exato no papel). A imagem de ~300 DPI é
+            // reduzida pelo driver com suavização — sem 'pixelated' e sem
+            // object-fit: cover (que cortaria/reescalada os 100×50 mm).
+            width: `${sheetW}mm`,
+            height: `${sheetH}mm`,
+            maxWidth: 'none',
+            maxHeight: 'none',
+            minWidth: 'auto',
+            minHeight: 'auto',
+            objectFit: 'fill',
+            display: 'block',
+            imageRendering: 'auto',
+          }}
           onLoad={() => setImagesLoaded((n) => n + 1)}
           onError={() => setImagesLoaded((n) => n + 1)}
         />

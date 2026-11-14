@@ -3,11 +3,13 @@ import type { LabelCalibrationData } from '@/services/labelCalibration'
 import { rotateCanvas90 } from './labelRotation'
 
 /**
- * Rasterizador de etiquetas para canvas — v0.0.691
- * - 800 x 400 dots, 203 DPI (8 dots/mm), 1:1 exato — NÃO ALTERAR a geometria.
- * - v0.0.691: supersampling 3× (2400×1200 em 100×50mm) + imageSmoothingQuality
- *   'high' — a Elgin reescalava a imagem de baixa densidade e a logo saía
- *   pixelada. Rasterizar ACIMA da densidade nativa mantém texto/logo nítidos.
+ * Rasterizador de etiquetas para canvas — v0.0.697
+ * - Base 800 x 400 dots (100 x 50 mm) — a GEOMETRIA de desenho (posições em
+ *   dots/mm) não muda; o canvas final é SUPERAMOSTRADO em volta dela.
+ * - v0.0.697: supersampling ~3.7× (≈300 DPI na saída, 2960×1480 px em
+ *   100×50 mm) — a Elgin reescalava a imagem de baixa densidade e a logo/texto
+ *   saíam pixelados. Rasterizar BEM ACIMA da densidade nativa (203 DPI)
+ *   mantém texto e logo nítidos no papel.
  * - v0.0.691: o texto do CABEÇALHO (logo + empresa) nunca é cortado nem muito
  *   reduzido pelo auto-fit (queixa "corta o cabeçalho / letras diminuíram").
  * - v0.0.692: o PISO DE FONTE DO CABEÇALHO vale nos DOIS caminhos (impressão e
@@ -17,7 +19,16 @@ import { rotateCanvas90 } from './labelRotation'
  * - Auto-ajusta o tamanho da fonte para o texto caber COMPLETO na caixa
  *   (reduz gradualmente, sem truncar).
  */
-export const LABEL_DOTS_PER_MM = 8 // 203 DPI ≈ 8 dots/mm
+export const LABEL_DOTS_PER_MM = 8 // 203 DPI ≈ 8 dots/mm (base de desenho)
+
+/**
+ * Fator de superamostragem sobre a base de 8 dots/mm — v0.0.697.
+ * 3.7× ⇒ canvas de 2960×1480 px para 100×50 mm (≈29,6 px/mm de imagem).
+ * Impressa a 100% no papel, a imagem tem densidade MUITO acima do cabeçote de
+ * 203 DPI da Elgin: o driver reescala para baixo com suavização, e é essa
+ * sobre-amostragem que elimina os pixels visíveis na logo e no texto.
+ */
+export const LABEL_SUPERSAMPLE = 3.7
 
 // Cache global das fontes já carregadas nesta sessão (evita esperar de novo)
 let fontsReadyPromise: Promise<void> | null = null
@@ -389,18 +400,28 @@ function drawBarcodeOnCanvas(
   const JsBarcode = (window as any).JsBarcode
   if (!JsBarcode) return
   try {
+    // v0.0.697: gera o barcode JÁ na densidade final do canvas (largura de
+    // barra = 2 px × supersampling) — desenhar 1:1 e deixar o ctx.scale
+    // interpolar serrilhava as bordas das barras na térmica.
+    const px = (n: number) => Math.round(n * LABEL_SUPERSAMPLE)
     const tmp = document.createElement('canvas')
     JsBarcode(tmp, content, {
       format: el.barcodeFormat || 'CODE128',
       width: 2,
-      height: mmToDots(Number(el.height_mm) || 12),
+      height: px(mmToDots(Number(el.height_mm) || 12)),
       displayValue: true,
-      fontSize: (Number(el.fontSize) || 9) * 1.333,
+      fontSize: (Number(el.fontSize) || 9) * 1.333 * LABEL_SUPERSAMPLE,
       font: el.fontFamily || 'Arial',
       margin: 0,
       flat: true,
     })
-    ctx.drawImage(tmp, mmToDots(Number(el.x_mm) || 0), mmToDots(Number(el.y_mm) || 0))
+    ctx.drawImage(
+      tmp,
+      mmToDots(Number(el.x_mm) || 0),
+      mmToDots(Number(el.y_mm) || 0),
+      px(mmToDots(Number(el.width_mm) || Math.ceil(tmp.width / LABEL_SUPERSAMPLE))),
+      px(mmToDots(Number(el.height_mm) || 12)),
+    )
   } catch {
     /* ignore barcode errors */
   }
@@ -417,7 +438,9 @@ function drawQrCodeOnCanvas(
   const QR = (window as any).QRCode || (window as any).qrcode
   if (!QR) return
   try {
-    const size = mmToDots(Number(el.width_mm) || 12)
+    // v0.0.697: gera o QR JÁ na densidade final do canvas — QR só tem pixels
+    // pretos/brancos; gerar pequeno e interpolar borrava os módulos na térmica.
+    const size = Math.round(mmToDots(Number(el.width_mm) || 12) * LABEL_SUPERSAMPLE)
     const tmp = document.createElement('canvas')
     tmp.width = size
     tmp.height = size
@@ -452,16 +475,19 @@ export async function rasterizeLabelToCanvas(
     _companyLogoImg?: HTMLImageElement | null
     /**
      * 0.0.690 — Rotaciona o conteúdo 90° na própria imagem (Elgin L42 Pro).
-     * A etiqueta continua sendo desenhada em paisagem 100×50 (800×400 dots);
-     * o canvas DEVOLVIDO sai em retrato (400×800 dots = 50×100 mm no papel).
-     * Pré-visualização da tela NUNCA passa aqui.
+     * A etiqueta continua sendo desenhada em paisagem 100×50 (800×400 dots de
+     * base); o canvas DEVOLVIDO sai em retrato (1480×2960 px = 50×100 mm no
+     * papel, já com o supersampling). Pré-visualização da tela NUNCA passa aqui.
      */
     rotate90?: boolean
   },
 ): Promise<HTMLCanvasElement> {
   const widthMm = Number(config?.width_mm) || 100
   const heightMm = Number(config?.height_mm) || 50
-  const scale = 2 // supersampling para nitidez (mantém proporção 1:1 no papel)
+  // v0.0.697: supersampling ~3.7× (≈300 DPI na saída) para logo/texto sem
+  // pixels visíveis na térmica. Mantém a proporção 1:1 no papel: o <img> da
+  // folha continua fixado em mm, então a densidade extra só ganha nitidez.
+  const scale = LABEL_SUPERSAMPLE
 
   let canvas = document.createElement('canvas')
   canvas.width = mmToDots(widthMm) * scale
@@ -477,6 +503,11 @@ export async function rasterizeLabelToCanvas(
   } catch {
     /* segue com fallback */
   }
+
+  // imageSmoothingQuality 'high' ANTES de qualquer drawImage: a logo entra
+  // suavizada no canvas de alta densidade (essencial para não sair pixelada).
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
 
   // Filtro de calibração: quando inativa ou ignorada, escala neutra 1:1
   let calFilter = 'none'
@@ -568,7 +599,9 @@ export async function rasterizeLabelToCanvas(
     }
   }
 
-  // 0.0.690: rotação 90° para a impressão térmica (folha sai em retrato 50×100)
+  // 0.0.690/0.0.697: rotação 90° para a impressão térmica — SEMPRE a ÚLTIMA
+  // etapa, girando o canvas FINAL (com o supersampling já aplicado); o <img>
+  // da folha sai em retrato 50×100 mm e a posição no papel não muda.
   if (options?.rotate90) {
     canvas = rotateCanvas90(canvas)
   }
