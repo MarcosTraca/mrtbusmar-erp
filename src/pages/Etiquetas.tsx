@@ -238,30 +238,33 @@ export default function Etiquetas() {
   const isMultiSelecting = selectedElementIds.length > 1
 
   // 3. Variáveis de vinculação dinâmica (incluindo variáveis da Ordem de Serviço simplificada e campos extras)
+  // 0.0.693 — Variáveis SEMPRE iniciam ZERADAS ao abrir o editor (relato 4):
+  // nada de valores de exemplo pré-carregados; só preenchem via CARREGAR OS ou
+  // vinculação de produto/cliente. Nada é persistido entre sessões.
   const [variables, setVariables] = useState<Record<string, string>>(() =>
     normalizeLabelVariables({
-      codigo: 'PRD-00142',
-      descricao: 'BARRA CHATA FERRO 1" x 1/8"',
-      preco: '45,90',
-      cliente: 'MRT Busmar Indústria',
-      razao_social: 'MRT Busmar Indústria',
-      os_numero: '01/2026',
-      vendedor: 'Marcos Traça',
-      proposta: 'PS nº 1/26',
+      codigo: '',
+      descricao: '',
+      preco: '',
+      cliente: '',
+      razao_social: '',
+      os_numero: '',
+      vendedor: '',
+      proposta: '',
       oc: '',
-      descricao_peca: 'Serviço de corte e dobra',
-      qt_pecas: '10 UND',
+      descricao_peca: '',
+      qt_pecas: '',
       campo_1: '',
       campo_2: '',
       campo_3: '',
       campo_extra_1: '',
       campo_extra_2: '',
-      data: new Date().toLocaleDateString('pt-BR'),
+      data: '',
       endereco_obra: '',
-      solicitante: 'Comercial',
-      elev: 'E-01',
-      sequencial: '1',
-      sequencial_total: '1/10',
+      solicitante: '',
+      elev: '',
+      sequencial: '',
+      sequencial_total: '',
     }),
   )
 
