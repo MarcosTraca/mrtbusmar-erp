@@ -101,6 +101,7 @@ import {
   setDefaultTemplateForDestination,
   normalizeLabelVariables,
   resolveLabelContent,
+  appendOSDataRowsToTemplate,
 } from '@/lib/labelUtils'
 
 const STORAGE_CONFIG_KEY = 'mrt_busmar_label_config_v1'
@@ -1504,6 +1505,22 @@ export default function Etiquetas() {
         cliente: clientName,
         proposta: propostaValue,
         descricao_peca: descrPeca,
+      })
+
+      // 0.0.704 — MESMA POLÍTICA DO MODAL DA OS (QuickLabelPrintModal ~330–349):
+      // quando o modelo salvo só tem cabeçalho estático (logo/razão social/
+      // endereço, sem tokens dinâmicos), a pré-visualização ficava só com o
+      // cabeçalho — os dados da OS nunca apareciam. Anexa as linhas de dados
+      // ABAIXO do cabeçalho salvo. A função é pura (retorna elementos novos) e,
+      // com hasDynamicLabelTokens, NÃO duplica quando o modelo já tem tokens.
+      setElements((prev) => {
+        const withData = appendOSDataRowsToTemplate(prev)
+        console.log('[LABEL-OS] aplicar — elementos após append de linhas de dados', {
+          antes: prev.length,
+          depois: withData.length,
+          temDadosDinamicos: withData.length !== prev.length,
+        })
+        return withData
       })
 
       // 0.0.702 — RASTRO NO PONTO ONDE A PRÉ-VISUALIZAÇÃO RECEBE AS VARIÁVEIS:
