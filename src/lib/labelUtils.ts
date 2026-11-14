@@ -104,12 +104,32 @@ export function normalizeLabelVariables(
   norm.ordem_servico = osVal
 
   // 3. Data de Emissão
-  const dataVal =
-    norm.data ||
-    norm.data_emissao ||
-    norm.emissao ||
-    norm.data_os ||
-    new Date().toLocaleDateString('pt-BR')
+  // 0.0.694 — SANITIZAÇÃO DE DATETIME: um valor cru do PocketBase
+  // ("2026-11-13 21:32:40.000Z") chegava até o template e saía embaralhado
+  // ("13 21:32:40 / 11 / 2026", segundos incluídos). Qualquer valor que pareça
+  // ISO/datetime é reformatado para DD/MM/AAAA, SEM hora e SEM segundos.
+  const formatLabelDate = (v: string): string => {
+    const s = String(v || '').trim()
+    if (!s) return ''
+    const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/)
+    if (iso) {
+      return `${iso[3]}/${iso[2]}/${iso[1]}`
+    }
+    const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/)
+    if (br) return `${br[1]}/${br[2]}/${br[3]}`
+    try {
+      const d = new Date(s)
+      if (!isNaN(d.getTime()) && /\d/.test(s)) {
+        return d.toLocaleDateString('pt-BR')
+      }
+    } catch {
+      /* ignora */
+    }
+    return s
+  }
+  const dataVal = formatLabelDate(
+    norm.data || norm.data_emissao || norm.emissao || norm.data_os || '',
+  )
   norm.data = dataVal
   norm.data_emissao = dataVal
   norm.emissao = dataVal
@@ -170,8 +190,9 @@ export function normalizeLabelVariables(
   norm.qtde = qtVal
   norm.pecas = qtVal
 
-  // 10. Preço / Valor
-  const precoVal = norm.preco || norm.valor || norm.preco_unitario || '45,90'
+  // 10. Preço / Valor — 0.0.694: SEM fallback '45,90'; o editor abre zerado
+  // (regra do usuário: campos vazios a não ser que venham de CARREGAR OS).
+  const precoVal = norm.preco || norm.valor || norm.preco_unitario || ''
   norm.preco = precoVal
   norm.valor = precoVal
   norm.preco_unitario = precoVal
@@ -211,14 +232,15 @@ export function normalizeLabelVariables(
   norm.solicitante = solVal
   norm.contato = solVal
 
-  // 14. Elevador / Posição
-  const elevVal = norm.elev || norm.elevador || 'E-01'
+  // 14. Elevador / Posição — 0.0.694: SEM fallback 'E-01' (campo zerado por padrão)
+  const elevVal = norm.elev || norm.elevador || ''
   norm.elev = elevVal
   norm.elevador = elevVal
 
-  // 15. Sequencial e Total
-  const seqVal = norm.sequencial || norm.seq || '1'
-  const seqTotVal = norm.sequencial_total || norm.seq_total || norm.total_seq || `${seqVal}/10`
+  // 15. Sequencial e Total — 0.0.694: SEM fallback '1'/'1/10' (zerados por padrão;
+  // os valores reais são injetados por CARREGAR OS e pelo modal da impressão da OS)
+  const seqVal = norm.sequencial || norm.seq || ''
+  const seqTotVal = norm.sequencial_total || norm.seq_total || norm.total_seq || ''
   norm.sequencial = seqVal
   norm.seq = seqVal
   norm.sequencial_total = seqTotVal
