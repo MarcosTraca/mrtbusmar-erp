@@ -12,6 +12,21 @@ interface RouteGuardProps {
   children: React.ReactNode
 }
 
+// Limite de espera para a checagem de permissão: se a consulta não responder,
+// a rota libera (mesmo comportamento do ramo de erro) em vez de ficar travada
+// em "VERIFICANDO PERMISSÃO DE ACESSO..."
+const PERMISSION_CHECK_TIMEOUT_MS = 8000
+
+function withPermissionTimeout<T>(promise: Promise<T>, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), PERMISSION_CHECK_TIMEOUT_MS)
+    promise
+      .then((value) => resolve(value))
+      .catch(() => resolve(fallback))
+      .finally(() => clearTimeout(timer))
+  })
+}
+
 export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardProps) {
   const { user, isLoading } = useAuth()
   const location = useLocation()
@@ -54,7 +69,7 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
           return
         }
 
-        const canonicalRole = await getUserCanonicalRole(user)
+        const canonicalRole = await withPermissionTimeout(getUserCanonicalRole(user), '')
         if (!active) return
         setUserRoleName(canonicalRole || 'ADMINISTRATIVO')
 
@@ -92,7 +107,7 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
           return
         }
 
-        const map = await getRolePermissionsMap(canonicalRole)
+        const map = await withPermissionTimeout(getRolePermissionsMap(canonicalRole), {})
         if (!active) return
 
         if (map[moduleKey] !== undefined) {
