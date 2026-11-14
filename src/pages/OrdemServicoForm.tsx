@@ -7214,6 +7214,18 @@ export function OrdemServicoForm() {
           orderSeq > 0
             ? `${orderSeq}/${String(orderYear).slice(-2)}`
             : extractNumericRef(officialNumber)
+
+        // 0.0.698: clientName e solicitante com fallback para o registro da OS —
+        // quando o cadastro do cliente não foi hidratado (selectedClient null),
+        // a etiqueta saía com cliente em BRANCO. Ordem de carga no histórico:
+        // carregar a OS → hidratar o cliente → abrir o modal de etiquetas.
+        const osClientName = clientName || orderRecord?.client_name || orderRecord?.clientName || ''
+        const solicitante =
+          selectedClient?.contact_person ||
+          selectedClient?.purchase_contact ||
+          orderRecord?.solicitante ||
+          (clientName ? clientName : 'Comercial')
+
         console.log('[LABEL-OS] janela IMPRIMIR ETIQUETAS da OS — variáveis calculadas', {
           os_numero: osNumeral,
           proposta: propostaValue,
@@ -7235,17 +7247,6 @@ export function OrdemServicoForm() {
             : itemsArr.length > 0
               ? `${itemsArr.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)} UND`
               : '0 UND'
-
-        // 0.0.698: clientName e solicitante com fallback para o registro da OS —
-        // quando o cadastro do cliente não foi hidratado (selectedClient null),
-        // a etiqueta saía com cliente em BRANCO. Ordem de carga no histórico:
-        // carregar a OS → hidratar o cliente → abrir o modal de etiquetas.
-        const osClientName = clientName || orderRecord?.client_name || orderRecord?.clientName || ''
-        const solicitante =
-          selectedClient?.contact_person ||
-          selectedClient?.purchase_contact ||
-          orderRecord?.solicitante ||
-          (clientName ? clientName : 'Comercial')
 
         const firstItemCode =
           itemsArr.length > 0
