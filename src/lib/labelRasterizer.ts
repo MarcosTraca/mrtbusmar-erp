@@ -294,8 +294,14 @@ function drawTextElement(
   // 0.0.692: PISO DE FONTE DO CABEÇALHO em TODOS os caminhos (impressão e
   // pré-visualização/miniatura — mesma regra, sem depender de isPreview).
   const isHeader = String(el.id || '').includes('head')
-  const headerFontFloorPx = HEADER_MIN_FONT_PT * 1.333
-  const baseFontPxRaw = (Number(el.fontSize) || 10) * 1.15 * 1.333 // pt -> px aproximado
+  // 0.0.703 — ESCALA ÚNICA DE FONTE: o canvas trabalha em dots (mm × LABEL_DOTS_PER_MM),
+  // então 1 pt = 0.3528 mm = (LABEL_DOTS_PER_MM * 25.4 / 72) dots ≈ 2.82 dots/pt.
+  // O fator antigo (1.333 = px CSS @96dpi, sem conversão p/ dots) desenhava ~54% do
+  // tamanho configurado — era o cabeçalho "menor" no impresso. Mesma unidade da
+  // pré-visualização (1pt = 1.333px @96dpi = 0.3528mm): editor = prévia = impresso.
+  const ptToDots = (LABEL_DOTS_PER_MM * 25.4) / 72
+  const headerFontFloorPx = HEADER_MIN_FONT_PT * ptToDots
+  const baseFontPxRaw = (Number(el.fontSize) || 10) * ptToDots
   const baseFontPx = isHeader ? Math.max(baseFontPxRaw, headerFontFloorPx) : baseFontPxRaw
 
   // Cor: cabeçalho sempre preto; demais seguem a cor do elemento
@@ -318,7 +324,8 @@ function drawTextElement(
     // legível dentro do topo é melhor que encolher até sumir ou vazar para baixo.
     maxLines + (isHeader && maxLines === 1 ? 1 : 0),
     // piso da fonte: cabeçalho 7pt; demais 5.5pt (em px)
-    isHeader ? HEADER_MIN_FONT_PT * 1.333 : 5.5 * 1.333,
+    // 0.0.703: pisos em dots (mesma unidade da fonte desenhada) — 7pt e 5.5pt
+    isHeader ? HEADER_MIN_FONT_PT * ptToDots : 5.5 * ptToDots,
   )
 
   ctx.font = `${fontStyle} ${weight} ${fontSizePx}px ${fontFamily}`
