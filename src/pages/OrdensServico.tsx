@@ -99,6 +99,10 @@ import {
 } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getCommercialSellers, type SellerModel } from '@/services/sellers'
+import { getReceivablesByServiceOrder, type FinanceEntryModel } from '@/services/finance'
+import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
+import { FileText } from 'lucide-react'
+import pb from '@/lib/pocketbase/client'
 
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { getAllocations, type ProductionAllocationModel } from '@/services/production'
@@ -355,6 +359,65 @@ export default function OrdensServico() {
       salesGrandTotal: grandTotal,
     }
   }, [orders, salesPeriodMode, salesPeriodOffset])
+
+  // Mapa de Nº DE NF por OS (das entradas de contas a receber vinculadas) — UMA busca única
+  const [invoiceNumbersByOrder, setInvoiceNumbersByOrder] = useState<Record<string, string[]>>({})
+  const [fiscalDocsModalOpen, setFiscalDocsModalOpen] = useState(false)
+  const [fiscalDocsOrder, setFiscalDocsOrder] = useState<ServiceOrderModel | null>(null)
+  const [fiscalDocsEntries, setFiscalDocsEntries] = useState<FinanceEntryModel[]>([])
+  const [fiscalDocsLoading, setFiscalDocsLoading] = useState(false)
+
+  // Carrega TODAS as NFs de contas a receber de uma vez (nunca uma query por linha)
+  useEffect(() => {
+    let cancelled = false
+    const loadInvoiceNumbers = async () => {
+      try {
+        const list = await pb.collection('finance_entries').getFullList({
+          filter: `type = 'receivable' && invoice_number != ''`,
+          fields: 'id,service_order,order_number,invoice_number',
+        })
+        if (cancelled) return
+        const map: Record<string, string[]> = {}
+        for (const r of list as any[]) {
+          const keys = [String(r.service_order || '').trim(), String(r.order_number || '').trim()]
+            .filter(Boolean)
+            .map((k) => k.toLowerCase())
+          if (keys.length === 0) continue
+          const invoice = String(r.invoice_number || '').trim()
+          if (!invoice) continue
+          for (const key of keys) {
+            map[key] = map[key] || []
+            if (!map[key].includes(invoice)) map[key].push(invoice)
+          }
+        }
+        setInvoiceNumbersByOrder(map)
+      } catch (err) {
+        console.warn('Erro ao carregar NFs das OSs:', err)
+      }
+    }
+    loadInvoiceNumbers()
+    return () => {
+      cancelled = true
+    }
+  }, [orders])
+
+  // Abre o modal Enviar NF / XML / Boleto com os recebíveis da OS (mesmo padrão do formulário da OS)
+  const handleOpenFiscalDocsFromList = async (ord: ServiceOrderModel) => {
+    const offNum = formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year)
+    setFiscalDocsOrder(ord)
+    setFiscalDocsEntries([])
+    setFiscalDocsModalOpen(true)
+    setFiscalDocsLoading(true)
+    try {
+      const entriesList = await getReceivablesByServiceOrder(ord.id, offNum)
+      setFiscalDocsEntries(entriesList)
+    } catch (err) {
+      console.warn('Erro ao carregar lançamentos da OS para envio fiscal:', err)
+      setFiscalDocsEntries([])
+    } finally {
+      setFiscalDocsLoading(false)
+    }
+  }
 
   // Impressão rápida pela listagem
   const [printingOrder, setPrintingOrder] = useState<ServiceOrderModel | null>(null)
@@ -1260,14 +1323,24 @@ export default function OrdensServico() {
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#2070A0]">
+                          {/* Style inline: as regras !important de main.css p/ cabeçalhos azuis forçam h3/p/span a branco */}
+                          <h3
+                            className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#2070A0]"
+                            style={{ color: '#2070A0' }}
+                          >
                             TOTAL DE VENDAS
                           </h3>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#2070A0]/10 text-[#2070A0] font-bold uppercase">
+                          <span
+                            className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#2070A0]/10 text-[#2070A0] font-bold uppercase"
+                            style={{ color: '#2070A0' }}
+                          >
                             {periodLabel}
                           </span>
                         </div>
-                        <p className="text-[10px] text-gray-500 uppercase mt-0.5">
+                        <p
+                          className="text-[10px] text-[#5A6D80] uppercase mt-0.5"
+                          style={{ color: '#5A6D80' }}
+                        >
                           TOTAIS CALCULADOS CONFORME A BUSCA E FILTROS ATIVOS NA LISTA
                         </p>
                       </div>
@@ -1379,21 +1452,33 @@ export default function OrdensServico() {
                     <div className="md:col-span-1 bg-white rounded-xl border-2 border-[#2070A0] p-3 shadow-xs flex flex-col justify-between">
                       <div>
                         <div className="flex items-center justify-between text-[#2070A0]">
-                          <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
+                          <span
+                            className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5"
+                            style={{ color: '#2070A0' }}
+                          >
                             <Users className="h-3.5 w-3.5" />
                             TOTAL DE TODOS
                           </span>
-                          <span className="text-[10px] font-mono font-bold bg-[#2070A0]/10 px-1.5 py-0.5 rounded text-[#2070A0]">
+                          <span
+                            className="text-[10px] font-mono font-bold bg-[#2070A0]/10 px-1.5 py-0.5 rounded text-[#2070A0]"
+                            style={{ color: '#2070A0' }}
+                          >
                             {periodRangeOrders.length} OS
                           </span>
                         </div>
-                        <div className="mt-2 text-xl sm:text-2xl font-black font-mono text-[#2070A0] tracking-tight">
+                        <div
+                          className="mt-2 text-xl sm:text-2xl font-black font-mono text-[#2070A0] tracking-tight"
+                          style={{ color: '#2070A0' }}
+                        >
                           {formatBRL(salesGrandTotal)}
                         </div>
                       </div>
-                      <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between text-[10px] text-gray-500 uppercase">
+                      <div
+                        className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between text-[10px] uppercase"
+                        style={{ color: '#6E7A68' }}
+                      >
                         <span>VENDAS CONSOLIDADAS</span>
-                        <span className="font-bold text-gray-700">
+                        <span className="font-bold" style={{ color: '#22301E' }}>
                           {salesTotalsBySeller.length} VENDEDOR(ES)
                         </span>
                       </div>
@@ -1402,17 +1487,26 @@ export default function OrdensServico() {
                     {/* Lista / Cards de Totais Por Vendedor */}
                     <div className="md:col-span-3 bg-white rounded-xl border border-[#2070A0]/20 p-3 shadow-xs">
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] font-black uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
-                          <UserCheck className="h-3.5 w-3.5 text-[#2070A0]" />
+                        <span
+                          className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5"
+                          style={{ color: '#22301E' }}
+                        >
+                          <UserCheck className="h-3.5 w-3.5" style={{ color: '#2070A0' }} />
                           TOTAL POR VENDEDOR NO PERÍODO
                         </span>
-                        <span className="text-[10px] font-bold text-gray-400 uppercase">
+                        <span
+                          className="text-[10px] font-bold uppercase"
+                          style={{ color: '#9AA8B5' }}
+                        >
                           ORDENADO POR VALOR
                         </span>
                       </div>
 
                       {salesTotalsBySeller.length === 0 ? (
-                        <div className="py-4 text-center text-xs text-gray-400 uppercase font-semibold">
+                        <div
+                          className="py-4 text-center text-xs uppercase font-semibold"
+                          style={{ color: '#9AA8B5' }}
+                        >
                           NENHUMA VENDA ENCONTRADA PARA ESTE PERÍODO
                         </div>
                       ) : (
@@ -1607,6 +1701,31 @@ export default function OrdensServico() {
 
                           return <span className="text-[#6E7A68] font-mono text-xs">—</span>
                         })()}
+
+                        {/* NF nº X (azul) quando a OS tem NF no contas a receber — embaixo do PS nº */}
+                        {(() => {
+                          const offOrdNumLower = offOrdFormatted.toLowerCase()
+                          const rawOrdNumLower = (ord.number || '').trim().toLowerCase()
+                          const nfs =
+                            invoiceNumbersByOrder[ord.id] ||
+                            invoiceNumbersByOrder[offOrdNumLower] ||
+                            invoiceNumbersByOrder[rawOrdNumLower] ||
+                            []
+                          if (nfs.length === 0) return null
+                          return (
+                            <div className="mt-1 flex flex-col gap-0.5">
+                              {nfs.map((nf) => (
+                                <span
+                                  key={nf}
+                                  className="font-mono font-bold text-[10px] text-[#2070A0] uppercase whitespace-nowrap"
+                                  title={`NOTA FISCAL Nº ${nf} (CONTAS A RECEBER DESTA OS)`}
+                                >
+                                  NF Nº {nf}
+                                </span>
+                              ))}
+                            </div>
+                          )
+                        })()}
                       </td>
 
                       {/* 2. Cliente com truncate e tooltip */}
@@ -1697,6 +1816,19 @@ export default function OrdensServico() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center justify-end gap-1.5">
+                          {/* Botão ENVIAR NF / XML / BOLETO (mesmo padrão de Financeiro/Clientes) */}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleOpenFiscalDocsFromList(ord)}
+                            className="h-8 w-8 p-0 rounded-lg text-[#2D5A27] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors flex items-center justify-center"
+                            title="ENVIAR NF / XML / BOLETO"
+                            aria-label="ENVIAR NF / XML / BOLETO"
+                          >
+                            <FileText className="h-4 w-4" />
+                          </Button>
+
                           {/* Botão EXPORTAR PDF */}
                           {(isAdmin || canPrint || canPrintWithValue) && canViewValues && (
                             <Button
@@ -2205,6 +2337,31 @@ export default function OrdensServico() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal ENVIAR NF / XML / BOLETO da OS (mesmo componente de Financeiro/Clientes) */}
+      <FiscalDocsSendModal
+        open={fiscalDocsModalOpen}
+        onOpenChange={setFiscalDocsModalOpen}
+        entries={fiscalDocsEntries}
+        clients={clients}
+        fixedClient={
+          fiscalDocsOrder
+            ? clients.find((c) => c.id === fiscalDocsOrder.client) ||
+              fiscalDocsOrder.expand?.client ||
+              null
+            : null
+        }
+        loading={fiscalDocsLoading}
+        title={`Enviar NF / XML / Boleto — ${
+          fiscalDocsOrder
+            ? formatOrderOfficialNumber(
+                fiscalDocsOrder.number,
+                fiscalDocsOrder.order_seq,
+                fiscalDocsOrder.order_year,
+              )
+            : 'OS'
+        }`}
+      />
     </div>
   )
 }
