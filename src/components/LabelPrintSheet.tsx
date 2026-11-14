@@ -2,10 +2,9 @@ import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { rasterizeLabelBatch } from '@/lib/labelRasterizer'
 import type { LabelCalibrationData } from '@/services/labelCalibration'
-import { getLabelRotate90Enabled } from '@/lib/labelRotation'
 
 /**
- * Folha de impressão térmica das etiquetas (v0.0.685).
+ * Folha de impressão térmica das etiquetas (v0.0.701).
  *
  * IMPRESSÃO DIRETA NA IMPRESSORA DE ETIQUETAS — SEM CAMINHO DE PDF:
  * 1. Rasteriza TODAS as etiquetas em dataURLs (aguardando document.fonts.ready).
@@ -16,8 +15,14 @@ import { getLabelRotate90Enabled } from '@/lib/labelRotation'
  * 4. A folha vai em createPortal(document.body): fora do #root, o @media print
  *    oculta TODO o sistema e mostra apenas as imagens das etiquetas, no tamanho
  *    físico exato (100 x 50 mm), page por etiqueta.
- * 5. Enquanto há pedido de impressão ativo injeta @page { size: 100mm 50mm;
- *    margin: 0 } para o navegador abrir no papel térmico correto.
+ * 5. Enquanto há pedido de impressão ativo injeta @page { size: ...; margin: 0 }
+ *    para o navegador abrir no papel térmico correto.
+ *
+ * 0.0.701 — SEM TOGGLE DE ROTAÇÃO DEDICADO: a rotação 90° do conteúdo é
+ * comandada SÓ pela Orientação de Impressão em config (Horizontal = rotação
+ * ligada — etiqueta deitada no papel 2×4", Vertical = sem rotação). O mesmo
+ * valor orienta a FOLHA: Horizontal → @page paisagem com a página 100×50 mm
+ * (etiqueta deitada, preenchendo a folha); Vertical → @page retrato 50×100 mm.
  *
  * v0.0.685 — CORREÇÃO DO TRAVAMENTO ("preparando a impressão" e nunca abre):
  * o efeito de disparo chamava setPrintRequested(false) ANTES do window.print().
@@ -45,15 +50,6 @@ export interface LabelPrintSheetProps {
   skipCalibration?: boolean
   /** URL da logo do cadastro da empresa (company_profile) — fallback para elementos de imagem sem fonte */
   companyLogoUrl?: string | null
-  /**
-   * 0.0.690 — Rotação 90° do conteúdo na FOLHA térmica (Elgin L42 Pro).
-   * `true`  = folha/retrato (50×100 mm) — o papel do driver é 2×4" vertical;
-   * `false` = folha/paisagem (100×50 mm) — caminho antigo;
-   * `undefined` = segue o padrão global (localStorage, default LIGADO).
-   * A pré-visualização da tela NUNCA é afetada: o rasterizador gira apenas a
-   * imagem que vai para o papel.
-   */
-  rotate90Override?: boolean
   onRasterizing?: (isRasterizing: boolean) => void
   /** Disparo manual: incrementar este número pede a impressão direta (window.print) */
   printRequestSeq?: number
@@ -66,6 +62,15 @@ const IMAGE_LOAD_TIMEOUT_MS = 8000
 /** Se o afterprint não vier (bug/extensão/impressão silenciosa), libera o botão */
 const AFTER_PRINT_FALLBACK_MS = 60000
 
+/** Fonte ÚNICA da rotação: a Orientação de Impressão em config.orientation.
+ *  Horizontal (landscape) = rotação 90° ligada — saída validada no papel 2×4".
+ *  Vertical (portrait) = sem rotação (caminho direto). */
+export function resolveRotate90(
+  config?: { orientation?: string; [key: string]: any } | null,
+): boolean {
+  return config?.orientation !== 'portrait'
+}
+
 export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   config,
   elements,
@@ -74,7 +79,6 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   calibration,
   skipCalibration,
   companyLogoUrl,
-  rotate90Override,
   onRasterizing,
   printRequestSeq,
   onAfterPrint,
@@ -96,6 +100,15 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     rasterizingRef.current = onRasterizing
   }, [onRasterizing])
 
+  // Rotação resolvida da ÚNICA fonte (config.orientation) — memos em string
+  // para estabilidade das dependências dos efeitos.
+  const rotate90 = resolveRotate90(config)
+  const rotateKey = rotate90 ? '1' : '0'
+  const wMm = Number(config?.width_mm) || 100
+  const hMm = Number(config?.height_mm) || 50
+  const sheetW = rotate90 ? hMm : wMm
+  const sheetH = rotate90 ? wMm : hMm
+
   const doRasterize = useCallback(async () => {
     const mySeq = ++seqRef.current
     setImagesLoaded(0)
@@ -109,8 +122,8 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
         calibration: calibration || undefined,
         skipCalibration: !!skipCalibration,
         companyLogoUrl: companyLogoUrl || undefined,
-        // 0.0.690: rotação na IMAGEM para a folha térmica (não afeta o preview)
-        rotate90: rotate90Override ?? getLabelRotate90Enabled(),
+        // 0.0.701: rotação vem SÓ da orientação (Horizontal = 90° ligado)
+        rotate90,
       })
 
       if (seqRef.current !== mySeq) return
@@ -135,7 +148,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     calibration,
     skipCalibration,
     companyLogoUrl,
-    rotate90Override,
+    rotateKey,
   ])
 
   // Rasteriza sempre que os elementos/variáveis mudarem
@@ -184,22 +197,17 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   // Sessão de impressão (enquanto printRequested): @page térmico no papel.
   // Redes de segurança: 8s força o disparo com o que estiver montado (nunca
   // preso esperando imagem) e 60s libera o botão caso o afterprint não venha.
-  // 0.0.700: o tamanho do <img> é fixado AQUI também (inline !important), pois
-  // o main.css global não conhece a rotação — a geometria física (mm) vem
-  // sempre deste componente, que é quem conhece rotate90/config.
+  // 0.0.701 — @page segue a ORIENTAÇÃO (fonte única da rotação):
+  // • HORIZONTAL → folha PAISAGEM: @page "100mm 50mm" — a prévia do Chrome
+  //   mostra a etiqueta DEITADA, preenchendo a folha 100×50 mm; a imagem JÁ VAI
+  //   GIRADA 90° do rasterizador (sem CSS rotate).
+  // • VERTICAL   → folha RETRATO: @page "50mm 100mm" (caminho direto, sem giro).
+  // Sem downscale: a imagem é fixada no tamanho físico exato em mm, e a
+  // resolução alta (~3.7×) apenas dá nitidez ao driver da térmica.
   useEffect(() => {
     if (!printRequested) return
-    // 0.0.690/0.0.697 — @page segue a FOLHA:
-    // • ROTAÇÃO LIGADA  → folha RETRATO: @page "50mm 100mm" (paper 2×4" vertical
-    //   do driver); a imagem JÁ VAI GIRADA 90° do rasterizador (sem CSS rotate).
-    // • ROTAÇÃO DESLIGADA → folha PAISAGEM: @page "100mm 50mm" (caminho antigo).
-    // Sem downscale: a imagem é fixada no tamanho físico exato em mm, e a
-    // resolução alta (~3.7×) apenas dá nitidez ao driver da térmica.
-    const rotate = rotate90Override ?? getLabelRotate90Enabled()
-    const w = Number(config?.width_mm) || 100
-    const h = Number(config?.height_mm) || 50
-    const pageW = rotate ? h : w
-    const pageH = rotate ? w : h
+    const pageW = sheetW
+    const pageH = sheetH
     const style = document.createElement('style')
     style.setAttribute('data-label-print-page', 'true')
     style.textContent = `@media print { @page { size: ${pageW}mm ${pageH}mm; margin: 0; } .label-print-root, .label-print-root img { display: block; box-sizing: border-box; max-width: none !important; max-height: none !important; min-width: ${pageW}mm !important; min-height: ${pageH}mm !important; width: ${pageW}mm !important; height: ${pageH}mm !important; object-fit: fill !important; image-rendering: auto !important; zoom: 1 !important; } }`
@@ -233,26 +241,20 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
       clearTimeout(release)
       window.removeEventListener('afterprint', handleAfterPrint)
     }
-  }, [printRequested, config?.width_mm, config?.height_mm, rotate90Override])
+    // sheetW/sheetH derivam de config + orientação (rotateKey cobre a orientação)
+  }, [printRequested, sheetW, sheetH, rotateKey])
 
   if (!ready || imageUrls.length === 0) {
     return null
   }
 
-  // 0.0.690/0.0.697 — FOLHA TÉRMICA EM RETRATO (Elgin L42 Pro, papel 2×4" vertical):
-  // a imagem rasterizada JÁ SAI GIRADA 90° DO RASTERIZADOR (rotateCanvas90 sobre o
-  // canvas final, retrato 50×100 no papel). O <img> NÃO aplica rotação CSS: é
-  // renderizado nas dimensões da FOLHA — 50 mm de largura × 100 mm de altura,
-  // uma página por etiqueta (page-break após cada uma) — em resolução máxima
-  // (max-width/height none; NUNCA object-fit: cover, que reescala/corta).
-  // A pré-visualização da TELA NÃO PASSA POR AQUI (continua 100×50 paisagem).
-  // Desligável para teste via rotate90Override=false (ou toggle no modal).
-  const shouldRotate = rotate90Override ?? getLabelRotate90Enabled()
-  const wMm = Number(config?.width_mm) || 100
-  const hMm = Number(config?.height_mm) || 50
-  const sheetW = shouldRotate ? hMm : wMm
-  const sheetH = shouldRotate ? wMm : hMm
-
+  // 0.0.701 — FOLHA TÉRMICA SEGUNDO A ORIENTAÇÃO (fonte única da rotação):
+  // a imagem rasterizada já sai com o giro do rasterizador; o <img> NÃO aplica
+  // rotação CSS: é renderizado nas dimensões da FOLHA — paisagem 100×50 mm
+  // (Horizontal) ou retrato 50×100 mm (Vertical), uma página por etiqueta
+  // (page-break após cada uma) — em resolução máxima (max-width/height none;
+  // NUNCA object-fit: cover, que reescala/corta).
+  // A pré-visualização da TELA NÃO PASSA POR AQUI.
   return createPortal(
     <div className="label-print-root" aria-hidden="true">
       {imageUrls.map((url, i) => (
@@ -264,9 +266,9 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             // Físico em mm (tamanho exato no papel). A imagem de ~300 DPI é
             // reduzida pelo driver com suavização — sem 'pixelated' e sem
             // object-fit: cover (que cortaria/reescalada os 100×50 mm).
-            // 0.0.700: o CSS injetado durante a sessão de impressão (efeito
-            // acima) fixa o MESMO tamanho com !important — aqui é o valor
-            // base, igual, para a prévia do layout antes do disparo.
+            // O CSS injetado durante a sessão de impressão (efeito acima) fixa
+            // o MESMO tamanho com !important — aqui é o valor base, igual, para
+            // a prévia do layout antes do disparo.
             width: `${sheetW}mm`,
             height: `${sheetH}mm`,
             maxWidth: 'none',
