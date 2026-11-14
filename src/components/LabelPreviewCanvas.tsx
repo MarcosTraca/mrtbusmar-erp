@@ -20,6 +20,8 @@ export interface LabelPreviewCanvasProps {
   calibration?: LabelCalibrationData | null
   /** Altura máxima em px para a miniatura (a largura acompanha a proporção) */
   maxHeightPx?: number
+  /** URL da logo do cadastro da empresa (company_profile) — fallback da folha */
+  companyLogoUrl?: string | null
 }
 
 export const LabelPreviewCanvas: React.FC<LabelPreviewCanvasProps> = ({
@@ -28,6 +30,7 @@ export const LabelPreviewCanvas: React.FC<LabelPreviewCanvasProps> = ({
   config,
   calibration,
   maxHeightPx = 190,
+  companyLogoUrl,
 }) => {
   const [dataUrl, setDataUrl] = useState<string>('')
   const [ready, setReady] = useState<boolean>(false)
@@ -56,6 +59,8 @@ export const LabelPreviewCanvas: React.FC<LabelPreviewCanvasProps> = ({
           isPreview: false, // idêntico à impressão (mesmo modo da folha)
           calibration: calibration || undefined,
           skipCalibration: true, // calibração é correção da impressora, não do layout
+          // v0.0.692: logo da empresa também no preview (mesmo fallback da folha)
+          companyLogoUrl: companyLogoUrl || undefined,
         })
         if (cancelled || seqRef.current !== mySeq) return
         if (!canvas.width || !canvas.height) return
@@ -72,7 +77,7 @@ export const LabelPreviewCanvas: React.FC<LabelPreviewCanvasProps> = ({
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elsKey, varsKey, calibration, maxHeightPx, widthMm, heightMm])
+  }, [elsKey, varsKey, calibration, maxHeightPx, widthMm, heightMm, companyLogoUrl])
 
   return (
     <div

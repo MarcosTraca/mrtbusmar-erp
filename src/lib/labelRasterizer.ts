@@ -10,6 +10,9 @@ import { rotateCanvas90 } from './labelRotation'
  *   pixelada. Rasterizar ACIMA da densidade nativa mantém texto/logo nítidos.
  * - v0.0.691: o texto do CABEÇALHO (logo + empresa) nunca é cortado nem muito
  *   reduzido pelo auto-fit (queixa "corta o cabeçalho / letras diminuíram").
+ * - v0.0.692: o PISO DE FONTE DO CABEÇALHO vale nos DOIS caminhos (impressão e
+ *   pré-visualização/miniatura): no preview da tela o cabeçalho não descia
+ *   abaixo de 7pt, porque o piso geral de 5.5pt só chegava ao modo impressão.
  * - Aguarda document.fonts.ready antes de desenhar (evita folha em branco).
  * - Auto-ajusta o tamanho da fonte para o texto caber COMPLETO na caixa
  *   (reduz gradualmente, sem truncar).
@@ -43,6 +46,15 @@ export function ensureLabelFontsReady(): Promise<void> {
   }
   return fontsReadyPromise
 }
+
+/**
+ * PISO DE FONTE DO CABEÇALHO (logo + razão social) — v0.0.691/0.0.692.
+ * Queixa original: "corta o cabeçalho / letras diminuíram". O auto-fit não
+ * pode reduzir o texto do cabeçalho abaixo deste mínimo — ele estoura para
+ * FORA da caixa em vez de encolher (nunca cortado ou ilegível). Válido para a
+ * impressão térmica E para a pré-visualização/miniatura (mesma regra).
+ */
+const HEADER_MIN_FONT_PT = 7
 
 function loadImageElement(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -208,9 +220,11 @@ export function wrapTextToLines(
   weight: string,
   fontStyle: string,
   maxLines: number,
+  /** 0.0.692: piso da fonte (px) — o cabeçalho não desce abaixo dele */
+  minSizePx: number = 4.5,
 ): { lines: string[]; fontSizePx: number } {
   let size = baseFontSizePx
-  const minSize = 4.5
+  const minSize = minSizePx
 
   const wrapAt = (s: number): string[] => {
     ctx.font = `${fontStyle} ${weight} ${s}px ${fontFamily}`
@@ -266,8 +280,12 @@ function drawTextElement(
   const fontFamily = el.fontFamily || 'Arial'
   const weight = parseWeight(el.fontWeight)
   const fontStyle = el.fontStyle === 'italic' ? 'italic' : 'normal'
-  const baseFontPx = (Number(el.fontSize) || 10) * 1.15 * 1.333 // pt -> px aproximado
+  // 0.0.692: PISO DE FONTE DO CABEÇALHO em TODOS os caminhos (impressão e
+  // pré-visualização/miniatura — mesma regra, sem depender de isPreview).
   const isHeader = String(el.id || '').includes('head')
+  const headerFontFloorPx = HEADER_MIN_FONT_PT * 1.333
+  const baseFontPxRaw = (Number(el.fontSize) || 10) * 1.15 * 1.333 // pt -> px aproximado
+  const baseFontPx = isHeader ? Math.max(baseFontPxRaw, headerFontFloorPx) : baseFontPxRaw
 
   // Cor: cabeçalho sempre preto; demais seguem a cor do elemento
   const color = isHeader ? '#000000' : resolveColor(el.color, '#000000')
@@ -284,7 +302,12 @@ function drawTextElement(
     fontFamily,
     weight,
     fontStyle,
-    maxLines,
+    // 0.0.692: o cabeçalho pode ocupar ATÉ 2 linhas no topo — a caixa só tem
+    // uma linha de altura e empurrar para fora colidiria com o divisor; quebrar
+    // legível dentro do topo é melhor que encolher até sumir ou vazar para baixo.
+    maxLines + (isHeader && maxLines === 1 ? 1 : 0),
+    // piso da fonte: cabeçalho 7pt; demais 5.5pt (em px)
+    isHeader ? HEADER_MIN_FONT_PT * 1.333 : 5.5 * 1.333,
   )
 
   ctx.font = `${fontStyle} ${weight} ${fontSizePx}px ${fontFamily}`
@@ -293,7 +316,10 @@ function drawTextElement(
 
   const lineH = fontSizePx * 1.18
   const totalH = lines.length * lineH
-  const blockTop = yD + Math.max(0, (hD - totalH) / 2)
+  // 0.0.692: com o piso do cabeçalho e até 2 linhas, o bloco pode passar um
+  // pouco da caixa — desenha centrado a partir do topo (nunca cortado no
+  // limite superior do canvas; um leve avanço para baixo é aceitável).
+  const blockTop = isHeader && totalH > hD ? yD : yD + Math.max(0, (hD - totalH) / 2)
 
   ctx.fillStyle = color
   lines.forEach((line, i) => {

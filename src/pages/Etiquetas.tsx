@@ -83,6 +83,7 @@ import {
 } from '@/services/labelTemplates'
 import { LabelElementRenderer } from '@/components/LabelElementRenderer'
 import { LabelPrintSheet } from '@/components/LabelPrintSheet'
+import { getLabelRotate90Enabled, setLabelRotate90Enabled } from '@/lib/labelRotation'
 import { getCompanyProfile, getCompanyLogoUrl } from '@/services/companyProfile'
 import { formatCurrencyBRL } from '@/lib/formatters'
 import {
@@ -164,6 +165,17 @@ export default function Etiquetas() {
   const [measuredHeightInput, setMeasuredHeightInput] = useState<string>('31')
   const [measuredOffsetXInput, setMeasuredOffsetXInput] = useState<string>('4')
   const [measuredOffsetYInput, setMeasuredOffsetYInput] = useState<string>('14')
+
+  // Rotação 90° da impressão térmica (Elgin L42 Pro) — MESMA chave do modal
+  // rápido de impressão (localStorage `mrt_label_rotate90`): os dois ficam
+  // sincronizados. O preview da tela não muda; só a folha térmica é girada.
+  const [rotate90, setRotate90] = useState<boolean>(getLabelRotate90Enabled)
+
+  const handleToggleRotate90 = () => {
+    const next = !rotate90
+    setRotate90(next)
+    setLabelRotate90Enabled(next)
+  }
 
   useEffect(() => {
     getActiveCalibration()
@@ -1637,6 +1649,7 @@ export default function Etiquetas() {
         calibration={calibration}
         skipCalibration={isCalibratingSheetActive}
         companyLogoUrl={companyLogoUrl}
+        rotate90Override={rotate90}
         printRequestSeq={printRequestSeq}
         onAfterPrint={() => {
           setIsPrintingDirect(false)
@@ -1726,6 +1739,23 @@ export default function Etiquetas() {
           >
             <Crosshair className="h-4 w-4 text-[#5B8C51]" />
             <span>Calibrar Régua</span>
+          </Button>
+
+          {/* ROTAÇÃO 90° (Elgin L42 Pro, papel 2×4" vertical) — mesmo toggle do
+              modal rápido de impressão (mesma chave de persistência) */}
+          <Button
+            type="button"
+            variant={rotate90 ? 'default' : 'outline'}
+            onClick={handleToggleRotate90}
+            className={
+              rotate90
+                ? 'h-10 px-3.5 rounded-xl bg-[#2D5A27] hover:bg-[#20401C] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs'
+                : 'h-10 px-3.5 rounded-xl border-[#DCE8D6] bg-white dark:bg-[#161D15] text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs'
+            }
+            title="Gira o conteúdo 90° na folha térmica (papel 2×4: etiqueta sai em retrato 50×100). Mesma opção do modal rápido de impressão."
+          >
+            <RefreshCw className="h-4 w-4" />
+            <span>{rotate90 ? 'Rotação 90°: ON' : 'Rotação 90°: OFF'}</span>
           </Button>
 
           {/* IMPRIMIR: transformar em botão de ÍCONE (só o ícone de impressora, com tooltip "Imprimir"), sem texto */}

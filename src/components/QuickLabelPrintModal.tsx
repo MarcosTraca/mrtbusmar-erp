@@ -1040,7 +1040,10 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                       {activeConfig.width_mm} × {activeConfig.height_mm} mm
                     </span>
                   </div>
-                  <div className="p-3 bg-[#EBF0E8] rounded-2xl flex items-center justify-center overflow-x-hidden overflow-y-auto max-h-56 border border-[#DCE8D6] w-full max-w-full min-w-0">
+                  {/* v0.0.692: container maior (max-h-72 com rolagem) e miniatura
+                      maior (290px) — o cabeçalho (logo + razão social) deixou de
+                      ser cortado e as letras ficam legíveis; proporção 100×50 intacta */}
+                  <div className="p-3 bg-[#EBF0E8] rounded-2xl flex items-center justify-center overflow-x-hidden overflow-y-auto max-h-72 border border-[#DCE8D6] w-full max-w-full min-w-0">
                     {/* v0.0.677: miniatura rasterizada 1:1 pelo MESMO caminho da impressão
                         (canvas 800×400, auto-fit de nomes) — o que se vê é o que sai no papel */}
                     <LabelPreviewCanvas
@@ -1048,7 +1051,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                       variables={previewVariables}
                       config={activeConfig}
                       calibration={calibration}
-                      maxHeightPx={190}
+                      companyLogoUrl={companyLogoUrl}
+                      maxHeightPx={290}
                     />
                   </div>
                 </div>
