@@ -3,8 +3,13 @@ import type { LabelCalibrationData } from '@/services/labelCalibration'
 import { rotateCanvas90 } from './labelRotation'
 
 /**
- * Rasterizador de etiquetas para canvas — v0.0.676
+ * Rasterizador de etiquetas para canvas — v0.0.691
  * - 800 x 400 dots, 203 DPI (8 dots/mm), 1:1 exato — NÃO ALTERAR a geometria.
+ * - v0.0.691: supersampling 3× (2400×1200 em 100×50mm) + imageSmoothingQuality
+ *   'high' — a Elgin reescalava a imagem de baixa densidade e a logo saía
+ *   pixelada. Rasterizar ACIMA da densidade nativa mantém texto/logo nítidos.
+ * - v0.0.691: o texto do CABEÇALHO (logo + empresa) nunca é cortado nem muito
+ *   reduzido pelo auto-fit (queixa "corta o cabeçalho / letras diminuíram").
  * - Aguarda document.fonts.ready antes de desenhar (evita folha em branco).
  * - Auto-ajusta o tamanho da fonte para o texto caber COMPLETO na caixa
  *   (reduz gradualmente, sem truncar).
