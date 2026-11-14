@@ -112,6 +112,8 @@ const DEFAULT_LABEL_CONFIG: LabelConfig = {
   marginBottom_mm: 0,
   marginLeft_mm: 0,
   marginRight_mm: 0,
+  // 0.0.702: orientação padrão HORIZONTAL; `rotation` legacy não gira mais nada
+  orientation: 'landscape',
   rotation: 0,
   copies: 1,
 }
@@ -1504,6 +1506,18 @@ export default function Etiquetas() {
         descricao_peca: descrPeca,
       })
 
+      // 0.0.702 — RASTRO NO PONTO ONDE A PRÉ-VISUALIZAÇÃO RECEBE AS VARIÁVEIS:
+      // o painel "Pré-visualização da Etiqueta" renderiza os elementos com
+      // `variables` ESTE estado (LabelElementRenderer variables={variables},
+      // linha ~3397) — sem cópia memoizada no meio. Se os dados da OS não
+      // aparecem na prévia, o problema está ANTES daqui (busca/normalização).
+      console.log('[LABEL-OS] aplicar — pré-visualização do editor recebe variables', {
+        os_numero: officialNum,
+        cliente: clientName,
+        data: dateStr,
+        vendedor: seller,
+      })
+
       setIsOsModalOpen(false)
       toast({
         title: 'Ordem de Serviço vinculada!',
@@ -1618,6 +1632,7 @@ export default function Etiquetas() {
       marginBottom_mm: 0,
       marginLeft_mm: 0,
       marginRight_mm: 0,
+      orientation: 'landscape',
       rotation: 0,
     }),
     [],
@@ -2877,8 +2892,10 @@ export default function Etiquetas() {
                       onValueChange={(val: 'landscape' | 'portrait') =>
                         setConfig({
                           ...config,
+                          // 0.0.702: orientação é só seleção persistida — não
+                          // gira mais a imagem (LabelPrintSheet rotate90:false)
                           orientation: val,
-                          rotation: val === 'portrait' ? 90 : 0,
+                          rotation: 0,
                         })
                       }
                     >
@@ -3397,6 +3414,7 @@ export default function Etiquetas() {
                         variables={variables}
                         scale={previewZoom}
                         isPreview={true}
+                        key={`${el.id}|${variables.os_numero || ''}|${variables.cliente || ''}|${variables.data || ''}|${variables.proposta || ''}|${variables.descricao_peca || ''}`}
                       />
                       {/* Alça interativa de redimensionamento no canto inferior direito quando selecionado */}
                       {isSelected && (

@@ -18,11 +18,13 @@ import type { LabelCalibrationData } from '@/services/labelCalibration'
  * 5. Enquanto há pedido de impressão ativo injeta @page { size: ...; margin: 0 }
  *    para o navegador abrir no papel térmico correto.
  *
- * 0.0.701 — SEM TOGGLE DE ROTAÇÃO DEDICADO: a rotação 90° do conteúdo é
- * comandada SÓ pela Orientação de Impressão em config (Horizontal = rotação
- * ligada — etiqueta deitada no papel 2×4", Vertical = sem rotação). O mesmo
- * valor orienta a FOLHA: Horizontal → @page paisagem com a página 100×50 mm
- * (etiqueta deitada, preenchendo a folha); Vertical → @page retrato 50×100 mm.
+ * 0.0.702 — FOLHA = ETIQUETA COMO DESENHADA: a folha térmica usa as MESMAS
+ * dimensões da etiqueta configurada (sheetW = width_mm, sheetH = height_mm) e
+ * a imagem sai do rasterizador SEM giro (rotate90: false). Com a etiqueta
+ * 100×50, o @page sai paisagem "100mm 50mm" e a prévia da caixa de impressão
+ * do Chrome abre DEITADA, preenchendo a folha — igual à tela. A Orientação
+ * H/V não troca mais as dimensões da folha nem gira a imagem (resolveRotate90
+ * aposentada: sempre false).
  *
  * v0.0.685 — CORREÇÃO DO TRAVAMENTO ("preparando a impressão" e nunca abre):
  * o efeito de disparo chamava setPrintRequested(false) ANTES do window.print().
@@ -62,13 +64,14 @@ const IMAGE_LOAD_TIMEOUT_MS = 8000
 /** Se o afterprint não vier (bug/extensão/impressão silenciosa), libera o botão */
 const AFTER_PRINT_FALLBACK_MS = 60000
 
-/** Fonte ÚNICA da rotação: a Orientação de Impressão em config.orientation.
- *  Horizontal (landscape) = rotação 90° ligada — saída validada no papel 2×4".
- *  Vertical (portrait) = sem rotação (caminho direto). */
+/** 0.0.702 — APOSENTADA: a rotação 90° da imagem impressa não existe mais; a
+ *  folha térmica segue a etiqueta COMO DESENHADA (100×50 deitado). Mantida
+ *  apenas por compatibilidade de imports (nunca quebrar o tsc) — SEMPRE false.
+ *  Ignora qualquer config.orientation: nada gira a imagem nem troca a folha. */
 export function resolveRotate90(
-  config?: { orientation?: string; [key: string]: any } | null,
+  _config?: { orientation?: string; [key: string]: any } | null,
 ): boolean {
-  return config?.orientation !== 'portrait'
+  return false
 }
 
 export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
@@ -100,14 +103,13 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     rasterizingRef.current = onRasterizing
   }, [onRasterizing])
 
-  // Rotação resolvida da ÚNICA fonte (config.orientation) — memos em string
-  // para estabilidade das dependências dos efeitos.
-  const rotate90 = resolveRotate90(config)
-  const rotateKey = rotate90 ? '1' : '0'
+  // 0.0.702 — a folha SEMPRE acompanha a etiqueta como desenhada:
+  // sheetW = width_mm, sheetH = height_mm (100×50 deitado para a 2×4").
+  // Nenhuma orientação/giro troca mais as dimensões da página.
   const wMm = Number(config?.width_mm) || 100
   const hMm = Number(config?.height_mm) || 50
-  const sheetW = rotate90 ? hMm : wMm
-  const sheetH = rotate90 ? wMm : hMm
+  const sheetW = wMm
+  const sheetH = hMm
 
   const doRasterize = useCallback(async () => {
     const mySeq = ++seqRef.current
@@ -122,8 +124,8 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
         calibration: calibration || undefined,
         skipCalibration: !!skipCalibration,
         companyLogoUrl: companyLogoUrl || undefined,
-        // 0.0.701: rotação vem SÓ da orientação (Horizontal = 90° ligado)
-        rotate90,
+        // 0.0.702: a imagem impressa NUNCA gira — sai como desenhada na tela
+        rotate90: false,
       })
 
       if (seqRef.current !== mySeq) return
@@ -148,7 +150,6 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     calibration,
     skipCalibration,
     companyLogoUrl,
-    rotateKey,
   ])
 
   // Rasteriza sempre que os elementos/variáveis mudarem
@@ -197,11 +198,9 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   // Sessão de impressão (enquanto printRequested): @page térmico no papel.
   // Redes de segurança: 8s força o disparo com o que estiver montado (nunca
   // preso esperando imagem) e 60s libera o botão caso o afterprint não venha.
-  // 0.0.701 — @page segue a ORIENTAÇÃO (fonte única da rotação):
-  // • HORIZONTAL → folha PAISAGEM: @page "100mm 50mm" — a prévia do Chrome
-  //   mostra a etiqueta DEITADA, preenchendo a folha 100×50 mm; a imagem JÁ VAI
-  //   GIRADA 90° do rasterizador (sem CSS rotate).
-  // • VERTICAL   → folha RETRATO: @page "50mm 100mm" (caminho direto, sem giro).
+  // 0.0.702 — @page segue a ETIQUETA como desenhada: etiqueta 100×50 →
+  // @page "100mm 50mm" (paisagem), a prévia do Chrome abre DEITADA preenchendo
+  // a folha e a imagem sai SEM giro (rotate90: false no rasterizador).
   // Sem downscale: a imagem é fixada no tamanho físico exato em mm, e a
   // resolução alta (~3.7×) apenas dá nitidez ao driver da térmica.
   useEffect(() => {
@@ -242,18 +241,17 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
       window.removeEventListener('afterprint', handleAfterPrint)
     }
     // sheetW/sheetH derivam de config + orientação (rotateKey cobre a orientação)
-  }, [printRequested, sheetW, sheetH, rotateKey])
+  }, [printRequested, sheetW, sheetH])
 
   if (!ready || imageUrls.length === 0) {
     return null
   }
 
-  // 0.0.701 — FOLHA TÉRMICA SEGUNDO A ORIENTAÇÃO (fonte única da rotação):
-  // a imagem rasterizada já sai com o giro do rasterizador; o <img> NÃO aplica
-  // rotação CSS: é renderizado nas dimensões da FOLHA — paisagem 100×50 mm
-  // (Horizontal) ou retrato 50×100 mm (Vertical), uma página por etiqueta
-  // (page-break após cada uma) — em resolução máxima (max-width/height none;
-  // NUNCA object-fit: cover, que reescala/corta).
+  // 0.0.702 — FOLHA TÉRMICA = ETIQUETA COMO DESENHADA: o <img> NÃO aplica
+  // rotação CSS nem giro de rasterizador; é renderizado nas dimensões da
+  // FOLHA — as MESMAS da etiqueta (paisagem 100×50 mm para a 2×4"), uma
+  // página por etiqueta (page-break após cada uma) — em resolução máxima
+  // (max-width/height none; NUNCA object-fit: cover, que reescala/corta).
   // A pré-visualização da TELA NÃO PASSA POR AQUI.
   return createPortal(
     <div className="label-print-root" aria-hidden="true">

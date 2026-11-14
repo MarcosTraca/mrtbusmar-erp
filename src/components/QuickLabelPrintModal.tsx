@@ -305,9 +305,9 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
 
   // Configuração para impressão: se for OS com lista expandida, copies é 1 (já que a lista expandida já contém a contagem exata por item)
   // v0.0.675: Etiqueta térmica padrão MRT de 100 x 50 mm (paisagem), largura TOTAL da etiqueta com margens zeradas
-  // 0.0.701 — Para OS a orientação é estritamente landscape. A rotação 90° da
-  // impressão vem SÓ daqui (orientação): Horizontal = rotação ligada,
-  // Vertical = desligada (fonte única, sem toggle dedicado).
+  // 0.0.702 — Para OS a orientação é estritamente landscape. A orientação NÃO
+  // gira mais a imagem nem troca a folha (LabelPrintSheet imprime a etiqueta
+  // como desenhada); é só a seleção H/V persistida no modelo.
   const effectiveOrientation = targetType === 'os' ? 'landscape' : orientation
   const activeConfig: LabelConfig = {
     width_mm: targetType === 'os' ? 100 : activeTemplate?.width_mm || 100,

@@ -13,12 +13,14 @@
  * altura (retrato, 50×100 mm). Ao sair da Elgin, o usuário gira a etiqueta e
  * lê correto.
  *
- * 0.0.701 — SEM TOGGLE DEDICADO: a rotação é comandada SÓ pela Orientação de
- * Impressão (Horizontal = rotação ligada, Vertical = desligada). Quem resolve
- * isso é o LabelPrintSheet (resolveRotate90(config.orientation)); não há mais
+ * 0.0.702 — ROTAÇÃO APOSENTADA DE VEZ: a folha térmica agora acompanha a
+ * etiqueta COMO DESENHADA (sheetW = width_mm, sheetH = height_mm) e a imagem
+ * sai do rasterizador SEM giro (rotate90: false no LabelPrintSheet). Com a
+ * etiqueta 100×50, o @page sai paisagem "100mm 50mm" — a prévia da caixa de
+ * impressão do Chrome abre DEITADA, preenchendo a folha. resolveRotate90
+ * continua exportada só por compatibilidade e SEMPRE retorna false; não há
  * chave em localStorage (`mrt_label_rotate90` foi aposentada junto com o botão
- * "Rotação 90°"). A pré-visualização da TELA NUNCA muda: o rasterizador gira
- * apenas a imagem que vai para o papel.
+ * "Rotação 90°"). A pré-visualização da TELA nunca passou por aqui.
  */
 
 // ---------------------------------------------------------------------------
