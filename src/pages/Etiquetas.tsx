@@ -1507,27 +1507,18 @@ export default function Etiquetas() {
         descricao_peca: descrPeca,
       })
 
-      // 0.0.704 — MESMA POLÍTICA DO MODAL DA OS (QuickLabelPrintModal ~330–349):
-      // quando o modelo salvo só tem cabeçalho estático (logo/razão social/
-      // endereço, sem tokens dinâmicos), a pré-visualização ficava só com o
-      // cabeçalho — os dados da OS nunca apareciam. Anexa as linhas de dados
-      // ABAIXO do cabeçalho salvo. A função é pura (retorna elementos novos) e,
-      // com hasDynamicLabelTokens, NÃO duplica quando o modelo já tem tokens.
-      setElements((prev) => {
-        const withData = appendOSDataRowsToTemplate(prev)
-        console.log('[LABEL-OS] aplicar — elementos após append de linhas de dados', {
-          antes: prev.length,
-          depois: withData.length,
-          temDadosDinamicos: withData.length !== prev.length,
-        })
-        return withData
-      })
+      // 0.0.705 — o append das linhas de dados NÃO acontece mais aqui via
+      // setElements: grava linhas dinâmicas no estado editável corrompia o
+      // SALVAR (o modelo passava a persistir as linhas com tokens) e dependia
+      // de este fluxo chegar até o fim. A pré-visualização e a impressão agora
+      // derivam os elementos com as linhas de dados em `elementsWithOsData`
+      // (logo abaixo), reagindo a `variables.os_numero` — mesma política do
+      // modal da OS (QuickLabelPrintModal ~330–349), que o usuário confirmou
+      // funcionar. Idempotente: appendOSDataRowsToTemplate não duplica quando
+      // o modelo já tem tokens dinâmicos.
 
-      // 0.0.702 — RASTRO NO PONTO ONDE A PRÉ-VISUALIZAÇÃO RECEBE AS VARIÁVEIS:
-      // o painel "Pré-visualização da Etiqueta" renderiza os elementos com
-      // `variables` ESTE estado (LabelElementRenderer variables={variables},
-      // linha ~3397) — sem cópia memoizada no meio. Se os dados da OS não
-      // aparecem na prévia, o problema está ANTES daqui (busca/normalização).
+      // RASTRO: confirma que as variáveis chegaram ao estado do editor — é
+      // ELAS que disparam o derived `elementsWithOsData` na pré-visualização.
       console.log('[LABEL-OS] aplicar — pré-visualização do editor recebe variables', {
         os_numero: officialNum,
         cliente: clientName,
@@ -1682,6 +1673,27 @@ export default function Etiquetas() {
     }
   }, [])
 
+  // 0.0.705 — A PRÉ-VISUALIZAÇÃO (e a impressão) do editor derivam SEMPRE os
+  // elementos com as linhas de dados da OS anexadas, mesma política do modal da
+  // OS (QuickLabelPrintModal ~330–349, que funciona). O append via setElements
+  // dentro de handleApplyOsBind (0.0.704) dependia de o fluxo chegar até lá —
+  // se falhasse silenciosamente, o painel "Pré-visualização da Etiqueta"
+  // continuava mostrando só o cabeçalho do modelo. Aqui o derivado reage ao
+  // estado `elements` e a `variables.os_numero`: sem OS carregada, a prévia
+  // mostra o modelo exatamente como desenhado; com OS carregada, as linhas
+  // (OS Nº, CLIENTE, VENDEDOR…) aparecem abaixo do cabeçalho. Idempotente:
+  // appendOSDataRowsToTemplate não duplica quando o modelo já tem tokens.
+  const elementsWithOsData = useMemo(() => {
+    if (!variables.os_numero || !String(variables.os_numero).trim()) return elements
+    const withData = appendOSDataRowsToTemplate(elements)
+    console.log('[LABEL-OS] pré-visualização do editor — elementos com dados da OS', {
+      antes: elements.length,
+      depois: withData.length,
+      os_numero: variables.os_numero,
+    })
+    return withData
+  }, [elements, variables.os_numero])
+
   const selectedElement = elements.find((el) => el.id === selectedElementId)
 
   // Filtro de Ordens de Serviço na busca
@@ -1700,7 +1712,7 @@ export default function Etiquetas() {
       {/* Componente Invisível na Tela que Renderiza as Cópias para o window.print() */}
       <LabelPrintSheet
         config={isCalibratingSheetActive ? calibrationPrintConfig : config}
-        elements={isCalibratingSheetActive ? calibrationElements : elements}
+        elements={isCalibratingSheetActive ? calibrationElements : elementsWithOsData}
         variables={isCalibratingSheetActive ? CALIBRATION_VARS : variables}
         variablesList={isCalibratingSheetActive ? CALIBRATION_VARS_LIST : sheetVariablesList}
         calibration={calibration}
@@ -3400,8 +3412,10 @@ export default function Etiquetas() {
                   />
                 )}
 
-                {/* Renderização de cada elemento no canvas */}
-                {elements.map((el) => {
+                {/* Renderização de cada elemento no canvas — 0.0.705 usa os
+                    elementos DERIVADOS (com as linhas de dados da OS quando
+                    variables.os_numero está preenchido), não o estado bruto. */}
+                {elementsWithOsData.map((el) => {
                   const isSelected =
                     selectedElementIds.includes(el.id) || el.id === selectedElementId
                   const xPx = el.x_mm * previewZoom
