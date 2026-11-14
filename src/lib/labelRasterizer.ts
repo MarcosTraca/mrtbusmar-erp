@@ -501,6 +501,20 @@ export async function rasterizeLabelToCanvas(
   // mas aqui não: tokens {cliente}, {os_numero} etc. e datas ISO chegavam crus
   // ao preview. Paridade total: miniatura rasteriza exatamente o que imprime.
   const normVars = normalizeLabelVariables(vars || {})
+  // 0.0.700: rastro do objeto de variables que chega ao rasterizador da
+  // miniatura (LabelPreviewCanvas) — prova de que a miniatura usa o MESMO
+  // objeto de dados do painel "DADOS QUE SERÃO IMPRESSOS".
+  console.log('[LABEL-OS] rasterizeLabelToCanvas (miniatura) — variables', {
+    os_numero: normVars.os_numero,
+    cliente: normVars.cliente,
+    proposta: normVars.proposta,
+    descricao_peca: normVars.descricao_peca,
+    qt_pecas: normVars.qt_pecas,
+    codigo: normVars.codigo,
+    data: normVars.data,
+    sequencial: normVars.sequencial,
+    sequencial_total: normVars.sequencial_total,
+  })
 
   // FONTE: aguarda document.fonts.ready antes de desenhar qualquer texto —
   // causa clássica de folha em branco / texto ausente.
@@ -654,6 +668,19 @@ export async function rasterizeLabelBatch(
   for (const vars of variablesList) {
     if (options?.signal?.cancelled) break
     const normVars = normalizeLabelVariables(vars || {})
+    // 0.0.700: rastro do lote de IMPRESSÃO — cada etiqueta do papel usa estas
+    // variables (mesma fonte do painel do modal).
+    console.log('[LABEL-OS] rasterizeLabelBatch (impressão) — variables', {
+      os_numero: normVars.os_numero,
+      cliente: normVars.cliente,
+      proposta: normVars.proposta,
+      descricao_peca: normVars.descricao_peca,
+      qt_pecas: normVars.qt_pecas,
+      codigo: normVars.codigo,
+      data: normVars.data,
+      sequencial: normVars.sequencial,
+      sequencial_total: normVars.sequencial_total,
+    })
     const canvas = await rasterizeLabelToCanvas(elements, normVars, config, {
       ...options,
       isPreview: !!options?.isPreview,

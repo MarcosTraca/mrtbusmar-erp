@@ -284,6 +284,82 @@ export function resolveLabelContent(
 }
 
 /**
+ * 0.0.700 — Detecta se o modelo usa PELO MENOS UM campo dinâmico de dados
+ * ({os_numero}, {cliente}, {proposta}, QR/barcode…). Elementos só com texto
+ * estático (razão social, endereço, WhatsApp) NÃO contam: um modelo com apenas
+ * o cabeçalho da empresa causava miniatura e impressão "em branco" (só logo +
+ * endereço), mesmo com os dados corretos no painel do modal.
+ */
+export function hasDynamicLabelTokens(elements: any[]): boolean {
+  if (!Array.isArray(elements)) return false
+  const staticKeys = new Set([
+    'empresa',
+    'razao_social',
+    'whatsapp',
+    'whats',
+    'telefone',
+    'endereco',
+    'rua',
+    'logradouro',
+    'logo',
+    'logo_empresa',
+  ])
+  return elements.some((el) => {
+    if (!el || el.type === 'image' || el.type === 'barcode' || el.type === 'qrcode') return false
+    const content = String(el.content || '')
+    const matches = content.match(/\{([^{}]+)\}/g) || []
+    return matches.some((m: string) => {
+      const key = m.slice(1, -1).trim().toLowerCase()
+      return !staticKeys.has(key)
+    })
+  })
+}
+
+/**
+ * 0.0.700 — Modelo da OS só com cabeçalho estático (logo/empresa/endereço)?
+ * Anexa as linhas de dados da OS (nº, data, cliente, vendedor, proposta, OC,
+ * código, descrição, quantidade) ABAIXO do cabeçalho existente, sem apagar
+ * nada do que o usuário salvou. Se o modelo já usa qualquer campo dinâmico,
+ * volta intocado.
+ */
+export function appendOSDataRowsToTemplate(elements: any[]): any[] {
+  const base = Array.isArray(elements) ? elements : []
+  if (hasDynamicLabelTokens(base)) return base
+
+  const dataRows = buildStructuredOSElements([], 100, 50).filter(
+    (el) => el.type === 'text' && String(el.id || '').startsWith('os_info_'),
+  )
+  if (dataRows.length === 0) return base
+
+  // Posiciona o bloco de dados logo abaixo do conteúdo existente do modelo
+  // (cabeçalho), nunca antes de 8.5mm nem além da altura da etiqueta.
+  // 0.0.700: se o espaço restante for menor que o bloco natural (30.2mm),
+  // COMPRIME o espaçamento entre as linhas (as fontes seguem legíveis — o
+  // rasterizador faz auto-fit por linha) em vez de deixar a última linha
+  // vazar para fora da etiqueta de 50mm.
+  const bottomLimit = 49.2
+  const naturalTop = 8.5
+  const naturalBottom = 38.7
+  const naturalSpan = naturalBottom - naturalTop
+
+  const maxY = base.reduce(
+    (acc, el) => Math.max(acc, (Number(el?.y_mm) || 0) + (Number(el?.height_mm) || 0)),
+    0,
+  )
+  const top = Math.min(Math.max(maxY + 1.2, naturalTop), bottomLimit - 12)
+  const available = Math.max(bottomLimit - top, 12)
+  const factor = available < naturalSpan ? available / naturalSpan : 1
+
+  return [
+    ...base,
+    ...dataRows.map((el) => ({
+      ...el,
+      y_mm: +(top + ((Number(el.y_mm) || naturalTop) - naturalTop) * factor).toFixed(2),
+    })),
+  ]
+}
+
+/**
  * Adequa os elementos de qualquer modelo para Ordem de Serviço na área útil 100 x 50 mm:
  * Mantém o cabeçalho no topo (logo / razão social) e dispõe as informações completas da OS
  * logo abaixo do cabeçalho de forma limpa, compacta e legível (nº OS, data, cliente, vendedor,

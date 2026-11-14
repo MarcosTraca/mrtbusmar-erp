@@ -265,18 +265,25 @@
     margin: 8mm 8mm 10mm 8mm;
   }
 
-  /* Preserva configuração de etiquetas térmicas 100 x 50 mm (paisagem) */
+  /* Preserva configuração de etiquetas térmicas.
+     0.0.700 — CORREÇÃO DA ESCALA (captura 2): este bloco ANTES fixava o body em
+     100mm × 50mm (paisagem) mesmo quando a rotação 90° estava ligada e o @page
+     era RETRATO 50mm × 100mm. Com o body 2× mais largo que a página, o Chrome
+     aplicava shrink-to-fit e ENCOLHIA toda a folha (etiqueta minúscula no topo).
+     O body NÃO define mais dimensão: a geometria vem exclusivamente do @page
+     injetado pelo LabelPrintSheet (que já conhece a rotação) e do <img> com
+     tamanho físico exato em mm. */
   body:has(.label-print-root) {
     font-size: initial !important;
     line-height: normal !important;
     margin: 0 !important;
     padding: 0 !important;
-    width: 100mm !important;
-    height: 50mm !important;
-    min-width: 100mm !important;
-    max-width: 100mm !important;
-    min-height: 50mm !important;
-    max-height: 50mm !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
     overflow: hidden !important;
   }
 

@@ -184,6 +184,9 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   // Sessão de impressão (enquanto printRequested): @page térmico no papel.
   // Redes de segurança: 8s força o disparo com o que estiver montado (nunca
   // preso esperando imagem) e 60s libera o botão caso o afterprint não venha.
+  // 0.0.700: o tamanho do <img> é fixado AQUI também (inline !important), pois
+  // o main.css global não conhece a rotação — a geometria física (mm) vem
+  // sempre deste componente, que é quem conhece rotate90/config.
   useEffect(() => {
     if (!printRequested) return
     // 0.0.690/0.0.697 — @page segue a FOLHA:
@@ -261,12 +264,13 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             // Físico em mm (tamanho exato no papel). A imagem de ~300 DPI é
             // reduzida pelo driver com suavização — sem 'pixelated' e sem
             // object-fit: cover (que cortaria/reescalada os 100×50 mm).
+            // 0.0.700: o CSS injetado durante a sessão de impressão (efeito
+            // acima) fixa o MESMO tamanho com !important — aqui é o valor
+            // base, igual, para a prévia do layout antes do disparo.
             width: `${sheetW}mm`,
             height: `${sheetH}mm`,
             maxWidth: 'none',
             maxHeight: 'none',
-            minWidth: 'auto',
-            minHeight: 'auto',
             objectFit: 'fill',
             display: 'block',
             imageRendering: 'auto',

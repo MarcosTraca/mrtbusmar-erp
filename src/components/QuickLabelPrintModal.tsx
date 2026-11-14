@@ -27,6 +27,8 @@ import {
   getDefaultTemplateForDestination,
   normalizeLabelVariables,
   buildStructuredOSElements,
+  hasDynamicLabelTokens,
+  appendOSDataRowsToTemplate,
 } from '@/lib/labelUtils'
 import {
   getActiveCalibration,
@@ -352,7 +354,18 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const activeElements: LabelElement[] = useMemo(() => {
     if (targetType === 'os') {
       if (rawElements && rawElements.length > 0) {
-        return rawElements
+        // 0.0.700: modelo da OS só com cabeçalho estático (logo/empresa/endereço)
+        // deixava miniatura e impressão sem NENHUM dado da OS — o painel
+        // "DADOS QUE SERÃO IMPRESSOS" mostrava tudo, mas o modelo não tinha os
+        // campos dinâmicos ({os_numero}, {cliente}…). Anexa as linhas de dados
+        // ABAIXO do cabeçalho salvo, preservando tudo que o usuário desenhou.
+        const withData = appendOSDataRowsToTemplate(rawElements)
+        console.log('[LABEL-OS] elementos ativos para rasterização', {
+          template: activeTemplate?.name,
+          total: withData.length,
+          temDadosDinamicos: hasDynamicLabelTokens(withData),
+        })
+        return withData
       }
       return buildStructuredOSElements([], 98, 49)
     }
