@@ -167,11 +167,11 @@ export default function SugestoesIdeias() {
     }
   }
 
-  // Cores alinhadas ao padrão do sistema: verde institucional (#5B8C51/#3F6B37) e neutros das demais telas internas
+  // Cores alinhadas ao AZUL INSTITUCIONAL do sistema (#2070A0), espelhando o Financeiro
   const getStatusBadge = (status: SuggestionStatus) => {
     switch (status) {
       case 'Recebida':
-        return 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50 dark:bg-[#20291D] dark:text-[#8FC982] dark:border-[#384A34]'
+        return 'bg-[#E5EFF6] text-[#1B5E86] border-[#2070A0]/40 dark:bg-[#14293A] dark:text-[#7FB6D8] dark:border-[#2A4A63]'
       case 'Em análise':
         return 'bg-[#FDF6E7] text-[#A66C06] border-[#E3C88A] dark:bg-[#2A2313] dark:text-[#E8C268] dark:border-[#4A3E1E]'
       case 'Aprovada':
@@ -179,26 +179,26 @@ export default function SugestoesIdeias() {
       case 'Concluída':
         return 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] dark:bg-[#1C2C1D] dark:text-[#81C784] dark:border-[#365538]'
       case 'Recusada':
-        return 'bg-[#F3F4F1] text-[#556350] border-[#DCE8D6] dark:bg-[#1E251C] dark:text-[#8F9E8B] dark:border-[#2C3629]'
+        return 'bg-[#F1F5F9] text-[#5A6D80] border-[#D6E3EE] dark:bg-[#14293A] dark:text-[#8EABC0] dark:border-[#203144]'
       default:
-        return 'bg-[#F3F4F1] text-[#556350] border-[#DCE8D6]'
+        return 'bg-[#F1F5F9] text-[#5A6D80] border-[#D6E3EE]'
     }
   }
 
   return (
     <div className="space-y-6">
-      {/* Banner Topo */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#161D15] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.04)]">
+      {/* Banner Topo — Padrão Azul MRT Busmar (#2070A0) idêntico ao Financeiro */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 sm:p-6 text-white shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] text-[#5B8C51] dark:bg-[#20291D] dark:text-[#8FC982] border border-[#8FB887]/40 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-2xl bg-white/20 text-white border border-white/30 flex items-center justify-center shrink-0">
               <Lightbulb className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-serif italic font-bold text-2xl text-[#22301E] dark:text-[#E2ECE0]">
+              <h1 className="font-serif italic font-bold text-2xl text-white uppercase">
                 Sugestões e Ideias da Equipe
               </h1>
-              <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] mt-0.5">
+              <p className="text-xs text-white/90 mt-0.5">
                 Central administrativa onde a diretoria gerencia e acompanha as ideias enviadas
                 pelos colaboradores pelo ícone de lâmpada no cabeçalho.
               </p>
@@ -207,18 +207,18 @@ export default function SugestoesIdeias() {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] border border-[#DCE8D6] dark:border-[#2C3629]">
+          <span className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-white/20 text-white border border-white/30">
             Total: <strong>{suggestions.length}</strong> enviadas
           </span>
         </div>
       </div>
 
       {/* Caixa de Explicação do Fluxo */}
-      <div className="p-4 rounded-2xl bg-[#EDF4E9]/70 dark:bg-[#1E251C] border border-[#8FB887]/40 flex items-start gap-3 text-xs text-[#3F6B37] dark:text-[#8FC982]">
-        <Sparkles className="h-5 w-5 shrink-0 mt-0.5 text-[#5B8C51]" />
+      <div className="p-4 rounded-2xl bg-[#E5EFF6] dark:bg-[#14293A] border border-[#2070A0]/30 flex items-start gap-3 text-xs text-[#1B5E86] dark:text-[#7FB6D8]">
+        <Sparkles className="h-5 w-5 shrink-0 mt-0.5 text-[#2070A0]" />
         <div>
           <strong className="block font-semibold">Mensagem Automática para o Colaborador</strong>
-          <p className="text-[#556350] dark:text-[#A7B6A4] mt-0.5 leading-relaxed">
+          <p className="text-[#4A5D6E] dark:text-[#A3B8C8] mt-0.5 leading-relaxed">
             Ao enviar qualquer ideia pelo ícone no cabeçalho, o colaborador recebe imediatamente o
             retorno oficial: <em>“estaremos analisando.”</em> Aqui no painel do Sistema você pode
             mudar o status para <strong>Em análise</strong>, <strong>Aprovada</strong> ou{' '}
@@ -230,21 +230,21 @@ export default function SugestoesIdeias() {
       {/* Filtros e Busca */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6E7A68]" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5A6D80]" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por título, autor ou detalhe..."
-            className="pl-10 h-10 rounded-2xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#181F17] text-xs"
+            className="pl-10 h-10 rounded-2xl border-[#D6E3EE] dark:border-[#203144] bg-white dark:bg-[#18232F] text-xs"
           />
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
           <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="h-9 w-36 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
+            <SelectTrigger className="h-9 w-36 rounded-xl border-[#D6E3EE] dark:border-[#203144] text-xs">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6]">
+            <SelectContent className="rounded-xl border-[#D6E3EE]">
               <SelectItem value="todos">Status: Todos</SelectItem>
               {STATUSES.map((s) => (
                 <SelectItem key={s} value={s}>
@@ -255,10 +255,10 @@ export default function SugestoesIdeias() {
           </Select>
 
           <Select value={filterCategory} onValueChange={setFilterCategory}>
-            <SelectTrigger className="h-9 w-44 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
+            <SelectTrigger className="h-9 w-44 rounded-xl border-[#D6E3EE] dark:border-[#203144] text-xs">
               <SelectValue placeholder="Categoria" />
             </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6]">
+            <SelectContent className="rounded-xl border-[#D6E3EE]">
               <SelectItem value="todos">Categoria: Todas</SelectItem>
               {CATEGORIES.map((c) => (
                 <SelectItem key={c} value={c}>
@@ -272,17 +272,17 @@ export default function SugestoesIdeias() {
 
       {/* Lista de Sugestões em Grid */}
       {loading ? (
-        <div className="p-16 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
-          <Loader2 className="h-5 w-5 animate-spin text-[#5B8C51]" />
+        <div className="p-16 text-center text-xs text-[#5A6D80] flex items-center justify-center gap-2">
+          <Loader2 className="h-5 w-5 animate-spin text-[#2070A0]" />
           Carregando sugestões e ideias...
         </div>
       ) : filteredSuggestions.length === 0 ? (
-        <div className="bg-white dark:bg-[#161D15] rounded-3xl p-12 border border-[#DCE8D6] dark:border-[#2C3629] text-center space-y-3">
-          <Lightbulb className="h-10 w-10 text-[#8FB887] mx-auto" />
-          <h3 className="font-semibold text-sm text-[#22301E] dark:text-[#E2ECE0]">
+        <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-12 border border-[#D6E3EE] dark:border-[#203144] text-center space-y-3">
+          <Lightbulb className="h-10 w-10 text-[#2070A0]/60 mx-auto" />
+          <h3 className="font-semibold text-sm text-[#1B2A38] dark:text-[#DCEAF4]">
             Nenhuma sugestão encontrada
           </h3>
-          <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] max-w-md mx-auto">
+          <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] max-w-md mx-auto">
             {search
               ? 'Ajuste os filtros de pesquisa.'
               : 'As sugestões enviadas por colaboradores via ícone de lâmpada aparecerão aqui automaticamente.'}
@@ -304,11 +304,11 @@ export default function SugestoesIdeias() {
             return (
               <div
                 key={item.id}
-                className="bg-white dark:bg-[#161D15] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.04)] hover:shadow-md transition-all flex flex-col justify-between space-y-4"
+                className="bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] hover:shadow-md transition-all flex flex-col justify-between space-y-4"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EDF4E9] dark:border-[#242D21]">
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982]">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5EFF6] dark:border-[#1B2838]">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E5EFF6] dark:bg-[#14293A] text-[#1B5E86] dark:text-[#7FB6D8]">
                       {item.category}
                     </span>
 
@@ -321,11 +321,11 @@ export default function SugestoesIdeias() {
                     </span>
                   </div>
 
-                  <h3 className="font-semibold text-sm text-[#22301E] dark:text-[#E2ECE0] mt-3 leading-snug">
+                  <h3 className="font-semibold text-sm text-[#1B2A38] dark:text-[#DCEAF4] mt-3 leading-snug">
                     {item.title}
                   </h3>
 
-                  <p className="text-xs text-[#556350] dark:text-[#A7B6A4] mt-2 leading-relaxed whitespace-pre-wrap line-clamp-4">
+                  <p className="text-xs text-[#4A5D6E] dark:text-[#A3B8C8] mt-2 leading-relaxed whitespace-pre-wrap line-clamp-4">
                     {item.description}
                   </p>
 
@@ -342,12 +342,12 @@ export default function SugestoesIdeias() {
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-[#EDF4E9] dark:border-[#242D21] flex items-center justify-between text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
+                <div className="pt-3 border-t border-[#E5EFF6] dark:border-[#1B2838] flex items-center justify-between text-[11px] text-[#5A6D80] dark:text-[#8EABC0]">
                   <div className="flex flex-col min-w-0 pr-2">
-                    <span className="font-semibold text-[#22301E] dark:text-[#E2ECE0] truncate">
+                    <span className="font-semibold text-[#1B2A38] dark:text-[#DCEAF4] truncate">
                       Autor: {item.author_name}
                     </span>
-                    <span className="text-[10px] text-[#8F9E8B]">{dateStr}</span>
+                    <span className="text-[10px] text-[#8EABC0]">{dateStr}</span>
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
@@ -356,7 +356,7 @@ export default function SugestoesIdeias() {
                       size="sm"
                       variant="outline"
                       onClick={() => openReviewModal(item)}
-                      className="h-8 px-2.5 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D] text-xs font-semibold flex items-center gap-1"
+                      className="h-8 px-2.5 rounded-xl border-[#2070A0] text-[#1B5E86] dark:text-[#7FB6D8] hover:bg-[#E5EFF6] dark:hover:bg-[#14293A] text-xs font-semibold flex items-center gap-1"
                     >
                       <Edit2 className="h-3 w-3" />
                       <span>Gerenciar</span>
@@ -382,27 +382,27 @@ export default function SugestoesIdeias() {
 
       {/* Modal de Gestão / Parecer da Sugestão */}
       <Dialog open={reviewModalOpen} onOpenChange={setReviewModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] sm:max-w-lg">
+        <DialogContent className="rounded-3xl border-[#D6E3EE] dark:border-[#203144] sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="font-serif italic text-xl text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-2">
-              <Lightbulb className="h-5 w-5 text-[#5B8C51]" />
+            <DialogTitle className="font-serif italic text-xl text-[#1B2A38] dark:text-[#DCEAF4] flex items-center gap-2">
+              <Lightbulb className="h-5 w-5 text-[#2070A0]" />
               <span>Gerenciar Sugestão</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+            <DialogDescription className="text-xs text-[#5A6D80] dark:text-[#8EABC0]">
               Atualize o status da sugestão e registre anotações ou pareceres da diretoria.
             </DialogDescription>
           </DialogHeader>
 
           {selectedItem && (
             <div className="space-y-4 py-2">
-              <div className="p-3.5 rounded-2xl bg-[#F8FAF7] dark:bg-[#141A13] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1 text-xs">
-                <span className="font-bold text-[#22301E] dark:text-white block">
+              <div className="p-3.5 rounded-2xl bg-[#F5F9FC] dark:bg-[#141A20] border border-[#D6E3EE] dark:border-[#203144] space-y-1 text-xs">
+                <span className="font-bold text-[#1B2A38] dark:text-white block">
                   {selectedItem.title}
                 </span>
-                <p className="text-[11px] text-[#556350] dark:text-[#A7B6A4]">
+                <p className="text-[11px] text-[#4A5D6E] dark:text-[#A3B8C8]">
                   {selectedItem.description}
                 </p>
-                <div className="pt-2 text-[10px] text-[#8F9E8B] flex items-center gap-3">
+                <div className="pt-2 text-[10px] text-[#8EABC0] flex items-center gap-3">
                   <span>
                     Autor: <strong>{selectedItem.author_name}</strong>
                   </span>
@@ -413,14 +413,14 @@ export default function SugestoesIdeias() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                <Label className="text-xs font-semibold text-[#1B2A38] dark:text-[#DCEAF4]">
                   Status da Sugestão *
                 </Label>
                 <Select
                   value={statusDraft}
                   onValueChange={(val) => setStatusDraft(val as SuggestionStatus)}
                 >
-                  <SelectTrigger className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
+                  <SelectTrigger className="rounded-xl border-[#D6E3EE] dark:border-[#203144] text-xs">
                     <SelectValue placeholder="Selecione o status" />
                   </SelectTrigger>
                   <SelectContent>
@@ -434,7 +434,7 @@ export default function SugestoesIdeias() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                <Label className="text-xs font-semibold text-[#1B2A38] dark:text-[#DCEAF4]">
                   Parecer / Notas da Administração (Opcional)
                 </Label>
                 <Textarea
@@ -442,7 +442,7 @@ export default function SugestoesIdeias() {
                   placeholder="Ex.: Sugestão aprovada para implementação no próximo ciclo de melhorias de oficina..."
                   value={adminNotesDraft}
                   onChange={(e) => setAdminNotesDraft(e.target.value)}
-                  className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs"
+                  className="rounded-xl border-[#D6E3EE] dark:border-[#203144] text-xs"
                 />
               </div>
             </div>
@@ -453,7 +453,7 @@ export default function SugestoesIdeias() {
               type="button"
               variant="outline"
               onClick={() => setReviewModalOpen(false)}
-              className="rounded-xl border-[#DCE8D6]"
+              className="rounded-xl border-[#D6E3EE]"
             >
               Cancelar
             </Button>
@@ -461,7 +461,7 @@ export default function SugestoesIdeias() {
               type="button"
               disabled={saving}
               onClick={handleSaveReview}
-              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs"
+              className="rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white font-semibold text-xs"
             >
               {saving ? 'Salvando...' : 'Salvar Alterações'}
             </Button>
@@ -474,12 +474,12 @@ export default function SugestoesIdeias() {
         open={Boolean(deleteConfirmId)}
         onOpenChange={(open) => !open && setDeleteConfirmId(null)}
       >
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+        <DialogContent className="rounded-3xl border-[#D6E3EE] sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-serif italic text-lg text-[#22301E]">
+            <DialogTitle className="font-serif italic text-lg text-[#1B2A38]">
               Excluir Sugestão?
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
+            <DialogDescription className="text-xs text-[#5A6D80]">
               Tem certeza de que deseja remover esta sugestão? Esta ação não pode ser desfeita.
             </DialogDescription>
           </DialogHeader>
@@ -489,7 +489,7 @@ export default function SugestoesIdeias() {
               type="button"
               variant="outline"
               onClick={() => setDeleteConfirmId(null)}
-              className="rounded-xl border-[#DCE8D6]"
+              className="rounded-xl border-[#D6E3EE]"
             >
               Cancelar
             </Button>

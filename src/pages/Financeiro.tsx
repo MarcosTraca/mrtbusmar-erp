@@ -283,6 +283,19 @@ export default function Financeiro() {
   const [fiscalDocsModalOpen, setFiscalDocsModalOpen] = useState(false)
   const [fiscalDocsClientId, setFiscalDocsClientId] = useState<string | null>(null)
 
+  const fiscalDocsEntries = useMemo(
+    () =>
+      fiscalDocsClientId
+        ? entries.filter((e) => e.client === fiscalDocsClientId)
+        : entries.filter((e) => (e.attachments || []).length > 0),
+    [entries, fiscalDocsClientId],
+  )
+
+  const handleOpenFiscalDocsModal = (clientId?: string | null) => {
+    setFiscalDocsClientId(clientId || null)
+    setFiscalDocsModalOpen(true)
+  }
+
   // Modal Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [entryToDelete, setEntryToDelete] = useState<FinanceEntryModel | null>(null)
@@ -326,7 +339,6 @@ export default function Financeiro() {
       tabParam === 'paid'
     ) {
       setActiveTab(tabParam)
->>>>>>>
     }
 
     const searchParam = searchParams.get('search')
@@ -3345,6 +3357,7 @@ export default function Financeiro() {
               handleOpenReceiptModal={handleOpenReceiptModal}
               handleDeleteEntryClick={confirmDelete}
               handleOpenSendAttachmentModal={handleOpenSendAttachmentModal}
+              handleOpenFiscalDocsModal={handleOpenFiscalDocsModal}
             />
           ))
         )}
@@ -4676,6 +4689,17 @@ export default function Financeiro() {
         relatedEntries={reciboRelatedEntries}
         paymentMethodName={
           paymentMethods.find((pm) => pm.id === (reciboTargetEntry?.payment_method || ''))?.name
+        }
+      />
+
+      {/* Modal Enviar NF / XML / Boleto (documentos do Financeiro) */}
+      <FiscalDocsSendModal
+        open={fiscalDocsModalOpen}
+        onOpenChange={setFiscalDocsModalOpen}
+        entries={fiscalDocsEntries}
+        clients={clients}
+        title={
+          fiscalDocsClientId ? 'Enviar NF / XML / Boleto do cliente' : 'Enviar NF / XML / Boleto'
         }
       />
     </div>

@@ -86,6 +86,8 @@ import {
   OrderReceivablesSummary,
   getClientCreditBalance,
   ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
 } from '@/services/finance'
 import { getClients, ClientModel } from '@/services/clients'
 import { getItems, ItemModel } from '@/services/items'
@@ -170,6 +172,7 @@ import {
   type CrmPosVendaModel,
 } from '@/services/crm'
 import { HeartHandshake } from 'lucide-react'
+import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
 
 // Padrão de status da Ordem de Serviço
 const SERVICE_ORDER_STATUSES = [
@@ -415,6 +418,11 @@ export function OrdemServicoForm() {
 
   // Resumo financeiro vinculado (Contas a Receber da OS)
   const [receivablesSummary, setReceivablesSummary] = useState<OrderReceivablesSummary | null>(null)
+  // Modal Enviar NF / XML / Boleto (anexos do Financeiro desta OS)
+  const [fiscalDocsOpen, setFiscalDocsOpen] = useState(false)
+  const [fiscalDocsEntries, setFiscalDocsEntries] = useState<FinanceEntryModel[]>([])
+  const [fiscalDocsClient, setFiscalDocsClient] = useState<ClientModel | null>(null)
+  const [fiscalDocsLoading, setFiscalDocsLoading] = useState(false)
   const [loadingReceivablesSummary, setLoadingReceivablesSummary] = useState(false)
 
   // Campos do formulário
@@ -1388,6 +1396,30 @@ export function OrdemServicoForm() {
       console.warn('Erro ao carregar resumo de contas da OS:', err)
     } finally {
       setLoadingReceivablesSummary(false)
+    }
+  }
+
+  // Abre o modal Enviar NF / XML / Boleto com os lançamentos do Financeiro desta OS
+  const handleOpenFiscalDocs = async () => {
+    if (!isEditing || !id || officialNumber === 'OS-NOVA') return
+    setFiscalDocsOpen(true)
+    setFiscalDocsLoading(true)
+    try {
+      const entriesList = await getReceivablesByServiceOrder(id, officialNumber)
+      setFiscalDocsEntries(entriesList)
+      const docsClientId = entriesList.find((e) => e.client)?.client || clientId || null
+      if (docsClientId) {
+        const found = clients.find((c) => c.id === docsClientId)
+        setFiscalDocsClient(found || null)
+      } else {
+        setFiscalDocsClient(null)
+      }
+    } catch (err) {
+      console.warn('Erro ao carregar lançamentos da OS para envio fiscal:', err)
+      setFiscalDocsEntries([])
+      setFiscalDocsClient(null)
+    } finally {
+      setFiscalDocsLoading(false)
     }
   }
 
@@ -5866,19 +5898,31 @@ export function OrdemServicoForm() {
                       </div>
 
                       {isEditing && officialNumber && officialNumber !== 'OS-NOVA' && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() =>
-                            navigate(
-                              `/financeiro?tab=receivable&search=${encodeURIComponent(officialNumber)}`,
-                            )
-                          }
-                          className="rounded-xl border-[#A5CBE3] text-[#2070A0] dark:text-[#A7D49F] bg-white dark:bg-[#1A2118] hover:bg-[#EFF6FA] dark:hover:bg-[#253022] text-xs font-semibold flex items-center gap-1.5 shadow-2xs self-start sm:self-auto"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5 text-[#2070A0]" />
-                          VER CONTAS A RECEBER
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleOpenFiscalDocs}
+                            className="rounded-xl border-[#A5CBE3] text-[#2070A0] dark:text-[#A7D49F] bg-white dark:bg-[#1A2118] hover:bg-[#EFF6FA] dark:hover:bg-[#253022] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                            title="ENVIAR NF / XML / BOLETO ANEXADOS NO FINANCEIRO PARA ESTA OS"
+                          >
+                            <FileText className="h-3.5 w-3.5 text-[#2070A0]" />
+                            ENVIAR NF / XML / BOLETO
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() =>
+                              navigate(
+                                `/financeiro?tab=receivable&search=${encodeURIComponent(officialNumber)}`,
+                              )
+                            }
+                            className="rounded-xl border-[#A5CBE3] text-[#2070A0] dark:text-[#A7D49F] bg-white dark:bg-[#1A2118] hover:bg-[#EFF6FA] dark:hover:bg-[#253022] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5 text-[#2070A0]" />
+                            VER CONTAS A RECEBER
+                          </Button>
+                        </div>
                       )}
                     </div>
 
@@ -7342,6 +7386,17 @@ export function OrdemServicoForm() {
           onSend={handleQuickSend}
         />
       )}
+
+      {/* Modal Enviar NF / XML / Boleto (anexos do Financeiro desta OS) */}
+      <FiscalDocsSendModal
+        open={fiscalDocsOpen}
+        onOpenChange={setFiscalDocsOpen}
+        entries={fiscalDocsEntries}
+        clients={clients}
+        fixedClient={fiscalDocsClient}
+        loading={fiscalDocsLoading}
+        title="Enviar NF / XML / Boleto da OS"
+      />
     </div>
   )
 }

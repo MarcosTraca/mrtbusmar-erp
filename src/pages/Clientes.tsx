@@ -9,6 +9,7 @@ import {
   Edit2,
   Eye,
   AlertTriangle,
+  FileText,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,7 +29,8 @@ import {
   type MigrationAuthorizerOption,
   MIGRATION_PERMISSION_DENIED_MESSAGE,
 } from '@/services/clientMigrationPermissions'
-import { getFinanceEntries } from '@/services/finance'
+import { getFinanceEntries, type FinanceEntryModel } from '@/services/finance'
+import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { useAuth } from '@/hooks/use-auth'
@@ -88,6 +90,11 @@ export default function Clientes() {
   // Estado de Exclusão Manual de Cliente na listagem
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [clientToDelete, setClientToDelete] = useState<ClientModel | null>(null)
+  // Modal Enviar NF / XML / Boleto (anexos do Financeiro do cliente)
+  const [fiscalDocsOpen, setFiscalDocsOpen] = useState(false)
+  const [fiscalDocsEntries, setFiscalDocsEntries] = useState<FinanceEntryModel[]>([])
+  const [fiscalDocsLoading, setFiscalDocsLoading] = useState(false)
+  const [fiscalDocsClient, setFiscalDocsClient] = useState<ClientModel | null>(null)
   const [deleting, setDeleting] = useState(false)
 
   // Estado do Modal de Migração de Cliente
@@ -308,6 +315,23 @@ export default function Clientes() {
 
     setClientToDelete(client)
     setDeleteModalOpen(true)
+  }
+
+  // Abre o modal Enviar NF / XML / Boleto com os lançamentos do Financeiro do cliente
+  const handleOpenFiscalDocs = async (client: ClientModel, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation()
+    setFiscalDocsOpen(true)
+    setFiscalDocsLoading(true)
+    setFiscalDocsClient(client)
+    try {
+      const entriesList = await getFinanceEntries({ clientId: client.id, type: 'receivable' })
+      setFiscalDocsEntries(entriesList)
+    } catch (err) {
+      console.warn('Erro ao carregar lançamentos do cliente para envio fiscal:', err)
+      setFiscalDocsEntries([])
+    } finally {
+      setFiscalDocsLoading(false)
+    }
   }
 
   const handleConfirmDeleteClient = async () => {
@@ -710,6 +734,22 @@ export default function Clientes() {
                                   VISUALIZAR
                                 </TooltipContent>
                               </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={(e) => handleOpenFiscalDocs(client, e)}
+                                    className="h-8 w-8 rounded-lg text-[#2070A0] hover:bg-[#2070A0]/10"
+                                  >
+                                    <FileText className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent className="text-[10px] font-bold uppercase">
+                                  ENVIAR NF / XML / BOLETO
+                                </TooltipContent>
+                              </Tooltip>
                               {(isAdmin || canUpdate) && (
                                 <Tooltip>
                                   <TooltipTrigger asChild>
@@ -864,6 +904,22 @@ export default function Clientes() {
                     <div className="pt-1.5 flex justify-end items-center gap-1">
                       <TooltipProvider delayDuration={200}>
                         <div className="flex items-center gap-1">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={(e) => handleOpenFiscalDocs(client, e)}
+                                className="h-7 w-7 rounded-lg text-[#2070A0] hover:bg-[#2070A0]/10"
+                              >
+                                <FileText className="h-3.5 w-3.5" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-bold uppercase">
+                              ENVIAR NF / XML / BOLETO
+                            </TooltipContent>
+                          </Tooltip>
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button
@@ -1201,6 +1257,17 @@ export default function Clientes() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal Enviar NF / XML / Boleto (anexos do Financeiro do cliente) */}
+      <FiscalDocsSendModal
+        open={fiscalDocsOpen}
+        onOpenChange={setFiscalDocsOpen}
+        entries={fiscalDocsEntries}
+        clients={clients}
+        fixedClient={fiscalDocsClient}
+        loading={fiscalDocsLoading}
+        title="Enviar NF / XML / Boleto do cliente"
+      />
     </div>
   )
 }

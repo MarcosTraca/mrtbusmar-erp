@@ -30,6 +30,7 @@ export interface MonthSectionProps {
     fileName: string,
     category: FinanceAttachmentCategory,
   ) => void
+  handleOpenFiscalDocsModal?: (clientId?: string | null) => void
 }
 
 export const MonthSection: React.FC<MonthSectionProps> = ({
@@ -52,6 +53,7 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
   handleOpenReceiptModal,
   handleDeleteEntryClick,
   handleOpenSendAttachmentModal,
+  handleOpenFiscalDocsModal,
 }) => {
   const [collapsed, setCollapsed] = useState(false)
   const hasEntries = group.entries.length > 0
@@ -173,6 +175,7 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
                       handleOpenReceiptModal={handleOpenReceiptModal}
                       handleDeleteEntryClick={handleDeleteEntryClick}
                       handleOpenSendAttachmentModal={handleOpenSendAttachmentModal}
+                      handleOpenFiscalDocsModal={handleOpenFiscalDocsModal}
                     />
                   ))}
                 </tbody>

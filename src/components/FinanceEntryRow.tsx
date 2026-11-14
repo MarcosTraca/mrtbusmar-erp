@@ -11,6 +11,7 @@ import {
   Edit2,
   Trash2,
   Share2,
+  FileText,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatOrderOfficialNumber } from '@/services/serviceOrders'
@@ -46,6 +47,7 @@ export interface FinanceEntryRowProps {
     fileName: string,
     category: FinanceAttachmentCategory,
   ) => void
+  handleOpenFiscalDocsModal?: (clientId?: string | null) => void
 }
 
 export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
@@ -67,6 +69,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
   handleOpenReceiptModal,
   handleDeleteEntryClick,
   handleOpenSendAttachmentModal,
+  handleOpenFiscalDocsModal,
 }) => {
   const isReceivable = entry.type === 'receivable'
   const isPaid = entry.status === 'pago'
@@ -407,6 +410,21 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
                   </Button>
                 )
               })}
+              {handleOpenFiscalDocsModal && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  title="ENVIAR NF / XML / BOLETO — DOCUMENTOS DO FINANCEIRO"
+                  aria-label="ENVIAR NF / XML / BOLETO"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleOpenFiscalDocsModal(entry.client || null)
+                  }}
+                  className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838]"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                </Button>
+              )}
             </div>
           )}
 
