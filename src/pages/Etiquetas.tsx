@@ -129,15 +129,18 @@ interface PresetItem {
   isCustom?: boolean
 }
 
+// 0.0.706: lista definida pelo usuário — 1ª medida sempre horizontal, 2ª vertical
 const DEFAULT_PRESETS: PresetItem[] = [
-  { label: '100 x 50 mm (Etiqueta MRT paisagem - largura total)', width: 100, height: 50 },
-  { label: '98 x 49 mm', width: 98, height: 49 },
+  { label: '100 x 150 mm', width: 100, height: 150 },
+  { label: '100 x 50 mm (Padrão MRT)', width: 100, height: 50 },
   { label: '50 x 30 mm', width: 50, height: 30 },
-  { label: '97 x 50 mm (Padrão Elgin L42 / OS MRT)', width: 97, height: 50 },
-  { label: '100 x 50 mm (Padrão Elgin / OS MRT)', width: 100, height: 50 },
-  { label: '100 x 100 mm', width: 100, height: 100 },
-  { label: '150 x 100 mm', width: 150, height: 100 },
 ]
+
+// Exclusão de presets pré-definidos: gravada no localStorage para não voltar ao recarregar
+const STORAGE_HIDDEN_PRESETS_KEY = 'mrt_busmar_hidden_default_presets_v1'
+const defaultPresetKey = (p: { width: number; height: number }) => `${p.width}x${p.height}`
+// O 100 x 50 mm é o padrão do sistema e não pode ser excluído
+const NON_DELETABLE_PRESET_KEY = '100x50'
 
 // Variáveis fixas do Padrão de Calibração (constantes de módulo: identidade
 // estável — objetos inline recriados a cada render disparavam re-rasterização)
@@ -364,7 +367,58 @@ export default function Etiquetas() {
     }
   }, [customPresets])
 
-  const allPresets = [...DEFAULT_PRESETS, ...customPresets]
+  // Exclusão de presets pré-definidos (0.0.706): lista de chaves ocultas persistida
+  const [hiddenDefaultPresetKeys, setHiddenDefaultPresetKeys] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_HIDDEN_PRESETS_KEY)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed)) return parsed.filter((k) => k !== NON_DELETABLE_PRESET_KEY)
+      }
+    } catch {
+      /* ignore */
+    }
+    return []
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_HIDDEN_PRESETS_KEY, JSON.stringify(hiddenDefaultPresetKeys))
+    } catch {
+      /* ignore */
+    }
+  }, [hiddenDefaultPresetKeys])
+
+  const allPresets = useMemo(
+    () => [
+      ...DEFAULT_PRESETS.filter((p) => !hiddenDefaultPresetKeys.includes(defaultPresetKey(p))),
+      ...customPresets,
+    ],
+    [hiddenDefaultPresetKeys, customPresets],
+  )
+
+  // Excluir qualquer preset (pré-definido ou customizado). O 100 x 50 mm
+  // (padrão do sistema) nunca é excluível.
+  const handleDeletePreset = (preset: PresetItem, e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (defaultPresetKey(preset) === NON_DELETABLE_PRESET_KEY) {
+      toast({
+        title: 'Tamanho padrão não pode ser excluído',
+        description: 'O tamanho 100 x 50 mm é o padrão do sistema e sempre fica disponível.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (preset.isCustom && preset.id) {
+      setCustomPresets((prev) => prev.filter((p) => p.id !== preset.id))
+    } else {
+      setHiddenDefaultPresetKeys((prev) => [...prev, defaultPresetKey(preset)])
+    }
+    toast({
+      title: 'Preset removido',
+      description: `O tamanho ${preset.width} x ${preset.height} mm foi removido dos presets.`,
+    })
+  }
 
   // Linhas-guia (Snap Guides) ativas durante arrasto (Solicitação 3)
   const [activeGuideX, setActiveGuideX] = useState<number | null>(null)
@@ -548,16 +602,6 @@ export default function Etiquetas() {
     setIsNewPresetDialogOpen(false)
     setNewPresetName('')
     setNewPresetSetAsDefault(false)
-  }
-
-  // Excluir preset customizado
-  const handleDeleteCustomPreset = (presetId: string, e: React.MouseEvent) => {
-    e.stopPropagation()
-    setCustomPresets((prev) => prev.filter((p) => p.id !== presetId))
-    toast({
-      title: 'Preset removido',
-      description: 'O tamanho personalizado foi removido dos seus presets.',
-    })
   }
 
   // Ajustar elemento de imagem para preencher toda a etiqueta
@@ -2797,12 +2841,12 @@ export default function Etiquetas() {
                               </span>
                             )}
                           </div>
-                          {p.isCustom && p.id && (
+                          {defaultPresetKey(p) !== NON_DELETABLE_PRESET_KEY && (
                             <button
                               type="button"
-                              onClick={(e) => handleDeleteCustomPreset(p.id!, e)}
+                              onClick={(e) => handleDeletePreset(p, e)}
                               className="absolute top-1.5 right-1.5 p-1 text-red-400 hover:text-red-700 opacity-60 group-hover:opacity-100 transition-opacity"
-                              title="Excluir tamanho salvo"
+                              title="Excluir este tamanho dos presets"
                             >
                               <Trash2 className="h-3 w-3" />
                             </button>
