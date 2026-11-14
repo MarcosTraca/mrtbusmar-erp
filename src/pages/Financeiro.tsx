@@ -2765,107 +2765,6 @@ export default function Financeiro() {
         )}
       </div>
 
-      {/* BARRA DE ABAS PRINCIPAIS — movida para ABAIXO dos 4 cards de resumo (ver após o grid) */}
-      {!selectedClient && (
-        <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#141E2B] border border-[#D6E3EE] dark:border-[#203144] shadow-xs">
-          <button
-            type="button"
-            onClick={() => handleSwitchTab('receivable')}
-            className={`flex-1 min-w-[160px] py-2.5 px-4 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-center gap-2 ${
-              activeTab === 'receivable'
-                ? 'bg-[#2070A0] text-white shadow-xs'
-                : 'text-[#5A6D80] dark:text-[#8EABC0] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838]'
-            }`}
-          >
-            <ArrowUpRight className="h-4 w-4" />
-            <span>CONTAS A RECEBER (OS / CLIENTES)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSwitchTab('payable')}
-            className={`flex-1 min-w-[160px] py-2.5 px-4 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-center gap-2 ${
-              activeTab === 'payable'
-                ? 'bg-[#2070A0] text-white shadow-xs'
-                : 'text-[#5A6D80] dark:text-[#8EABC0] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838]'
-            }`}
-          >
-            <ArrowDownRight className="h-4 w-4" />
-            <span>CONTAS A PAGAR (DESPESAS & FORNECEDORES)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSwitchTab('all')}
-            className={`py-2.5 px-4 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-center gap-2 ${
-              activeTab === 'all'
-                ? 'bg-[#154C6D] dark:bg-[#203144] text-white shadow-xs'
-                : 'text-[#5A6D80] dark:text-[#8EABC0] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838]'
-            }`}
-          >
-            <Layers className="h-4 w-4" />
-            <span>VISÃO CONSOLIDADA</span>
-          </button>
-
-          {/* Seletor de Status ao lado de Visão Consolidada: PAGO, EM ABERTO, A VENCER (e TODOS) */}
-          <div className="min-w-[170px] sm:w-auto">
-            <Select
-              value={statusFilter}
-              onValueChange={(val: any) => {
-                setStatusFilter(val)
-                if (activeTab === 'paid' && val !== 'pago') {
-                  setActiveTab('all')
-                }
-              }}
-            >
-              <SelectTrigger
-                className={`py-2.5 px-3 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-between border ${
-                  statusFilter === 'pago'
-                    ? 'bg-[#2E7D32] text-white border-[#2E7D32] shadow-xs'
-                    : statusFilter === 'pendentes'
-                      ? 'bg-[#2070A0] text-white border-[#2070A0] shadow-xs'
-                      : statusFilter === 'aberto'
-                        ? 'bg-[#A66C06] text-white border-[#A66C06] shadow-xs'
-                        : 'bg-white dark:bg-[#1A2018] text-[#22301E] dark:text-[#E2ECE0] border-[#DCE8D6] dark:border-[#2C3629]'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 truncate">
-                  <Filter className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">
-                    {statusFilter === 'pago'
-                      ? 'STATUS: PAGO'
-                      : statusFilter === 'pendentes'
-                        ? 'STATUS: EM ABERTO'
-                        : statusFilter === 'aberto'
-                          ? 'STATUS: A VENCER'
-                          : statusFilter === 'vencido'
-                            ? 'STATUS: VENCIDO'
-                            : 'STATUS: TODOS'}
-                  </span>
-                </div>
-              </SelectTrigger>
-              <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
-                <SelectItem value="all" className="uppercase font-bold text-xs">
-                  TODOS OS STATUS
-                </SelectItem>
-                <SelectItem value="pago" className="uppercase font-bold text-xs text-[#2E7D32]">
-                  PAGO
-                </SelectItem>
-                <SelectItem
-                  value="pendentes"
-                  className="uppercase font-bold text-xs text-[#2070A0]"
-                >
-                  EM ABERTO
-                </SelectItem>
-                <SelectItem value="aberto" className="uppercase font-bold text-xs text-[#A66C06]">
-                  A VENCER
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      )}
-
       {/* BANNER EM DESTAQUE QUANDO HÁ CLIENTE SELECIONADO: DUAS SITUAÇÕES VISÍVEIS (VENCIDOS/ATRASO E A VENCER) */}
       {selectedClient && clientOverview && (
         <div className="bg-[#FAFDF9] dark:bg-[#161D14] border border-[#8FB887] dark:border-[#384A34] rounded-3xl p-5 shadow-[0_4px_24px_rgba(91,140,81,0.1)] space-y-4 animate-fade-in">
@@ -3092,7 +2991,7 @@ export default function Financeiro() {
         </div>
       </div>
 
-      {/* BARRA DE ABAS/FILTROS — agora ABAIXO dos 4 balões compactos (ordem pedida nas imagens) */}
+      {/* BARRA DE ABAS/FILTROS — ÚNICA barra de abas da tela, ABAIXO dos 4 balões compactos */}
       {!selectedClient && (
         <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#141E2B] border border-[#D6E3EE] dark:border-[#203144] shadow-xs">
           <button

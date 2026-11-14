@@ -513,27 +513,15 @@ export default function Etiquetas() {
 
   // Abre modal de vincular Ordem de Serviço e busca lista atualizada
   const handleOpenOsModal = async () => {
-    console.log('[LABEL-OS] clique — abrir janela CARREGAR OS (editor /etiquetas)')
     setIsOsModalOpen(true)
     setOsSearchQuery('')
     setSelectedOsId('')
     setLoadingServiceOrders(true)
     try {
       const list = await getServiceOrders()
-      console.log('[LABEL-OS] busca no banco concluída — OS listadas:', list.length, {
-        primeiras: list.slice(0, 5).map((o) => ({
-          id: o.id,
-          numero: o.number,
-          seq: o.order_seq,
-          ano: o.order_year,
-        })),
-      })
       setServiceOrdersList(list)
-      if (list.length === 0) {
-        console.warn('[LABEL-OS] busca no banco retornou 0 OS — cadeia para aqui (lista vazia)')
-      }
     } catch (err) {
-      console.warn('[LABEL-OS] ERRO na busca das ordens de serviço:', err)
+      console.warn('Erro ao buscar ordens de serviço:', err)
       toast({
         title: 'Erro ao carregar ordens de serviço',
         description: 'Não foi possível listar as ordens cadastradas.',
@@ -1389,14 +1377,6 @@ export default function Etiquetas() {
         console.warn('Erro ao buscar dados completos da OS:', err)
       }
 
-      console.log('[LABEL-OS] aplicar — OS completa buscada', {
-        id: os.id,
-        numero: os.number,
-        order_seq: os.order_seq,
-        order_year: os.order_year,
-        proposta: os.ref_proposal_number,
-        itens: Array.isArray(os.items) ? os.items.length : 0,
-      })
       // 0.0.696: a etiqueta leva SÓ o numeral "x/26" (sem o prefixo "OS nº"/"PS nº")
       const officialNum = formatOrderOfficialNumber(os.number, os.order_seq, os.order_year)
         .replace(/^OS\s*n[ºo°]?\s*/i, '')
@@ -1544,31 +1524,14 @@ export default function Etiquetas() {
         }),
       )
 
-      console.log('[LABEL-OS] aplicar — bind concluído no estado do editor', {
-        os_numero: officialNum,
-        cliente: clientName,
-        proposta: propostaValue,
-        descricao_peca: descrPeca,
-      })
-
       // 0.0.705 — o append das linhas de dados NÃO acontece mais aqui via
       // setElements: grava linhas dinâmicas no estado editável corrompia o
-      // SALVAR (o modelo passava a persistir as linhas com tokens) e dependia
-      // de este fluxo chegar até o fim. A pré-visualização e a impressão agora
-      // derivam os elementos com as linhas de dados em `elementsWithOsData`
-      // (logo abaixo), reagindo a `variables.os_numero` — mesma política do
-      // modal da OS (QuickLabelPrintModal ~330–349), que o usuário confirmou
-      // funcionar. Idempotente: appendOSDataRowsToTemplate não duplica quando
+      // SALVAR (o modelo passava a persistir as linhas com tokens). A
+      // pré-visualização e a impressão derivam os elementos com as linhas de
+      // dados em `elementsWithOsData`, reagindo a `variables.os_numero` —
+      // mesma política do modal da OS (QuickLabelPrintModal), validada pelo
+      // usuário. Idempotente: appendOSDataRowsToTemplate não duplica quando
       // o modelo já tem tokens dinâmicos.
-
-      // RASTRO: confirma que as variáveis chegaram ao estado do editor — é
-      // ELAS que disparam o derived `elementsWithOsData` na pré-visualização.
-      console.log('[LABEL-OS] aplicar — pré-visualização do editor recebe variables', {
-        os_numero: officialNum,
-        cliente: clientName,
-        data: dateStr,
-        vendedor: seller,
-      })
 
       setIsOsModalOpen(false)
       toast({
@@ -1729,13 +1692,7 @@ export default function Etiquetas() {
   // appendOSDataRowsToTemplate não duplica quando o modelo já tem tokens.
   const elementsWithOsData = useMemo(() => {
     if (!variables.os_numero || !String(variables.os_numero).trim()) return elements
-    const withData = appendOSDataRowsToTemplate(elements)
-    console.log('[LABEL-OS] pré-visualização do editor — elementos com dados da OS', {
-      antes: elements.length,
-      depois: withData.length,
-      os_numero: variables.os_numero,
-    })
-    return withData
+    return appendOSDataRowsToTemplate(elements)
   }, [elements, variables.os_numero])
 
   const selectedElement = elements.find((el) => el.id === selectedElementId)

@@ -167,20 +167,21 @@ export default function SugestoesIdeias() {
     }
   }
 
+  // Cores alinhadas ao padrão do sistema: verde institucional (#5B8C51/#3F6B37) e neutros das demais telas internas
   const getStatusBadge = (status: SuggestionStatus) => {
     switch (status) {
       case 'Recebida':
-        return 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+        return 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50 dark:bg-[#20291D] dark:text-[#8FC982] dark:border-[#384A34]'
       case 'Em análise':
-        return 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
+        return 'bg-[#FDF6E7] text-[#A66C06] border-[#E3C88A] dark:bg-[#2A2313] dark:text-[#E8C268] dark:border-[#4A3E1E]'
       case 'Aprovada':
-        return 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800'
+        return 'bg-[#2070A0]/10 text-[#1B5E86] border-[#2070A0]/40 dark:bg-[#14293A] dark:text-[#7FB6D8] dark:border-[#2A4A63]'
       case 'Concluída':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+        return 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] dark:bg-[#1C2C1D] dark:text-[#81C784] dark:border-[#365538]'
       case 'Recusada':
-        return 'bg-neutral-100 text-neutral-700 border-neutral-300 dark:bg-neutral-800 dark:text-neutral-400'
+        return 'bg-[#F3F4F1] text-[#556350] border-[#DCE8D6] dark:bg-[#1E251C] dark:text-[#8F9E8B] dark:border-[#2C3629]'
       default:
-        return 'bg-gray-100 text-gray-700'
+        return 'bg-[#F3F4F1] text-[#556350] border-[#DCE8D6]'
     }
   }
 
@@ -190,7 +191,7 @@ export default function SugestoesIdeias() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#161D15] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.04)]">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-400/30 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] text-[#5B8C51] dark:bg-[#20291D] dark:text-[#8FC982] border border-[#8FB887]/40 flex items-center justify-center shrink-0">
               <Lightbulb className="h-5 w-5" />
             </div>
             <div>
@@ -213,8 +214,8 @@ export default function SugestoesIdeias() {
       </div>
 
       {/* Caixa de Explicação do Fluxo */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-[#EDF4E9]/80 to-[#E4ECE1]/60 dark:from-[#1E251C] dark:to-[#171F15] border border-[#8FB887]/40 flex items-start gap-3 text-xs text-[#3F6B37] dark:text-[#8FC982]">
-        <Sparkles className="h-5 w-5 shrink-0 mt-0.5 text-amber-500" />
+      <div className="p-4 rounded-2xl bg-[#EDF4E9]/70 dark:bg-[#1E251C] border border-[#8FB887]/40 flex items-start gap-3 text-xs text-[#3F6B37] dark:text-[#8FC982]">
+        <Sparkles className="h-5 w-5 shrink-0 mt-0.5 text-[#5B8C51]" />
         <div>
           <strong className="block font-semibold">Mensagem Automática para o Colaborador</strong>
           <p className="text-[#556350] dark:text-[#A7B6A4] mt-0.5 leading-relaxed">
@@ -277,7 +278,7 @@ export default function SugestoesIdeias() {
         </div>
       ) : filteredSuggestions.length === 0 ? (
         <div className="bg-white dark:bg-[#161D15] rounded-3xl p-12 border border-[#DCE8D6] dark:border-[#2C3629] text-center space-y-3">
-          <Lightbulb className="h-10 w-10 text-amber-400 mx-auto" />
+          <Lightbulb className="h-10 w-10 text-[#8FB887] mx-auto" />
           <h3 className="font-semibold text-sm text-[#22301E] dark:text-[#E2ECE0]">
             Nenhuma sugestão encontrada
           </h3>
@@ -329,11 +330,11 @@ export default function SugestoesIdeias() {
                   </p>
 
                   {item.admin_notes && (
-                    <div className="mt-3 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-300">
+                    <div className="mt-3 p-2.5 rounded-xl bg-[#FDF6E7] dark:bg-[#2A2313] border border-[#E3C88A] dark:border-[#4A3E1E] text-[11px] text-[#8A5A05] dark:text-[#E8C268]">
                       <strong>Parecer da Administração:</strong>
                       <p className="mt-0.5 italic">{item.admin_notes}</p>
                       {item.reviewed_by_name && (
-                        <span className="text-[9px] block text-amber-700 dark:text-amber-400 mt-1">
+                        <span className="text-[9px] block text-[#A66C06] dark:text-[#E8C268] mt-1">
                           Por: {item.reviewed_by_name}
                         </span>
                       )}
@@ -384,7 +385,7 @@ export default function SugestoesIdeias() {
         <DialogContent className="rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-2">
-              <Lightbulb className="h-5 w-5 text-amber-500" />
+              <Lightbulb className="h-5 w-5 text-[#5B8C51]" />
               <span>Gerenciar Sugestão</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">

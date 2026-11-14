@@ -7226,14 +7226,6 @@ export function OrdemServicoForm() {
           orderRecord?.solicitante ||
           (clientName ? clientName : 'Comercial')
 
-        console.log('[LABEL-OS] janela IMPRIMIR ETIQUETAS da OS — variáveis calculadas', {
-          os_numero: osNumeral,
-          proposta: propostaValue,
-          oc: ocValue,
-          cliente: clientName,
-          cliente_fallback_os: osClientName,
-        })
-
         // Dados do 1º item para padrão inicial / fallback
         const itemsArr = items && Array.isArray(items) ? items : []
         const firstItem = itemsArr[0]

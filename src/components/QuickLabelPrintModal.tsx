@@ -27,7 +27,6 @@ import {
   getDefaultTemplateForDestination,
   normalizeLabelVariables,
   buildStructuredOSElements,
-  hasDynamicLabelTokens,
   appendOSDataRowsToTemplate,
 } from '@/lib/labelUtils'
 import {
@@ -336,11 +335,6 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
         // campos dinâmicos ({os_numero}, {cliente}…). Anexa as linhas de dados
         // ABAIXO do cabeçalho salvo, preservando tudo que o usuário desenhou.
         const withData = appendOSDataRowsToTemplate(rawElements)
-        console.log('[LABEL-OS] elementos ativos para rasterização', {
-          template: activeTemplate?.name,
-          total: withData.length,
-          temDadosDinamicos: hasDynamicLabelTokens(withData),
-        })
         return withData
       }
       return buildStructuredOSElements([], 98, 49)
