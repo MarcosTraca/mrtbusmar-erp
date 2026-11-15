@@ -66,6 +66,7 @@ import {
   Lock,
   Send,
   Bot,
+  HeartPulse,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -499,6 +500,12 @@ export default function Layout() {
       visible: canAccessAgentConfig,
     },
     {
+      key: 'saude_financeira',
+      name: 'Saúde Financeira',
+      path: '/saude-financeira',
+      icon: HeartPulse,
+    },
+    {
       key: 'financeiro',
       name: 'Financeiro',
       path: '/financeiro',
@@ -874,6 +881,7 @@ export default function Layout() {
     if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
+    if (path.startsWith('/saude-financeira')) return 'SAÚDE FINANCEIRA'
     if (path.startsWith('/financeiro/analise-credito')) return 'Análise de Crédito — Financeiro'
     if (path.startsWith('/financeiro')) return 'Módulo Financeiro'
     if (path.startsWith('/ordens-servico/novo')) return 'Nova Ordem de Serviço'

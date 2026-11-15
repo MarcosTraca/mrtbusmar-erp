@@ -40,6 +40,7 @@ import TipoCategoriaCusto from '@/pages/TipoCategoriaCusto'
 import FormasPagamento from '@/pages/FormasPagamento'
 import CondicaoFaturamento from '@/pages/CondicaoFaturamento'
 import Financeiro from '@/pages/Financeiro'
+import SaudeFinanceira from '@/pages/SaudeFinanceira'
 import AnaliseCredito from '@/pages/AnaliseCredito'
 import OrdensServico from '@/pages/OrdensServico'
 import { OrdemServicoForm } from '@/pages/OrdemServicoForm'
@@ -387,6 +388,14 @@ function AppRoutes() {
             <Route
               path="/financeiro/inicio"
               element={<SmartModuleRedirect module="financeiro" />}
+            />
+            <Route
+              path="/saude-financeira"
+              element={
+                <RoleRouteGuard moduleKey="saude_financeira" moduleName="SAÚDE FINANCEIRA">
+                  <SaudeFinanceira />
+                </RoleRouteGuard>
+              }
             />
             <Route
               path="/financeiro/analise-credito"
