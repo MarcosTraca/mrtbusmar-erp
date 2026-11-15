@@ -34,6 +34,7 @@ import {
   ThumbsUp,
 } from 'lucide-react'
 import { submitProposalReview } from '@/services/serviceProposals'
+import { setOgMetaTags } from '@/lib/ogMetaTags'
 
 export default function VisualizacaoPropostaPublica() {
   const { token } = useParams<{ token: string }>()
@@ -86,6 +87,17 @@ export default function VisualizacaoPropostaPublica() {
 
         // Atualiza título da aba do navegador
         document.title = `MRT BUSMAR - Prop. Serv nº ${officialNum}`
+
+        // 0.0.714: og tags dinâmicas — cartão de prévia do WhatsApp com a logo INTEIRA
+        const logoUrl = getCompanyLogoUrl(companyProfile)
+        const ogClientName =
+          prop.expand?.client?.name || prop.expand?.client?.trade_name || 'Cliente'
+        setOgMetaTags({
+          title: `MRT BUSMAR - Proposta de Serviço nº ${officialNum}`,
+          description: `Proposta de Serviço nº ${officialNum} — ${ogClientName} · MRT Busmar`,
+          logoUrl: logoUrl || undefined,
+          fallbackImage: `${window.location.origin}/og-image.jpeg`,
+        })
 
         // Notificação de visualização pública da proposta (apenas 1x por sessão de navegador)
         const sessionKey = `viewed_public_prop_${prop.id}`

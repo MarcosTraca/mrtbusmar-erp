@@ -12,6 +12,7 @@ import {
 } from './paymentMethods'
 import { matchesSearch, formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { recordFinanceHistory, getCurrentAuthUserName } from './financeHistory'
+import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 export type FinanceType = 'receivable' | 'payable'
 export type FinanceStatus = 'aberto' | 'pago' | 'vencido'
 
@@ -1078,7 +1079,8 @@ export function buildFinanceAttachmentWhatsAppUrl(
     additionalNotes,
   )
 
-  return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
+  // 0.0.714: nunca incluir a URL da logo como texto no corpo do WhatsApp
+  return `https://wa.me/${finalPhone}?text=${encodeURIComponent(sanitizeWhatsAppBody(body))}`
 }
 
 /**

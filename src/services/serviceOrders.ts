@@ -5,6 +5,7 @@ import type { ProposalInstallment, ProposalAttachmentItem } from './servicePropo
 import { matchesSearch } from '@/lib/formatters'
 import { DEFAULT_PRODUCTION_TYPES, sanitizeServiceTypeNames } from './productionTypes'
 import { isCashOrDividedCash } from './serviceProposals'
+import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 
 export type ServiceOrderStatus =
   | 'Enviado a Produção'
@@ -1033,9 +1034,12 @@ export function buildOrderFinishedWhatsAppUrl(
     attachedFiles,
   )
 
+  // 0.0.714: nunca incluir a URL da logo como texto no corpo do WhatsApp
+  const cleanBody = sanitizeWhatsAppBody(body)
+
   return finalPhone
-    ? `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
-    : `https://wa.me/?text=${encodeURIComponent(body)}`
+    ? `https://wa.me/${finalPhone}?text=${encodeURIComponent(cleanBody)}`
+    : `https://wa.me/?text=${encodeURIComponent(cleanBody)}`
 }
 
 /**

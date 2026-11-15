@@ -14,6 +14,7 @@ import {
   DEFAULT_PRODUCTION_TYPES,
   getProductionTypes,
 } from './productionTypes'
+import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 
 export type ServiceProposalStatus =
   | 'rascunho'
@@ -2999,9 +3000,12 @@ export function buildProposalWhatsAppUrl(
     predeterminedNotes,
   })
 
+  // 0.0.714: nunca incluir a URL da logo como texto no corpo do WhatsApp
+  const cleanBody = sanitizeWhatsAppBody(body)
+
   return finalPhone
-    ? `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
-    : `https://wa.me/?text=${encodeURIComponent(body)}`
+    ? `https://wa.me/${finalPhone}?text=${encodeURIComponent(cleanBody)}`
+    : `https://wa.me/?text=${encodeURIComponent(cleanBody)}`
 }
 
 /**
