@@ -4011,13 +4011,6 @@ export function OrdemServicoForm() {
                         <thead>
                           <tr className="bg-[#2070A0] border-b border-[#185880] text-white font-semibold">
                             <th className="py-3.5 px-3 w-12 text-center">ITEM</th>
-                            {!isProducaoUser && (
-                              <th
-                                className="py-3.5 px-2 w-10 text-center"
-                                title="VINCULAR ITEM"
-                                aria-label="VINCULAR ITEM"
-                              ></th>
-                            )}
                             <th className="py-3.5 px-4">DESCRIÇÃO DO ITEM / SERVIÇO</th>
                             <th className="py-3.5 px-3 w-36 text-center">CÓDIGO</th>
                             <th className="py-3.5 px-3 w-[12%] text-center">QUANTIDADE</th>
@@ -4165,117 +4158,13 @@ export function OrdemServicoForm() {
                                   >
                                     <td className="py-3 px-2 text-center">
                                       <div className="flex flex-col items-center gap-1">
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation()
-                                            toggleItemExpansion(index)
-                                          }}
-                                          className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2 py-1 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors uppercase mx-auto`}
-                                          title="CLIQUE PARA MINIMIZAR/MAXIMIZAR O ITEM"
-                                          aria-label={
-                                            isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
-                                          }
+                                        <span
+                                          className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2 py-1 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 uppercase mx-auto`}
                                         >
                                           <span>{formatZeroPad(index + 1, 2)}</span>
-                                        </button>
-
-                                        {/* Botão dedicado de recolher/expandir sempre visível na 1ª coluna */}
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation()
-                                            toggleItemExpansion(index)
-                                          }}
-                                          className={`h-9 w-9 rounded-lg flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer mx-auto ${
-                                            isItemExpanded
-                                              ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
-                                              : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9]'
-                                          }`}
-                                          title={
-                                            isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
-                                          }
-                                          aria-label={
-                                            isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
-                                          }
-                                        >
-                                          {isItemExpanded ? (
-                                            <ChevronUp className="h-5 w-5 text-[#2E7D32]" />
-                                          ) : (
-                                            <ChevronDown className="h-5 w-5 text-[#3F6B37]" />
-                                          )}
-                                        </button>
+                                        </span>
                                       </div>
                                     </td>
-
-                                    {!isProducaoUser && (
-                                      <td className="py-3 px-1 text-center">
-                                        <Popover>
-                                          <PopoverTrigger asChild>
-                                            <button
-                                              type="button"
-                                              className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors border shadow-2xs mx-auto ${
-                                                item.itemId || item.item_id
-                                                  ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
-                                                  : 'bg-white text-[#5B8C51] border-[#DCE8D6] hover:bg-[#F4F8F2]'
-                                              }`}
-                                              title="VINCULAR ITEM"
-                                              aria-label="VINCULAR ITEM"
-                                            >
-                                              <Link2 className="h-3.5 w-3.5" />
-                                            </button>
-                                          </PopoverTrigger>
-                                          <PopoverContent
-                                            className="w-[min(92vw,420px)] p-3 rounded-2xl border-[#DCE8D6] shadow-xl z-50 bg-white"
-                                            align="start"
-                                          >
-                                            <div className="px-1 py-1 border-b border-[#EDF4E9] mb-2.5 flex items-center justify-between">
-                                              <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider flex items-center gap-1.5">
-                                                <Link2 className="h-3.5 w-3.5 text-[#5B8C51]" />
-                                                VINCULAR ITEM DO ESTOQUE
-                                              </span>
-                                              {(item.itemId || item.item_id) && (
-                                                <button
-                                                  type="button"
-                                                  onClick={() => {
-                                                    handleUpdateItem(index, 'itemId', '')
-                                                    handleUpdateItem(index, 'item_id', '')
-                                                  }}
-                                                  className="text-[10px] text-[#C76A5A] hover:underline uppercase font-semibold"
-                                                >
-                                                  DESVINCULAR
-                                                </button>
-                                              )}
-                                            </div>
-                                            <div className="space-y-2">
-                                              <Label className="text-[11px] font-semibold text-[#556350] uppercase">
-                                                SELECIONAR ITEM CADASTRADO NO ESTOQUE:
-                                              </Label>
-                                              <select
-                                                value={item.itemId || item.item_id || ''}
-                                                onChange={(e) => {
-                                                  handleSelectItemFromCatalog(index, e.target.value)
-                                                }}
-                                                className="w-full h-10 rounded-xl border border-[#DCE8D6] bg-white text-xs px-3 text-[#22301E] focus:outline-none focus:border-[#5B8C51] font-medium uppercase"
-                                              >
-                                                <option value="">SELECIONE UM ITEM...</option>
-                                                {availableItems.map((ci) => (
-                                                  <option key={ci.id} value={ci.id}>
-                                                    {ci.name} ({ci.unit}) -{' '}
-                                                    {formatCurrencyBRL(Number(ci.price) || 0)}
-                                                  </option>
-                                                ))}
-                                              </select>
-                                              {(item.itemId || item.item_id) && (
-                                                <p className="text-[10px] text-[#2E7D32] font-semibold uppercase">
-                                                  ✓ ITEM VINCULADO AO CADASTRO DO ESTOQUE
-                                                </p>
-                                              )}
-                                            </div>
-                                          </PopoverContent>
-                                        </Popover>
-                                      </td>
-                                    )}
 
                                     <td className="py-3 px-4">
                                       <div className="space-y-2">
@@ -4434,29 +4323,6 @@ export function OrdemServicoForm() {
                                                   )
                                                 : '---'}
                                             </span>
-                                            {/* Botão circular de recolhimento idêntico ao modelo da proposta comercial (sempre visível sem rolagem horizontal) */}
-                                            <Button
-                                              type="button"
-                                              variant="outline"
-                                              size="icon"
-                                              onClick={(e) => {
-                                                e.stopPropagation()
-                                                toggleItemExpansion(index)
-                                              }}
-                                              className="h-8 w-8 rounded-full border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs shrink-0 cursor-pointer"
-                                              title={
-                                                isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
-                                              }
-                                              aria-label={
-                                                isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
-                                              }
-                                            >
-                                              {isItemExpanded ? (
-                                                <ChevronUp className="h-4 w-4 text-[#2070A0]" />
-                                              ) : (
-                                                <ChevronDown className="h-4 w-4 text-[#2070A0]" />
-                                              )}
-                                            </Button>
                                           </div>
                                         </td>
                                       </>
@@ -4650,7 +4516,7 @@ export function OrdemServicoForm() {
                                   {isItemExpanded && (
                                     <tr className="bg-[#FAFDF9]/70">
                                       <td
-                                        colSpan={8}
+                                        colSpan={7}
                                         className="p-2 sm:p-3 border-b border-[#DCE8D6]"
                                       >
                                         <div className="rounded-xl border border-[#DCE8D6] bg-white p-3 space-y-2 transition-colors hover:border-[#8FB887] shadow-2xs">
