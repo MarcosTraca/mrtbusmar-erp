@@ -2735,7 +2735,7 @@ export default function Financeiro() {
               <ImportDataModal
                 title="IMPORTAÇÃO DE LANÇAMENTOS FINANCEIROS"
                 headerAction
-                buttonText="IMPORTAR"
+                buttonText=""
                 templateFilename="MODELO_IMPORTACAO_FINANCEIRO"
                 columns={financeImportColumns}
                 onImport={handleBatchImportFinance}

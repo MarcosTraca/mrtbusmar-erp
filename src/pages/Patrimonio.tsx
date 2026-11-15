@@ -51,6 +51,8 @@ import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { ExportDataButton } from '@/components/ExportDataButton'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import type { ExportColumn } from '@/lib/exportUtils'
 import { isUserAdmin } from '@/services/menuPermissions'
 import { formatCurrencyBRL } from '@/lib/formatters'
@@ -605,70 +607,59 @@ export default function Patrimonio() {
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
-      {/* Cabeçalho da Tela */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="p-2 rounded-2xl bg-[#2070A0]/10 text-[#2070A0]">
-              <Building2 className="h-6 w-6" />
-            </span>
-            <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#1B5E86] tracking-tight uppercase">
-              PATRIMÔNIO DA EMPRESA
-            </h1>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 uppercase font-medium">
-            CONTROLE DE CARROS, MÁQUINAS OPERACIONAIS, IMÓVEIS, INFORMÁTICA E FERRAMENTAS (MATRIZ &
-            FILIAL)
-          </p>
-        </div>
+      {/* Cabeçalho da Tela — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="PATRIMÔNIO"
+        context="GESTÃO PATRIMONIAL · MRT BUSMAR"
+        title="Patrimônio da Empresa"
+        description="CONTROLE DE CARROS, MÁQUINAS OPERACIONAIS, IMÓVEIS, INFORMÁTICA E FERRAMENTAS (MATRIZ & FILIAL)."
+        actions={
+          <>
+            {(isAdmin || perm.canExport) && (
+              <ExportDataButton
+                headerAction
+                filename="PATRIMONIO_MRT_BUSMAR"
+                columns={[
+                  { header: 'IDENTIFICAÇÃO / NOME', key: 'nome' },
+                  { header: 'TIPO', key: 'tipo' },
+                  { header: 'Nº SÉRIE', key: 'numero_serie' },
+                  { header: 'LOCALIZAÇÃO', key: 'localizacao' },
+                  { header: 'STATUS', key: 'status' },
+                  { header: 'PLACA', key: 'placa' },
+                  { header: 'CHASSI', key: 'chassi' },
+                  { header: 'MODELO CARRO', key: 'carro_modelo' },
+                  { header: 'ANO CARRO', key: 'carro_ano' },
+                  { header: 'MÁQUINA MODELO', key: 'maquina_modelo' },
+                  { header: 'MÁQUINA FABRICANTE', key: 'maquina_fabricante' },
+                  { header: 'MÁQUINA ANO', key: 'maquina_ano_fabricacao' },
+                  { header: 'PESO', key: 'maquina_peso' },
+                  { header: 'NF COMPRA', key: 'numero_nf' },
+                  ...(perm.canViewValues
+                    ? [
+                        {
+                          header: 'VALOR DE COMPRA (R$)',
+                          formatter: (a: PatrimonioAsset) =>
+                            a.valor_compra ? formatCurrencyBRL(a.valor_compra) : 'R$ 0,00',
+                        },
+                      ]
+                    : []),
+                  { header: 'DATA AQUISIÇÃO', key: 'data_aquisicao' },
+                  { header: 'DESCRIÇÃO', key: 'descricao' },
+                ]}
+                data={assets}
+                tooltipText="EXPORTAR PATRIMÔNIO (CSV / EXCEL)"
+              />
+            )}
 
-        <div className="flex items-center gap-2">
-          {(isAdmin || perm.canExport) && (
-            <ExportDataButton
-              filename="PATRIMONIO_MRT_BUSMAR"
-              columns={[
-                { header: 'IDENTIFICAÇÃO / NOME', key: 'nome' },
-                { header: 'TIPO', key: 'tipo' },
-                { header: 'Nº SÉRIE', key: 'numero_serie' },
-                { header: 'LOCALIZAÇÃO', key: 'localizacao' },
-                { header: 'STATUS', key: 'status' },
-                { header: 'PLACA', key: 'placa' },
-                { header: 'CHASSI', key: 'chassi' },
-                { header: 'MODELO CARRO', key: 'carro_modelo' },
-                { header: 'ANO CARRO', key: 'carro_ano' },
-                { header: 'MÁQUINA MODELO', key: 'maquina_modelo' },
-                { header: 'MÁQUINA FABRICANTE', key: 'maquina_fabricante' },
-                { header: 'MÁQUINA ANO', key: 'maquina_ano_fabricacao' },
-                { header: 'PESO', key: 'maquina_peso' },
-                { header: 'NF COMPRA', key: 'numero_nf' },
-                ...(perm.canViewValues
-                  ? [
-                      {
-                        header: 'VALOR DE COMPRA (R$)',
-                        formatter: (a: PatrimonioAsset) =>
-                          a.valor_compra ? formatCurrencyBRL(a.valor_compra) : 'R$ 0,00',
-                      },
-                    ]
-                  : []),
-                { header: 'DATA AQUISIÇÃO', key: 'data_aquisicao' },
-                { header: 'DESCRIÇÃO', key: 'descricao' },
-              ]}
-              data={assets}
-              tooltipText="EXPORTAR PATRIMÔNIO (CSV / EXCEL)"
-            />
-          )}
-
-          {(perm.canAdd || isAdmin) && (
-            <Button
-              onClick={handleOpenNew}
-              className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold shadow-sm flex items-center gap-2 uppercase tracking-wide"
-            >
-              <Plus className="h-4 w-4" />
-              <span>NOVO BEM / ATIVO</span>
-            </Button>
-          )}
-        </div>
-      </div>
+            {(perm.canAdd || isAdmin) && (
+              <Button onClick={handleOpenNew} className={HEADER_BTN_CLASS} style={HEADER_BTN_STYLE}>
+                <Plus className="h-4 w-4 text-white" />
+                <span>NOVO BEM / ATIVO</span>
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* Indicadores / Cards de Resumo */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">

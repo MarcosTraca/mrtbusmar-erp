@@ -18,6 +18,8 @@ import {
   Loader2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -201,26 +203,23 @@ export default function Movimentacoes() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Topo */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-[#D6E3EE] shadow-[0_4px_20px_rgba(32,112,160,0.06)]">
-        <div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#1B5E86]">
-            Movimentações
-          </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1">
-            Entradas de bobinas/chapas, baixas para corte na produção e atendimentos diários.
-          </p>
-        </div>
-
-        {canAdd && (
-          <Link to="/movimentacoes/novo">
-            <Button className="h-11 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(32,112,160,0.25)] flex items-center gap-2">
-              <Plus className="h-4 w-4" />
-              Nova Movimentação
-            </Button>
-          </Link>
-        )}
-      </div>
+      {/* Topo — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="MOVIMENTAÇÃO"
+        context="ESTOQUE · MRT BUSMAR"
+        title="Movimentações"
+        description="Entradas de bobinas/chapas, baixas para corte na produção e atendimentos diários."
+        actions={
+          canAdd ? (
+            <Link to="/movimentacoes/novo">
+              <Button className={HEADER_BTN_CLASS} style={HEADER_BTN_STYLE}>
+                <Plus className="h-4 w-4 text-white" />
+                <span>NOVA MOVIMENTAÇÃO</span>
+              </Button>
+            </Link>
+          ) : undefined
+        }
+      />
 
       {/* Barra de Filtros */}
       <div className="bg-white rounded-2xl p-4 border border-[#D6E3EE] shadow-[0_2px_12px_rgba(32,112,160,0.04)] flex flex-col md:flex-row gap-3 items-center justify-between">

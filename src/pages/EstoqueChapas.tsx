@@ -16,6 +16,8 @@ import {
   Box,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
@@ -474,36 +476,34 @@ export default function EstoqueChapas() {
 
   return (
     <div className="p-4 md:p-6 space-y-6 w-full max-w-7xl mx-auto">
-      {/* CABEÇALHO */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold uppercase text-[#1B5E86] flex items-center gap-2">
-            <Layers className="h-6 w-6" /> ESTOQUE DE CHAPAS
-          </h1>
-          <p className="text-xs uppercase text-[#6E7A68]">
-            CONTROLE DE CHAPAS INTEIRAS, RETALHOS E CONSUMOS VINCULADOS A ORDENS DE SERVIÇO
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={loadChapas}
-            className="uppercase border-[#D6E3EE] text-[#2070A0] hover:bg-[#E3EEF6]"
-          >
-            <RefreshCw className="h-4 w-4 mr-1.5" /> ATUALIZAR
-          </Button>
-          <Button
-            type="button"
-            onClick={() => handleOpenForm()}
-            className="uppercase bg-[#2070A0] hover:bg-[#1B5E86] text-white"
-          >
-            <Plus className="h-4 w-4 mr-1.5" /> NOVA CHAPA
-          </Button>
-        </div>
-      </div>
+      {/* CABEÇALHO — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="ESTOQUE"
+        context="PRODUÇÃO · MRT BUSMAR"
+        title="Estoque de Chapas"
+        description="CONTROLE DE CHAPAS INTEIRAS, RETALHOS E CONSUMOS VINCULADOS A ORDENS DE SERVIÇO."
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={loadChapas}
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
+            >
+              <RefreshCw className="h-4 w-4 text-white" /> <span>ATUALIZAR</span>
+            </Button>
+            <Button
+              type="button"
+              onClick={() => handleOpenForm()}
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
+            >
+              <Plus className="h-4 w-4 text-white" /> <span>NOVA CHAPA</span>
+            </Button>
+          </>
+        }
+      />
 
       {/* BARRA DE FILTROS E BUSCA */}
       <Card className="border-[#DCE8D6] bg-white">

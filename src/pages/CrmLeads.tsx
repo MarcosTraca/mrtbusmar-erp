@@ -18,6 +18,8 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -114,42 +116,32 @@ export default function CrmLeads() {
 
   return (
     <div className="space-y-6 animate-fade-in uppercase">
-      {/* Cabeçalho da Página */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-[#E3EEF6] text-[#2070A0] border border-[#D6E3EE]">
-              <Target className="h-5 w-5" />
-            </span>
-            <div>
-              <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#1B5E86]">
-                LEADS COMERCIAIS & CRM
-              </h1>
-              <p className="text-xs sm:text-sm text-[#64748B]">
-                OPORTUNIDADES DE VENDA, NOVOS CONTATOS E CONVERSÃO EM CLIENTES
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <Link to="/crm/atividades">
-            <Button
-              variant="outline"
-              className="h-10 px-3.5 rounded-xl border-[#D6E3EE] bg-white hover:bg-[#F2F7FA] text-[#2070A0] text-xs font-bold flex items-center gap-1.5 shadow-2xs"
-            >
-              <CalendarCheck2 className="h-4 w-4" />
-              <span>VER ATIVIDADES</span>
-            </Button>
-          </Link>
-          <Link to="/crm/leads/novo">
-            <Button className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(32,112,160,0.25)]">
-              <Plus className="h-4 w-4" />
-              <span>NOVO LEAD</span>
-            </Button>
-          </Link>
-        </div>
-      </div>
+      {/* Cabeçalho da Página — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="CRM"
+        context="COMERCIAL · MRT BUSMAR"
+        title="Leads Comerciais & CRM"
+        description="OPORTUNIDADES DE VENDA, NOVOS CONTATOS E CONVERSÃO EM CLIENTES."
+        actions={
+          <>
+            <Link to="/crm/atividades">
+              <Button
+                variant="outline"
+                className="h-10 px-3.5 rounded-xl border-white/70 bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 shadow-none"
+              >
+                <CalendarCheck2 className="h-4 w-4 text-white" />
+                <span>VER ATIVIDADES</span>
+              </Button>
+            </Link>
+            <Link to="/crm/leads/novo">
+              <Button className={HEADER_BTN_CLASS} style={HEADER_BTN_STYLE}>
+                <Plus className="h-4 w-4 text-white" />
+                <span>NOVO LEAD</span>
+              </Button>
+            </Link>
+          </>
+        }
+      />
 
       {/* Cards de Métricas / Pipeline Rápido */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

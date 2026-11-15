@@ -60,6 +60,8 @@ import { createCompra } from '@/services/compras'
 import { getUserCanonicalRole } from '@/services/rolePermissions'
 import { type PatrimonioTipo, type PatrimonioLocalizacao } from '@/services/patrimonio'
 import { Button } from '@/components/ui/button'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -897,111 +899,101 @@ export default function Manutencao() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* CABEÇALHO */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-2xl bg-[#2070A0]/10 border border-[#2070A0]/20 flex items-center justify-center text-[#2070A0]">
-              <Wrench className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold uppercase tracking-tight text-[#1B5E86]">
-                CONTROLE DE MANUTENÇÃO
-              </h1>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                GESTÃO DE MÁQUINAS, EQUIPAMENTOS E ORDENS PREVENTIVA & QUEBRA (MATRIZ & FILIAL)
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={loadData}
-            disabled={isLoading}
-            className="h-11 rounded-2xl border-slate-200 text-slate-700 font-bold uppercase text-xs gap-2"
-          >
-            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>ATUALIZAR</span>
-          </Button>
-
-          {(isAdmin || perm.canExport) && (
-            <ExportDataButton
-              filename="CONTROLE_MANUTENCAO_MRT_BUSMAR"
-              columns={[
-                {
-                  header: 'EQUIPAMENTO / ATIVO',
-                  formatter: (r: MaintenanceRecord) => getEquipmentDisplayName(r),
-                },
-                {
-                  header: 'TIPO',
-                  formatter: (r: MaintenanceRecord) => normalizeMaintenanceTipo(r.tipo_manutencao),
-                },
-                { header: 'STATUS', formatter: (r: MaintenanceRecord) => r.status.toUpperCase() },
-                {
-                  header: 'URGÊNCIA',
-                  formatter: (r: MaintenanceRecord) => r.urgencia.toUpperCase(),
-                },
-                {
-                  header: 'UNIDADE',
-                  formatter: (r: MaintenanceRecord) => r.solicitante_unidade || 'MATRIZ',
-                },
-                {
-                  header: 'SETOR',
-                  formatter: (r: MaintenanceRecord) => r.equipamento_setor || '-',
-                },
-                {
-                  header: 'SOLICITANTE',
-                  formatter: (r: MaintenanceRecord) => r.solicitante_nome || '-',
-                },
-                {
-                  header: 'DATA ABERTURA',
-                  formatter: (r: MaintenanceRecord) =>
-                    r.data_abertura ? r.data_abertura.split('T')[0] : '-',
-                },
-                {
-                  header: 'DATA CONCLUSÃO',
-                  formatter: (r: MaintenanceRecord) =>
-                    r.data_conclusao ? r.data_conclusao.split('T')[0] : '-',
-                },
-                {
-                  header: 'PRESTADOR',
-                  formatter: (r: MaintenanceRecord) => r.fornecedor_prestador || '-',
-                },
-                ...(!isProducao && perm.canViewValues
-                  ? [
-                      {
-                        header: 'CUSTO ESTIMADO (R$)',
-                        formatter: (r: MaintenanceRecord) =>
-                          r.custo_estimado ? formatCurrencyBRL(r.custo_estimado) : 'R$ 0,00',
-                      },
-                      {
-                        header: 'CUSTO FINAL (R$)',
-                        formatter: (r: MaintenanceRecord) =>
-                          r.custo_final ? formatCurrencyBRL(r.custo_final) : 'R$ 0,00',
-                      },
-                    ]
-                  : []),
-                { header: 'DESCRIÇÃO PROBLEMA', key: 'descricao_problema' },
-                { header: 'LAUDO / SERVIÇOS EXECUTADOS', key: 'laudo_tecnico' },
-              ]}
-              data={filteredRecords}
-              tooltipText="EXPORTAR MANUTENÇÕES (CSV / EXCEL)"
-            />
-          )}
-
-          {perm.canAdd && (
+      {/* CABEÇALHO — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="MANUTENÇÃO"
+        context="FROTA & FÁBRICA · MRT BUSMAR"
+        title="Controle de Manutenção"
+        description="GESTÃO DE MÁQUINAS, EQUIPAMENTOS E ORDENS PREVENTIVA & QUEBRA (MATRIZ & FILIAL)."
+        actions={
+          <>
             <Button
-              onClick={handleOpenNew}
-              className="h-11 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white font-bold uppercase text-xs tracking-wider gap-2 shadow-sm"
+              variant="outline"
+              onClick={loadData}
+              disabled={isLoading}
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
             >
-              <Plus className="h-4 w-4" />
-              <span>NOVA SOLICITAÇÃO</span>
+              <RefreshCw className={`h-4 w-4 text-white ${isLoading ? 'animate-spin' : ''}`} />
+              <span>ATUALIZAR</span>
             </Button>
-          )}
-        </div>
-      </div>
+
+            {(isAdmin || perm.canExport) && (
+              <ExportDataButton
+                headerAction
+                filename="CONTROLE_MANUTENCAO_MRT_BUSMAR"
+                columns={[
+                  {
+                    header: 'EQUIPAMENTO / ATIVO',
+                    formatter: (r: MaintenanceRecord) => getEquipmentDisplayName(r),
+                  },
+                  {
+                    header: 'TIPO',
+                    formatter: (r: MaintenanceRecord) =>
+                      normalizeMaintenanceTipo(r.tipo_manutencao),
+                  },
+                  { header: 'STATUS', formatter: (r: MaintenanceRecord) => r.status.toUpperCase() },
+                  {
+                    header: 'URGÊNCIA',
+                    formatter: (r: MaintenanceRecord) => r.urgencia.toUpperCase(),
+                  },
+                  {
+                    header: 'UNIDADE',
+                    formatter: (r: MaintenanceRecord) => r.solicitante_unidade || 'MATRIZ',
+                  },
+                  {
+                    header: 'SETOR',
+                    formatter: (r: MaintenanceRecord) => r.equipamento_setor || '-',
+                  },
+                  {
+                    header: 'SOLICITANTE',
+                    formatter: (r: MaintenanceRecord) => r.solicitante_nome || '-',
+                  },
+                  {
+                    header: 'DATA ABERTURA',
+                    formatter: (r: MaintenanceRecord) =>
+                      r.data_abertura ? r.data_abertura.split('T')[0] : '-',
+                  },
+                  {
+                    header: 'DATA CONCLUSÃO',
+                    formatter: (r: MaintenanceRecord) =>
+                      r.data_conclusao ? r.data_conclusao.split('T')[0] : '-',
+                  },
+                  {
+                    header: 'PRESTADOR',
+                    formatter: (r: MaintenanceRecord) => r.fornecedor_prestador || '-',
+                  },
+                  ...(!isProducao && perm.canViewValues
+                    ? [
+                        {
+                          header: 'CUSTO ESTIMADO (R$)',
+                          formatter: (r: MaintenanceRecord) =>
+                            r.custo_estimado ? formatCurrencyBRL(r.custo_estimado) : 'R$ 0,00',
+                        },
+                        {
+                          header: 'CUSTO FINAL (R$)',
+                          formatter: (r: MaintenanceRecord) =>
+                            r.custo_final ? formatCurrencyBRL(r.custo_final) : 'R$ 0,00',
+                        },
+                      ]
+                    : []),
+                  { header: 'DESCRIÇÃO PROBLEMA', key: 'descricao_problema' },
+                  { header: 'LAUDO / SERVIÇOS EXECUTADOS', key: 'laudo_tecnico' },
+                ]}
+                data={filteredRecords}
+                tooltipText="EXPORTAR MANUTENÇÕES (CSV / EXCEL)"
+              />
+            )}
+
+            {perm.canAdd && (
+              <Button onClick={handleOpenNew} className={HEADER_BTN_CLASS} style={HEADER_BTN_STYLE}>
+                <Plus className="h-4 w-4 text-white" />
+                <span>NOVA SOLICITAÇÃO</span>
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* AVISO DE UNIDADE FILIAL */}
       {userUnidade === 'FILIAL' && !isAdmin && (

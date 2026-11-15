@@ -11,8 +11,8 @@ import {
   Mail,
   Tag,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ModuleHeader } from '@/components/ModuleHeader'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
@@ -63,25 +63,17 @@ export default function Busca() {
 
   return (
     <div className="space-y-6 animate-fade-in max-w-5xl mx-auto pb-12">
-      {/* Topo */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#D6E3EE] shadow-[0_4px_20px_rgba(32,112,160,0.06)]">
-        <div className="flex items-start gap-3 mb-1">
-          <div className="h-10 w-10 rounded-xl bg-[#E3EEF6] border border-[#D6E3EE] text-[#2070A0] flex items-center justify-center shrink-0">
-            <Search className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#1B5E86]">
-              Busca Geral do Sistema
-            </h1>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-1 mb-6">
-              Localize rapidamente clientes, CNPJ, chapas, tubos, serviços ou notas técnicas
-              cadastradas.
-            </p>
-          </div>
-        </div>
+      {/* Topo — padrão azul sólido (0.0.722); campo de busca permanece em caixa clara abaixo */}
+      <ModuleHeader
+        badge="SISTEMA"
+        context="BUSCA · MRT BUSMAR"
+        title="Busca Geral do Sistema"
+        description="Localize rapidamente clientes, CNPJ, chapas, tubos, serviços ou notas técnicas cadastradas."
+      />
 
-        {/* Input Grande de Busca */}
-        <div className="relative mt-4">
+      {/* Input Grande de Busca */}
+      <div className="bg-white rounded-2xl p-4 border border-[#D6E3EE] shadow-[0_2px_12px_rgba(32,112,160,0.04)]">
+        <div className="relative">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#2070A0]">
             <Search className="h-5 w-5" />
           </div>

@@ -23,6 +23,7 @@ import {
   Lock,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { ModuleHeader } from '@/components/ModuleHeader'
 import {
   getClients,
   parseClientContactList,
@@ -567,35 +568,33 @@ export default function Painel() {
 
   return (
     <div className="space-y-8 animate-fade-in">
-      {/* Título da Página com indicação de modo e link de configuração se for Admin */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="font-montserrat font-serif italic font-bold text-2xl sm:text-3xl text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
-            MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA
-          </h1>
-          <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase mt-1">
-            PAINEL GERAL DE INDICADORES OPERACIONAIS, COMERCIAIS E FINANCEIROS
-          </p>
-        </div>
-
-        {adminMode && (
-          <div className="flex items-center gap-2">
-            <Badge
-              variant="outline"
-              className="bg-[#E5EFF6] text-[#1B5E86] border-[#2070A0]/40 text-[10px] font-bold uppercase px-3 py-1"
-            >
-              MODO ADMINISTRADOR: {adminMode === 'tudo' ? 'VISUALIZAR TUDO' : 'MÓDULOS ESPECÍFICOS'}
-            </Badge>
-            <Link
-              to="/permissoes"
-              className="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-bold uppercase rounded-xl border border-[#2070A0] text-[#2070A0] hover:bg-[#2070A0] hover:text-white transition-all"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>AJUSTAR SEÇÕES</span>
-            </Link>
-          </div>
-        )}
-      </div>
+      {/* Título da Página com indicação de modo e link de configuração se for Admin — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="PAINEL"
+        context="MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA"
+        title="Painel Geral"
+        description="PAINEL GERAL DE INDICADORES OPERACIONAIS, COMERCIAIS E FINANCEIROS."
+        actions={
+          adminMode ? (
+            <div className="flex items-center gap-2">
+              <Badge
+                variant="outline"
+                className="bg-white/95 text-[#1B5E86] border-white/60 text-[10px] font-bold uppercase px-3 py-1"
+              >
+                MODO ADMINISTRADOR:{' '}
+                {adminMode === 'tudo' ? 'VISUALIZAR TUDO' : 'MÓDULOS ESPECÍFICOS'}
+              </Badge>
+              <Link
+                to="/permissoes"
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold uppercase rounded-xl border border-white/70 bg-white/10 text-white hover:bg-white/20 transition-all"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>AJUSTAR SEÇÕES</span>
+              </Link>
+            </div>
+          ) : undefined
+        }
+      />
 
       {/* BLOCO: Aniversariantes do dia */}
       {showBirthdays && (

@@ -4,6 +4,8 @@ import { useToast } from '@/hooks/use-toast'
 import { isUserAdmin } from '@/services/menuPermissions'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { ExportDataButton } from '@/components/ExportDataButton'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import type { ExportColumn } from '@/lib/exportUtils'
 import {
   getCompras,
@@ -755,106 +757,102 @@ export default function Compras() {
 
   return (
     <div className="space-y-6 pb-12 uppercase">
-      {/* CABEÇALHO */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-2xl bg-[#2070A0]/10 border border-[#2070A0]/20 flex items-center justify-center text-[#2070A0]">
-              <ShoppingCart className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold uppercase tracking-tight text-[#1B5E86]">COMPRAS</h1>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                SOLICITAÇÕES, COTAÇÕES E CONTROLE DE COMPRAS (MATRIZ & FILIAL)
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={loadData}
-            disabled={isLoading}
-            className="h-11 rounded-2xl border-slate-200 text-slate-700 font-bold uppercase text-xs gap-2"
-          >
-            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>ATUALIZAR</span>
-          </Button>
-
-          {(isAdmin || perm.canExport) && (
-            <ExportDataButton
-              filename="COMPRAS_MRT_BUSMAR"
-              columns={[
-                {
-                  header: 'CÓDIGO',
-                  formatter: (c: CompraRecord) => c.codigo_sequencial || `CMP-${c.id.slice(0, 5)}`,
-                },
-                { header: 'STATUS', formatter: (c: CompraRecord) => c.status.toUpperCase() },
-                {
-                  header: 'PRIORIDADE',
-                  formatter: (c: CompraRecord) => c.prioridade.toUpperCase(),
-                },
-                { header: 'DESTINO', formatter: (c: CompraRecord) => c.unidade_destino },
-                { header: 'SETOR', formatter: (c: CompraRecord) => c.setor_destino || '-' },
-                { header: 'FORNECEDOR', formatter: (c: CompraRecord) => c.fornecedor_nome || '-' },
-                {
-                  header: 'SOLICITANTE',
-                  formatter: (c: CompraRecord) => c.solicitante_nome || '-',
-                },
-                {
-                  header: 'DATA SOLICITAÇÃO',
-                  formatter: (c: CompraRecord) =>
-                    c.data_solicitacao ? c.data_solicitacao.split('T')[0] : '-',
-                },
-                {
-                  header: 'DATA PREVISTA',
-                  formatter: (c: CompraRecord) =>
-                    c.data_prevista ? c.data_prevista.split('T')[0] : '-',
-                },
-                { header: 'NF', formatter: (c: CompraRecord) => c.numero_nf || '-' },
-                ...(!isProducao && perm.canViewValues
-                  ? [
-                      {
-                        header: 'VALOR TOTAL (R$)',
-                        formatter: (c: CompraRecord) =>
-                          c.valor_total
-                            ? new Intl.NumberFormat('pt-BR', {
-                                style: 'currency',
-                                currency: 'BRL',
-                              }).format(c.valor_total)
-                            : 'R$ 0,00',
-                      },
-                    ]
-                  : []),
-                {
-                  header: 'ITENS RESUMIDOS',
-                  formatter: (c: CompraRecord) =>
-                    Array.isArray(c.itens) && c.itens.length > 0
-                      ? c.itens
-                          .map(
-                            (it) => `${it.quantidade} ${it.unidade_medida || 'UN'} ${it.descricao}`,
-                          )
-                          .join(' | ')
-                      : '-',
-                },
-              ]}
-              data={filteredRecords}
-              tooltipText="EXPORTAR COMPRAS (CSV / EXCEL)"
-            />
-          )}
-
-          {perm.canAdd && (
+      {/* CABEÇALHO — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="COMPRAS"
+        context="GESTÃO DE COMPRAS · MRT BUSMAR"
+        title="Compras"
+        description="SOLICITAÇÕES, COTAÇÕES E CONTROLE DE COMPRAS (MATRIZ & FILIAL)."
+        actions={
+          <>
             <Button
-              onClick={handleOpenNew}
-              className="h-11 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1a5b82] text-white font-bold uppercase text-xs tracking-wider gap-2 shadow-sm"
+              variant="outline"
+              onClick={loadData}
+              disabled={isLoading}
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
             >
-              <Plus className="h-4 w-4" />
-              <span>NOVA COMPRA / SOLICITAÇÃO</span>
+              <RefreshCw className={`h-4 w-4 text-white ${isLoading ? 'animate-spin' : ''}`} />
+              <span>ATUALIZAR</span>
             </Button>
-          )}
-        </div>
-      </div>
+
+            {(isAdmin || perm.canExport) && (
+              <ExportDataButton
+                headerAction
+                filename="COMPRAS_MRT_BUSMAR"
+                columns={[
+                  {
+                    header: 'CÓDIGO',
+                    formatter: (c: CompraRecord) =>
+                      c.codigo_sequencial || `CMP-${c.id.slice(0, 5)}`,
+                  },
+                  { header: 'STATUS', formatter: (c: CompraRecord) => c.status.toUpperCase() },
+                  {
+                    header: 'PRIORIDADE',
+                    formatter: (c: CompraRecord) => c.prioridade.toUpperCase(),
+                  },
+                  { header: 'DESTINO', formatter: (c: CompraRecord) => c.unidade_destino },
+                  { header: 'SETOR', formatter: (c: CompraRecord) => c.setor_destino || '-' },
+                  {
+                    header: 'FORNECEDOR',
+                    formatter: (c: CompraRecord) => c.fornecedor_nome || '-',
+                  },
+                  {
+                    header: 'SOLICITANTE',
+                    formatter: (c: CompraRecord) => c.solicitante_nome || '-',
+                  },
+                  {
+                    header: 'DATA SOLICITAÇÃO',
+                    formatter: (c: CompraRecord) =>
+                      c.data_solicitacao ? c.data_solicitacao.split('T')[0] : '-',
+                  },
+                  {
+                    header: 'DATA PREVISTA',
+                    formatter: (c: CompraRecord) =>
+                      c.data_prevista ? c.data_prevista.split('T')[0] : '-',
+                  },
+                  { header: 'NF', formatter: (c: CompraRecord) => c.numero_nf || '-' },
+                  ...(!isProducao && perm.canViewValues
+                    ? [
+                        {
+                          header: 'VALOR TOTAL (R$)',
+                          formatter: (c: CompraRecord) =>
+                            c.valor_total
+                              ? new Intl.NumberFormat('pt-BR', {
+                                  style: 'currency',
+                                  currency: 'BRL',
+                                }).format(c.valor_total)
+                              : 'R$ 0,00',
+                        },
+                      ]
+                    : []),
+                  {
+                    header: 'ITENS RESUMIDOS',
+                    formatter: (c: CompraRecord) =>
+                      Array.isArray(c.itens) && c.itens.length > 0
+                        ? c.itens
+                            .map(
+                              (it) =>
+                                `${it.quantidade} ${it.unidade_medida || 'UN'} ${it.descricao}`,
+                            )
+                            .join(' | ')
+                        : '-',
+                  },
+                ]}
+                data={filteredRecords}
+                tooltipText="EXPORTAR COMPRAS (CSV / EXCEL)"
+              />
+            )}
+
+            {perm.canAdd && (
+              <Button onClick={handleOpenNew} className={HEADER_BTN_CLASS} style={HEADER_BTN_STYLE}>
+                <Plus className="h-4 w-4 text-white" />
+                <span>NOVA COMPRA / SOLICITAÇÃO</span>
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* AVISO DA UNIDADE FILIAL */}
       {userUnidade === 'FILIAL' && !isAdmin && (

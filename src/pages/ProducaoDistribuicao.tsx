@@ -27,6 +27,8 @@ import {
   type CompanyProfileModel,
 } from '@/services/companyProfile'
 import { Button } from '@/components/ui/button'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
@@ -2089,23 +2091,14 @@ export default function ProducaoDistribuicao() {
 
   return (
     <div className="space-y-3 p-2.5 sm:p-4 max-w-7xl mx-auto uppercase">
-      {/* Cabeçalho da página — Padrão azul #2070A0 com escrita branca (identidade do sistema) */}
-      <div className="rounded-xl bg-[#2070A0] border border-[#154C6D] px-3 py-2.5 sm:px-4 sm:py-3 shadow-2xs">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-          <div>
-            <div className="flex items-center gap-2">
-              <Layers className="h-5 w-5 text-white" />
-              <h1 className="text-base sm:text-lg font-serif italic font-bold text-white uppercase">
-                PRODUÇÃO — DISTRIBUIÇÃO DE SERVIÇOS
-              </h1>
-            </div>
-            <p className="text-[11px] text-white/85 uppercase mt-0.5">
-              DISTRIBUIÇÃO AUTOMÁTICA POR TIPO DE SERVIÇO COM AJUSTE MANUAL (MATRIZ / FILIAL /
-              TERCEIRIZADO)
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
+      {/* Cabeçalho da página — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="PRODUÇÃO"
+        context="DISTRIBUIÇÃO · MRT BUSMAR"
+        title="Produção — Distribuição de Serviços"
+        description="DISTRIBUIÇÃO AUTOMÁTICA POR TIPO DE SERVIÇO COM AJUSTE MANUAL (MATRIZ / FILIAL / TERCEIRIZADO)."
+        actions={
+          <>
             {(isAdmin || canExport) && (
               <ExportDataButton
                 filename="PRODUCAO_DISTRIBUICAO_MRT_BUSMAR"
@@ -2183,9 +2176,9 @@ export default function ProducaoDistribuicao() {
                 <span>UNIDADES OPERACIONAIS</span>
               </Button>
             </Link>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Painel Resumo no Topo — Padrão azul #2070A0 com escrita branca (identidade do sistema) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

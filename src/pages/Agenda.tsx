@@ -20,6 +20,8 @@ import {
   Tag,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -275,50 +277,41 @@ export default function Agenda() {
 
   return (
     <div className="p-4 md:p-6 space-y-5 max-w-[1600px] mx-auto">
-      {/* CABEÇALHO DO MÓDULO */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#E3EEF6] border border-[#D6E3EE] flex items-center justify-center text-[#2070A0] shadow-sm">
-              <CalendarIcon className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-black text-[#1B5E86] tracking-wide uppercase">
-                AGENDA CORPORATIVA MRT BUSMAR
-              </h1>
-              <p className="text-xs text-[#64748B] uppercase font-medium">
-                COMPROMISSOS, REUNIÕES ONLINE VIA ZOOM / TEAMS / MEET E COMUNICAÇÃO INTERNA
-              </p>
-            </div>
-          </div>
-        </div>
+      {/* CABEÇALHO DO MÓDULO — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="AGENDA"
+        context="COMPROMISSOS · MRT BUSMAR"
+        title="Agenda Corporativa"
+        description="COMPROMISSOS, REUNIÕES ONLINE VIA ZOOM / TEAMS / MEET E COMUNICAÇÃO INTERNA."
+        actions={
+          <>
+            {/* Botão de Teste de Câmera e Microfone */}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsDeviceModalOpen(true)}
+              className="border-white/70 bg-white/10 hover:bg-white/20 text-white uppercase text-xs font-bold h-10 flex items-center gap-1.5 shadow-none"
+            >
+              <Camera className="w-4 h-4 text-white" />
+              TESTAR CÂMERA E MICROFONE
+            </Button>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Botão de Teste de Câmera e Microfone */}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setIsDeviceModalOpen(true)}
-            className="border-[#2070A0] text-[#2070A0] hover:bg-sky-50 uppercase text-xs font-bold h-9 flex items-center gap-1.5"
-          >
-            <Camera className="w-4 h-4" />
-            TESTAR CÂMERA E MICROFONE
-          </Button>
-
-          {/* Botão de Novo Compromisso */}
-          <Button
-            type="button"
-            onClick={() => {
-              setEditingEvent(null)
-              setIsFormOpen(true)
-            }}
-            className="bg-[#2070A0] hover:bg-[#185b84] text-white uppercase text-xs font-bold h-9 shadow-sm flex items-center gap-1.5"
-          >
-            <Plus className="w-4 h-4" />
-            NOVO COMPROMISSO
-          </Button>
-        </div>
-      </div>
+            {/* Botão de Novo Compromisso */}
+            <Button
+              type="button"
+              onClick={() => {
+                setEditingEvent(null)
+                setIsFormOpen(true)
+              }}
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
+            >
+              <Plus className="w-4 h-4 text-white" />
+              NOVO COMPROMISSO
+            </Button>
+          </>
+        }
+      />
 
       {/* BARRA DE CONTROLE: NAVEGAÇÃO TEMPORAL, VISUALIZAÇÃO E FILTROS */}
       <Card className="border-slate-200 shadow-sm bg-white">

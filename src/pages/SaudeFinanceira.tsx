@@ -3,6 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SaudeFinanceiraChat } from '@/components/SaudeFinanceiraChat'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import {
   Activity,
   AlertCircle,
@@ -113,81 +115,79 @@ function SaudeFinanceiraContent() {
 
   return (
     <div className="p-4 md:p-6 space-y-6">
-      {/* Cabeçalho */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold uppercase flex items-center gap-2 text-[#1B2A38] dark:text-[#E1EAF2]">
-            <HeartPulse className="h-6 w-6 text-[#2070A0]" />
-            Saúde Financeira
-          </h1>
-          <p className="text-sm text-[#5A6B7B] dark:text-[#8FA8BD] mt-1">
-            Indicadores calculados automaticamente a partir dos lançamentos do módulo Financeiro
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            type="date"
-            value={periodo.startDate}
-            onChange={(e) => setPeriodo((p) => ({ ...p, startDate: e.target.value }))}
-            className="w-40 text-sm"
-          />
-          <span className="text-sm text-[#5A6B7B]">até</span>
-          <Input
-            type="date"
-            value={periodo.endDate}
-            onChange={(e) => setPeriodo((p) => ({ ...p, endDate: e.target.value }))}
-            className="w-40 text-sm"
-          />
-          <Button
-            onClick={() => carregar()}
-            className="bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold"
-            disabled={loading}
-          >
-            <RefreshCw className={`h-4 w-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
-            APLICAR
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              const p = defaultPeriodo()
-              setPeriodo(p)
-              carregar(p)
-            }}
-            className="text-xs"
-            disabled={loading}
-          >
-            ÚLTIMOS 12 MESES
-          </Button>
+      {/* Cabeçalho — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="FINANCEIRO"
+        context={`PERÍODO ${periodoLabel}`}
+        title="Saúde Financeira"
+        description="Indicadores calculados automaticamente a partir dos lançamentos do módulo Financeiro."
+        actions={
+          <>
+            <Input
+              type="date"
+              value={periodo.startDate}
+              onChange={(e) => setPeriodo((p) => ({ ...p, startDate: e.target.value }))}
+              className="w-40 text-sm h-9 bg-white/95 border-white/60 text-[#1B2A38] placeholder:text-[#5A6B7B]"
+            />
+            <span className="text-xs text-white/80 font-medium">até</span>
+            <Input
+              type="date"
+              value={periodo.endDate}
+              onChange={(e) => setPeriodo((p) => ({ ...p, endDate: e.target.value }))}
+              className="w-40 text-sm h-9 bg-white/95 border-white/60 text-[#1B2A38] placeholder:text-[#5A6B7B]"
+            />
+            <Button
+              onClick={() => carregar()}
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
+              disabled={loading}
+            >
+              <RefreshCw className={`h-4 w-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
+              APLICAR
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                const p = defaultPeriodo()
+                setPeriodo(p)
+                carregar(p)
+              }}
+              className="text-xs border-white/70 bg-white/10 hover:bg-white/20 text-white shadow-none"
+              disabled={loading}
+            >
+              ÚLTIMOS 12 MESES
+            </Button>
 
-          {/* Alternador de apresentação: DASHBOARD (cards) / LINHA DO TEMPO (barras) */}
-          <div className="inline-flex items-center rounded-xl border border-[#2070A0]/30 bg-white p-1 shadow-xs">
-            <button
-              type="button"
-              onClick={() => alternarView('dashboard')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase rounded-lg transition-all ${
-                view === 'dashboard'
-                  ? 'bg-[#2070A0] text-white shadow-xs'
-                  : 'text-[#5A6B7B] hover:text-[#2070A0] hover:bg-[#E3EEF6]'
-              }`}
-            >
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              DASHBOARD
-            </button>
-            <button
-              type="button"
-              onClick={() => alternarView('timeline')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase rounded-lg transition-all ${
-                view === 'timeline'
-                  ? 'bg-[#2070A0] text-white shadow-xs'
-                  : 'text-[#5A6B7B] hover:text-[#2070A0] hover:bg-[#E3EEF6]'
-              }`}
-            >
-              <History className="h-3.5 w-3.5" />
-              LINHA DO TEMPO
-            </button>
-          </div>
-        </div>
-      </div>
+            {/* Alternador de apresentação: DASHBOARD (cards) / LINHA DO TEMPO (barras) */}
+            <div className="inline-flex items-center rounded-xl border border-white/40 bg-white/10 p-1 shadow-none">
+              <button
+                type="button"
+                onClick={() => alternarView('dashboard')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                  view === 'dashboard'
+                    ? 'bg-white text-[#1B5E86] shadow-xs'
+                    : 'text-white hover:bg-white/20'
+                }`}
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" />
+                DASHBOARD
+              </button>
+              <button
+                type="button"
+                onClick={() => alternarView('timeline')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                  view === 'timeline'
+                    ? 'bg-white text-[#1B5E86] shadow-xs'
+                    : 'text-white hover:bg-white/20'
+                }`}
+              >
+                <History className="h-3.5 w-3.5" />
+                LINHA DO TEMPO
+              </button>
+            </div>
+          </>
+        }
+      />
 
       <p className="text-xs text-[#5A6B7B] dark:text-[#8FA8BD]">
         Período: <strong>{periodoLabel}</strong> · base: data de vencimento dos títulos

@@ -27,6 +27,8 @@ import {
   PlusCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
@@ -838,74 +840,42 @@ export function TransferenciaMateriais() {
 
   return (
     <div className="space-y-6 pb-16">
-      {/* Banner de cabeçalho institucional integrado com Minha Empresa (company_profile) */}
-      <div className="bg-white rounded-3xl p-6 lg:p-8 border border-[#D6E3EE] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            {getCompanyLogoUrl(companyProfile) ? (
-              <div className="h-12 w-auto max-w-[120px] flex items-center justify-center p-1 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE] shrink-0">
-                <img
-                  src={getCompanyLogoUrl(companyProfile)!}
-                  alt={(
-                    companyProfile?.legal_name ||
-                    companyProfile?.trade_name ||
-                    'EMPRESA'
-                  ).toUpperCase()}
-                  className="max-h-10 max-w-[110px] object-contain"
-                />
-              </div>
-            ) : (
-              <span className="p-2.5 rounded-2xl bg-[#2070A0]/10 text-[#2070A0]">
-                <ArrowLeftRight className="h-6 w-6" />
-              </span>
-            )}
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-serif italic font-bold text-[#1B5E86] uppercase">
-                  TRANSFERÊNCIA DE MATERIAIS
-                </h1>
-                {companyProfile?.legal_name && (
-                  <Badge
-                    variant="outline"
-                    className="hidden sm:inline-flex bg-[#F2F7FA] text-[#2070A0] border-[#D6E3EE] text-[10px] font-bold uppercase py-0.5 px-2"
-                  >
-                    {companyProfile.legal_name}
-                  </Badge>
-                )}
-              </div>
-              <p className="text-xs text-[#5A6D80] uppercase">
-                SOLICITAÇÕES, ENVIOS E RECEBIMENTO DE MATERIAIS ENTRE MATRIZ E FILIAL
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge
-            variant="outline"
-            className="bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE] text-xs font-bold uppercase py-1.5 px-3 flex items-center gap-1.5"
-          >
-            <Building2 className="h-3.5 w-3.5 text-[#2070A0]" />
-            <span>
-              UNIDADE DO USUÁRIO:{' '}
-              <strong className="text-[#2070A0]">
-                {isAdmin ? 'ADMINISTRADOR (TODAS)' : userUnidade}
-              </strong>
-            </span>
-          </Badge>
-
-          {isAllowedToCreate && (
-            <Button
-              type="button"
-              onClick={handleOpenNewModal}
-              className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-md transition-all"
+      {/* Cabeçalho — padrão azul sólido (0.0.722). Badge da empresa em caixa clara
+          fora da faixa azul, para não violar a regra 0.0.721 (branco só no azul). */}
+      <ModuleHeader
+        badge="LOGÍSTICA"
+        context="MATERIAIS · MRT BUSMAR"
+        title="Transferência de Materiais"
+        description="SOLICITAÇÕES, ENVIOS E RECEBIMENTO DE MATERIAIS ENTRE MATRIZ E FILIAL."
+        actions={
+          <>
+            <Badge
+              variant="outline"
+              className="bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE] text-xs font-bold uppercase py-1.5 px-3 flex items-center gap-1.5"
             >
-              <Plus className="h-4 w-4" />
-              <span>NOVA TRANSFERÊNCIA</span>
-            </Button>
-          )}
-        </div>
-      </div>
+              <Building2 className="h-3.5 w-3.5 text-[#2070A0]" />
+              <span>
+                UNIDADE DO USUÁRIO:{' '}
+                <strong className="text-[#2070A0]">
+                  {isAdmin ? 'ADMINISTRADOR (TODAS)' : userUnidade}
+                </strong>
+              </span>
+            </Badge>
+
+            {isAllowedToCreate && (
+              <Button
+                type="button"
+                onClick={handleOpenNewModal}
+                className={HEADER_BTN_CLASS}
+                style={HEADER_BTN_STYLE}
+              >
+                <Plus className="h-4 w-4 text-white" />
+                <span>NOVA TRANSFERÊNCIA</span>
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* AVISO DE MODO SOMENTE LEITURA */}
       {isReadOnly && (

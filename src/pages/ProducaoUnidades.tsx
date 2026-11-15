@@ -20,6 +20,8 @@ import {
   Share2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
@@ -243,30 +245,24 @@ export default function ProducaoUnidades() {
 
   return (
     <div className="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
-      {/* Cabeçalho da página */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#D6E3EE] pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Factory className="h-6 w-6 text-[#2070A0]" />
-            <h1 className="text-xl sm:text-2xl font-serif italic font-bold text-[#1B5E86] uppercase">
-              PRODUÇÃO — UNIDADES OPERACIONAIS
-            </h1>
-          </div>
-          <p className="text-xs text-[#6E7A68] uppercase mt-1">
-            GESTÃO DAS UNIDADES DE PRODUÇÃO: MATRIZ E FILIAIS COM DISTRIBUIÇÃO CENTRALIZADA
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
+      {/* Cabeçalho da página — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="PRODUÇÃO"
+        context="UNIDADES · MRT BUSMAR"
+        title="Produção — Unidades Operacionais"
+        description="GESTÃO DAS UNIDADES DE PRODUÇÃO: MATRIZ E FILIAIS COM DISTRIBUIÇÃO CENTRALIZADA."
+        actions={
           <Button
             type="button"
             onClick={handleOpenCreate}
-            className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-semibold uppercase flex items-center gap-1.5 shadow-2xs"
+            className={HEADER_BTN_CLASS}
+            style={HEADER_BTN_STYLE}
           >
-            <Plus className="h-4 w-4" />+ NOVA UNIDADE
+            <Plus className="h-4 w-4 text-white" />
+            <span>NOVA UNIDADE</span>
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Regra de negócio destacada */}
       <div className="p-4 rounded-2xl bg-[#E3EEF6]/70 border border-[#D6E3EE] flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">

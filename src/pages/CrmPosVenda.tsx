@@ -20,6 +20,8 @@ import {
   MessageSquare,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ModuleHeader } from '@/components/ModuleHeader'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -315,43 +317,34 @@ export default function CrmPosVenda() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto p-4 sm:p-6 uppercase">
-      {/* Cabeçalho da página */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#DCE8D6] pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-[#EDF4E9] text-[#3F6B37] border border-[#DCE8D6]">
-              <HeartHandshake className="h-6 w-6" />
-            </span>
-            <div>
-              <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
-                CRM — PÓS-VENDA & SATISFAÇÃO
-              </h1>
-              <p className="text-xs text-[#6E7A68] mt-0.5">
-                GESTÃO DE PÓS-VENDA, ACOMPANHAMENTO E OCORRÊNCIAS INTEGRADOS ÀS ORDENS DE SERVIÇO
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <Link to="/crm/leads">
+      {/* Cabeçalho da página — padrão azul sólido (0.0.722) */}
+      <ModuleHeader
+        badge="CRM"
+        context="PÓS-VENDA · MRT BUSMAR"
+        title="CRM — Pós-venda & Satisfação"
+        description="GESTÃO DE PÓS-VENDA, ACOMPANHAMENTO E OCORRÊNCIAS INTEGRADOS ÀS ORDENS DE SERVIÇO."
+        actions={
+          <>
+            <Link to="/crm/leads">
+              <Button
+                variant="outline"
+                className="h-10 px-3.5 rounded-xl border-white/70 bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 shadow-none"
+              >
+                <Target className="h-4 w-4 text-white" />
+                <span>LEADS</span>
+              </Button>
+            </Link>
             <Button
-              variant="outline"
-              className="h-10 px-3.5 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] text-xs font-bold flex items-center gap-1.5 shadow-2xs"
+              onClick={() => handleOpenCreate()}
+              className={HEADER_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
             >
-              <Target className="h-4 w-4" />
-              <span>LEADS</span>
+              <Plus className="h-4 w-4 text-white" />
+              <span>NOVO PÓS-VENDA</span>
             </Button>
-          </Link>
-          <Button
-            onClick={() => handleOpenCreate()}
-            className="h-10 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
-          >
-            <Plus className="h-4 w-4" />
-            <span>NOVO PÓS-VENDA</span>
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Cards de Métricas */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
