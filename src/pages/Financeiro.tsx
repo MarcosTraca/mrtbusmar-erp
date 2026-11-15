@@ -277,6 +277,13 @@ export default function Financeiro() {
   )
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // IMPORTAÇÃO GMPE (0.0.726): flag de lote em andamento. Durante a gravação de
+  // centenas de títulos, recargas em segundo plano (realtime/filtros) podem falhar
+  // por concorrência — e o toast "ERRO AO CARREGAR" aparecia mesmo com a
+  // importação bem-sucedida. Enquanto o lote roda, o carregamento não exibe o
+  // toast (handleGmpeBatchImport recarrega com seu próprio tratamento ao final).
+  const isImportingGmpeRef = useRef(false)
+
   // Modal de Envio de Documentos Fiscais (NF / XML / Boleto) — Imprimir/Baixar, WhatsApp e E-mail
   const [fiscalDocsModalOpen, setFiscalDocsModalOpen] = useState(false)
   const [fiscalDocsClientId, setFiscalDocsClientId] = useState<string | null>(null)
@@ -485,11 +492,14 @@ export default function Financeiro() {
       }
     } catch (err) {
       console.error('Erro ao carregar dados financeiros:', err)
-      toast({
-        title: 'Erro ao carregar',
-        description: 'Não foi possível carregar as informações do módulo financeiro.',
-        variant: 'destructive',
-      })
+      // Durante lote GMPE: falha de refresh é esperada; sem toast (0.0.726).
+      if (!isImportingGmpeRef.current) {
+        toast({
+          title: 'Erro ao carregar',
+          description: 'Não foi possível carregar as informações do módulo financeiro.',
+          variant: 'destructive',
+        })
+      }
     } finally {
       setLoading(false)
     }
@@ -508,7 +518,10 @@ export default function Financeiro() {
     return () => clearTimeout(timer)
   }, [search])
 
-  useRealtime('finance_entries', () => loadData())
+  // Durante lote GMPE, evita recargas concorrentes disparadas pelo realtime (0.0.726)
+  useRealtime('finance_entries', () => {
+    if (!isImportingGmpeRef.current) loadData()
+  })
 
   // Filtragem de OS autorizadas para vincular no contas a receber
   const authorizedOrders = useMemo(() => {
@@ -558,6 +571,8 @@ export default function Financeiro() {
     let imported = 0
     let failed = 0
     const errors: string[] = []
+
+    isImportingGmpeRef.current = true
 
     for (const r of rows) {
       try {
@@ -609,6 +624,8 @@ export default function Financeiro() {
         errors.push(`LINHA "${r.description || '?'}": ${err?.message || 'FALHA AO GRAVAR'}`)
       }
     }
+
+    isImportingGmpeRef.current = false
 
     return { imported, failed, errors }
   }
@@ -3124,8 +3141,11 @@ export default function Financeiro() {
           {(activeTab === 'payable' || activeTab === 'all' || activeTab === 'paid') && (
             <div className="w-full md:w-52">
               <Select value={categoryFilter} onValueChange={(v: any) => setCategoryFilter(v)}>
-                <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs uppercase">
-                  <SelectValue placeholder="CATEGORIA / DESPESA" />
+                <SelectTrigger
+                  data-header-filter="true"
+                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs uppercase data-[placeholder]:text-white/80"
+                >
+                  <SelectValue placeholder="TODAS AS CATEGORIAS" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
                   <SelectItem value="all" className="uppercase">
@@ -3145,8 +3165,11 @@ export default function Financeiro() {
           {activeTab !== 'paid' && (
             <div className="w-full md:w-48">
               <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
-                <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs uppercase">
-                  <SelectValue placeholder="STATUS" />
+                <SelectTrigger
+                  data-header-filter="true"
+                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs uppercase data-[placeholder]:text-white/80"
+                >
+                  <SelectValue placeholder="TODOS OS STATUS" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
                   <SelectItem value="all" className="uppercase">
@@ -3183,8 +3206,11 @@ export default function Financeiro() {
           ) : (
             <div className="w-full md:w-60">
               <Select value={clientFilter} onValueChange={handleSelectClientFilter}>
-                <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs truncate">
-                  <SelectValue placeholder="Filtrar por cliente" />
+                <SelectTrigger
+                  data-header-filter="true"
+                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs truncate data-[placeholder]:text-white/80"
+                >
+                  <SelectValue placeholder="TODOS OS CLIENTES" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] max-h-60">
                   <SelectItem value="all">Todos os clientes</SelectItem>

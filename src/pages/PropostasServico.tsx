@@ -1009,8 +1009,11 @@ export default function PropostasServico() {
           {/* 2. STATUS COMERCIAIS */}
           <div className="w-full lg:w-56 shrink-0">
             <Select value={commercialFilter} onValueChange={(v: any) => setCommercialFilter(v)}>
-              <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase">
-                <SelectValue placeholder="STATUS COMERCIAL" />
+              <SelectTrigger
+                data-header-filter="true"
+                className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase data-[placeholder]:text-white/80"
+              >
+                <SelectValue placeholder="TODOS OS STATUS COMERCIAIS" />
               </SelectTrigger>
               <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144]">
                 <SelectItem value="all" className="text-xs font-semibold uppercase">
@@ -1044,8 +1047,11 @@ export default function PropostasServico() {
           {/* 3. VENDEDOR */}
           <div className="w-full lg:w-56 shrink-0">
             <Select value={sellerFilter} onValueChange={setSellerFilter}>
-              <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate">
-                <SelectValue placeholder="PESQUISAR POR VENDEDOR" />
+              <SelectTrigger
+                data-header-filter="true"
+                className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate data-[placeholder]:text-white/80"
+              >
+                <SelectValue placeholder="TODOS OS VENDEDORES" />
               </SelectTrigger>
               <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144] max-h-60">
                 <SelectItem value="all" className="text-xs font-semibold uppercase">

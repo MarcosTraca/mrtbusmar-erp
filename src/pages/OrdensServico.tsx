@@ -1177,8 +1177,11 @@ export default function OrdensServico() {
               {/* 2. STATUS DA OS */}
               <div className="w-full lg:w-56 shrink-0">
                 <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
-                  <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase">
-                    <SelectValue placeholder="STATUS DA OS" />
+                  <SelectTrigger
+                    data-header-filter="true"
+                    className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase data-[placeholder]:text-white/80"
+                  >
+                    <SelectValue placeholder="TODOS OS STATUS DA OS" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144]">
                     <SelectItem value="all" className="text-xs font-semibold uppercase">
@@ -1209,8 +1212,11 @@ export default function OrdensServico() {
               {/* 3. VENDEDOR / RESPONSÁVEL DO COMERCIAL */}
               <div className="w-full lg:w-56 shrink-0">
                 <Select value={sellerFilter} onValueChange={setSellerFilter}>
-                  <SelectTrigger className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate">
-                    <SelectValue placeholder="PESQUISAR POR VENDEDOR" />
+                  <SelectTrigger
+                    data-header-filter="true"
+                    className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate data-[placeholder]:text-white/80"
+                  >
+                    <SelectValue placeholder="TODOS OS VENDEDORES" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144] max-h-60">
                     <SelectItem value="all" className="text-xs font-semibold uppercase">
