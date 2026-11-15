@@ -499,11 +499,13 @@ export function OrdemServicoForm() {
   const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
 
   // 0.0.735: botão só-ícone (chevron) no canto superior ESQUERDO de cada bloco da OS
+  // 0.0.742: order-first + !ml-0 garante a seta como PRIMEIRO elemento visual do cabeçalho,
+  // à esquerda, em todos os blocos — mesmo que o cabeçalho tenha justify-between ou outro filho antes.
   const renderSectionToggle = (num: number) => (
     <button
       type="button"
       onClick={() => toggleSection(num)}
-      className="shrink-0 h-7 w-7 rounded-lg border border-[#A5CBE3] bg-[#EFF6FA] hover:bg-[#DCEAF5] text-[#2070A0] inline-flex items-center justify-center transition-colors cursor-pointer"
+      className="order-first shrink-0 !ml-0 h-7 w-7 rounded-lg border border-[#A5CBE3] bg-[#EFF6FA] hover:bg-[#DCEAF5] text-[#2070A0] inline-flex items-center justify-center transition-colors cursor-pointer"
       title={isSectionCollapsed(num) ? 'MAXIMIZAR BLOCO' : 'MINIMIZAR BLOCO'}
       aria-label={isSectionCollapsed(num) ? `MAXIMIZAR BLOCO ${num}` : `MINIMIZAR BLOCO ${num}`}
       aria-expanded={!isSectionCollapsed(num)}
