@@ -6555,6 +6555,127 @@ export function OrdemServicoForm() {
                 </div>
               )}
             </fieldset>
+
+            {/* RODAPÉ DE AÇÕES DA OS — RESTAURADO (0.0.740): alinhado À DIREITA, empilha no mobile */}
+            <div className="flex flex-wrap justify-end gap-2 pt-4 mt-2 border-t border-[#EDF4E9] print:hidden">
+              {/* DELETAR OS */}
+              {canDelete && isEditing && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDeleteModalOpen(true)}
+                  className="w-full sm:w-auto h-10 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] text-xs font-semibold flex items-center justify-center gap-1.5"
+                  title="Excluir Ordem de Serviço"
+                >
+                  <Trash2 className="h-4 w-4" /> DELETAR OS
+                </Button>
+              )}
+
+              {/* CANCELAR OS */}
+              {!isProducaoUser && isEditing && canCancel && !isCancelled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setCancelReason('')
+                    setManagerPassword('')
+                    if (managersAndAdminsList.length > 0 && !selectedManagerOrAdminEmail) {
+                      setSelectedManagerOrAdminEmail(managersAndAdminsList[0].email)
+                    }
+                    setCancelModalOpen(true)
+                  }}
+                  className="w-full sm:w-auto h-10 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] text-xs font-semibold flex items-center justify-center gap-1.5"
+                  title="Cancelar Ordem de Serviço"
+                >
+                  <Ban className="h-4 w-4" /> CANCELAR OS
+                </Button>
+              )}
+
+              {/* EXPORTAR PDF */}
+              {!isProducaoUser && (isAdmin || canPrint) && canViewValues && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={exportingPdf}
+                  onClick={handleExportPdf}
+                  className="w-full sm:w-auto h-10 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
+                  title="Exportar Ordem de Serviço para PDF"
+                >
+                  {exportingPdf ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileDown className="h-4 w-4" />
+                  )}
+                  EXPORTAR PDF
+                </Button>
+              )}
+
+              {/* IMPRIMIR ETIQUETA */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setLabelModalOpen(true)}
+                className="w-full sm:w-auto h-10 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
+                title="Imprimir Etiqueta da Ordem de Serviço"
+              >
+                <Tag className="h-4 w-4" /> IMPRIMIR ETIQUETA
+              </Button>
+
+              {/* IMPRIMIR COM VALOR */}
+              {canPrint && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handlePrint(false)}
+                  className="w-full sm:w-auto h-10 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
+                  title="Imprimir Ordem de Serviço com valores"
+                >
+                  <Printer className="h-4 w-4" /> IMPRIMIR COM VALOR
+                </Button>
+              )}
+
+              {/* IMPRIMIR SEM VALOR */}
+              {canPrint && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handlePrint(true)}
+                  className="w-full sm:w-auto h-10 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
+                  title="Imprimir Ordem de Serviço sem valores (fábrica)"
+                >
+                  <Printer className="h-4 w-4" /> IMPRIMIR SEM VALOR
+                </Button>
+              )}
+
+              {/* VOLTAR PARA A LISTA */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate('/ordens-servico')}
+                className="w-full sm:w-auto h-10 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center justify-center gap-1.5"
+                title="Voltar para Ordens de Serviço"
+              >
+                <ArrowLeft className="h-4 w-4" /> VOLTAR PARA A LISTA
+              </Button>
+
+              {/* SALVAR ORDEM DE SERVIÇO */}
+              {!isCancelled && (isEditing ? canUpdate : canAdd) && (
+                <Button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSaveOrder()}
+                  className="w-full sm:w-auto h-10 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                  title="Salvar Ordem de Serviço"
+                >
+                  {saving ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  SALVAR ORDEM DE SERVIÇO
+                </Button>
+              )}
+            </div>
           </form>
         </TabsContent>
 
