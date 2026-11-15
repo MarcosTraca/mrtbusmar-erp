@@ -5957,6 +5957,8 @@ export function OrdemServicoForm() {
                         </div>
                       </div>
                     )}
+                    </>
+                    )}
                   </div>
 
                   {/* CARD FINANCEIRO / CONTAS A RECEBER */}
@@ -6092,12 +6094,10 @@ export function OrdemServicoForm() {
                           </div>
                        </div>
                      </div>
-                   )}
-                   </>}
-                   )}
-                 </div>
-               </>
-             )}
+                  )}
+                </div>
+              </>
+            )}
 
               {/* CARD 5: ANEXOS EM 3 BLOCOS COM BOTÃO (+) (Respeita canViewFiles / canDeleteFiles) */}
               {canViewFiles && (
@@ -6413,7 +6413,7 @@ export function OrdemServicoForm() {
                     </div>
                   </div>
 
-                  {!isSectionCollapsed(7) && !isEditing ? (
+                  {isSectionCollapsed(7) ? null : !isEditing ? (
                      <div className="py-6 text-center text-[#6E7A68] bg-[#F8FAF7] rounded-2xl border border-[#DCE8D6]">
                        <p className="text-xs font-bold uppercase">
                          SALVE A ORDEM DE SERVIÇO PARA REGISTRAR OU VINCULAR AÇÕES DE PÓS-VENDA.
@@ -6508,6 +6508,8 @@ export function OrdemServicoForm() {
                     <div className="py-4 text-center text-[11px] font-mono text-[#6E7A68] uppercase">
                       BLOCO 7 — PÓS-VENDA & ACOMPANHAMENTO (CRM): MINIMIZADO
                     </div>
+                  )}
+                  </>}
                   )}
                 </div>
               )}
