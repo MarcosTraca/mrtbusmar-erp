@@ -865,6 +865,29 @@ export function buildOrderFinishedMessageBody(
   const clientName = c?.trade_name || c?.name || 'Cliente'
   const officialNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
   const normalizedItems = parseOrderItems(order.items)
+
+  // 0.0.735: linha "Proposta: PS nº X/26" acima do número da OS (só quando houver proposta vinculada)
+  const refProposalRaw = String(order.ref_proposal_number || '').trim()
+  const refProposalMatch = refProposalRaw.match(/(\d+)\s*\/\s*(\d+)/)
+  const proposalRefLabel = refProposalMatch
+    ? `PS nº ${refProposalMatch[1]}/${refProposalMatch[2]}`
+    : refProposalRaw
+  const proposalLine = proposalRefLabel ? `🧾 *Proposta:* ${proposalRefLabel}\n` : ''
+
+  // 0.0.735: status Pronta/Finalizada -> aviso de material disponível para retirada
+  const orderStatusNorm = String(order.status || '')
+    .toLowerCase()
+    .trim()
+  const isOrderReady =
+    orderStatusNorm === 'pronta' ||
+    orderStatusNorm === 'pronto' ||
+    orderStatusNorm === 'finalizada' ||
+    orderStatusNorm === 'finalizado' ||
+    orderStatusNorm === 'concluída' ||
+    orderStatusNorm === 'concluida'
+  const readinessLine = isOrderReady
+    ? 'Seu material está disponível para ser retirado.'
+    : 'As peças já estão disponíveis para retirada ou despacho conforme alinhamento com a nossa expedição.'
   const installmentsList = parseOrderInstallments(order.installments_data)
 
   const installmentsFormattedText =
@@ -948,6 +971,7 @@ export function buildOrderFinishedMessageBody(
     body =
       `Olá, *${clientName}*! Tudo bem?\n\n` +
       `Informamos que a sua *Ordem de Serviço (OS)* foi *FINALIZADA* e está pronta na *MRT Busmar*! 🛠️✨\n\n` +
+      proposalLine +
       `📄 *Ordem de Serviço:* ${officialNum}\n` +
       (order.service_type ? `⚙️ *Tipo de Produção:* ${order.service_type}\n` : '') +
       `⏱️ *Prazo / Situação:* ${formattedDeadline}\n` +
@@ -956,7 +980,7 @@ export function buildOrderFinishedMessageBody(
       (installmentsFormattedText ? `${installmentsFormattedText}\n` : '') +
       `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (order.notes ? `📝 *Observações:* ${order.notes}\n\n` : '') +
-      `As peças já estão disponíveis para retirada ou despacho conforme alinhamento com a nossa expedição.\n\n` +
+      `${readinessLine}\n\n` +
       `Agradecemos pela parceria!\n\n` +
       `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Vendas/Comercial: (21) 97993-0116`
   }

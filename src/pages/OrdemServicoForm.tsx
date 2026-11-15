@@ -479,6 +479,39 @@ export function OrdemServicoForm() {
   const [cardBrand, setCardBrand] = useState<string>('')
   const [notes, setNotes] = useState<string>('')
 
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos da OS.
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.735: botão só-ícone (chevron) no canto superior ESQUERDO de cada bloco da OS
+  const renderSectionToggle = (num: number) => (
+    <button
+      type="button"
+      onClick={() => toggleSection(num)}
+      className="shrink-0 h-7 w-7 rounded-lg border border-[#A5CBE3] bg-[#EFF6FA] hover:bg-[#DCEAF5] text-[#2070A0] inline-flex items-center justify-center transition-colors cursor-pointer"
+      title={isSectionCollapsed(num) ? 'MAXIMIZAR BLOCO' : 'MINIMIZAR BLOCO'}
+      aria-label={isSectionCollapsed(num) ? `MAXIMIZAR BLOCO ${num}` : `MINIMIZAR BLOCO ${num}`}
+      aria-expanded={!isSectionCollapsed(num)}
+    >
+      {isSectionCollapsed(num) ? (
+        <ChevronDown className="h-4 w-4" />
+      ) : (
+        <ChevronUp className="h-4 w-4" />
+      )}
+    </button>
+  )
+
   // 3. Itens discriminados da OS
   const [items, setItems] = useState<ServiceOrderItem[]>([
     {
@@ -3346,6 +3379,9 @@ export function OrdemServicoForm() {
                         total: totalAmount,
                         items,
                         notes,
+                        // 0.0.735: nº da proposta vinculada vai para o corpo da mensagem
+                        ref_proposal_number:
+                          refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
                         expand: { client },
                       } as any
 
@@ -3384,6 +3420,9 @@ export function OrdemServicoForm() {
                         total: totalAmount,
                         items,
                         notes,
+                        // 0.0.735: nº da proposta vinculada vai para o corpo da mensagem
+                        ref_proposal_number:
+                          refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
                         expand: { client },
                       } as any
                       const url = buildOrderFinishedMailtoUrl(
@@ -6412,8 +6451,8 @@ export function OrdemServicoForm() {
                   )}
                 </div>
               )}
-              {/* BARRA FIXA / RODAPÉ DE AÇÃO COM DELETAR NO RODAPÉ */}
-              <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-3">
+              {/* BARRA FIXA / RODAPÉ DE AÇÃO COM DELETAR NO RODAPÉ — balões alinhados à direita (0.0.735) */}
+              <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-end gap-3">
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"
@@ -7129,6 +7168,9 @@ export function OrdemServicoForm() {
               total: totalAmount,
               items,
               notes,
+              // 0.0.735: nº da proposta vinculada vai para o corpo da mensagem
+              ref_proposal_number:
+                refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
               expand: { client },
             } as any
 
