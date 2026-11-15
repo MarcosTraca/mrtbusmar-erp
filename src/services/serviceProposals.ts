@@ -795,7 +795,7 @@ export async function createServiceProposal(
     }
   }
 
-  const shareToken = data.share_token || generateShareToken()
+  const shareToken = data.share_token || (await generateUniqueShareToken())
 
   const showInstPrint =
     typeof data.show_installments_on_print === 'boolean'
@@ -878,10 +878,10 @@ export async function updateServiceProposal(
         .collection('service_proposals')
         .getOne<ServiceProposalModel>(id, { fields: 'share_token' })
       if (!existing.share_token) {
-        payload.share_token = generateShareToken()
+        payload.share_token = await generateUniqueShareToken()
       }
     } catch (_) {
-      payload.share_token = generateShareToken()
+      payload.share_token = await generateUniqueShareToken()
     }
   }
   if (payload.items !== undefined) {
@@ -2603,12 +2603,40 @@ export function getProposalShareUrl(shareTokenOrId?: string): string {
  * Gera um token aleatório seguro de compartilhamento
  */
 export function generateShareToken(): string {
+  // 0.0.734: token CURTO de 8 caracteres — os links /p/, /a/ e /r/ compartilham
+  // o mesmo código. Propostas antigas (tokens de 32) continuam funcionando.
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
   let result = ''
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < 8; i++) {
     result += chars.charAt(Math.floor(Math.random() * chars.length))
   }
   return result
+}
+
+/** Verifica se já existe proposta com o share_token informado (colisão) */
+async function shareTokenExists(token: string): Promise<boolean> {
+  try {
+    const clean = token.replace(/'/g, "''")
+    await pb
+      .collection('service_proposals')
+      .getFirstListItem(`share_token = '${clean}'`, { fields: 'id' })
+    return true
+  } catch (_) {
+    return false
+  }
+}
+
+/**
+ * Gera um token curto garantindo que nenhuma outra proposta tenha o mesmo
+ * código (os tokens /p/, /a/ e /r/ compartilham o mesmo campo share_token).
+ * Em 62^8 combinações a colisão é improvável, mas é verificada igualmente.
+ */
+export async function generateUniqueShareToken(): Promise<string> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const candidate = generateShareToken()
+    if (!(await shareTokenExists(candidate))) return candidate
+  }
+  return generateShareToken()
 }
 
 /**
@@ -2766,16 +2794,12 @@ export function buildProposalMessageBody(
   const reviewUrl = getProposalReviewUrl(proposal.id)
   const shareToken = proposal.share_token || proposal.id
   const shareUrl = getProposalShareUrl(shareToken)
-  // 0.0.733: no WhatsApp as opções de confirmação usam rotas públicas curtas de
-  // redirecionamento (/a/<token> aprova, /r/<token> rejeita → /p/<token>?acao=...&canal=whatsapp)
-  const approveUrl =
-    channel === 'whatsapp'
-      ? `${window.location.origin}/a/${shareToken}`
-      : `${shareUrl}?acao=aprovar&canal=${encodeURIComponent(channel)}`
-  const rejectUrl =
-    channel === 'whatsapp'
-      ? `${window.location.origin}/r/${shareToken}`
-      : `${shareUrl}?acao=rejeitar&canal=${encodeURIComponent(channel)}`
+  // 0.0.734: Aprovado/Não Aprovado usam as rotas públicas curtas /a/<token> e
+  // /r/<token> nos DOIS canais (e-mail igual ao WhatsApp). As rotas curtas
+  // preservam acao+canal no destino e usam o mesmo origin do link /p/.
+  const canalQuery = channel === 'email' ? '?canal=email' : ''
+  const approveUrl = `${window.location.origin}/a/${shareToken}${canalQuery}`
+  const rejectUrl = `${window.location.origin}/r/${shareToken}${canalQuery}`
   const installmentsList = parseProposalInstallments(proposal.installments_data)
   const installmentsFormattedText =
     installmentsList.length > 0
@@ -2823,13 +2847,10 @@ export function buildProposalMessageBody(
       tpl = tpl.replace(/\[\s*\]\s*\*?Não Aprovado\*?/gi, '')
     }
 
-    // Se houver notas pré-determinadas de dizeres e o template tiver placeholder ou for injetado
-    // 0.0.733: no WhatsApp o bloco "Notas e Condições Gerais" (e o fechamento
-    // "Departamento Financeiro" que vem no dizer envio_notas) NÃO vai na mensagem
-    const formattedPredeterminedNotes =
-      channel !== 'whatsapp' && predeterminedNotes?.trim()
-        ? `\n📌 *Notas e Condições Gerais:*\n${predeterminedNotes.trim()}\n`
-        : ''
+    // 0.0.734: o bloco "Notas e Condições Gerais" NÃO vai em NENHUM canal —
+    // o e-mail ficou igual ao WhatsApp (corpo enxuto)
+    void predeterminedNotes // mantido na assinatura por compatibilidade; não é mais injetado
+    const formattedPredeterminedNotes = ''
 
     // Interpolação atômica de marcadores unificados
     const replacements: Record<string, string> = {
@@ -2863,12 +2884,6 @@ export function buildProposalMessageBody(
       body = body.replace(new RegExp(escaped, 'gi'), () => value)
     })
 
-    // Se o customTemplate não contiver o marcador {notas_dizeres} e houver notas pré-determinadas, acrescenta antes dos links de aprovação
-    // (0.0.733: no WhatsApp formattedPredeterminedNotes vem vazio — bloco de notas sai da mensagem)
-    if (formattedPredeterminedNotes && !tpl.includes('{notas_dizeres}')) {
-      body += `\n${formattedPredeterminedNotes}`
-    }
-
     // Se o customTemplate não contiver os links de aprovação, acrescenta no final
     if (!body.includes(approveUrl)) {
       body +=
@@ -2877,19 +2892,11 @@ export function buildProposalMessageBody(
         `❌ *Não Aprovado:* ${rejectUrl}`
     }
   } else {
-    // 0.0.733: no WhatsApp o bloco "Notas e Condições Gerais" e o fechamento
-    // "· Departamento Financeiro MRT Busmar" NÃO vão na mensagem (padrão do envio com template)
-    const isWhatsAppFallback = channel === 'whatsapp'
-    const formattedPredeterminedNotes =
-      !isWhatsAppFallback && predeterminedNotes?.trim()
-        ? `\n📌 *Notas e Condições Gerais:*\n${predeterminedNotes.trim()}\n\n`
-        : ''
-
-    const fallbackClosing = isWhatsAppFallback
-      ? `Atenciosamente,\n` +
-        `*${collaboratorName}* · MRT Busmar\n` +
-        `WhatsApp: (21) 97993-0116\n\n`
-      : `Atenciosamente,\n` + `${collaboratorName} · Departamento Financeiro MRT Busmar\n\n`
+    // 0.0.734: fechamento unificado — o e-mail usa o MESMO fechamento do WhatsApp,
+    // sem "Departamento Financeiro" e sem bloco "Notas e Condições Gerais"
+    void predeterminedNotes // mantido na assinatura por compatibilidade; não é mais injetado
+    const fallbackClosing =
+      `Atenciosamente,\n` + `*${collaboratorName}* · MRT Busmar\n` + `WhatsApp: (21) 97993-0116\n\n`
 
     body =
       `Olá, *${clientName}*!\n\n` +
@@ -2919,11 +2926,6 @@ export function buildProposalMessageBody(
       (installmentsFormattedText ? `${installmentsFormattedText}\n` : '') +
       `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
-      formattedPredeterminedNotes +
-      (isWhatsAppFallback
-        ? ''
-        : `*Notas e Condições Gerais:*\n` +
-          `Prezado cliente, informamos que os documentos fiscais e arquivos em anexo foram emitidos conforme os serviços executados. Solicitamos conferência e programação do pagamento até a data do vencimento acordado. Em caso de dúvidas financeiras ou divergências, favor contatar nosso setor de faturamento.\n\n`) +
       fallbackClosing +
       `Para confirmar seu pedido, clique em uma das opções abaixo:\n` +
       `✅ *Aprovado:* ${approveUrl}\n` +
@@ -2959,10 +2961,10 @@ export function buildProposalMessageBody(
     body += `${headerTitle}\n${fileLines}`
   }
 
-  // 0.0.733: defesa extra para o WhatsApp — se o template editável (Dizeres) ou as
+  // 0.0.734: defesa extra nos DOIS canais — se o template editável (Dizeres) ou as
   // notas pré-determinadas contiverem o bloco "Notas e Condições Gerais" ou o
   // fechamento "· Departamento Financeiro MRT Busmar", eles saem da mensagem.
-  if (channel === 'whatsapp') {
+  {
     const lines = body.split('\n')
     const out: string[] = []
     for (let i = 0; i < lines.length; i++) {
