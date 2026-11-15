@@ -33,7 +33,9 @@ import { formatCurrencyBRL, parseCurrencyInput, parseFlexibleDateToISO } from '@
  * grava via onConfirm (que mapeia para finance_entries na página Financeiro).
  */
 
-interface GmpeRawRow {
+// type alias (não interface): é passado a convertGmpeRow(Record<string, string>) —
+// aliases de tipo objeto recebem index signature implícita, interfaces não (TS2345).
+type GmpeRawRow = {
   due_date: string
   type: string
   description: string
