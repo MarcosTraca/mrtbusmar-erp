@@ -2882,8 +2882,8 @@ export default function Financeiro() {
         </div>
       )}
 
-      {/* Cards de Resumo — 4 balões compactos (acima da barra de abas, como pedido) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Cards de Resumo — 4 balões compactos e ESTREITOS (não ocupam a linha toda) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-5xl mx-auto">
         {/* Card 1: Total a Receber em Aberto */}
         <div className="bg-white dark:bg-[#1A2018] rounded-2xl p-3.5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 min-w-0">

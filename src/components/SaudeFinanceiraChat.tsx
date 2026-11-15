@@ -4,22 +4,14 @@ import { Input } from '@/components/ui/input'
 import { Send, Bot, Loader2, User } from 'lucide-react'
 import {
   sendSaudeFinanceiraChat,
-  SAUDE_FINANCEIRA_AGENT_SLUG,
   SAUDE_FINANCEIRA_SUGESTOES,
   type AgentChatMessage,
 } from '@/services/saudeFinanceiraAgent'
-import pb from '@/lib/pocketbase/client'
 
 interface SaudeFinanceiraChatProps {
   contextText: string
   periodo: { startDate: string; endDate: string }
   className?: string
-}
-
-interface ChatResponse {
-  content?: string
-  reply?: string
-  text?: string
 }
 
 /**
@@ -48,35 +40,8 @@ export function SaudeFinanceiraChat({ contextText, periodo, className }: SaudeFi
     setMessages([...history, { role: 'user', content: q }])
     setLoading(true)
     try {
-      const conteudo = [
-        `PERGUNTA: ${q}`,
-        '',
-        'CONTEXTO DA PÁGINA — INDICADORES CALCULADOS DO FINANCEIRO (período selecionado pelo usuário):',
-        contextRef.current,
-      ].join('\n')
-
-      const data = await pb.send<ChatResponse>(
-        `/api/skip/ai/agents/${SAUDE_FINANCEIRA_AGENT_SLUG}/chat`,
-        {
-          method: 'POST',
-          body: {
-            messages: [
-              ...history.map((m) => ({ role: m.role, content: m.content })),
-              { role: 'user', content: conteudo },
-            ],
-            context: {
-              modulo: 'saude-financeira',
-              periodo,
-            },
-          },
-        },
-      )
-
-      const answer = data?.content || data?.reply || data?.text
-      if (!answer || !answer.trim()) {
-        throw new Error('O assistente não retornou resposta.')
-      }
-      setMessages((prev) => [...prev, { role: 'assistant', content: answer.trim() }])
+      const answer = await sendSaudeFinanceiraChat(q, history, contextRef.current, periodo)
+      setMessages((prev) => [...prev, { role: 'assistant', content: answer }])
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Falha de conexão com o assistente de IA.'
       setError(`${msg} Tente novamente em instantes.`)

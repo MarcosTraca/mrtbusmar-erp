@@ -7,8 +7,11 @@ import {
 
 /**
  * CHAT DO AGENTE NATIVO — SAÚDE FINANCEIRA
- * Usa a Chat API nativa de agentes do Skip Cloud ($ai.agents.define), via pb.send.
- * Nenhum endpoint artesanal: a rota é a padrão /api/skip/ai/agents/{slug}/chat.
+ * Padrão da plataforma (skill skip-agents): o agente nativo 'saude-financeira-mrt' é
+ * definido em migration ($ai.agents.define) e invocado por um hook server-side
+ * ($ai.agent(slug).chat) exposto em /backend/v1/mrt/saude-financeira/chat.
+ * NUNCA chamar /api/skip/ai/agents/{slug}/chat — essa rota não existe na plataforma
+ * (era a origem do 404 "The requested resource wasn't found").
  */
 
 export interface AgentChatMessage {
@@ -17,6 +20,7 @@ export interface AgentChatMessage {
 }
 
 export const SAUDE_FINANCEIRA_AGENT_SLUG = 'saude-financeira-mrt'
+export const SAUDE_FINANCEIRA_CHAT_ENDPOINT = '/backend/v1/mrt/saude-financeira/chat'
 
 export function getSaudeFinanceiraAgentSlug(): string {
   return SAUDE_FINANCEIRA_AGENT_SLUG
@@ -34,48 +38,33 @@ export class AgentChatError extends Error {}
 
 interface ChatApiResponse {
   content?: string
-  reply?: string
-  text?: string
+  error?: string
 }
 
 /**
- * Envia o histórico + pergunta ao agente nativo, com o resumo dos indicadores
- * do período selecionado anexado (as ferramentas nativas completam o resto).
+ * Envia a pergunta ao agente nativo, com o resumo dos indicadores do período anexado
+ * (as ferramentas de leitura do agente completam o resto). O histórico da conversa na
+ * página vai junto para dar continuidade.
  */
 export async function sendSaudeFinanceiraChat(
   question: string,
   history: AgentChatMessage[],
   contextText: string,
-  periodo: { startDate: string; endDate: string },
+  _periodo?: { startDate: string; endDate: string },
 ): Promise<string> {
-  const conteudo = [
-    `PERGUNTA: ${question}`,
-    '',
-    'CONTEXTO DA PÁGINA — INDICADORES CALCULADOS DO FINANCEIRO (período selecionado pelo usuário):',
-    contextText,
-  ].join('\n')
-
   try {
-    const data = await pb.send<ChatApiResponse>(
-      `/api/skip/ai/agents/${SAUDE_FINANCEIRA_AGENT_SLUG}/chat`,
-      {
-        method: 'POST',
-        body: {
-          messages: [
-            ...history.map((m) => ({ role: m.role, content: m.content })),
-            { role: 'user', content: conteudo },
-          ],
-          context: {
-            modulo: 'saude-financeira',
-            periodo,
-          },
-        },
+    const data = await pb.send<ChatApiResponse>(SAUDE_FINANCEIRA_CHAT_ENDPOINT, {
+      method: 'POST',
+      body: {
+        question,
+        history: history.map((m) => ({ role: m.role, content: m.content })),
+        context: contextText,
       },
-    )
+    })
 
-    const answer = data?.content || data?.reply || data?.text
+    const answer = data?.content
     if (!answer || !answer.trim()) {
-      throw new AgentChatError('O assistente não retornou resposta.')
+      throw new AgentChatError(data?.error || 'O assistente não retornou resposta.')
     }
     return answer.trim()
   } catch (err) {
