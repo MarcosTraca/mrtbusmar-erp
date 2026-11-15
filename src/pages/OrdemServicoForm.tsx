@@ -4665,6 +4665,79 @@ export function OrdemServicoForm() {
                                             </div>
                                           )}
 
+                                          {/* Ação VINCULAR ITEM (catálogo) — hospedada no detalhe expandido do item */}
+                                          {isItemExpanded && (
+                                            <div className="flex items-center justify-end">
+                                              <Popover>
+                                                <PopoverTrigger asChild>
+                                                  <button
+                                                    type="button"
+                                                    className={`h-7 px-2.5 rounded-lg border inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs font-bold text-[11px] uppercase ${
+                                                      item.itemId
+                                                        ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
+                                                        : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#F4F8F2]'
+                                                    }`}
+                                                    title="VINCULAR ITEM"
+                                                    aria-label="VINCULAR ITEM"
+                                                  >
+                                                    <Link2 className="h-3.5 w-3.5" />
+                                                    <span>VINCULAR ITEM</span>
+                                                  </button>
+                                                </PopoverTrigger>
+                                                <PopoverContent
+                                                  className="w-[min(92vw,420px)] p-3 rounded-2xl border-[#DCE8D6] shadow-xl z-50 bg-white"
+                                                  align="end"
+                                                >
+                                                  <div className="px-1 py-1 border-b border-[#EDF4E9] mb-2.5 flex items-center justify-between">
+                                                    <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider flex items-center gap-1.5">
+                                                      <Link2 className="h-3.5 w-3.5 text-[#5B8C51]" />
+                                                      VINCULAR ITEM DO ESTOQUE
+                                                    </span>
+                                                    {item.itemId && (
+                                                      <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                          handleUpdateItem(index, 'itemId', '')
+                                                        }
+                                                        className="text-[10px] text-[#C76A5A] hover:underline uppercase font-semibold"
+                                                      >
+                                                        DESVINCULAR
+                                                      </button>
+                                                    )}
+                                                  </div>
+                                                  <div className="space-y-2">
+                                                    <Label className="text-[11px] font-semibold text-[#556350] uppercase">
+                                                      SELECIONAR ITEM CADASTRADO NO ESTOQUE:
+                                                    </Label>
+                                                    <select
+                                                      value={item.itemId || ''}
+                                                      onChange={(e) =>
+                                                        handleSelectItemFromCatalog(
+                                                          index,
+                                                          e.target.value,
+                                                        )
+                                                      }
+                                                      className="w-full h-10 rounded-xl border border-[#DCE8D6] bg-white text-xs px-3 text-[#22301E] focus:outline-none focus:border-[#5B8C51] font-medium uppercase"
+                                                    >
+                                                      <option value="">SELECIONE UM ITEM...</option>
+                                                      {availableItems.map((ci) => (
+                                                        <option key={ci.id} value={ci.id}>
+                                                          {ci.name} ({ci.unit}) -{' '}
+                                                          {formatCurrencyBRL(ci.price)}
+                                                        </option>
+                                                      ))}
+                                                    </select>
+                                                    {item.itemId && (
+                                                      <p className="text-[10px] text-[#2E7D32] font-semibold uppercase">
+                                                        ✓ ITEM VINCULADO AO CADASTRO DO ESTOQUE
+                                                      </p>
+                                                    )}
+                                                  </div>
+                                                </PopoverContent>
+                                              </Popover>
+                                            </div>
+                                          )}
+
                                           {/* Lista de Serviços do Item com Quantidade, Valor Unitário e Distribuição Operacional */}
                                           {isItemExpanded && (
                                             <div className="space-y-1.5 pl-1 sm:pl-2">
