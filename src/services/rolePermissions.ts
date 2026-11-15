@@ -144,6 +144,13 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     description: 'CONTAS A PAGAR, RECEBER, EXTRATO E FLUXO DE CAIXA',
   },
   {
+    key: 'saude_financeira',
+    name: 'SAÚDE FINANCEIRA',
+    path: '/saude-financeira',
+    category: 'FINANCEIRO',
+    description: 'INDICADORES DE LUCRO, MARGENS E EVOLUÇÃO MÊS A MÊS',
+  },
+  {
     key: 'analise_credito',
     name: 'FINANCEIRO — ANÁLISE DE CRÉDITO',
     path: '/financeiro/analise-credito',
@@ -389,6 +396,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     permissoes: false,
     zerar_dados: false,
     cost_categories: false,
+    saude_financeira: false,
   },
   FINANCEIRO: {
     painel: true,
@@ -432,6 +440,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     permissoes: false,
     zerar_dados: false,
     cost_categories: false,
+    saude_financeira: true,
   },
   ADMINISTRATIVO: {
     painel: true,
@@ -475,6 +484,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     permissoes: false,
     zerar_dados: false,
     cost_categories: false,
+    saude_financeira: true,
   },
   COMERCIAL: {
     painel: true,
@@ -518,6 +528,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     permissoes: false,
     zerar_dados: false,
     cost_categories: false,
+    saude_financeira: false,
   },
 }
 

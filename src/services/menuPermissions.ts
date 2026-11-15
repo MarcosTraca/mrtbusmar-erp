@@ -264,6 +264,13 @@ export const MODULE_MENUS: ModuleDefinition[] = [
       'Permite cadastrar e gerenciar as condições de faturamento aplicadas a clientes e propostas.',
   },
   {
+    key: 'saude_financeira',
+    name: 'Saúde Financeira (Financeiro)',
+    path: '/saude-financeira',
+    description:
+      'Permite visualizar os indicadores de saúde financeira (lucro, margens e evolução mês a mês).',
+  },
+  {
     key: 'linhas_whatsapp',
     name: 'Linhas de WhatsApp (Sistema)',
     path: '/linhas-whatsapp',
@@ -368,6 +375,7 @@ export const APP_MENUS = [
   },
   { key: 'bancos', name: 'Cadastro de Bancos (Sistema)', path: '/bancos' },
   { key: 'minha_empresa', name: 'Minha Empresa (Sistema)', path: '/minha-empresa' },
+  { key: 'saude_financeira', name: 'Saúde Financeira (Financeiro)', path: '/saude-financeira' },
   { key: 'permissoes', name: 'Permissões de Acesso (Sistema)', path: '/permissoes' },
   { key: 'zerar_dados', name: 'Zeragem de Dados (Sistema)', path: '/zerar-dados' },
 ] as const

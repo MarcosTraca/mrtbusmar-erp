@@ -26,7 +26,20 @@ import {
   type SaudeFinanceiraResultado,
 } from '@/services/saudeFinanceira'
 import { resumoParaAgente } from '@/services/saudeFinanceira'
-import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import { LayoutDashboard, Timeline } from 'lucide-react'
+
+/** Chave de persistência do alternador DASHBOARD / LINHA DO TEMPO */
+const SAUDE_FINANCEIRA_VIEW_KEY = 'saude_financeira_view'
+type SaudeFinanceiraView = 'dashboard' | 'timeline'
+
+function readInitialView(): SaudeFinanceiraView {
+  try {
+    const stored = localStorage.getItem(SAUDE_FINANCEIRA_VIEW_KEY)
+    return stored === 'timeline' ? 'timeline' : 'dashboard'
+  } catch {
+    return 'dashboard'
+  }
+}
 
 /** Card indicador padrão da página (paleta azul institucional). */
 function IndicadorCard(props: {
@@ -58,6 +71,16 @@ function SaudeFinanceiraContent() {
   const [resultado, setResultado] = useState<SaudeFinanceiraResultado | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [view, setView] = useState<SaudeFinanceiraView>(readInitialView)
+
+  const alternarView = (v: SaudeFinanceiraView) => {
+    setView(v)
+    try {
+      localStorage.setItem(SAUDE_FINANCEIRA_VIEW_KEY, v)
+    } catch {
+      // localStorage indisponível: apenas ignora
+    }
+  }
 
   const carregar = async (p = periodo) => {
     setLoading(true)
@@ -117,8 +140,7 @@ function SaudeFinanceiraContent() {
           />
           <Button
             onClick={() => carregar()}
-            className={HEADER_BTN_CLASS}
-            style={HEADER_BTN_STYLE}
+            className="bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold"
             disabled={loading}
           >
             <RefreshCw className={`h-4 w-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
@@ -136,6 +158,34 @@ function SaudeFinanceiraContent() {
           >
             ÚLTIMOS 12 MESES
           </Button>
+
+          {/* Alternador de apresentação: DASHBOARD (cards) / LINHA DO TEMPO (barras) */}
+          <div className="inline-flex items-center rounded-xl border border-[#2070A0]/30 bg-white p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={() => alternarView('dashboard')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                view === 'dashboard'
+                  ? 'bg-[#2070A0] text-white shadow-xs'
+                  : 'text-[#5A6B7B] hover:text-[#2070A0] hover:bg-[#E3EEF6]'
+              }`}
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" />
+              DASHBOARD
+            </button>
+            <button
+              type="button"
+              onClick={() => alternarView('timeline')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                view === 'timeline'
+                  ? 'bg-[#2070A0] text-white shadow-xs'
+                  : 'text-[#5A6B7B] hover:text-[#2070A0] hover:bg-[#E3EEF6]'
+              }`}
+            >
+              <Timeline className="h-3.5 w-3.5" />
+              LINHA DO TEMPO
+            </button>
+          </div>
         </div>
       </div>
 
@@ -156,7 +206,7 @@ function SaudeFinanceiraContent() {
       {resultado && (
         <>
           {/* 1. CÁLCULO DE LUCRO */}
-          <section className="space-y-2">
+          <section className={view === 'timeline' ? 'hidden' : 'space-y-2'}>
             <h2 className="text-sm font-bold uppercase text-[#1B5E86] dark:text-[#6DB8E8] flex items-center gap-2">
               <DollarSign className="h-4 w-4" /> Cálculo de Lucro
             </h2>
@@ -189,7 +239,7 @@ function SaudeFinanceiraContent() {
           </section>
 
           {/* 2. MARGENS E PRECIFICAÇÃO */}
-          <section className="space-y-2">
+          <section className={view === 'timeline' ? 'hidden' : 'space-y-2'}>
             <h2 className="text-sm font-bold uppercase text-[#1B5E86] dark:text-[#6DB8E8] flex items-center gap-2">
               <Percent className="h-4 w-4" /> Percentuais de Margem e Precificação
             </h2>
@@ -232,7 +282,7 @@ function SaudeFinanceiraContent() {
           </section>
 
           {/* 3. TOMADA DE DECISÃO */}
-          <section className="space-y-2">
+          <section className={view === 'timeline' ? 'hidden' : 'space-y-2'}>
             <h2 className="text-sm font-bold uppercase text-[#1B5E86] dark:text-[#6DB8E8] flex items-center gap-2">
               <Gauge className="h-4 w-4" /> Cálculos para Tomada de Decisão
             </h2>
@@ -274,7 +324,7 @@ function SaudeFinanceiraContent() {
           </section>
 
           {/* 4. LINHA DO TEMPO */}
-          <section className="space-y-2">
+          <section className={view === 'dashboard' ? 'hidden' : 'space-y-2'}>
             <h2 className="text-sm font-bold uppercase text-[#1B5E86] dark:text-[#6DB8E8] flex items-center gap-2">
               <TrendingUp className="h-4 w-4" /> Linha do Tempo — Evolução Mês a Mês
             </h2>

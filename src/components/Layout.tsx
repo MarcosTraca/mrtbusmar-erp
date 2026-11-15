@@ -504,6 +504,7 @@ export default function Layout() {
       name: 'Saúde Financeira',
       path: '/saude-financeira',
       icon: HeartPulse,
+      visible: isMenuVisible('saude_financeira'),
     },
     {
       key: 'financeiro',

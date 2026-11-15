@@ -1281,23 +1281,49 @@ aside nav button {
   color: #ffffff !important;
 }
 
-.bg-\[\#2070A0\] h1,
-.bg-\[\#2070A0\] h2,
-.bg-\[\#2070A0\] h3,
-.bg-\[\#2070A0\] h4,
-[class*='from-[#2070A0]'] h1,
-[class*='from-[#2070A0]'] h2,
-[class*='from-[#2070A0]'] h3,
-[class*='from-[#2070A0]'] h4 {
+/* Títulos e parágrafos dentro de azul: branco, EXCETO quando:
+   (a) o elemento declara cor própria (classe text-...), ou
+   (b) está dentro de um painel interno de fundo CLARO explícito (bg-white,
+       gradientes from-[#F...] ou fundos bg-[#E...]/bg-[#F...]) — painéis claros
+       internos (ex.: TOTAL DE VENDAS na OS, 0.0.718) mantêm a própria cor.
+   Assim o branco vale só para o cabeçalho/controles da própria barra azul. */
+.bg-\[\#2070A0\]
+  :is(h1, h2, h3, h4):not([class*='text-']):not([class*='bg-white'] *):not(
+    [class*='from-[#F'] *
+  ):not([class*='bg-[#E'] *):not([class*='bg-[#F'] *),
+[class*='from-[#2070A0]']
+  :is(h1, h2, h3, h4):not([class*='text-']):not([class*='bg-white'] *):not(
+    [class*='from-[#F'] *
+  ):not([class*='bg-[#E'] *):not([class*='bg-[#F'] *) {
   color: #ffffff !important;
 }
 
-.bg-\[\#2070A0\] p,
-.bg-\[\#2070A0\] span:not([class*='bg-']):not([class*='text-']),
-[class*='from-[#2070A0]'] p,
-[class*='from-[#2070A0]'] span:not([class*='bg-']):not([class*='text-']),
-.bg-\[\#2070A0\] span:not([class*='bg-']):not([class*='text-']) *:not([class*='text-']),
-[class*='from-[#2070A0]'] span:not([class*='bg-']):not([class*='text-']) *:not([class*='text-']) {
+.bg-\[\#2070A0\]
+  p:not([class*='text-']):not([class*='bg-white'] *):not([class*='from-[#F'] *):not(
+    [class*='bg-[#E'] *
+  ):not([class*='bg-[#F'] *),
+[class*='from-[#2070A0]']
+  p:not([class*='text-']):not([class*='bg-white'] *):not([class*='from-[#F'] *):not(
+    [class*='bg-[#E'] *
+  ):not([class*='bg-[#F'] *),
+.bg-\[\#2070A0\]
+  span:not([class*='bg-']):not([class*='text-']):not([class*='bg-white'] *):not(
+    [class*='from-[#F'] *
+  ):not([class*='bg-[#E'] *):not([class*='bg-[#F'] *),
+[class*='from-[#2070A0]']
+  span:not([class*='bg-']):not([class*='text-']):not([class*='bg-white'] *):not(
+    [class*='from-[#F'] *
+  ):not([class*='bg-[#E'] *):not([class*='bg-[#F'] *),
+.bg-\[\#2070A0\]
+  span:not([class*='bg-']):not([class*='text-']):not([class*='bg-white'] *):not(
+    [class*='from-[#F'] *
+  ):not([class*='bg-[#E'] *):not([class*='bg-[#F'] *)
+  *:not([class*='text-']),
+[class*='from-[#2070A0]']
+  span:not([class*='bg-']):not([class*='text-']):not([class*='bg-white'] *):not(
+    [class*='from-[#F'] *
+  ):not([class*='bg-[#E'] *):not([class*='bg-[#F'] *)
+  *:not([class*='text-']) {
   color: #ffffff !important;
 }
 
