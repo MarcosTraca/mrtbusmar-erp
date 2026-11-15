@@ -492,6 +492,7 @@ export function OrdemServicoForm() {
     6: true,
     7: true,
     8: false,
+    9: true,
   })
   const toggleSection = (num: number) =>
     setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
@@ -6001,13 +6002,16 @@ export function OrdemServicoForm() {
                   {/* CARD FINANCEIRO / CONTAS A RECEBER */}
                   <div className="bg-white dark:bg-[#161B14] rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
                     <div className="border-b border-[#EDF4E9] dark:border-[#2C3629] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div>
-                        <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E] dark:text-[#E2ECD8]">
-                          FINANCEIRO / CONTAS A RECEBER
-                        </h2>
-                        <p className="text-xs uppercase text-[#6E7A68] dark:text-[#8E9D88]">
-                          ACOMPANHAMENTO DE PARCELAS E TÍTULOS VINCULADOS A ESTA ORDEM DE SERVIÇO
-                        </p>
+                      <div className="flex items-start gap-2">
+                        {renderSectionToggle(9)}
+                        <div>
+                          <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E] dark:text-[#E2ECD8]">
+                            FINANCEIRO / CONTAS A RECEBER
+                          </h2>
+                          <p className="text-xs uppercase text-[#6E7A68] dark:text-[#8E9D88]">
+                            ACOMPANHAMENTO DE PARCELAS E TÍTULOS VINCULADOS A ESTA ORDEM DE SERVIÇO
+                          </p>
+                        </div>
                       </div>
 
                       {isEditing && officialNumber && officialNumber !== 'OS-NOVA' && (
@@ -6022,114 +6026,112 @@ export function OrdemServicoForm() {
                             <FileText className="h-3.5 w-3.5 text-[#2070A0]" />
                             ENVIAR NF / XML / BOLETO
                           </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() =>
-                              navigate(
-                                `/financeiro?tab=receivable&search=${encodeURIComponent(officialNumber)}`,
-                              )
-                            }
-                            className="rounded-xl border-[#A5CBE3] text-[#2070A0] dark:text-[#A7D49F] bg-white dark:bg-[#1A2118] hover:bg-[#EFF6FA] dark:hover:bg-[#253022] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5 text-[#2070A0]" />
-                            VER CONTAS A RECEBER
-                          </Button>
                         </div>
                       )}
                     </div>
 
-                    {!isEditing || !id || officialNumber === 'OS-NOVA' ? (
-                      <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] text-center text-xs font-semibold uppercase text-[#6E7A68] dark:text-[#8E9D88]">
-                        SALVE A OS PARA GERAR AS CONTAS A RECEBER
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        {/* TOTAL DA OS */}
-                        <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
-                            TOTAL DA OS
-                          </span>
-                          <div className="text-base sm:text-lg font-mono font-bold text-[#22301E] dark:text-[#E2ECD8]">
-                            {formatCurrencyBRL(
-                              receivablesSummary?.totalAmount ??
-                                (receivablesSummary as any)?.totalOrder ??
-                                totalAmount,
-                            )}
+                    {!isSectionCollapsed(9) && (
+                      <div className="space-y-6">
+                        {!isEditing || !id || officialNumber === 'OS-NOVA' ? (
+                          <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] text-center text-xs font-semibold uppercase text-[#6E7A68] dark:text-[#8E9D88]">
+                            SALVE A OS PARA GERAR AS CONTAS A RECEBER
                           </div>
-                          <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
-                            {receivablesSummary?.totalInstallments ?? installments.length}{' '}
-                            {(receivablesSummary?.totalInstallments ?? installments.length) === 1
-                              ? 'PARCELA'
-                              : 'PARCELAS'}
-                          </div>
-                        </div>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            {/* TOTAL DA OS */}
+                            <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                                TOTAL DA OS
+                              </span>
+                              <div className="text-base sm:text-lg font-mono font-bold text-[#22301E] dark:text-[#E2ECD8]">
+                                {formatCurrencyBRL(
+                                  receivablesSummary?.totalAmount ??
+                                    (receivablesSummary as any)?.totalOrder ??
+                                    totalAmount,
+                                )}
+                              </div>
+                              <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
+                                {receivablesSummary?.totalInstallments ?? installments.length}{' '}
+                                {(receivablesSummary?.totalInstallments ?? installments.length) ===
+                                1
+                                  ? 'PARCELA'
+                                  : 'PARCELAS'}
+                              </div>
+                            </div>
 
-                        {/* PARCELAS PAGAS */}
-                        <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
-                            PARCELAS PAGAS
-                          </span>
-                          <div className="text-base sm:text-lg font-mono font-bold text-[#2E7D32]">
-                            {formatCurrencyBRL(receivablesSummary?.paidTotal ?? 0)}
-                          </div>
-                          <div className="text-[10px] font-mono text-[#2E7D32] uppercase">
-                            {receivablesSummary?.paidCount ?? 0}{' '}
-                            {(receivablesSummary?.paidCount ?? 0) === 1 ? 'QUITADA' : 'QUITADAS'}
-                          </div>
-                        </div>
+                            {/* PARCELAS PAGAS */}
+                            <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                                PARCELAS PAGAS
+                              </span>
+                              <div className="text-base sm:text-lg font-mono font-bold text-[#2E7D32]">
+                                {formatCurrencyBRL(receivablesSummary?.paidTotal ?? 0)}
+                              </div>
+                              <div className="text-[10px] font-mono text-[#2E7D32] uppercase">
+                                {receivablesSummary?.paidCount ?? 0}{' '}
+                                {(receivablesSummary?.paidCount ?? 0) === 1
+                                  ? 'QUITADA'
+                                  : 'QUITADAS'}
+                              </div>
+                            </div>
 
-                        {/* PARCELAS EM ABERTO */}
-                        <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
-                            PARCELAS EM ABERTO
-                          </span>
-                          <div className="text-base sm:text-lg font-mono font-bold text-[#3F6B37] dark:text-[#8FB887]">
-                            {formatCurrencyBRL(receivablesSummary?.openTotal ?? 0)}
-                          </div>
-                          <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
-                            {receivablesSummary?.openCount ?? 0}{' '}
-                            {(receivablesSummary?.openCount ?? 0) === 1 ? 'EM ABERTO' : 'EM ABERTO'}
-                          </div>
-                        </div>
+                            {/* PARCELAS EM ABERTO */}
+                            <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                                PARCELAS EM ABERTO
+                              </span>
+                              <div className="text-base sm:text-lg font-mono font-bold text-[#3F6B37] dark:text-[#8FB887]">
+                                {formatCurrencyBRL(receivablesSummary?.openTotal ?? 0)}
+                              </div>
+                              <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
+                                {receivablesSummary?.openCount ?? 0}{' '}
+                                {(receivablesSummary?.openCount ?? 0) === 1
+                                  ? 'EM ABERTO'
+                                  : 'EM ABERTO'}
+                              </div>
+                            </div>
 
-                        {/* PARCELAS VENCIDAS */}
-                        <div
-                          className={`p-4 rounded-2xl border space-y-1 ${
-                            (receivablesSummary?.overdueCount ?? 0) > 0
-                              ? 'bg-[#FDF0EE] dark:bg-[#2C1816] border-[#F6C6C0] dark:border-[#5A2420]'
-                              : 'bg-[#F8FAF7] dark:bg-[#1A2118] border-[#DCE8D6] dark:border-[#2C3629]'
-                          }`}
-                        >
-                          <span
-                            className={`text-[10px] font-bold uppercase tracking-wider ${
-                              (receivablesSummary?.overdueCount ?? 0) > 0
-                                ? 'text-[#C76A5A]'
-                                : 'text-[#6E7A68] dark:text-[#8E9D88]'
-                            }`}
-                          >
-                            PARCELAS VENCIDAS
-                          </span>
-                          <div
-                            className={`text-base sm:text-lg font-mono font-bold ${
-                              (receivablesSummary?.overdueCount ?? 0) > 0
-                                ? 'text-[#C76A5A]'
-                                : 'text-[#22301E] dark:text-[#E2ECD8]'
-                            }`}
-                          >
-                            {formatCurrencyBRL(receivablesSummary?.overdueTotal ?? 0)}
+                            {/* PARCELAS VENCIDAS */}
+                            <div
+                              className={`p-4 rounded-2xl border space-y-1 ${
+                                (receivablesSummary?.overdueCount ?? 0) > 0
+                                  ? 'bg-[#FDF0EE] dark:bg-[#2C1816] border-[#F6C6C0] dark:border-[#5A2420]'
+                                  : 'bg-[#F8FAF7] dark:bg-[#1A2118] border-[#DCE8D6] dark:border-[#2C3629]'
+                              }`}
+                            >
+                              <span
+                                className={`text-[10px] font-bold uppercase tracking-wider ${
+                                  (receivablesSummary?.overdueCount ?? 0) > 0
+                                    ? 'text-[#C76A5A]'
+                                    : 'text-[#6E7A68] dark:text-[#8E9D88]'
+                                }`}
+                              >
+                                PARCELAS VENCIDAS
+                              </span>
+                              <div
+                                className={`text-base sm:text-lg font-mono font-bold ${
+                                  (receivablesSummary?.overdueCount ?? 0) > 0
+                                    ? 'text-[#C76A5A]'
+                                    : 'text-[#22301E] dark:text-[#E2ECD8]'
+                                }`}
+                              >
+                                {formatCurrencyBRL(receivablesSummary?.overdueTotal ?? 0)}
+                              </div>
+                              <div
+                                className={`text-[10px] font-mono uppercase ${
+                                  (receivablesSummary?.overdueCount ?? 0) > 0
+                                    ? 'text-[#C76A5A] font-semibold'
+                                    : 'text-[#6E7A68] dark:text-[#8E9D88]'
+                                }`}
+                              >
+                                {receivablesSummary?.overdueCount ?? 0}{' '}
+                                {(receivablesSummary?.overdueCount ?? 0) === 1
+                                  ? 'VENCIDA'
+                                  : 'VENCIDAS'}
+                              </div>
+                            </div>
                           </div>
-                          <div
-                            className={`text-[10px] font-mono uppercase ${
-                              (receivablesSummary?.overdueCount ?? 0) > 0
-                                ? 'text-[#C76A5A] font-semibold'
-                                : 'text-[#6E7A68] dark:text-[#8E9D88]'
-                            }`}
-                          >
-                            {receivablesSummary?.overdueCount ?? 0}{' '}
-                            {(receivablesSummary?.overdueCount ?? 0) === 1 ? 'VENCIDA' : 'VENCIDAS'}
-                          </div>
-                        </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -6556,125 +6558,131 @@ export function OrdemServicoForm() {
               )}
             </fieldset>
 
-            {/* RODAPÉ DE AÇÕES DA OS — RESTAURADO (0.0.740): alinhado À DIREITA, empilha no mobile */}
-            <div className="flex flex-wrap justify-end gap-2 pt-4 mt-2 border-t border-[#EDF4E9] print:hidden">
-              {/* DELETAR OS */}
-              {canDelete && isEditing && (
+            {/* RODAPÉ DE AÇÕES DA OS — estilo Proposta (0.0.741): balão branco arredondado,
+                destrutivos à esquerda e demais alinhados à direita */}
+            <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-2 sm:gap-3 print:hidden">
+              {/* Ações destrutivas / críticas à esquerda: Deletar e Cancelar OS */}
+              <div className="flex items-center gap-2">
+                {/* DELETAR OS */}
+                {canDelete && isEditing && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setDeleteModalOpen(true)}
+                    className="h-10 px-4 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] hover:text-[#9B3222] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                    title="Excluir Ordem de Serviço"
+                  >
+                    <Trash2 className="h-4 w-4" /> <span>DELETAR OS</span>
+                  </Button>
+                )}
+
+                {/* CANCELAR OS */}
+                {!isProducaoUser && isEditing && canCancel && !isCancelled && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setCancelReason('')
+                      setManagerPassword('')
+                      if (managersAndAdminsList.length > 0 && !selectedManagerOrAdminEmail) {
+                        setSelectedManagerOrAdminEmail(managersAndAdminsList[0].email)
+                      }
+                      setCancelModalOpen(true)
+                    }}
+                    className="h-10 px-4 rounded-xl border-[#FED7AA] text-[#C2410C] hover:bg-[#FFF7ED] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                    title="Cancelar Ordem de Serviço"
+                  >
+                    <Ban className="h-4 w-4 text-[#EA580C]" /> <span>CANCELAR OS</span>
+                  </Button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+                {/* EXPORTAR PDF */}
+                {!isProducaoUser && (isAdmin || canPrint) && canViewValues && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={exportingPdf}
+                    onClick={handleExportPdf}
+                    className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                    title="Exportar Ordem de Serviço para PDF"
+                  >
+                    {exportingPdf ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                    ) : (
+                      <FileDown className="h-4 w-4 text-[#2070A0]" />
+                    )}
+                    <span>EXPORTAR PDF</span>
+                  </Button>
+                )}
+
+                {/* IMPRIMIR ETIQUETA */}
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setDeleteModalOpen(true)}
-                  className="w-full sm:w-auto h-10 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] text-xs font-semibold flex items-center justify-center gap-1.5"
-                  title="Excluir Ordem de Serviço"
+                  onClick={() => setLabelModalOpen(true)}
+                  className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                  title="Imprimir Etiqueta da Ordem de Serviço"
                 >
-                  <Trash2 className="h-4 w-4" /> DELETAR OS
+                  <Tag className="h-4 w-4 text-[#2070A0]" /> <span>IMPRIMIR ETIQUETA</span>
                 </Button>
-              )}
 
-              {/* CANCELAR OS */}
-              {!isProducaoUser && isEditing && canCancel && !isCancelled && (
+                {/* IMPRIMIR COM VALOR */}
+                {canPrint && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handlePrint(false)}
+                    className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                    title="Imprimir Ordem de Serviço com valores"
+                  >
+                    <Printer className="h-4 w-4 text-[#2070A0]" /> <span>IMPRIMIR COM VALOR</span>
+                  </Button>
+                )}
+
+                {/* IMPRIMIR SEM VALOR */}
+                {canPrint && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handlePrint(true)}
+                    className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                    title="Imprimir Ordem de Serviço sem valores (fábrica)"
+                  >
+                    <Printer className="h-4 w-4 text-[#2070A0]" /> <span>IMPRIMIR SEM VALOR</span>
+                  </Button>
+                )}
+
+                {/* VOLTAR PARA A LISTA */}
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => {
-                    setCancelReason('')
-                    setManagerPassword('')
-                    if (managersAndAdminsList.length > 0 && !selectedManagerOrAdminEmail) {
-                      setSelectedManagerOrAdminEmail(managersAndAdminsList[0].email)
-                    }
-                    setCancelModalOpen(true)
-                  }}
-                  className="w-full sm:w-auto h-10 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] text-xs font-semibold flex items-center justify-center gap-1.5"
-                  title="Cancelar Ordem de Serviço"
+                  onClick={() => navigate('/ordens-servico')}
+                  className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                  title="Voltar para Ordens de Serviço"
                 >
-                  <Ban className="h-4 w-4" /> CANCELAR OS
+                  <ArrowLeft className="h-4 w-4 text-[#2070A0]" /> <span>VOLTAR PARA A LISTA</span>
                 </Button>
-              )}
 
-              {/* EXPORTAR PDF */}
-              {!isProducaoUser && (isAdmin || canPrint) && canViewValues && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={exportingPdf}
-                  onClick={handleExportPdf}
-                  className="w-full sm:w-auto h-10 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
-                  title="Exportar Ordem de Serviço para PDF"
-                >
-                  {exportingPdf ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <FileDown className="h-4 w-4" />
-                  )}
-                  EXPORTAR PDF
-                </Button>
-              )}
-
-              {/* IMPRIMIR ETIQUETA */}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setLabelModalOpen(true)}
-                className="w-full sm:w-auto h-10 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
-                title="Imprimir Etiqueta da Ordem de Serviço"
-              >
-                <Tag className="h-4 w-4" /> IMPRIMIR ETIQUETA
-              </Button>
-
-              {/* IMPRIMIR COM VALOR */}
-              {canPrint && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => handlePrint(false)}
-                  className="w-full sm:w-auto h-10 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
-                  title="Imprimir Ordem de Serviço com valores"
-                >
-                  <Printer className="h-4 w-4" /> IMPRIMIR COM VALOR
-                </Button>
-              )}
-
-              {/* IMPRIMIR SEM VALOR */}
-              {canPrint && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => handlePrint(true)}
-                  className="w-full sm:w-auto h-10 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
-                  title="Imprimir Ordem de Serviço sem valores (fábrica)"
-                >
-                  <Printer className="h-4 w-4" /> IMPRIMIR SEM VALOR
-                </Button>
-              )}
-
-              {/* VOLTAR PARA A LISTA */}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => navigate('/ordens-servico')}
-                className="w-full sm:w-auto h-10 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center justify-center gap-1.5"
-                title="Voltar para Ordens de Serviço"
-              >
-                <ArrowLeft className="h-4 w-4" /> VOLTAR PARA A LISTA
-              </Button>
-
-              {/* SALVAR ORDEM DE SERVIÇO */}
-              {!isCancelled && (isEditing ? canUpdate : canAdd) && (
-                <Button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => handleSaveOrder()}
-                  className="w-full sm:w-auto h-10 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold flex items-center justify-center gap-1.5"
-                  title="Salvar Ordem de Serviço"
-                >
-                  {saving ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Save className="h-4 w-4" />
-                  )}
-                  SALVAR ORDEM DE SERVIÇO
-                </Button>
-              )}
+                {/* SALVAR ORDEM DE SERVIÇO */}
+                {!isCancelled && (isEditing ? canUpdate : canAdd) && (
+                  <Button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleSaveOrder()}
+                    className="h-10 px-3.5 rounded-xl bg-[#2E7D32] hover:bg-[#256428] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                    title="Salvar Ordem de Serviço"
+                  >
+                    {saving ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-white" />
+                    ) : (
+                      <Save className="h-4 w-4 text-white" />
+                    )}
+                    <span>SALVAR ORDEM DE SERVIÇO</span>
+                  </Button>
+                )}
+              </div>
             </div>
           </form>
         </TabsContent>
