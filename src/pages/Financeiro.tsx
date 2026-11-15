@@ -114,8 +114,9 @@ import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { ExportDataButton } from '@/components/ExportDataButton'
-import { ImportDataModal } from '@/components/ImportDataModal'
-import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
+import { GmpeImportPreviewModal } from '@/components/GmpeImportPreviewModal'
+import type { ExportColumn } from '@/lib/exportUtils'
+import { convertGmpeRow } from '@/lib/financeImport'
 import { getFinanceHistory, type FinanceHistoryModel } from '@/services/financeHistory'
 import { TablePagination } from '@/components/TablePagination'
 import { getActiveCostCategories, DEFAULT_COST_CATEGORIES } from '@/services/costCategories'
@@ -532,62 +533,10 @@ export default function Financeiro() {
     return all.filter((g) => g.key === activeMonthKey || g.key === 'SEM-DATA')
   }, [entries, activeMonthKey])
 
-  // Modal de importação em lote de lançamentos financeiros
-  const financeImportColumns: ImportColumnDefinition[] = [
-    {
-      key: 'type',
-      label: 'TIPO (A RECEBER / A PAGAR)',
-      required: true,
-      example: 'A RECEBER',
-      validate: (v) => {
-        const up = (v || '').trim().toUpperCase()
-        if (!up) return 'INFORME O TIPO DO LANÇAMENTO'
-        if (!up.includes('RECEB') && !up.includes('PAGAR')) {
-          return 'USE "A RECEBER" OU "A PAGAR"'
-        }
-        return null
-      },
-    },
-    {
-      key: 'description',
-      label: 'DESCRIÇÃO',
-      required: true,
-      example: 'SERVIÇO DE CORTE CHAPA 3MM',
-    },
-    {
-      key: 'party_name',
-      label: 'CLIENTE (A RECEBER) / FORNECEDOR (A PAGAR)',
-      example: 'INDÚSTRIA E COMÉRCIO SILVA LTDA',
-    },
-    {
-      key: 'category',
-      label: 'CATEGORIA',
-      example: 'FORNECEDOR',
-    },
-    {
-      key: 'amount',
-      label: 'VALOR (R$)',
-      required: true,
-      example: '1.250,00',
-    },
-    {
-      key: 'due_date',
-      label: 'VENCIMENTO (DD/MM/AAAA)',
-      required: true,
-      example: '12/11/2026',
-      validate: (v) => {
-        if (v.trim() && !parseFlexibleDateToISO(v)) return 'DATA INVÁLIDA (USE DD/MM/AAAA)'
-        return null
-      },
-    },
-    {
-      key: 'invoice_number',
-      label: 'Nº NF (OPCIONAL)',
-      example: '12345',
-    },
-  ]
-
-  const handleBatchImportFinance = async (rows: Record<string, string>[]) => {
+  // IMPORTAÇÃO GMPE (0.0.724): grava as linhas validadas pelo modal de pré-visualização.
+  // Mapeia receita → 'receivable' (A RECEBER), despesa → 'payable' (A PAGAR);
+  // status "Confirmado" → paid_at preenchido (quitado), "Não confirmado" → em aberto.
+  const handleGmpeBatchImport = async (rows: Record<string, string>[]) => {
     let imported = 0
     let failed = 0
     const errors: string[] = []
@@ -595,63 +544,48 @@ export default function Financeiro() {
     for (const r of rows) {
       try {
         const rawType = (r.type || '').trim().toUpperCase()
-        if (!rawType) throw new Error('INFORME O TIPO DO LANÇAMENTO')
         const type: FinanceType = rawType.includes('RECEB') ? 'receivable' : 'payable'
 
         const description = (r.description || '').trim()
-        if (!description) throw new Error('INFORME A DESCRIÇÃO')
+        if (!description) throw new Error('INFORME O TÍTULO DO LANÇAMENTO')
 
         const amount = parseCurrencyInput(r.amount)
         if (!(amount > 0)) throw new Error('VALOR DEVE SER MAIOR QUE ZERO')
 
         const dueDateISO = parseFlexibleDateToISO(r.due_date)
-        if (!dueDateISO) throw new Error('INFORME O VENCIMENTO (DD/MM/AAAA)')
+        if (!dueDateISO) throw new Error('INFORME A DATA (DD/MM/AAAA)')
 
-        const partyName = (r.party_name || '').trim().toUpperCase()
-        let clientId: string | undefined
-        let supplierId: string | undefined
-        let providerName: string | undefined
-        if (partyName) {
-          const client = clients.find((c) => (c.name || '').trim().toUpperCase() === partyName)
-          if (type === 'receivable') {
-            if (!client) {
-              throw new Error(`CLIENTE "${partyName}" NÃO ENCONTRADO NO CADASTRO`)
-            }
-            clientId = client.id
-          } else {
-            const supplier = suppliers.find(
-              (s) =>
-                (s.name || '').trim().toUpperCase() === partyName ||
-                ((s as any).trade_name || '').trim().toUpperCase() === partyName,
-            )
-            if (supplier) {
-              supplierId = supplier.id
-            } else {
-              providerName = partyName
-            }
-          }
+        // Categoria: só grava se existir no sistema (coleção cost_categories /
+        // padrão do sistema); caso contrário, cai em "A CLASSIFICAR".
+        const rawCategory = (r.category || '').trim().toUpperCase()
+        const validCategories = costCategoryOptions.map((c) => c.trim().toUpperCase())
+        const category =
+          rawCategory && validCategories.includes(rawCategory) ? rawCategory : 'A CLASSIFICAR'
+
+        const isPaid = (r.status || '').trim().toUpperCase() === 'PAGO'
+        let paidAtISO = ''
+        if (isPaid) {
+          // Prioriza "PAGO EM DD/MM/AAAA" das observações; cai para a própria data.
+          const paidFromNotes = extractPaidDateFromNotes(r.notes)
+          paidAtISO = parseFlexibleDateToISO(paidFromNotes) || parseFlexibleDateToISO(r.due_date)
         }
-
-        const category = (r.category || '').trim().toUpperCase() || undefined
-        const invoiceNumber = (r.invoice_number || '').trim() || undefined
 
         await createFinanceEntry({
           type,
           description,
           amount,
           due_date: dueDateISO,
-          client: clientId,
-          supplier: supplierId,
-          provider_name: providerName,
+          paid_at: paidAtISO || undefined,
           category,
-          invoice_number: invoiceNumber,
+          notes: (r.notes || '').trim() || undefined,
+          service_order: undefined,
+          order_number: (r.order_number || '').trim() || undefined,
+          installment_number: r.installment_number ? Number(r.installment_number) : undefined,
         } as any)
         imported++
       } catch (err: any) {
         failed++
-        errors.push(
-          `LINHA "${r.description || r.party_name || '?'}": ${err?.message || 'FALHA AO GRAVAR'}`,
-        )
+        errors.push(`LINHA "${r.description || '?'}": ${err?.message || 'FALHA AO GRAVAR'}`)
       }
     }
 
@@ -2732,15 +2666,11 @@ export default function Financeiro() {
             )}
 
             {canAdd && (
-              <ImportDataModal
-                title="IMPORTAÇÃO DE LANÇAMENTOS FINANCEIROS"
+              <GmpeImportPreviewModal
                 headerAction
-                buttonText=""
-                templateFilename="MODELO_IMPORTACAO_FINANCEIRO"
-                columns={financeImportColumns}
-                onImport={handleBatchImportFinance}
+                onConfirm={handleGmpeBatchImport}
                 onSuccess={loadData}
-                buttonTooltip="IMPORTAR LANÇAMENTOS FINANCEIROS (CSV / EXCEL)"
+                buttonTooltip="IMPORTAR BACKUP FINANCEIRO GMPE (.XLSX)"
               />
             )}
 
