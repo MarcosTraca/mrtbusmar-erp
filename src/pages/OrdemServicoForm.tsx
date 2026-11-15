@@ -479,7 +479,9 @@ export function OrdemServicoForm() {
   const [cardBrand, setCardBrand] = useState<string>('')
   const [notes, setNotes] = useState<string>('')
 
-  // 0.0.735: estado de minimizar/maximizar dos 7 blocos da OS.
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
   // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
   const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
     1: false,
@@ -489,6 +491,7 @@ export function OrdemServicoForm() {
     5: true,
     6: true,
     7: true,
+    8: false,
   })
   const toggleSection = (num: number) =>
     setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
@@ -5105,9 +5108,8 @@ export function OrdemServicoForm() {
                     </table>
                   </div>
                 </div>
-
-                {/* Resumo de totais da OS (com permissão) */}
-                {canViewValues && !isSectionCollapsed(2) && (
+                )}
+                {canViewValues && (
                   <div className="pt-4 border-t border-[#EDF4E9] flex flex-col sm:flex-row items-end sm:items-center justify-between gap-3">
                     <span className="text-xs text-[#6E7A68] uppercase">
                       {items.length} {items.length === 1 ? 'ITEM CADASTRADO' : 'ITENS CADASTRADOS'}
@@ -5120,6 +5122,11 @@ export function OrdemServicoForm() {
                         {formatCurrencyBRL(totalAmount)}
                       </span>
                     </div>
+                  </div>
+                )}
+                {isSectionCollapsed(2) && (
+                  <div className="py-3 text-center text-[11px] font-mono text-[#6E7A68] uppercase">
+                    BLOCO 2 — ITENS DISCRIMINADOS DA OS: MINIMIZADO
                   </div>
                 )}
               </div>
@@ -5279,7 +5286,7 @@ export function OrdemServicoForm() {
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#A5CBE3] shadow-[0_4px_20px_rgba(32,112,160,0.06)] space-y-6">
                   <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="flex items-start gap-2">
-                      {renderSectionToggle(4)}
+                      {renderSectionToggle(8)}
                       <div>
                         <h2 className="font-serif italic font-bold text-lg uppercase text-[#2070A0] flex items-center gap-2">
                           <Truck className="h-5 w-5 text-[#2070A0]" />
@@ -5295,7 +5302,7 @@ export function OrdemServicoForm() {
                     </span>
                   </div>
 
-                  {!isSectionCollapsed(4) && (
+                  {!isSectionCollapsed(8) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
                       <Label
@@ -5401,7 +5408,7 @@ export function OrdemServicoForm() {
                   <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
                     <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div className="flex items-start gap-2">
-                        {renderSectionToggle(5)}
+                        {renderSectionToggle(4)}
                         <div>
                           <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E]">
                             4. Condições de Pagamento & Parcelamento
@@ -5429,7 +5436,7 @@ export function OrdemServicoForm() {
                       </div>
                     </div>
 
-                    {!isSectionCollapsed(5) && (
+                    {!isSectionCollapsed(4) && (
                     <>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-1.5">
@@ -6097,7 +6104,7 @@ export function OrdemServicoForm() {
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
                   <div className="border-b border-[#EDF4E9] pb-3">
                     <div className="flex items-start gap-2">
-                      {renderSectionToggle(6)}
+                      {renderSectionToggle(5)}
                       <div>
                         <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
                           5. Documentos e Arquivos Anexados
@@ -6110,7 +6117,7 @@ export function OrdemServicoForm() {
                     </div>
                   </div>
 
-                  {!isSectionCollapsed(6) && (
+                  {!isSectionCollapsed(5) && (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                     {/* Bloco 1: Desenhos */}
                     <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
@@ -6336,7 +6343,7 @@ export function OrdemServicoForm() {
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
                   <div className="border-b border-[#EDF4E9] pb-3">
                     <div className="flex items-start gap-2">
-                      {renderSectionToggle(7)}
+                      {renderSectionToggle(6)}
                       <div>
                         <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
                           6. Observações Técnicas & Produção
@@ -6348,7 +6355,7 @@ export function OrdemServicoForm() {
                     </div>
                   </div>
 
-                  {!isSectionCollapsed(7) && (
+                  {!isSectionCollapsed(6) && (
                   <div className="space-y-1.5">
                     <Label htmlFor="order_notes" className="text-xs font-semibold text-[#22301E]">
                       Observações da Ordem de Serviço
@@ -6406,10 +6413,10 @@ export function OrdemServicoForm() {
                     </div>
                   </div>
 
-                  {!isEditing ? (
-                    <div className="py-6 text-center text-[#6E7A68] bg-[#F8FAF7] rounded-2xl border border-[#DCE8D6]">
-                      <p className="text-xs font-bold uppercase">
-                        SALVE A ORDEM DE SERVIÇO PARA REGISTRAR OU VINCULAR AÇÕES DE PÓS-VENDA.
+                  {!isSectionCollapsed(7) && !isEditing ? (
+                     <div className="py-6 text-center text-[#6E7A68] bg-[#F8FAF7] rounded-2xl border border-[#DCE8D6]">
+                       <p className="text-xs font-bold uppercase">
+                         SALVE A ORDEM DE SERVIÇO PARA REGISTRAR OU VINCULAR AÇÕES DE PÓS-VENDA.
                       </p>
                     </div>
                   ) : loadingPosVenda ? (
@@ -6497,12 +6504,16 @@ export function OrdemServicoForm() {
                       </div>
                     </div>
                   )}
+                  {isSectionCollapsed(7) && (
+                    <div className="py-4 text-center text-[11px] font-mono text-[#6E7A68] uppercase">
+                      BLOCO 7 — PÓS-VENDA & ACOMPANHAMENTO (CRM): MINIMIZADO
+                    </div>
                   )}
                 </div>
               )}
               {/* BARRA FIXA / RODAPÉ DE AÇÃO COM DELETAR NO RODAPÉ — balões alinhados à direita (0.0.735) */}
-              <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-end gap-3">
-                <div className="flex items-center gap-2">
+              <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <Button
                     type="button"
                     variant="outline"
@@ -6543,7 +6554,7 @@ export function OrdemServicoForm() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   {/* Duplicar OS (oculto para PRODUÇÃO) */}
                   {!isProducaoUser && canAdd && (
                     <Button
