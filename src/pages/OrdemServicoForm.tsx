@@ -514,9 +514,9 @@ export function OrdemServicoForm() {
   }
 
   // 0.0.735: botão só-ícone (chevron) — ÚNICO elemento de seta de cada bloco da OS.
-  // 0.0.743: sem hacks de order-first/!ml-0 — o botão é literalmente o PRIMEIRO filho
-  // do flex do cabeçalho (canto superior esquerdo, antes do título) e o clique no
-  // cabeçalho inteiro (handleSectionHeaderClick) alterna como reforço.
+  // 0.0.746: o botão passa a ser o ÚLTIMO elemento da linha do cabeçalho (canto
+  // superior DIREITO, depois dos botões de ação) — a chamada usa ml-auto; o clique
+  // no cabeçalho inteiro (handleSectionHeaderClick) continua alternando como reforço.
   const renderSectionToggle = (num: number) => (
     <button
       type="button"
@@ -3579,7 +3579,6 @@ export function OrdemServicoForm() {
                     onClick={handleSectionHeaderClick(1)}
                   >
                     <div className="flex items-start gap-2">
-                      {renderSectionToggle(1)}
                       <div>
                         <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
                           1. Informações Gerais e Cliente
@@ -3592,6 +3591,7 @@ export function OrdemServicoForm() {
                     <span className="font-mono text-xs font-bold bg-[#EFF6FA] text-[#2070A0] px-3 py-1 rounded-full border border-[#A5CBE3]">
                       {officialNumber}
                     </span>
+                    {renderSectionToggle(1)}
                   </div>
 
                   {!isSectionCollapsed(1) && (
@@ -3942,7 +3942,6 @@ export function OrdemServicoForm() {
                   onClick={handleSectionHeaderClick(2)}
                 >
                   <div className="flex items-start gap-2">
-                    {renderSectionToggle(2)}
                     <div>
                       <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
                         2. ITENS DA ORDEM DE SERVIÇO
@@ -4002,6 +4001,7 @@ export function OrdemServicoForm() {
                       </Button>
                     </div>
                   )}
+                  {renderSectionToggle(2)}
                 </div>
 
                 {!isSectionCollapsed(2) && (
@@ -4020,7 +4020,7 @@ export function OrdemServicoForm() {
                                 <th className="py-3.5 px-3 w-[15%] text-right">SUBTOTAL</th>
                               </>
                             )}
-                            <th className="py-3.5 px-2 w-36 min-w-[140px] text-center uppercase">
+                            <th className="py-3.5 px-2 w-44 min-w-[176px] text-center uppercase">
                               {isProducaoUser ? 'STATUS / DETALHES' : 'AÇÕES'}
                             </th>
                           </tr>
@@ -4145,7 +4145,7 @@ export function OrdemServicoForm() {
                                       }
                                       toggleItemExpansion(index)
                                     }}
-                                    className={`transition-colors align-top ${
+                                    className={`transition-colors align-middle ${
                                       !isItemExpanded
                                         ? 'hover:bg-[#EDF4E9]/60 cursor-pointer bg-[#FCFDFC]'
                                         : 'hover:bg-[#FAFCF9]'
@@ -4314,7 +4314,7 @@ export function OrdemServicoForm() {
                                           )}
                                         </td>
 
-                                        <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm uppercase">
+                                        <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm uppercase align-middle">
                                           <div className="flex items-center justify-end gap-2">
                                             <span>
                                               {canViewValues
@@ -4328,8 +4328,9 @@ export function OrdemServicoForm() {
                                       </>
                                     )}
 
-                                    <td className="py-3 px-2 text-center align-middle w-36 min-w-[140px]">
+                                    <td className="py-3 px-2 text-center align-middle w-44 min-w-[176px]">
                                       <div className="flex items-center justify-center gap-1.5 mx-auto flex-nowrap whitespace-nowrap">
+                                        {/* 0.0.746: botões da linha alinhados com o SUBTOTAL (mesma linha, sem wrap) */}
                                         {/* Botão de alternar expansão (minimizar/maximizar) que recolhe o item por inteiro */}
                                         <button
                                           type="button"
@@ -5115,11 +5116,10 @@ export function OrdemServicoForm() {
               {/* CARD 3: TRANSPORTE / FRETE (COMPLETO COM SECTION MULTI-VOLUMES) */}
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
                 <div
-                  className="border-b border-[#EDF4E9] pb-3"
+                  className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between gap-2"
                   onClick={handleSectionHeaderClick(3)}
                 >
                   <div className="flex items-start gap-2">
-                    {renderSectionToggle(3)}
                     <div>
                       <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
                         3. Transporte / Frete & Coleta
@@ -5129,6 +5129,7 @@ export function OrdemServicoForm() {
                       </p>
                     </div>
                   </div>
+                  {renderSectionToggle(3)}
                 </div>
 
                 {!isSectionCollapsed(3) && (
@@ -5275,7 +5276,6 @@ export function OrdemServicoForm() {
                     onClick={handleSectionHeaderClick(8)}
                   >
                     <div className="flex items-start gap-2">
-                      {renderSectionToggle(8)}
                       <div>
                         <h2 className="font-serif italic font-bold text-lg uppercase text-[#2070A0] flex items-center gap-2">
                           <Truck className="h-5 w-5 text-[#2070A0]" />
@@ -5289,6 +5289,7 @@ export function OrdemServicoForm() {
                     <span className="text-[11px] font-bold text-[#185880] bg-[#EFF6FA] px-3 py-1 rounded-full border border-[#A5CBE3] uppercase self-start sm:self-auto">
                       SERVIÇO TERCEIRIZADO
                     </span>
+                    {renderSectionToggle(8)}
                   </div>
 
                   {!isSectionCollapsed(8) && (
@@ -5400,7 +5401,6 @@ export function OrdemServicoForm() {
                       onClick={handleSectionHeaderClick(4)}
                     >
                       <div className="flex items-start gap-2">
-                        {renderSectionToggle(4)}
                         <div>
                           <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E]">
                             4. Condições de Pagamento & Parcelamento
@@ -5426,6 +5426,7 @@ export function OrdemServicoForm() {
                           {installments.length} {installments.length === 1 ? 'PARCELA' : 'PARCELAS'}
                         </span>
                       </div>
+                      {renderSectionToggle(4)}
                     </div>
 
                     {!isSectionCollapsed(4) && (
@@ -5976,7 +5977,6 @@ export function OrdemServicoForm() {
                       onClick={handleSectionHeaderClick(9)}
                     >
                       <div className="flex items-start gap-2">
-                        {renderSectionToggle(9)}
                         <div>
                           <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E] dark:text-[#E2ECD8]">
                             FINANCEIRO / CONTAS A RECEBER
@@ -5987,6 +5987,7 @@ export function OrdemServicoForm() {
                         </div>
                       </div>
 
+                      {renderSectionToggle(9)}
                       {isEditing && officialNumber && officialNumber !== 'OS-NOVA' && (
                         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                           <Button
@@ -6115,11 +6116,10 @@ export function OrdemServicoForm() {
               {canViewFiles && (
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
                   <div
-                    className="border-b border-[#EDF4E9] pb-3"
+                    className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between gap-2"
                     onClick={handleSectionHeaderClick(5)}
                   >
                     <div className="flex items-start gap-2">
-                      {renderSectionToggle(5)}
                       <div>
                         <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
                           5. Documentos e Arquivos Anexados
@@ -6130,6 +6130,7 @@ export function OrdemServicoForm() {
                         </p>
                       </div>
                     </div>
+                    {renderSectionToggle(5)}
                   </div>
 
                   {!isSectionCollapsed(5) && (
@@ -6363,11 +6364,10 @@ export function OrdemServicoForm() {
               {!isProducaoUser && (
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
                   <div
-                    className="border-b border-[#EDF4E9] pb-3"
+                    className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between gap-2"
                     onClick={handleSectionHeaderClick(6)}
                   >
                     <div className="flex items-start gap-2">
-                      {renderSectionToggle(6)}
                       <div>
                         <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
                           6. Observações Técnicas & Produção
@@ -6377,6 +6377,7 @@ export function OrdemServicoForm() {
                         </p>
                       </div>
                     </div>
+                    {renderSectionToggle(6)}
                   </div>
 
                   {!isSectionCollapsed(6) && (
@@ -6405,7 +6406,6 @@ export function OrdemServicoForm() {
                     onClick={handleSectionHeaderClick(7)}
                   >
                     <div className="flex items-start gap-2">
-                      {renderSectionToggle(7)}
                       <div>
                         <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
                           <HeartHandshake className="h-5 w-5 text-[#5B8C51]" />
@@ -6438,6 +6438,7 @@ export function OrdemServicoForm() {
                         </Link>
                       )}
                     </div>
+                    {renderSectionToggle(7)}
                   </div>
 
                   {isSectionCollapsed(7) ? null : !isEditing ? (
