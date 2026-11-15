@@ -96,6 +96,7 @@ import {
   formatOrderOfficialNumber,
 } from '@/services/serviceOrders'
 import { formatProposalOfficialNumber } from '@/services/serviceProposals'
+import { normalizeFinanceDescription } from '@/lib/financeDescription'
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import {
@@ -833,10 +834,14 @@ export default function Financeiro() {
       setFormAmount(formatCurrencyValue(order.total))
     }
 
-    // Descrição padrão com os itens e número da OS
+    // Descrição padrão com os itens e número da OS (número oficial já vem "OS nº X/26")
     const items = parseOrderItems(order.items)
     const itemsSummary = items.map((it) => `${it.quantity}x ${it.name}`).join(', ')
-    setFormDescription(`Recebimento ${order.number}${itemsSummary ? ` · ${itemsSummary}` : ''}`)
+    setFormDescription(
+      normalizeFinanceDescription(
+        `Recebimento ${order.number}${itemsSummary ? ` · ${itemsSummary}` : ''}`,
+      ),
+    )
 
     // Nota fiscal se informada na OS
     if (order.invoice_number) {

@@ -19,6 +19,7 @@ import {
   buildFinanceAttachmentWhatsAppUrl,
   parseFinanceAttachmentsMeta,
 } from '@/services/finance'
+import { composeFinanceDocLine } from '@/lib/financeDescription'
 import type { ClientModel } from '@/services/clients'
 import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
 import { CompanyLogoImage } from '@/components/CompanyLogoImage'
@@ -148,7 +149,7 @@ export const FiscalDocsSendModal: React.FC<FiscalDocsSendModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] sm:max-w-2xl rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#161D15] p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[95vw] sm:max-w-4xl rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#161D15] p-4 sm:p-6 max-h-[90vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
           <div className="flex items-center gap-3 pb-2 border-b-2 border-[#2070A0]">
             <CompanyLogoImage profile={companyProfile} boxClassName="h-14 w-24" />
@@ -220,10 +221,19 @@ export const FiscalDocsSendModal: React.FC<FiscalDocsSendModalProps> = ({
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
-                      {doc.entry.description}
-                      {doc.entry.invoice_number ? ` · NF ${doc.entry.invoice_number}` : ''}
-                      {doc.entry.order_number ? ` · OS ${doc.entry.order_number}` : ''}
+                    <p
+                      className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate"
+                      title={composeFinanceDocLine(
+                        doc.entry.description,
+                        doc.entry.invoice_number,
+                        doc.entry.order_number,
+                      )}
+                    >
+                      {composeFinanceDocLine(
+                        doc.entry.description,
+                        doc.entry.invoice_number,
+                        doc.entry.order_number,
+                      )}
                     </p>
 
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">

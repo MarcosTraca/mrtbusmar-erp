@@ -13,6 +13,11 @@ import {
 import { matchesSearch, formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { recordFinanceHistory, getCurrentAuthUserName } from './financeHistory'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+import {
+  buildReceivableDescription,
+  composeFinanceDocLine,
+  normalizeFinanceDescription,
+} from '@/lib/financeDescription'
 export type FinanceType = 'receivable' | 'payable'
 export type FinanceStatus = 'aberto' | 'pago' | 'vencido'
 
@@ -349,6 +354,11 @@ export async function createFinanceEntry(
   })
   payload.status = derivedStatus
 
+  // 0.0.715: descrição nunca nasce com prefixo dobrado ("OS OS nº 1/26")
+  if (typeof payload.description === 'string' && payload.description.trim()) {
+    payload.description = normalizeFinanceDescription(payload.description)
+  }
+
   // Rastreabilidade de quem incluiu
   if (!payload.created_by_user && currentUser?.id) {
     payload.created_by_user = currentUser.id
@@ -439,6 +449,11 @@ export async function updateFinanceEntry(
       due_date: payload.due_date,
       status: payload.status,
     })
+  }
+
+  // 0.0.715: descrição nunca é regravada com prefixo dobrado ("OS OS nº 1/26")
+  if (typeof payload.description === 'string' && payload.description.trim()) {
+    payload.description = normalizeFinanceDescription(payload.description)
   }
 
   // Grava quem alterou e quando (updated é automático do PB)
@@ -1023,7 +1038,11 @@ export function buildFinanceAttachmentMessage(
       })
     : 'Conforme documento'
 
-  const subject = `Envio de Documento: ${category} - MRT Busmar (${entry.description || 'Financeiro'})`
+  // 0.0.715: descrição normalizada (sem "OS OS"/"PS PS") e sem repetir NF/OS que já estão nela
+  const docLine = composeFinanceDocLine(entry.description, entry.invoice_number, entry.order_number)
+  const cleanDescription = normalizeFinanceDescription(entry.description || '')
+
+  const subject = `Envio de Documento: ${category} - MRT Busmar (${cleanDescription || 'Financeiro'})`
 
   const notesBlock = additionalNotes
     ? `\n📝 *Observações / Envio Notas:*\n${additionalNotes}\n`
@@ -1034,9 +1053,8 @@ export function buildFinanceAttachmentMessage(
     `Segue o arquivo referente ao documento financeiro da *MRT Busmar*:\n\n` +
     `📄 *Documento:* ${category}\n` +
     `📁 *Arquivo:* ${fileName}\n` +
-    `💼 *Descrição:* ${entry.description || 'Lançamento Financeiro'}\n` +
-    (entry.invoice_number ? `🧾 *NF nº:* ${entry.invoice_number}\n` : '') +
-    (entry.order_number ? `🛠️ *OS/Pedido:* ${entry.order_number}\n` : '') +
+    `💼 *Descrição:* ${cleanDescription || 'Lançamento Financeiro'}\n` +
+    (docLine !== cleanDescription ? `🧾 *Referência:* ${docLine}\n` : '') +
     `💰 *Valor:* *${formattedAmount}*\n` +
     `🗓️ *Vencimento:* ${dueDateStr}\n\n` +
     `🔗 *Clique no link abaixo para visualizar / baixar o anexo:*\n${fileUrl}\n` +
@@ -1260,7 +1278,6 @@ async function buildExpectedReceivablesForOrder(
       const rawDue = inst.dueDate || inst.vencimento
       let dueDateIso = rawDue ? new Date(rawDue).toISOString() : baseDateIso
 
-      const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
       const instLabel = inst.label || `Parcela ${instNum}/${totalInst}`
       const instForma = String(inst.forma_pagamento || '').trim()
       const formaLabel = instForma ? ` · Forma: ${instForma}` : ''
@@ -1275,10 +1292,17 @@ async function buildExpectedReceivablesForOrder(
         payment_method:
           findMethodIdByName(String(inst?.forma_pagamento || '')) || matchedPaymentMethodId,
         category: 'Recebimento Comercial',
-        description: `Recebimento ${orderNumber} (${instLabel})${refLabel}`,
+        description: buildReceivableDescription({
+          prefix: 'Recebimento',
+          orderNumber,
+          suffix: `(${instLabel})`,
+          refProposalNumber,
+        }),
         amount: instAmount,
         due_date: dueDateIso,
-        notes: `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'Parcelado'}${formaLabel}.`,
+        notes: normalizeFinanceDescription(
+          `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'Parcelado'}${formaLabel}.`,
+        ),
         created_by_name: responsibleName || 'Sistema / Comercial',
       })
     })
@@ -1286,8 +1310,6 @@ async function buildExpectedReceivablesForOrder(
     const inst = parsedInstallments[0]
     const rawDue = inst.dueDate || inst.vencimento
     const dueDateIso = rawDue ? new Date(rawDue).toISOString() : baseDateIso
-    const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
-
     entriesToCreate.push({
       type: 'receivable',
       client: clientId,
@@ -1298,10 +1320,16 @@ async function buildExpectedReceivablesForOrder(
       payment_method:
         findMethodIdByName(String(inst?.forma_pagamento || '')) || matchedPaymentMethodId,
       category: 'Recebimento Comercial',
-      description: `Recebimento OS ${orderNumber}${refLabel}`,
+      description: buildReceivableDescription({
+        prefix: 'Recebimento',
+        orderNumber,
+        refProposalNumber,
+      }),
       amount: Number(inst.amount) || total,
       due_date: dueDateIso,
-      notes: `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'}.`,
+      notes: normalizeFinanceDescription(
+        `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'}.`,
+      ),
       created_by_name: responsibleName || 'Sistema / Comercial',
     })
   } else {
@@ -1324,7 +1352,6 @@ async function buildExpectedReceivablesForOrder(
     const isDividedCash = Boolean(matchedMethodObj?.permite_dividir)
 
     if (isDividedCash) {
-      const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
       const { sinalAmount, restanteAmount, percent } = calculateDividedCashAmounts(
         total,
         matchedMethodObj,
@@ -1339,10 +1366,17 @@ async function buildExpectedReceivablesForOrder(
         total_installments: 2,
         payment_method: matchedPaymentMethodId,
         category: 'Recebimento Comercial',
-        description: `Recebimento ${orderNumber} (Sinal ${percent}%)${refLabel}`,
+        description: buildReceivableDescription({
+          prefix: 'Recebimento',
+          orderNumber,
+          suffix: `(Sinal ${percent}%)`,
+          refProposalNumber,
+        }),
         amount: sinalAmount,
         due_date: baseDateIso,
-        notes: `Sinal gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'} (Sinal + Restante).`,
+        notes: normalizeFinanceDescription(
+          `Sinal gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'} (Sinal + Restante).`,
+        ),
         created_by_name: responsibleName || 'Sistema / Comercial',
       })
 
@@ -1355,14 +1389,20 @@ async function buildExpectedReceivablesForOrder(
         total_installments: 2,
         payment_method: matchedPaymentMethodId,
         category: 'Recebimento Comercial',
-        description: `Recebimento ${orderNumber} (Restante na Retirada)${refLabel}`,
+        description: buildReceivableDescription({
+          prefix: 'Recebimento',
+          orderNumber,
+          suffix: '(Restante na Retirada)',
+          refProposalNumber,
+        }),
         amount: restanteAmount,
         due_date: baseDateIso,
-        notes: `Restante na entrega gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'} (Sinal + Restante).`,
+        notes: normalizeFinanceDescription(
+          `Restante na entrega gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'} (Sinal + Restante).`,
+        ),
         created_by_name: responsibleName || 'Sistema / Comercial',
       })
     } else if (isSinglePayment || installmentsCount <= 1) {
-      const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
       entriesToCreate.push({
         type: 'receivable',
         client: clientId,
@@ -1372,17 +1412,22 @@ async function buildExpectedReceivablesForOrder(
         total_installments: 1,
         payment_method: matchedPaymentMethodId,
         category: 'Recebimento Comercial',
-        description: `Recebimento ${orderNumber}${refLabel}`,
+        description: buildReceivableDescription({
+          prefix: 'Recebimento',
+          orderNumber,
+          refProposalNumber,
+        }),
         amount: total,
         due_date: baseDateIso,
-        notes: `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'}.`,
+        notes: normalizeFinanceDescription(
+          `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'}.`,
+        ),
         created_by_name: responsibleName || 'Sistema / Comercial',
       })
     } else {
       const dueDates = calculateDueDatePreviews(validBaseDate, dayOffsets)
       const portion = Math.floor((total / installmentsCount) * 100) / 100
       const remainder = Math.round((total - portion * installmentsCount) * 100) / 100
-      const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
 
       for (let i = 0; i < installmentsCount; i++) {
         const instNum = i + 1
@@ -1397,10 +1442,17 @@ async function buildExpectedReceivablesForOrder(
           total_installments: installmentsCount,
           payment_method: matchedPaymentMethodId,
           category: 'Recebimento Comercial',
-          description: `Recebimento OS ${orderNumber} (Parcela ${instNum}/${installmentsCount})${refLabel}`,
+          description: buildReceivableDescription({
+            prefix: 'Recebimento',
+            orderNumber,
+            suffix: `(Parcela ${instNum}/${installmentsCount})`,
+            refProposalNumber,
+          }),
           amount: instVal,
           due_date: d.toISOString(),
-          notes: `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'Parcelado'}.`,
+          notes: normalizeFinanceDescription(
+            `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'Parcelado'}.`,
+          ),
           created_by_name: responsibleName || 'Sistema / Comercial',
         })
       }

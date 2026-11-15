@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { formatOrderOfficialNumber } from '@/services/serviceOrders'
 import { formatProposalOfficialNumber } from '@/services/serviceProposals'
 import { FinanceEntryModel, FinanceAttachmentMeta } from '@/services/finance'
+import { normalizeFinanceDescription } from '@/lib/financeDescription'
 import { ServiceOrderModel } from '@/services/serviceOrders'
 import { ClientModel } from '@/services/clients'
 
@@ -160,7 +161,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
               } else if (officialProposal) {
                 refText = `(${officialProposal})`
               } else if (entry.description) {
-                refText = entry.description.toUpperCase()
+                refText = normalizeFinanceDescription(entry.description).toUpperCase()
               }
 
               // NF vem do próprio lançamento (campo invoice_number); só aparece quando preenchido
@@ -226,9 +227,9 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
             {entry.description && (
               <span
                 className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate block uppercase"
-                title={entry.description.toUpperCase()}
+                title={normalizeFinanceDescription(entry.description).toUpperCase()}
               >
-                {entry.description}
+                {normalizeFinanceDescription(entry.description)}
               </span>
             )}
             {entry.expand?.client && (
