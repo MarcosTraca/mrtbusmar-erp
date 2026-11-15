@@ -1327,33 +1327,25 @@ aside nav button {
   color: #ffffff !important;
 }
 
-/* Botões dentro de cabeçalhos/barras azuis com fundo BRANCO e texto temático
-   (NOVA PROPOSTA / NOVA OS / NOVO CLIENTE / NOVO FORNECEDOR / NOVA CONTA):
-   o texto do botão e do span interno JAMAIS pode virar branco — as regras a
-   seguir têm especificidade maior que os seletores de span acima. */
-[class*='from-[#2070A0]'] button[class*='bg-white'],
-.bg-\[\#2070A0\] button[class*='bg-white'],
-[class*='from-[#2070A0]'] button[class*='bg-white'] span,
-.bg-\[\#2070A0\] button[class*='bg-white'] span {
+/* Botões dentro de cabeçalhos/barras azuis com fundo BRANCO SÓLIDO e texto
+   temático (NOVA PROPOSTA / NOVA OS / NOVO CLIENTE / NOVO FORNECEDOR /
+   NOVA CONTA / aba ativa PAINEL): o texto do botão e do span interno JAMAIS
+   pode virar branco — as regras a seguir têm especificidade maior que os
+   seletores de span acima.
+   ATENÇÃO (0.0.731): [class*='bg-white'] puro casava com as variantes
+   TRANSLÚCIDAS (bg-white/10, bg-white/20, hover:bg-white/20, bg-white/95) e
+   pintava de azul-escuro texto/ícones que continuam SOBRE a faixa azul
+   (selects TODAS AS CATEGORIAS/STATUS/CLIENTES, ÚLTIMOS 12 MESES, LINHA DO
+   TEMPO). O :not abaixo garante que SÓ fundo branco sólido fica escuro —
+   botões translúcidos são cobertos em BRANCO pela seção 4b mais abaixo. */
+[class*='from-[#2070A0]'] button[class*='bg-white']:not([class*='bg-white/']),
+.bg-\[\#2070A0\] button[class*='bg-white']:not([class*='bg-white/']),
+[class*='from-[#2070A0]'] button[class*='bg-white']:not([class*='bg-white/']) span,
+.bg-\[\#2070A0\] button[class*='bg-white']:not([class*='bg-white/']) span {
   color: #2070a0 !important;
 }
-[class*='from-[#2070A0]'] button[class*='bg-white']:hover span,
-.bg-\[\#2070A0\] button[class*='bg-white']:hover span {
-  color: #144b6d !important;
-}
-
-/* Botões dentro de cabeçalhos/barras azuis com fundo BRANCO e texto temático
-   (NOVA PROPOSTA / NOVA OS / NOVO CLIENTE / NOVO FORNECEDOR / NOVA CONTA):
-   o texto do botão e do span interno JAMAIS pode virar branco — as regras a
-   seguir têm especificidade maior que os seletores de span acima. */
-[class*='from-[#2070A0]'] button[class*='bg-white'],
-.bg-\[\#2070A0\] button[class*='bg-white'],
-[class*='from-[#2070A0]'] button[class*='bg-white'] span,
-.bg-\[\#2070A0\] button[class*='bg-white'] span {
-  color: #2070a0 !important;
-}
-[class*='from-[#2070A0]'] button[class*='bg-white']:hover span,
-.bg-\[\#2070A0\] button[class*='bg-white']:hover span {
+[class*='from-[#2070A0]'] button[class*='bg-white']:not([class*='bg-white/']):hover span,
+.bg-\[\#2070A0\] button[class*='bg-white']:not([class*='bg-white/']):hover span {
   color: #144b6d !important;
 }
 
@@ -1382,15 +1374,138 @@ table thead tr.bg-\[\#F2F7FA\] th {
   color: #e1eaf2 !important;
 }
 
-/* 3. Caixas de pesquisa e inputs com fundo branco: texto escuro e legível */
+/* 3. Caixas de pesquisa e inputs com fundo branco: texto escuro e legível.
+   ATENÇÃO (0.0.731): o [class*='bg-white'] puro também casava com variantes
+   TRANSLÚCIDAS (bg-white/95 do campo DE/ATÉ da Saúde Financeira, bg-white/10
+   dos selects) e as pintava de escuro sobre a faixa azul. Sólido = escuro;
+   translúcido é tratado em BRANCO pela seção 4b. */
 input.bg-white,
-input[class*='bg-white'] {
+input[class*='bg-white']:not([class*='bg-white/']) {
   color: #0f172a !important;
 }
 
-input.bg-white::placeholder,
-input[class*='bg-white']::placeholder {
+input[class*='bg-white']:not([class*='bg-white/'])::placeholder {
   color: #64748b !important;
+}
+
+input.bg-white::placeholder,
+input[class*='bg-white']:not([class*='bg-white/'])::placeholder {
+  color: #64748b !important;
+}
+
+/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL
+=======
+input[class*='bg-white']:not([class*='bg-white/'])::placeholder {
+  color: #64748b !important;
+}
+
+/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL
+=======
+/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL (0.0.731) — peso máximo, a
+=======
+/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL (0.0.731) — peso máximo, a
+=======
+input.bg-white::placeholder,
+input[class*='bg-white']:not([class*='bg-white/'])::placeholder {
+  color: #64748b !important;
+}
+
+/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL
+=======
+input[class*='bg-white']:not([class*='bg-white/'])::placeholder {
+  color: #64748b !important;
+}
+
+/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL
+=======
+/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL (0.0.731) — peso máximo, a
+   cascata não pode perder. Casam APENAS variantes translúcidas de bg-white
+   (bg-white/10, /20, /95...), nunca o fundo branco sólido (esse fica escuro).
+   1) SELECTS do cabeçalho azul: placeholder (span[data-slot=select-value]
+      com data[placeholder]) e valor selecionado sempre BRANCOS com !important,
+      cobrindo também qualquer .text-muted-foreground interno. Vale para as
+      barras de filtro do Financeiro, Ordens de Serviço e Propostas de Serviço
+      (todas usam o mesmo gradiente from-[#2070A0] / .bg-[#2070A0]).
+   2) CAMPOS DE DATA com fundo claro translúcido (bg-white/95 da Saúde
+      Financeira): texto digitado ESCURO legível (#1e3a4f) + ícone do
+      calendário visível.
+   3) BOTÕES outline/ghost translúcidos (ÚLTIMOS 12 MESES, LINHA DO TEMPO,
+      PAINEL, alternadores, ícones): texto e ícone BRANCOS; no estado ATIVO
+      (fundo branco sólido da aba) o texto volta a azul (#1B5E86). */
+[class*='from-[#2070A0]'] [data-slot='select-trigger'][class*='bg-white/'],
+.bg-\[\#2070A0\] [data-slot='select-trigger'][class*='bg-white/'],
+[class*='from-[#2070A0]'] [data-slot='select-trigger'][data-header-filter],
+.bg-\[\#2070A0\] [data-slot='select-trigger'][data-header-filter] {
+  color: #ffffff !important;
+}
+[class*='from-[#2070A0]']
+  [data-slot='select-trigger'][class*='bg-white/']
+  [data-slot='select-value'],
+[class*='from-[#2070A0]']
+  [data-slot='select-trigger'][class*='bg-white/']
+  span[data-slot='select-value'],
+[class*='from-[#2070A0]'] [data-slot='select-trigger'][class*='bg-white/'] .text-muted-foreground,
+.bg-\[\#2070A0\] [data-slot='select-trigger'][class*='bg-white/'] [data-slot='select-value'],
+.bg-\[\#2070A0\] [data-slot='select-trigger'][class*='bg-white/'] span[data-slot='select-value'],
+.bg-\[\#2070A0\] [data-slot='select-trigger'][class*='bg-white/'] .text-muted-foreground,
+[class*='from-[#2070A0]']
+  [data-slot='select-trigger'][data-header-filter]
+  [data-slot='select-value'],
+[class*='from-[#2070A0]']
+  [data-slot='select-trigger'][data-header-filter]
+  span[data-slot='select-value'],
+[class*='from-[#2070A0]'] [data-slot='select-trigger'][data-header-filter] .text-muted-foreground,
+.bg-\[\#2070A0\] [data-slot='select-trigger'][data-header-filter] [data-slot='select-value'],
+.bg-\[\#2070A0\] [data-slot='select-trigger'][data-header-filter] span[data-slot='select-value'],
+.bg-\[\#2070A0\] [data-slot='select-trigger'][data-header-filter] .text-muted-foreground {
+  color: #ffffff !important;
+  opacity: 1 !important;
+}
+
+/* 2) Campo de data translúcido/claro dentro da faixa azul: texto escuro
+   legível e ícone do calendário visível (Saúde Financeira DE/ATÉ). */
+[class*='from-[#2070A0]'] input[type='date'][class*='bg-white/'],
+.bg-\[\#2070A0\] input[type='date'][class*='bg-white/'] {
+  color: #1e3a4f !important;
+}
+[class*='from-[#2070A0]'] input[type='date'][class*='bg-white/']::placeholder,
+.bg-\[\#2070A0\] input[type='date'][class*='bg-white/']::placeholder {
+  color: #5a6b7b !important;
+  opacity: 1 !important;
+}
+[class*='from-[#2070A0]'] input[type='date'][class*='bg-white/']::-webkit-calendar-picker-indicator,
+.bg-\[\#2070A0\] input[type='date'][class*='bg-white/']::-webkit-calendar-picker-indicator {
+  opacity: 0.8 !important;
+}
+
+/* 3) Botões translúcidos sobre a faixa azul: texto e ícone BRANCOS.
+   O :not([class*='bg-white/']) INVERSO NÃO serve aqui — este bloco casa só
+   quem TEM variante translúcida; o sólido puro fica com a regra escura. */
+[class*='from-[#2070A0]'] button[class*='bg-white/']:not([data-state='active']),
+.bg-\[\#2070A0\] button[class*='bg-white/']:not([data-state='active']) {
+  color: #ffffff !important;
+}
+[class*='from-[#2070A0]'] button[class*='bg-white/']:not([data-state='active']) svg,
+.bg-\[\#2070A0\] button[class*='bg-white/']:not([data-state='active']) svg {
+  color: #ffffff !important;
+}
+[class*='from-[#2070A0]'] button[class*='bg-white/'] span:not([class*='text-']),
+.bg-\[\#2070A0\] button[class*='bg-white/'] span:not([class*='text-']) {
+  color: #ffffff !important;
+}
+[class*='from-[#2070A0]'] button[class*='bg-white/']:hover span,
+.bg-\[\#2070A0\] button[class*='bg-white/']:hover span {
+  color: #ffffff !important;
+}
+/* Estado ATIVO do alternador (PAINEL/LINHA DO TEMPO): fundo branco sólido
+   declarado no JSX via bg-white (sem barra) + texto azul #1B5E86. */
+[class*='from-[#2070A0]'] button[data-state='active'],
+.bg-\[\#2070A0\] button[data-state='active'] {
+  color: #1b5e86 !important;
+}
+[class*='from-[#2070A0]'] button[data-state='active'] svg,
+.bg-\[\#2070A0\] button[data-state='active'] svg {
+  color: #1b5e86 !important;
 }
 
 .dark input.bg-slate-950,
