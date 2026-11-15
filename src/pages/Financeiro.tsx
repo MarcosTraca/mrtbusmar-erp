@@ -185,6 +185,8 @@ export default function Financeiro() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodModel[]>([])
   const [serviceOrders, setServiceOrders] = useState<ServiceOrderModel[]>([])
   // Categorias de custo vindas da coleção cost_categories (SISTEMA > TIPO CATEGORIA DE CUSTO), com fallback para o padrão do sistema
+  // Nome canônico (case original do sistema) — a importação GMPE compara em
+  // maiúsculas mas GRAVA esta versão (evita "FORNECEDOR" paralelo a "Fornecedor").
   const [costCategoryOptions, setCostCategoryOptions] = useState<string[]>([
     ...DEFAULT_COST_CATEGORIES,
   ])
@@ -479,7 +481,7 @@ export default function Financeiro() {
 
       // Fonte do seletor de categoria = coleção cost_categories; fallback seguro se vazia/erro
       if (costCategoriesData.length > 0) {
-        setCostCategoryOptions(costCategoriesData.map((c) => c.name.toUpperCase()))
+        setCostCategoryOptions(costCategoriesData.map((c) => c.name.trim()))
       }
     } catch (err) {
       console.error('Erro ao carregar dados financeiros:', err)
@@ -533,6 +535,22 @@ export default function Financeiro() {
     return all.filter((g) => g.key === activeMonthKey || g.key === 'SEM-DATA')
   }, [entries, activeMonthKey])
 
+  // IMPORTAÇÃO GMPE (0.0.725): chave de DUPLICIDADE contra o banco — descrição +
+  // valor + vencimento (case-insensitive). Passada ao modal de pré-visualização,
+  // que marca e NÃO grava as linhas que já existem no Financeiro.
+  const gmpeExistentKeys = useMemo(() => {
+    const makeKey = (description: string, amount: number, dueDate: string) => {
+      const d = (description || '').trim().toLowerCase()
+      const due = (dueDate || '').slice(0, 10)
+      return `${d}|${amount}|${due}`
+    }
+    return new Set(
+      (entries || []).map((e) =>
+        makeKey(e.description || '', Number(e.amount) || 0, e.due_date || ''),
+      ),
+    )
+  }, [entries])
+
   // IMPORTAÇÃO GMPE (0.0.724): grava as linhas validadas pelo modal de pré-visualização.
   // Mapeia receita → 'receivable' (A RECEBER), despesa → 'payable' (A PAGAR);
   // status "Confirmado" → paid_at preenchido (quitado), "Não confirmado" → em aberto.
@@ -557,10 +575,13 @@ export default function Financeiro() {
 
         // Categoria: só grava se existir no sistema (coleção cost_categories /
         // padrão do sistema); caso contrário, cai em "A CLASSIFICAR".
+        // Grava o NOME CANÔNICO da opção do sistema (ex.: "Fornecedor"), não a
+        // versão em caixa alta vinda da planilha.
         const rawCategory = (r.category || '').trim().toUpperCase()
-        const validCategories = costCategoryOptions.map((c) => c.trim().toUpperCase())
-        const category =
-          rawCategory && validCategories.includes(rawCategory) ? rawCategory : 'A CLASSIFICAR'
+        const canonicalCategory = rawCategory
+          ? costCategoryOptions.find((c) => c.trim().toUpperCase() === rawCategory)
+          : undefined
+        const category = canonicalCategory || 'A CLASSIFICAR'
 
         const isPaid = (r.status || '').trim().toUpperCase() === 'PAGO'
         let paidAtISO = ''
@@ -2670,6 +2691,7 @@ export default function Financeiro() {
                 headerAction
                 onConfirm={handleGmpeBatchImport}
                 onSuccess={loadData}
+                existentKeys={gmpeExistentKeys}
                 buttonTooltip="IMPORTAR BACKUP FINANCEIRO GMPE (.XLSX)"
               />
             )}

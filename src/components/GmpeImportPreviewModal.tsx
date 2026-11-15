@@ -11,6 +11,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   MinusCircle,
+  Copy,
 } from 'lucide-react'
 import {
   Dialog,
@@ -27,10 +28,15 @@ import { convertGmpeRow } from '@/lib/financeImport'
 import { formatCurrencyBRL, parseCurrencyInput, parseFlexibleDateToISO } from '@/lib/formatters'
 
 /**
- * IMPORTAÇÃO DO BACKUP GMPE (0.0.724)
+ * IMPORTAÇÃO DO BACKUP GMPE (0.0.724) — repasse de qualidade (0.0.725).
  * Fluxo: selecionar .xlsx → ler planilha (formato GMPE: DATA, TIPO, TÍTULO, VALOR,
  * STATUS, DESCRIÇÃO, CATEGORIA) → pré-visualização com contadores → só ao confirmar
  * grava via onConfirm (que mapeia para finance_entries na página Financeiro).
+ *
+ * 0.0.725 (duplicidade contra o banco): cada linha válida é comparada, EM MEMÓRIA,
+ * com os lançamentos já existentes no Financeiro (chave descrição+valor+vencimento,
+ * case-insensitive). Linhas que já existem recebem o badge "JÁ EXISTE", entram no
+ * contador DUPLICADAS e NÃO são gravadas ao confirmar.
  */
 
 // type alias (não interface): é passado a convertGmpeRow(Record<string, string>) —
@@ -51,6 +57,8 @@ interface GmpePreviewEntry {
   errors: string[]
   data: Record<string, string>
   raw: GmpeRawRow
+  /** true = mesma descrição+valor+data já existe no Financeiro (não será gravada). */
+  isDuplicate?: boolean
 }
 
 export interface GmpeImportPreviewModalProps {
@@ -61,10 +69,27 @@ export interface GmpeImportPreviewModalProps {
   buttonTooltip?: string
   /** Usa o padrão de botão do cabeçalho azul (transparente, contorno branco). */
   headerAction?: boolean
+  /**
+   * Chaves dos lançamentos JÁ EXISTENTES no Financeiro (formato
+   * `${descrição}|${valor}|${vencimento}` normalizados em minúsculas).
+   * Vem da página (memo sobre finance_entries) — nunca gera query por linha.
+   */
+  existentKeys?: Set<string>
 }
 
 // Controle de arquivos já importados nesta sessão (evita duplicar importações)
 const importedGmpeFiles = new Set<string>()
+
+/** Chave de duplicidade: descrição (trim, minúsculas) + valor + vencimento ISO. */
+export function buildGmpeDuplicateKey(
+  description: string,
+  amount: number,
+  dueDateISO: string,
+): string {
+  const d = (description || '').trim().toLowerCase()
+  const due = (dueDateISO || '').slice(0, 10)
+  return `${d}|${amount}|${due}`
+}
 
 function normalizeSheetHeader(s: unknown): string {
   return String(s ?? '')
@@ -103,6 +128,7 @@ export function GmpeImportPreviewModal({
   onSuccess,
   buttonTooltip = 'IMPORTAR BACKUP FINANCEIRO GMPE (.XLSX)',
   headerAction = false,
+  existentKeys,
 }: GmpeImportPreviewModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -122,6 +148,10 @@ export function GmpeImportPreviewModal({
 
   const validEntries = entries.filter((e) => e.isValid)
   const invalidEntries = entries.filter((e) => !e.isValid)
+  // Duplicadas: linhas válidas cuja descrição+valor+data já existem no Financeiro.
+  const duplicateEntries = validEntries.filter((e) => e.isDuplicate)
+  const newEntries = validEntries.filter((e) => !e.isDuplicate)
+  const allValidAreDuplicates = validEntries.length > 0 && newEntries.length === 0
 
   const handleOpen = () => {
     setSelectedFile(null)
@@ -226,6 +256,21 @@ export function GmpeImportPreviewModal({
         })
       }
 
+      // DUPLICIDADE CONTRA O BANCO (0.0.725): comparação em memória — a chave do
+      // lançamento existente usa o MESMO critério que a gravação usa (descrição
+      // trim/minúsculas + valor absoluto + vencimento ISO). Sem query por linha.
+      if (existentKeys && existentKeys.size > 0) {
+        for (const entry of parsed) {
+          if (!entry.isValid) continue
+          const dueISO = parseFlexibleDateToISO(entry.data.due_date)
+          if (!dueISO) continue
+          const amount = Math.abs(parseCurrencyInput(entry.data.amount))
+          if (!(amount > 0)) continue
+          const key = buildGmpeDuplicateKey(entry.data.description, amount, dueISO)
+          if (existentKeys.has(key)) entry.isDuplicate = true
+        }
+      }
+
       setEntries(parsed)
       setIgnoredCount(ignored)
 
@@ -243,11 +288,12 @@ export function GmpeImportPreviewModal({
   }
 
   const handleConfirmImport = async () => {
-    if (validEntries.length === 0) return
+    if (newEntries.length === 0) return
 
     setIsImporting(true)
     try {
-      const res = await onConfirm(validEntries.map((e) => e.data))
+      // Grava SOMENTE as linhas não-duplicadas (as duplicadas já existem no sistema).
+      const res = await onConfirm(newEntries.map((e) => e.data))
       setImportSummary({
         imported: res.imported,
         failed: res.failed,
@@ -262,7 +308,7 @@ export function GmpeImportPreviewModal({
       console.error('[GMPE-IMPORT] Erro na gravação do lote:', err)
       setImportSummary({
         imported: 0,
-        failed: validEntries.length,
+        failed: newEntries.length,
         errors: ['FALHA GERAL AO GRAVAR OS REGISTROS NO SISTEMA'],
       })
     } finally {
@@ -402,7 +448,7 @@ export function GmpeImportPreviewModal({
                 </div>
 
                 {/* CONTADORES */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="p-3 rounded-lg border border-emerald-200 bg-emerald-50/50 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-5 w-5 text-emerald-600" />
@@ -420,6 +466,23 @@ export function GmpeImportPreviewModal({
                     </span>
                   </div>
 
+                  <div className="p-3 rounded-lg border border-amber-300 bg-amber-50 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Copy className="h-5 w-5 text-amber-600" />
+                      <div>
+                        <span className="text-xs font-bold text-amber-900 uppercase block">
+                          DUPLICADAS
+                        </span>
+                        <span className="text-[10px] text-amber-700 uppercase">
+                          JÁ EXISTEM NO SISTEMA
+                        </span>
+                      </div>
+                    </div>
+                    <span className="text-xl font-black text-amber-700">
+                      {duplicateEntries.length}
+                    </span>
+                  </div>
+
                   <div className="p-3 rounded-lg border border-red-200 bg-red-50/50 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <XCircle className="h-5 w-5 text-red-600" />
@@ -433,7 +496,7 @@ export function GmpeImportPreviewModal({
                     <span className="text-xl font-black text-red-700">{invalidEntries.length}</span>
                   </div>
 
-                  <div className="p-3 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-between col-span-2 sm:col-span-1">
+                  <div className="p-3 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <MinusCircle className="h-5 w-5 text-gray-500" />
                       <div>
@@ -446,6 +509,17 @@ export function GmpeImportPreviewModal({
                     <span className="text-xl font-black text-gray-600">{ignoredCount}</span>
                   </div>
                 </div>
+
+                {/* AVISO: TODAS AS VÁLIDAS JÁ EXISTEM — NADA SERÁ GRAVADO */}
+                {allValidAreDuplicates && (
+                  <div className="p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold uppercase flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-amber-600" />
+                    <span>
+                      TODAS AS LINHAS JÁ EXISTEM NO SISTEMA — NADA SERÁ GRAVADO. SE ESTE BACKUP
+                      TIVER LANÇAMENTOS NOVOS, VERIFIQUE SE O ARQUIVO É O CORRETO.
+                    </span>
+                  </div>
+                )}
 
                 {/* TABELA DAS LINHAS VÁLIDAS */}
                 <div>
@@ -479,7 +553,9 @@ export function GmpeImportPreviewModal({
                         {validEntries.map((e) => (
                           <tr
                             key={e.rowNumber}
-                            className="border-b border-[#E3EEF6] text-[11px] bg-white hover:bg-[#F2F7FA]"
+                            className={`border-b border-[#E3EEF6] text-[11px] hover:bg-[#F2F7FA] ${
+                              e.isDuplicate ? 'bg-amber-50' : 'bg-white'
+                            }`}
                           >
                             <td className="p-2 text-center text-[#64748B] font-semibold">
                               {e.rowNumber}
@@ -500,7 +576,14 @@ export function GmpeImportPreviewModal({
                               className="p-2 text-[#334155] max-w-[220px] truncate"
                               title={e.data.description}
                             >
-                              {e.data.description || '—'}
+                              <span className="inline-flex items-center gap-1.5 min-w-0">
+                                {e.isDuplicate && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-400 text-amber-950 uppercase shrink-0 border border-amber-500">
+                                    <Copy className="h-2.5 w-2.5" /> JÁ EXISTE
+                                  </span>
+                                )}
+                                <span className="truncate">{e.data.description || '—'}</span>
+                              </span>
                             </td>
                             <td className="p-2 text-right text-[#334155] font-semibold">
                               {renderAmount(e.raw.amount)}
@@ -527,6 +610,12 @@ export function GmpeImportPreviewModal({
                       </tbody>
                     </table>
                   </div>
+                  {duplicateEntries.length > 0 && (
+                    <p className="text-[10px] text-amber-700 font-bold uppercase mt-1.5">
+                      {duplicateEntries.length} LINHA(S) MARCADA(S) COM "JÁ EXISTE" SERÃO PULADAS NA
+                      GRAVAÇÃO (MESMA DESCRIÇÃO + VALOR + DATA DE LANÇAMENTOS ATUAIS DO FINANCEIRO).
+                    </p>
+                  )}
                 </div>
 
                 {/* TABELA DAS LINHAS INVÁLIDAS */}
@@ -590,6 +679,11 @@ export function GmpeImportPreviewModal({
                   <p className="text-base font-bold text-[#2070A0] uppercase mt-1">
                     {importSummary.imported} IMPORTADOS / {importSummary.failed} REJEITADOS
                   </p>
+                  {duplicateEntries.length > 0 && (
+                    <p className="text-xs font-bold text-amber-700 uppercase mt-1">
+                      {duplicateEntries.length} DUPLICADA(S) PULADA(S) — JÁ EXISTIAM NO FINANCEIRO
+                    </p>
+                  )}
                 </div>
 
                 {importSummary.errors.length > 0 && (
@@ -638,7 +732,7 @@ export function GmpeImportPreviewModal({
                 <Button
                   type="button"
                   size="sm"
-                  disabled={isImporting || validEntries.length === 0}
+                  disabled={isImporting || newEntries.length === 0}
                   onClick={handleConfirmImport}
                   className="bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase gap-1.5"
                 >
@@ -647,10 +741,19 @@ export function GmpeImportPreviewModal({
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       GRAVANDO LOTE...
                     </>
+                  ) : allValidAreDuplicates ? (
+                    <>
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      NADA PARA GRAVAR
+                    </>
                   ) : (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      CONFIRMAR IMPORTAÇÃO ({validEntries.length})
+                      CONFIRMAR IMPORTAÇÃO ({newEntries.length}
+                      {duplicateEntries.length > 0
+                        ? ` + ${duplicateEntries.length} DUPLICADAS`
+                        : ''}
+                      )
                     </>
                   )}
                 </Button>
