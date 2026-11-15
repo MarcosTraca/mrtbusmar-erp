@@ -80,6 +80,7 @@ import { AgentConfigGate } from '@/components/AgentConfigGate'
 import Transportadoras from '@/pages/Transportadoras'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import VisualizacaoPropostaPublica from '@/pages/VisualizacaoPropostaPublica'
+import ShortLinkRedirect from '@/pages/ShortLinkRedirect'
 import Busca from '@/pages/Busca'
 import PontoKiosk from '@/pages/PontoKiosk'
 import NotFound from '@/pages/NotFound'
@@ -141,6 +142,12 @@ function AppRoutes() {
 
         {/* Rota pública de visualização da proposta em tempo real via link compartilhável */}
         <Route path="/p/:token" element={<VisualizacaoPropostaPublica />} />
+
+        {/* Rotas públicas CURTAS de confirmação por WhatsApp (0.0.733):
+            /a/<token> → /p/<token>?acao=aprovar&canal=whatsapp
+            /r/<token> → /p/<token>?acao=rejeitar&canal=whatsapp */}
+        <Route path="/a/:token" element={<ShortLinkRedirect action="aprovar" />} />
+        <Route path="/r/:token" element={<ShortLinkRedirect action="rejeitar" />} />
 
         {/* Rotas Públicas de Autenticação */}
         <Route

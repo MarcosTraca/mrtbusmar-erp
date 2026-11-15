@@ -2766,8 +2766,16 @@ export function buildProposalMessageBody(
   const reviewUrl = getProposalReviewUrl(proposal.id)
   const shareToken = proposal.share_token || proposal.id
   const shareUrl = getProposalShareUrl(shareToken)
-  const approveUrl = `${shareUrl}?acao=aprovar&canal=${encodeURIComponent(channel)}`
-  const rejectUrl = `${shareUrl}?acao=rejeitar&canal=${encodeURIComponent(channel)}`
+  // 0.0.733: no WhatsApp as opções de confirmação usam rotas públicas curtas de
+  // redirecionamento (/a/<token> aprova, /r/<token> rejeita → /p/<token>?acao=...&canal=whatsapp)
+  const approveUrl =
+    channel === 'whatsapp'
+      ? `${window.location.origin}/a/${shareToken}`
+      : `${shareUrl}?acao=aprovar&canal=${encodeURIComponent(channel)}`
+  const rejectUrl =
+    channel === 'whatsapp'
+      ? `${window.location.origin}/r/${shareToken}`
+      : `${shareUrl}?acao=rejeitar&canal=${encodeURIComponent(channel)}`
   const installmentsList = parseProposalInstallments(proposal.installments_data)
   const installmentsFormattedText =
     installmentsList.length > 0
@@ -2816,9 +2824,12 @@ export function buildProposalMessageBody(
     }
 
     // Se houver notas pré-determinadas de dizeres e o template tiver placeholder ou for injetado
-    const formattedPredeterminedNotes = predeterminedNotes?.trim()
-      ? `\n📌 *Notas e Condições Gerais:*\n${predeterminedNotes.trim()}\n`
-      : ''
+    // 0.0.733: no WhatsApp o bloco "Notas e Condições Gerais" (e o fechamento
+    // "Departamento Financeiro" que vem no dizer envio_notas) NÃO vai na mensagem
+    const formattedPredeterminedNotes =
+      channel !== 'whatsapp' && predeterminedNotes?.trim()
+        ? `\n📌 *Notas e Condições Gerais:*\n${predeterminedNotes.trim()}\n`
+        : ''
 
     // Interpolação atômica de marcadores unificados
     const replacements: Record<string, string> = {
@@ -2853,6 +2864,7 @@ export function buildProposalMessageBody(
     })
 
     // Se o customTemplate não contiver o marcador {notas_dizeres} e houver notas pré-determinadas, acrescenta antes dos links de aprovação
+    // (0.0.733: no WhatsApp formattedPredeterminedNotes vem vazio — bloco de notas sai da mensagem)
     if (formattedPredeterminedNotes && !tpl.includes('{notas_dizeres}')) {
       body += `\n${formattedPredeterminedNotes}`
     }
@@ -2865,9 +2877,19 @@ export function buildProposalMessageBody(
         `❌ *Não Aprovado:* ${rejectUrl}`
     }
   } else {
-    const formattedPredeterminedNotes = predeterminedNotes?.trim()
-      ? `\n📌 *Notas e Condições Gerais:*\n${predeterminedNotes.trim()}\n\n`
-      : ''
+    // 0.0.733: no WhatsApp o bloco "Notas e Condições Gerais" e o fechamento
+    // "· Departamento Financeiro MRT Busmar" NÃO vão na mensagem (padrão do envio com template)
+    const isWhatsAppFallback = channel === 'whatsapp'
+    const formattedPredeterminedNotes =
+      !isWhatsAppFallback && predeterminedNotes?.trim()
+        ? `\n📌 *Notas e Condições Gerais:*\n${predeterminedNotes.trim()}\n\n`
+        : ''
+
+    const fallbackClosing = isWhatsAppFallback
+      ? `Atenciosamente,\n` +
+        `*${collaboratorName}* · MRT Busmar\n` +
+        `WhatsApp: (21) 97993-0116\n\n`
+      : `Atenciosamente,\n` + `${collaboratorName} · Departamento Financeiro MRT Busmar\n\n`
 
     body =
       `Olá, *${clientName}*!\n\n` +
@@ -2898,10 +2920,11 @@ export function buildProposalMessageBody(
       `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
       formattedPredeterminedNotes +
-      `*Notas e Condições Gerais:*\n` +
-      `Prezado cliente, informamos que os documentos fiscais e arquivos em anexo foram emitidos conforme os serviços executados. Solicitamos conferência e programação do pagamento até a data do vencimento acordado. Em caso de dúvidas financeiras ou divergências, favor contatar nosso setor de faturamento.\n\n` +
-      `Atenciosamente,\n` +
-      `${collaboratorName} · Departamento Financeiro MRT Busmar\n\n` +
+      (isWhatsAppFallback
+        ? ''
+        : `*Notas e Condições Gerais:*\n` +
+          `Prezado cliente, informamos que os documentos fiscais e arquivos em anexo foram emitidos conforme os serviços executados. Solicitamos conferência e programação do pagamento até a data do vencimento acordado. Em caso de dúvidas financeiras ou divergências, favor contatar nosso setor de faturamento.\n\n`) +
+      fallbackClosing +
       `Para confirmar seu pedido, clique em uma das opções abaixo:\n` +
       `✅ *Aprovado:* ${approveUrl}\n` +
       `❌ *Não Aprovado:* ${rejectUrl}`
@@ -2934,6 +2957,37 @@ export function buildProposalMessageBody(
       .join('\n')
 
     body += `${headerTitle}\n${fileLines}`
+  }
+
+  // 0.0.733: defesa extra para o WhatsApp — se o template editável (Dizeres) ou as
+  // notas pré-determinadas contiverem o bloco "Notas e Condições Gerais" ou o
+  // fechamento "· Departamento Financeiro MRT Busmar", eles saem da mensagem.
+  if (channel === 'whatsapp') {
+    const lines = body.split('\n')
+    const out: string[] = []
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]
+      if (/^\s*(📌\s*)?\**Notas e Condições Gerais:?\**\s*$/i.test(line)) {
+        // Pula o cabeçalho E o(s) parágrafo(s) de texto que o seguem (até linha vazia)
+        let j = i + 1
+        while (j < lines.length && lines[j].trim()) j++
+        i = j - 1
+        continue
+      }
+      if (line.includes('Departamento Financeiro MRT Busmar')) {
+        // Fecha com o "Atenciosamente," imediatamente anterior, se houver
+        if (out.length && /^\s*Atenciosamente,?\s*$/i.test(out[out.length - 1])) out.pop()
+        continue
+      }
+      if (line.includes('Prezado cliente, informamos que os documentos fiscais')) {
+        continue
+      }
+      out.push(line)
+    }
+    body = out
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trimEnd()
   }
 
   return { subject, body }
