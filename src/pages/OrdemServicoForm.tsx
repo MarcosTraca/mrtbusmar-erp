@@ -498,14 +498,33 @@ export function OrdemServicoForm() {
     setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
   const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
 
-  // 0.0.735: botão só-ícone (chevron) no canto superior ESQUERDO de cada bloco da OS
-  // 0.0.742: order-first + !ml-0 garante a seta como PRIMEIRO elemento visual do cabeçalho,
-  // à esquerda, em todos os blocos — mesmo que o cabeçalho tenha justify-between ou outro filho antes.
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+
+  // 0.0.735: botão só-ícone (chevron) — ÚNICO elemento de seta de cada bloco da OS.
+  // 0.0.743: sem hacks de order-first/!ml-0 — o botão é literalmente o PRIMEIRO filho
+  // do flex do cabeçalho (canto superior esquerdo, antes do título) e o clique no
+  // cabeçalho inteiro (handleSectionHeaderClick) alterna como reforço.
   const renderSectionToggle = (num: number) => (
     <button
       type="button"
-      onClick={() => toggleSection(num)}
-      className="order-first shrink-0 !ml-0 h-7 w-7 rounded-lg border border-[#A5CBE3] bg-[#EFF6FA] hover:bg-[#DCEAF5] text-[#2070A0] inline-flex items-center justify-center transition-colors cursor-pointer"
+      onClick={(e) => {
+        e.stopPropagation()
+        toggleSection(num)
+      }}
+      className="shrink-0 h-8 w-8 rounded-lg border border-[#A5CBE3] bg-[#EFF6FA] hover:bg-[#DCEAF5] text-[#2070A0] dark:border-[#2C3629] dark:bg-[#1A2118] dark:text-[#A7D49F] dark:hover:bg-[#253022] inline-flex items-center justify-center transition-colors cursor-pointer"
       title={isSectionCollapsed(num) ? 'MAXIMIZAR BLOCO' : 'MINIMIZAR BLOCO'}
       aria-label={isSectionCollapsed(num) ? `MAXIMIZAR BLOCO ${num}` : `MINIMIZAR BLOCO ${num}`}
       aria-expanded={!isSectionCollapsed(num)}
@@ -3555,7 +3574,10 @@ export function OrdemServicoForm() {
               {/* CARD 1: DADOS GERAIS E CLIENTE (OCULTO PARA CARGO PRODUÇÃO) */}
               {!isProducaoUser && (
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
-                  <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+                  <div
+                    className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between"
+                    onClick={handleSectionHeaderClick(1)}
+                  >
                     <div className="flex items-start gap-2">
                       {renderSectionToggle(1)}
                       <div>
@@ -3915,7 +3937,10 @@ export function OrdemServicoForm() {
 
               {/* CARD 2: ITENS DA ORDEM DE SERVIÇO */}
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
-                <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+                <div
+                  className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between"
+                  onClick={handleSectionHeaderClick(2)}
+                >
                   <div className="flex items-start gap-2">
                     {renderSectionToggle(2)}
                     <div>
@@ -4147,17 +4172,12 @@ export function OrdemServicoForm() {
                                             toggleItemExpansion(index)
                                           }}
                                           className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2 py-1 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors uppercase mx-auto`}
-                                          title={
-                                            isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
-                                          }
+                                          title="CLIQUE PARA MINIMIZAR/MAXIMIZAR O ITEM"
                                           aria-label={
                                             isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
                                           }
                                         >
                                           <span>{formatZeroPad(index + 1, 2)}</span>
-                                          <span className="text-[9px]">
-                                            {isItemExpanded ? '▲' : '▼'}
-                                          </span>
                                         </button>
 
                                         {/* Botão dedicado de recolher/expandir sempre visível na 1ª coluna */}
@@ -5155,7 +5175,10 @@ export function OrdemServicoForm() {
 
               {/* CARD 3: TRANSPORTE / FRETE (COMPLETO COM SECTION MULTI-VOLUMES) */}
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-                <div className="border-b border-[#EDF4E9] pb-3">
+                <div
+                  className="border-b border-[#EDF4E9] pb-3"
+                  onClick={handleSectionHeaderClick(3)}
+                >
                   <div className="flex items-start gap-2">
                     {renderSectionToggle(3)}
                     <div>
@@ -5308,7 +5331,10 @@ export function OrdemServicoForm() {
               {/* CARD TERCEIRIZADO */}
               {!isProducaoUser && hasTerceirizado && (
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#A5CBE3] shadow-[0_4px_20px_rgba(32,112,160,0.06)] space-y-6">
-                  <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div
+                    className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                    onClick={handleSectionHeaderClick(8)}
+                  >
                     <div className="flex items-start gap-2">
                       {renderSectionToggle(8)}
                       <div>
@@ -5430,7 +5456,10 @@ export function OrdemServicoForm() {
               {!isProducaoUser && (
                 <>
                   <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
-                    <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div
+                      className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                      onClick={handleSectionHeaderClick(4)}
+                    >
                       <div className="flex items-start gap-2">
                         {renderSectionToggle(4)}
                         <div>
@@ -6003,7 +6032,10 @@ export function OrdemServicoForm() {
 
                   {/* CARD FINANCEIRO / CONTAS A RECEBER */}
                   <div className="bg-white dark:bg-[#161B14] rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
-                    <div className="border-b border-[#EDF4E9] dark:border-[#2C3629] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div
+                      className="border-b border-[#EDF4E9] dark:border-[#2C3629] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                      onClick={handleSectionHeaderClick(9)}
+                    >
                       <div className="flex items-start gap-2">
                         {renderSectionToggle(9)}
                         <div>
@@ -6143,7 +6175,10 @@ export function OrdemServicoForm() {
               {/* CARD 5: ANEXOS EM 3 BLOCOS COM BOTÃO (+) (Respeita canViewFiles / canDeleteFiles) */}
               {canViewFiles && (
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
-                  <div className="border-b border-[#EDF4E9] pb-3">
+                  <div
+                    className="border-b border-[#EDF4E9] pb-3"
+                    onClick={handleSectionHeaderClick(5)}
+                  >
                     <div className="flex items-start gap-2">
                       {renderSectionToggle(5)}
                       <div>
@@ -6388,7 +6423,10 @@ export function OrdemServicoForm() {
               {/* CARD 6: OBSERVAÇÕES TÉCNICAS E DE PRODUÇÃO */}
               {!isProducaoUser && (
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-                  <div className="border-b border-[#EDF4E9] pb-3">
+                  <div
+                    className="border-b border-[#EDF4E9] pb-3"
+                    onClick={handleSectionHeaderClick(6)}
+                  >
                     <div className="flex items-start gap-2">
                       {renderSectionToggle(6)}
                       <div>
@@ -6423,7 +6461,10 @@ export function OrdemServicoForm() {
               {/* CARD 7: GESTÃO DE PÓS-VENDA & SATISFAÇÃO (CRM) */}
               {!isProducaoUser && (
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-                  <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div
+                    className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                    onClick={handleSectionHeaderClick(7)}
+                  >
                     <div className="flex items-start gap-2">
                       {renderSectionToggle(7)}
                       <div>
