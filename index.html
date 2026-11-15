@@ -1,6 +1,11 @@
 <!-- HTML template for the frontend react app: https://developer.mozilla.org/en-US/docs/Web/HTML --><!doctype html>
-<html lang="en">
+<html lang="pt-BR" translate="no">
   <head>
+    <!-- 0.0.730: lang REAL do app (pt-BR) + translate=no — evita que o tradutor
+         automático do Chrome reescreva nós de texto do React durante a renderização
+         (causa conhecida de "insertBefore"/"removeChild" NotFoundError na
+         reconciliação: o navegador move/wrap nós e o React perde a referência). -->
+    <meta name="google" content="notranslate" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

@@ -554,7 +554,7 @@ export function GmpeImportPreviewModal({
                               colSpan={7}
                               className="p-4 text-center text-[#64748B] uppercase font-bold text-[11px]"
                             >
-                              NENHUMA LINHA VÁLIDA DETECTADA
+                              <span>NENHUMA LINHA VÁLIDA DETECTADA</span>
                             </td>
                           </tr>
                         )}
@@ -566,9 +566,11 @@ export function GmpeImportPreviewModal({
                             }`}
                           >
                             <td className="p-2 text-center text-[#64748B] font-semibold">
-                              {e.rowNumber}
+                              <span>{e.rowNumber}</span>
                             </td>
-                            <td className="p-2 text-[#334155]">{e.raw.due_date || '—'}</td>
+                            <td className="p-2 text-[#334155]">
+                              <span>{e.raw.due_date || '—'}</span>
+                            </td>
                             <td className="p-2">
                               {e.data.type === 'A RECEBER' ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E3EEF6] text-[#1B5E86] border border-[#D6E3EE] uppercase">
@@ -580,21 +582,31 @@ export function GmpeImportPreviewModal({
                                 </span>
                               )}
                             </td>
+                            {/* 0.0.730: badge SEMPRE montado (esconder via classe quando não é
+                                duplicada) — inserção/remoção condicional de nós dentro de td
+                                durante a reconciliação de <tr> em lote (linhas duplicadas
+                                reparadas) é a suspeita clássica do erro DOM "insertBefore":
+                                o navegador reposiciona nós e o React perde a referência. */}
                             <td
                               className="p-2 text-[#334155] max-w-[220px] truncate"
                               title={e.data.description}
                             >
                               <span className="inline-flex items-center gap-1.5 min-w-0">
-                                {e.isDuplicate && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-400 text-amber-950 uppercase shrink-0 border border-amber-500">
-                                    <Copy className="h-2.5 w-2.5" /> JÁ EXISTE
-                                  </span>
-                                )}
+                                <span
+                                  className={
+                                    e.isDuplicate
+                                      ? 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-400 text-amber-950 uppercase shrink-0 border border-amber-500'
+                                      : 'hidden'
+                                  }
+                                >
+                                  <Copy className="h-2.5 w-2.5" />
+                                  <span className="whitespace-nowrap">JÁ EXISTE</span>
+                                </span>
                                 <span className="truncate">{e.data.description || '—'}</span>
                               </span>
                             </td>
                             <td className="p-2 text-right text-[#334155] font-semibold">
-                              {renderAmount(e.raw.amount)}
+                              <span>{renderAmount(e.raw.amount)}</span>
                             </td>
                             <td className="p-2">
                               {e.data.status === 'PAGO' ? (
@@ -611,7 +623,7 @@ export function GmpeImportPreviewModal({
                               className="p-2 text-[#334155] max-w-[140px] truncate"
                               title={e.data.category}
                             >
-                              {e.data.category || '—'}
+                              <span className="truncate">{e.data.category || '—'}</span>
                             </td>
                           </tr>
                         ))}
@@ -648,15 +660,17 @@ export function GmpeImportPreviewModal({
                               className="border-b border-red-100 text-[11px] bg-white hover:bg-red-50/40"
                             >
                               <td className="p-2 text-center text-[#64748B] font-semibold">
-                                {e.rowNumber}
+                                <span>{e.rowNumber}</span>
                               </td>
                               <td className="p-2 text-[#334155] max-w-[300px] truncate">
-                                {[e.raw.due_date, e.raw.type, e.raw.description, e.raw.amount]
-                                  .filter(Boolean)
-                                  .join(' · ') || '—'}
+                                <span className="truncate">
+                                  {[e.raw.due_date, e.raw.type, e.raw.description, e.raw.amount]
+                                    .filter(Boolean)
+                                    .join(' · ') || '—'}
+                                </span>
                               </td>
                               <td className="p-2 text-red-700 font-semibold">
-                                {e.errors.join('; ')}
+                                <span>{e.errors.join('; ')}</span>
                               </td>
                             </tr>
                           ))}
@@ -747,21 +761,23 @@ export function GmpeImportPreviewModal({
                   {isImporting ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      GRAVANDO LOTE...
+                      <span>GRAVANDO LOTE...</span>
                     </>
                   ) : allValidAreDuplicates ? (
                     <>
                       <AlertTriangle className="h-3.5 w-3.5" />
-                      NADA PARA GRAVAR
+                      <span className="whitespace-nowrap">NADA A IMPORTAR</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      CONFIRMAR IMPORTAÇÃO ({newEntries.length}
-                      {duplicateEntries.length > 0
-                        ? ` + ${duplicateEntries.length} DUPLICADAS`
-                        : ''}
-                      )
+                      <span>
+                        CONFIRMAR IMPORTAÇÃO ({newEntries.length}
+                        {duplicateEntries.length > 0
+                          ? ` + ${duplicateEntries.length} DUPLICADAS`
+                          : ''}
+                        )
+                      </span>
                     </>
                   )}
                 </Button>
