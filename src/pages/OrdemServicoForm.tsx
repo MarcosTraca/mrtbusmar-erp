@@ -163,7 +163,7 @@ import {
   type ProductionExecScope,
   type ProductionAllocationStatus,
 } from '@/services/production'
-import { getUserCanonicalRole } from '@/services/rolePermissions'
+import { getUserCanonicalRole, normalizeCanonicalRole } from '@/services/rolePermissions'
 import {
   getCrmPosVendaList,
   CRM_POS_VENDA_STATUSES,
@@ -517,6 +517,36 @@ export function OrdemServicoForm() {
   // 0.0.746: o botão passa a ser o ÚLTIMO elemento da linha do cabeçalho (canto
   // superior DIREITO, depois dos botões de ação) — a chamada usa ml-auto; o clique
   // no cabeçalho inteiro (handleSectionHeaderClick) continua alternando como reforço.
+  // 0.0.748: filtro do select VENDEDOR / RESPONSÁVEL (bloco 1 Informações Gerais).
+  // Mostra SOMENTE colaboradores dos cargos Comercial, Administrador e Gerência
+  // (Gerência = cargo canônico 'ADMINISTRATIVO', mesma regra de ConfigAgentes;
+  // 'GERÊNCIA'/'GERENCIA' também entram quando existir como cargo de usuários).
+  // FINANCEIRO e PRODUÇÃO ficam FORA do seletor.
+  const OS_RESPONSIBLE_ALLOWED_ROLES = ['COMERCIAL', 'ADMINISTRATIVO', 'ADMINISTRADOR']
+  function isOsResponsibleAllowedRole(role: string): boolean {
+    return OS_RESPONSIBLE_ALLOWED_ROLES.includes((role || '').trim().toUpperCase())
+  }
+  function buildOsResponsibleOptions(list: SellerModel[]): SellerModel[] {
+    return (list || []).filter((s) => {
+      // Bloqueados não aparecem como opção
+      if (s.is_blocked) return false
+      // Departamento expandido (nome) pesa junto com o cargo bruto
+      const deptName = String(s.expand?.department?.name || '')
+      const canonical = normalizeCanonicalRole(s.role, deptName)
+      const rawRole = String(s.role || '')
+      const rawDept = String(deptName || '')
+      return (
+        isOsResponsibleAllowedRole(canonical) ||
+        isOsResponsibleAllowedRole(rawRole) ||
+        rawDept.toUpperCase() === 'GERENCIA' ||
+        rawDept.toUpperCase() === 'GERÊNCIA'
+      )
+    })
+  }
+  const [osResponsibleOptions, setOsResponsibleOptions] = useState<SellerModel[]>([])
+  const osResponsibleDisplayOptions =
+    osResponsibleOptions.length === 0 ? sellersList : osResponsibleOptions
+
   const renderSectionToggle = (num: number) => (
     <button
       type="button"
@@ -1138,6 +1168,10 @@ export function OrdemServicoForm() {
         setPaymentMethodsList(pms)
         setProductionTypesList(pts)
         setSellersList(sls)
+        // 0.0.748: VENDEDOR / RESPONSÁVEL (bloco 1) lista somente usuários dos cargos
+        // Comercial, Administrador e Gerência (cargo canônico 'ADMINISTRATIVO', mesma
+        // regra de ConfigAgentes). FINANCEIRO e PRODUÇÃO ficam fora do seletor.
+        setOsResponsibleOptions(buildOsResponsibleOptions(sls))
         setManagersAndAdminsList(admins)
         setTransportadorasList(transps)
         if (admins.length > 0) {
@@ -3872,19 +3906,34 @@ export function OrdemServicoForm() {
                             <SelectValue placeholder="SELECIONE O VENDEDOR..." />
                           </SelectTrigger>
                           <SelectContent className="rounded-xl border-[#DCE8D6]">
-                            {sellersList.map((s) => (
+                            {osResponsibleDisplayOptions.map((s) => (
                               <SelectItem key={s.id} value={s.name} className="text-xs uppercase">
                                 {s.name}
                               </SelectItem>
                             ))}
-                            {sellersList.length === 0 && (
-                              <SelectItem
-                                value={user?.name || 'Administrador'}
-                                className="text-xs uppercase"
-                              >
-                                {user?.name || 'Administrador'}
-                              </SelectItem>
-                            )}
+                            {/* 0.0.748: responsável já salvo na OS continua exibido no
+                                select mesmo que não faça mais parte dos cargos filtrados
+                                (Comercial/Administrador/Gerência) — nunca limpar o valor salvo */}
+                            {orderResponsible.trim() &&
+                              !osResponsibleDisplayOptions.some(
+                                (s) => s.name === orderResponsible.trim(),
+                              ) && (
+                                <SelectItem
+                                  value={orderResponsible.trim()}
+                                  className="text-xs uppercase"
+                                >
+                                  {orderResponsible.trim()}
+                                </SelectItem>
+                              )}
+                            {osResponsibleDisplayOptions.length === 0 &&
+                              !orderResponsible.trim() && (
+                                <SelectItem
+                                  value={user?.name || 'Administrador'}
+                                  className="text-xs uppercase"
+                                >
+                                  {user?.name || 'Administrador'}
+                                </SelectItem>
+                              )}
                           </SelectContent>
                         </Select>
                       </div>
