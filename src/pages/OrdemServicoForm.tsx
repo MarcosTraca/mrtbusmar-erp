@@ -4145,7 +4145,7 @@ export function OrdemServicoForm() {
                                       }
                                       toggleItemExpansion(index)
                                     }}
-                                    className={`transition-colors align-middle ${
+                                    className={`transition-colors align-top ${
                                       !isItemExpanded
                                         ? 'hover:bg-[#EDF4E9]/60 cursor-pointer bg-[#FCFDFC]'
                                         : 'hover:bg-[#FAFCF9]'
@@ -4156,8 +4156,8 @@ export function OrdemServicoForm() {
                                         : undefined
                                     }
                                   >
-                                    <td className="py-3 px-2 text-center">
-                                      <div className="flex flex-col items-center gap-1">
+                                    <td className="py-3 px-2 text-center align-top">
+                                      <div className="flex h-10 items-center justify-center">
                                         <span
                                           className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2 py-1 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 uppercase mx-auto`}
                                         >
@@ -4166,7 +4166,7 @@ export function OrdemServicoForm() {
                                       </div>
                                     </td>
 
-                                    <td className="py-3 px-4">
+                                    <td className="py-3 px-4 align-top">
                                       <div className="space-y-2">
                                         <Input
                                           type="text"
@@ -4205,7 +4205,7 @@ export function OrdemServicoForm() {
                                     </td>
 
                                     {/* Campo Código */}
-                                    <td className="py-3 px-2.5">
+                                    <td className="py-3 px-2.5 align-top">
                                       <Input
                                         type="text"
                                         disabled={isProducaoUser || effectiveReadOnly}
@@ -4220,7 +4220,7 @@ export function OrdemServicoForm() {
                                       />
                                     </td>
 
-                                    <td className="py-3 px-3">
+                                    <td className="py-3 px-3 align-top">
                                       <Input
                                         type="number"
                                         step="any"
@@ -4237,7 +4237,7 @@ export function OrdemServicoForm() {
 
                                     {!isProducaoUser && (
                                       <>
-                                        <td className="py-3 px-3 text-right">
+                                        <td className="py-3 px-3 text-right align-top">
                                           {canViewValues ? (
                                             <div className="space-y-0.5">
                                               <Input
@@ -4314,8 +4314,8 @@ export function OrdemServicoForm() {
                                           )}
                                         </td>
 
-                                        <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm uppercase align-middle">
-                                          <div className="flex items-center justify-end gap-2">
+                                        <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm uppercase align-top">
+                                          <div className="flex h-10 items-center justify-end gap-2">
                                             <span>
                                               {canViewValues
                                                 ? formatCurrencyBRL(
@@ -4328,8 +4328,8 @@ export function OrdemServicoForm() {
                                       </>
                                     )}
 
-                                    <td className="py-3 px-2 text-center align-middle w-44 min-w-[176px]">
-                                      <div className="flex items-center justify-center gap-1.5 mx-auto flex-nowrap whitespace-nowrap">
+                                    <td className="py-3 px-2 text-center align-top w-44 min-w-[176px]">
+                                      <div className="flex h-10 items-center justify-center gap-1.5 mx-auto flex-nowrap whitespace-nowrap">
                                         {/* 0.0.746: botões da linha alinhados com o SUBTOTAL (mesma linha, sem wrap) */}
                                         {/* Botão de alternar expansão (minimizar/maximizar) que recolhe o item por inteiro */}
                                         <button
