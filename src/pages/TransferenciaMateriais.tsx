@@ -782,9 +782,9 @@ export function TransferenciaMateriais() {
         return (
           <Badge
             variant="outline"
-            className="bg-emerald-50 text-emerald-900 border-emerald-300 text-[10px] font-bold uppercase py-0.5 px-2.5 flex items-center gap-1"
+            className="bg-[#E3EEF6] text-[#1B5E86] border-[#D6E3EE] text-[10px] font-bold uppercase py-0.5 px-2.5 flex items-center gap-1"
           >
-            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+            <CheckCircle2 className="h-3 w-3 text-[#2070A0]" />
             <span>RECEBIDA</span>
           </Badge>
         )
@@ -861,7 +861,7 @@ export function TransferenciaMateriais() {
             )}
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-serif italic font-bold text-[#1B2A38] uppercase">
+                <h1 className="text-2xl font-serif italic font-bold text-[#1B5E86] uppercase">
                   TRANSFERÊNCIA DE MATERIAIS
                 </h1>
                 {companyProfile?.legal_name && (
@@ -940,9 +940,9 @@ export function TransferenciaMateriais() {
         <div className="bg-white rounded-2xl p-4 border border-[#D6E3EE] shadow-xs">
           <div className="flex items-center justify-between text-xs text-[#5A6D80] uppercase font-bold">
             <span>RECEBIDAS</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4 text-[#2070A0]" />
           </div>
-          <p className="text-2xl font-bold font-mono text-emerald-700 mt-2">{counts.recebidas}</p>
+          <p className="text-2xl font-bold font-mono text-[#1B5E86] mt-2">{counts.recebidas}</p>
           <span className="text-[10px] text-[#5A6D80] uppercase">CONCLUÍDAS</span>
         </div>
 
@@ -1172,8 +1172,8 @@ export function TransferenciaMateriais() {
                       </span>
                     )}
                     {item.data_recebimento && (
-                      <span className="flex items-center gap-1 text-emerald-900 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <span className="flex items-center gap-1 text-[#1B5E86] bg-[#E3EEF6] px-2 py-0.5 rounded border border-[#D6E3EE]">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#2070A0]" />
                         RECEBIDO POR:{' '}
                         <strong className="text-[#1B2A38]">
                           {item.recebido_por_nome || 'NÃO INFORMADO'}
@@ -1869,13 +1869,13 @@ export function TransferenciaMateriais() {
                     <div
                       className={`p-3 rounded-2xl border space-y-1 ${
                         selectedTransfer.data_recebimento
-                          ? 'border-emerald-200 bg-emerald-50/50 text-emerald-950'
+                          ? 'border-[#D6E3EE] bg-[#E3EEF6]/60 text-[#1B5E86]'
                           : 'border-dashed border-gray-200 bg-gray-50/50 text-gray-400'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-bold flex items-center gap-1.5">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#2070A0]" />
                           <span>3. CONFERÊNCIA E RECEBIMENTO</span>
                         </span>
                         <span className="text-[10px]">
@@ -1985,7 +1985,7 @@ export function TransferenciaMateriais() {
                         setReceiveObs('')
                         setIsReceiveModalOpen(true)
                       }}
-                      className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase shadow-sm flex items-center gap-1.5"
+                      className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase shadow-sm flex items-center gap-1.5"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       <span>CONFIRMAR RECEBIMENTO</span>
@@ -2191,7 +2191,7 @@ export function TransferenciaMateriais() {
               type="button"
               onClick={handleConfirmReceive}
               disabled={submittingReceive}
-              className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase flex items-center gap-2"
+              className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase flex items-center gap-2"
             >
               {submittingReceive ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

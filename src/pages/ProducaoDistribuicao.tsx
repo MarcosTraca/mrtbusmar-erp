@@ -2225,7 +2225,7 @@ export default function ProducaoDistribuicao() {
 
         <div className="flex items-center gap-2 flex-wrap">
           {/* Filtro por Período de Data da OS (mesmo padrão do financeiro) */}
-          <div className="flex items-center gap-1.5 bg-[#F8FAF7] px-2.5 py-1.5 rounded-xl border border-[#DCE8D6] shrink-0">
+          <div className="flex items-center gap-1.5 bg-[#F2F7FA] px-2.5 py-1.5 rounded-xl border border-[#D6E3EE] shrink-0">
             <Calendar className="h-3.5 w-3.5 text-[#2070A0] shrink-0" />
             <div className="flex items-center gap-1">
               <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">DE:</span>
@@ -2340,7 +2340,7 @@ export default function ProducaoDistribuicao() {
                   <th className="py-2.5 px-4 font-semibold uppercase min-w-[140px]">RETIRADA</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F5EE]">
+              <tbody className="divide-y divide-[#E9EFF4]">
                 {filteredOrders.map((ord) => {
                   const offNum = formatOrderOfficialNumber(
                     ord.number,
@@ -2385,7 +2385,7 @@ export default function ProducaoDistribuicao() {
                           <span>{formatDate2Digits(ord.issue_date || (ord as any).created)}</span>
                           {orderDataRetirada && (
                             <span
-                              className="text-[10px] text-[#2D5A27] font-bold bg-[#EBF3E8] px-1.5 py-0.5 rounded border border-[#B8D7B0]"
+                              className="text-[10px] text-[#1B5E86] font-bold bg-[#E3EEF6] px-1.5 py-0.5 rounded border border-[#D6E3EE]"
                               title="DATA DA RETIRADA"
                             >
                               RET: {formatDate2Digits(orderDataRetirada)}
@@ -2406,7 +2406,7 @@ export default function ProducaoDistribuicao() {
                             RETRABALHO
                           </Badge>
                         ) : (
-                          <Badge className="font-bold text-[10px] uppercase bg-[#EDF4E9] text-[#2D5A27] border-[#8FB887] border px-2.5 py-0.5">
+                          <Badge className="font-bold text-[10px] uppercase bg-[#E3EEF6] text-[#1B5E86] border-[#D6E3EE] border px-2.5 py-0.5">
                             {ord.status?.toUpperCase() || 'ABERTA'}
                           </Badge>
                         )}
@@ -2423,7 +2423,7 @@ export default function ProducaoDistribuicao() {
                           className={`font-bold text-[10px] uppercase border px-2.5 py-0.5 ${
                             orderRetirada === 'CLIENTE'
                               ? 'bg-[#EFF6FA] text-[#2070A0] border-[#A5CBE3]'
-                              : 'bg-[#F0F5EE] text-[#2D5A27] border-[#8FB887]'
+                              : 'bg-[#E3EEF6] text-[#1B5E86] border-[#D6E3EE]'
                           }`}
                         >
                           {orderRetirada}
@@ -2440,7 +2440,7 @@ export default function ProducaoDistribuicao() {
 
       {/* MODAL DE DISTRIBUIÇÃO */}
       <Dialog open={distributionModalOpen} onOpenChange={setDistributionModalOpen}>
-        <DialogContent className="w-[98vw] max-w-[96vw] xl:max-w-7xl max-h-[92vh] rounded-2xl border-[#DCE8D6] p-0 flex flex-col bg-[#FBFDFB] shadow-2xl overflow-hidden focus:outline-none my-auto uppercase">
+        <DialogContent className="w-[98vw] max-w-[96vw] xl:max-w-7xl max-h-[92vh] rounded-2xl border-[#D6E3EE] p-0 flex flex-col bg-[#F9FBFD] shadow-2xl overflow-hidden focus:outline-none my-auto uppercase">
           {selectedOrder && (
             <div className="flex flex-col max-h-[92vh] overflow-hidden uppercase">
               {/* Cabeçalho Compacto do Modal — Azul Oficial #2070A0 com texto/ícones brancos */}
@@ -2520,7 +2520,7 @@ export default function ProducaoDistribuicao() {
                             <th className="py-2.5 px-3 text-center w-28">SALVAR</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#EDF4E9]">
+                        <tbody className="divide-y divide-[#E3EEF6]">
                           {itemsAllocation.map((item, idx) => {
                             // Regra de isolamento: FILIAL só vê serviços destinados à filial (nunca matriz nem terceirizados)
                             if (!shouldDisplayItem(item)) {
@@ -2541,7 +2541,7 @@ export default function ProducaoDistribuicao() {
 
                                 {/* Quantidade */}
                                 <td className="py-2 px-2.5 text-center font-mono font-bold text-xs text-[#22301E]">
-                                  <span className="inline-flex items-center justify-center h-7 px-2 rounded-md bg-[#F0F5EE] border border-[#DCE8D6]">
+                                  <span className="inline-flex items-center justify-center h-7 px-2 rounded-md bg-[#E3EEF6] border border-[#D6E3EE]">
                                     {item.quantity} {item.unit || 'UN'}
                                   </span>
                                 </td>
@@ -2569,7 +2569,7 @@ export default function ProducaoDistribuicao() {
                                       <span className="text-[9px] font-bold text-[#2070A0] uppercase block mb-0.5">
                                         SERVIÇO:
                                       </span>
-                                      <p className="text-[11px] text-[#22301E] uppercase break-words whitespace-normal leading-relaxed bg-[#F8FAF7] p-1.5 rounded-md border border-[#E6EFE3]">
+                                      <p className="text-[11px] text-[#1B5E86] uppercase break-words whitespace-normal leading-relaxed bg-[#F8FAFC] p-1.5 rounded-md border border-[#E3EEF6]">
                                         {item.descriptionDetails ||
                                           (item.serviceTags && item.serviceTags.length > 0
                                             ? item.serviceTags.join('; ')
@@ -3016,7 +3016,7 @@ export default function ProducaoDistribuicao() {
                                                     isTerceirizado
                                                       ? 'bg-[#2070A0] text-white border-[#2070A0] hover:bg-[#185880]'
                                                       : isMatriz
-                                                        ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
+                                                        ? 'bg-[#1B5E86] text-white border-[#1B5E86] hover:bg-[#154C6D]'
                                                         : 'bg-[#B45309] text-white border-[#B45309] hover:bg-[#92400e]'
                                                   }`}
                                                 >
@@ -3025,7 +3025,7 @@ export default function ProducaoDistribuicao() {
                                                 <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[150px] z-50 uppercase">
                                                   <SelectItem
                                                     value="MATRIZ"
-                                                    className="text-xs uppercase font-bold text-[#2D5A27] py-1.5"
+                                                    className="text-xs uppercase font-bold text-[#1B5E86] py-1.5"
                                                   >
                                                     ● MATRIZ
                                                   </SelectItem>
@@ -3074,10 +3074,10 @@ export default function ProducaoDistribuicao() {
                                                         : isStatusPronta
                                                           ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] hover:bg-[#86EFAC]'
                                                           : isStatusRetirado
-                                                            ? 'bg-[#EBF3E8] text-[#2D5A27] border-[#B8D7B0] hover:bg-[#B8D7B0]'
+                                                            ? 'bg-[#E3EEF6] text-[#1B5E86] border-[#D6E3EE] hover:bg-[#D6E3EE]'
                                                             : tagStatus === 'RETRABALHO'
                                                               ? 'bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74] hover:bg-[#FED7AA]'
-                                                              : 'bg-white text-[#22301E] border-[#DCE8D6]'
+                                                              : 'bg-white text-[#1B5E86] border-[#D6E3EE]'
                                                   }`}
                                                 >
                                                   <SelectValue />
@@ -3096,7 +3096,7 @@ export default function ProducaoDistribuicao() {
                                                               ? 'text-[#15803D]'
                                                               : st === 'RETRABALHO'
                                                                 ? 'text-[#C2410C]'
-                                                                : 'text-[#2D5A27]'
+                                                                : 'text-[#1B5E86]'
                                                       }`}
                                                     >
                                                       ● {st === 'PRONTA' ? 'FINALIZADO' : st}
@@ -3138,10 +3138,10 @@ export default function ProducaoDistribuicao() {
 
                 {/* Bloco dedicado: ANEXOS DA ORDEM DE SERVIÇO (DWG / DXF / PDF) */}
                 <div className="mt-3.5 bg-white border border-[#DCE8D6] rounded-xl p-3 sm:p-4 shadow-2xs">
-                  <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
+                  <div className="flex items-center justify-between pb-2 border-b border-[#E3EEF6]">
                     <div className="flex items-center gap-2">
                       <Paperclip className="h-4 w-4 text-[#2070A0]" />
-                      <h3 className="font-bold text-xs text-[#22301E] uppercase">
+                      <h3 className="font-bold text-xs text-[#1B5E86] uppercase">
                         ANEXOS DA OS (DESENHOS E DOCUMENTOS — DWG, DXF, PDF)
                       </h3>
                     </div>
@@ -3175,7 +3175,7 @@ export default function ProducaoDistribuicao() {
                           return (
                             <div
                               key={att.id || `att-${attIdx}`}
-                              className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6] text-xs hover:border-[#2070A0] transition-colors uppercase"
+                              className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#F8FAFC] border border-[#D6E3EE] text-xs hover:border-[#2070A0] transition-colors uppercase"
                             >
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <FileText className="h-4 w-4 text-[#2070A0] shrink-0" />
@@ -3244,7 +3244,7 @@ export default function ProducaoDistribuicao() {
                     type="button"
                     onClick={handleSaveBatch}
                     disabled={savingAllocations}
-                    className="h-8 rounded-lg bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-bold uppercase flex items-center gap-1.5 px-4 shadow-2xs"
+                    className="h-8 rounded-lg bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase flex items-center gap-1.5 px-4 shadow-2xs"
                   >
                     <Save className="h-3.5 w-3.5" />
                     {savingAllocations

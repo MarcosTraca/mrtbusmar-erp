@@ -905,7 +905,7 @@ export default function Manutencao() {
               <Wrench className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold uppercase tracking-tight text-slate-800">
+              <h1 className="text-xl font-bold uppercase tracking-tight text-[#1B5E86]">
                 CONTROLE DE MANUTENÇÃO
               </h1>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -994,7 +994,7 @@ export default function Manutencao() {
           {perm.canAdd && (
             <Button
               onClick={handleOpenNew}
-              className="h-11 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1a5b82] text-white font-bold uppercase text-xs tracking-wider gap-2 shadow-sm"
+              className="h-11 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white font-bold uppercase text-xs tracking-wider gap-2 shadow-sm"
             >
               <Plus className="h-4 w-4" />
               <span>NOVA SOLICITAÇÃO</span>
@@ -1257,7 +1257,7 @@ export default function Manutencao() {
                         <Button
                           size="sm"
                           onClick={() => handleOpenDecision(r, 'APROVAR')}
-                          className="h-8 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold uppercase text-[10px] gap-1"
+                          className="h-8 px-2.5 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white font-bold uppercase text-[10px] gap-1"
                         >
                           <Check className="h-3 w-3" />
                           APROVAR
@@ -1292,7 +1292,7 @@ export default function Manutencao() {
                         size="sm"
                         variant="outline"
                         onClick={() => handleQuickStatusChange(r, 'CONCLUÍDA')}
-                        className="h-9 px-3 rounded-2xl border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold uppercase text-[10px] gap-1.5"
+                        className="h-9 px-3 rounded-2xl border-[#2070A0]/30 bg-[#2070A0]/10 text-[#1B5E86] hover:bg-[#2070A0]/20 font-bold uppercase text-[10px] gap-1.5"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         CONCLUIR
@@ -2035,7 +2035,7 @@ export default function Manutencao() {
                 <Button
                   type="submit"
                   disabled={isSaving}
-                  className="h-11 px-6 rounded-2xl bg-[#2070A0] hover:bg-[#1a5b82] text-white font-bold uppercase text-xs tracking-wider gap-2 shadow-sm"
+                  className="h-11 px-6 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white font-bold uppercase text-xs tracking-wider gap-2 shadow-sm"
                 >
                   {isSaving ? 'SALVANDO...' : 'SALVAR REGISTRO'}
                 </Button>
@@ -2051,7 +2051,7 @@ export default function Manutencao() {
           <DialogHeader>
             <div className="flex items-center gap-2 text-slate-800">
               {decisionAction === 'APROVAR' ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                <CheckCircle2 className="h-5 w-5 text-[#2070A0]" />
               ) : (
                 <XCircle className="h-5 w-5 text-rose-600" />
               )}
@@ -2096,7 +2096,7 @@ export default function Manutencao() {
               onClick={handleConfirmDecision}
               className={`h-10 px-5 rounded-2xl text-white font-bold uppercase text-xs ${
                 decisionAction === 'APROVAR'
-                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  ? 'bg-[#2070A0] hover:bg-[#1B5E86]'
                   : 'bg-rose-600 hover:bg-rose-700'
               }`}
             >
@@ -2175,7 +2175,7 @@ export default function Manutencao() {
               <Button
                 type="submit"
                 disabled={isSavingPart}
-                className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1a5b82] text-white font-bold uppercase text-xs"
+                className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white font-bold uppercase text-xs"
               >
                 {isSavingPart ? 'REGISTRANDO...' : 'REGISTRAR SOLICITAÇÃO'}
               </Button>

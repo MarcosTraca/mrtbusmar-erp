@@ -453,7 +453,7 @@ export default function EstoqueChapas() {
     const s = (status || 'inteira').toLowerCase()
     if (s === 'inteira') {
       return (
-        <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 uppercase font-bold text-[10px]">
+        <Badge className="bg-[#E3EEF6] text-[#1B5E86] border-[#D6E3EE] uppercase font-bold text-[10px]">
           INTEIRA
         </Badge>
       )
@@ -477,7 +477,7 @@ export default function EstoqueChapas() {
       {/* CABEÇALHO */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold uppercase text-[#2070A0] flex items-center gap-2">
+          <h1 className="text-2xl font-bold uppercase text-[#1B5E86] flex items-center gap-2">
             <Layers className="h-6 w-6" /> ESTOQUE DE CHAPAS
           </h1>
           <p className="text-xs uppercase text-[#6E7A68]">
@@ -491,14 +491,14 @@ export default function EstoqueChapas() {
             variant="outline"
             size="sm"
             onClick={loadChapas}
-            className="uppercase border-[#DCE8D6] text-[#2070A0] hover:bg-[#F0F7FB]"
+            className="uppercase border-[#D6E3EE] text-[#2070A0] hover:bg-[#E3EEF6]"
           >
             <RefreshCw className="h-4 w-4 mr-1.5" /> ATUALIZAR
           </Button>
           <Button
             type="button"
             onClick={() => handleOpenForm()}
-            className="uppercase bg-[#2070A0] hover:bg-[#185a85] text-white"
+            className="uppercase bg-[#2070A0] hover:bg-[#1B5E86] text-white"
           >
             <Plus className="h-4 w-4 mr-1.5" /> NOVA CHAPA
           </Button>
@@ -546,8 +546,8 @@ export default function EstoqueChapas() {
                   }}
                   className={`text-xs uppercase font-bold h-8 px-3 ${
                     statusFilter === st
-                      ? 'bg-[#2070A0] hover:bg-[#185a85] text-white'
-                      : 'border-[#DCE8D6] text-[#556350] hover:bg-[#F0F7FB]'
+                      ? 'bg-[#2070A0] hover:bg-[#1B5E86] text-white'
+                      : 'border-[#DCE8D6] text-[#556350] hover:bg-[#E3EEF6]'
                   }`}
                 >
                   {st}
@@ -560,7 +560,7 @@ export default function EstoqueChapas() {
 
       {/* LISTAGEM DE CHAPAS (DESKTOP TABELA / MOBILE CARDS) */}
       <Card className="border-[#DCE8D6] bg-white shadow-xs">
-        <CardHeader className="py-3 px-4 border-b border-[#DCE8D6] bg-[#F8FAF7]">
+        <CardHeader className="py-3 px-4 border-b border-[#DCE8D6] bg-[#F2F7FA]">
           <div className="flex items-center justify-between">
             <CardTitle className="text-xs uppercase font-bold text-[#2070A0] flex items-center gap-2">
               <Box className="h-4 w-4" />
@@ -582,7 +582,7 @@ export default function EstoqueChapas() {
               {/* TABELA DESKTOP */}
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-[#F0F7FB] text-[#2070A0] uppercase font-bold border-b border-[#DCE8D6]">
+                  <thead className="bg-[#E3EEF6] text-[#1B5E86] uppercase font-bold border-b border-[#D6E3EE]">
                     <tr>
                       <th className="py-2.5 px-4">MATERIAL</th>
                       <th className="py-2.5 px-3">ESPESSURA</th>
@@ -595,11 +595,11 @@ export default function EstoqueChapas() {
                       <th className="py-2.5 px-4 text-right">AÇÕES</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EEF3EC]">
+                  <tbody className="divide-y divide-[#E3EEF6]">
                     {paginatedChapas.map((chapa) => (
                       <tr
                         key={chapa.id}
-                        className="hover:bg-[#F8FAF7] transition-colors uppercase text-[#22301E]"
+                        className="hover:bg-[#F2F7FA] transition-colors uppercase text-[#22301E]"
                       >
                         <td className="py-3 px-4 font-bold text-[#2070A0]">
                           {chapa.material}
@@ -639,7 +639,7 @@ export default function EstoqueChapas() {
                                     size="sm"
                                     variant="ghost"
                                     onClick={() => handleOpenView(chapa)}
-                                    className="h-8 w-8 p-0 text-[#2070A0] hover:bg-[#F0F7FB]"
+                                    className="h-8 w-8 p-0 text-[#2070A0] hover:bg-[#E3EEF6]"
                                   >
                                     <Eye className="h-4 w-4" />
                                   </Button>

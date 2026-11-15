@@ -612,7 +612,7 @@ export default function Patrimonio() {
             <span className="p-2 rounded-2xl bg-[#2070A0]/10 text-[#2070A0]">
               <Building2 className="h-6 w-6" />
             </span>
-            <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-slate-900 tracking-tight uppercase">
+            <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#1B5E86] tracking-tight uppercase">
               PATRIMÔNIO DA EMPRESA
             </h1>
           </div>
@@ -661,7 +661,7 @@ export default function Patrimonio() {
           {(perm.canAdd || isAdmin) && (
             <Button
               onClick={handleOpenNew}
-              className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-bold shadow-sm flex items-center gap-2 uppercase tracking-wide"
+              className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold shadow-sm flex items-center gap-2 uppercase tracking-wide"
             >
               <Plus className="h-4 w-4" />
               <span>NOVO BEM / ATIVO</span>
@@ -703,18 +703,18 @@ export default function Patrimonio() {
         </div>
 
         <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
-          <span className="text-[10px] font-bold text-[#1E8449] uppercase tracking-wider flex items-center gap-1">
+          <span className="text-[10px] font-bold text-[#1B5E86] uppercase tracking-wider flex items-center gap-1">
             <Building className="h-3 w-3" /> IMÓVEIS
           </span>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-2xl font-bold text-[#1E8449]">{stats.imoveis}</span>
+            <span className="text-2xl font-bold text-[#1B5E86]">{stats.imoveis}</span>
             <span className="text-xs text-slate-400 font-semibold uppercase">PREDIAL</span>
           </div>
         </div>
 
         <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-            <MapPin className="h-3 w-3 text-emerald-600" /> MATRIZ / FILIAL
+            <MapPin className="h-3 w-3 text-[#2070A0]" /> MATRIZ / FILIAL
           </span>
           <div className="mt-2 flex items-baseline justify-between text-xs font-bold text-slate-700">
             <span>M: {stats.matrizCount}</span>
@@ -909,7 +909,7 @@ export default function Patrimonio() {
                           className={
                             asset.localizacao === 'MATRIZ'
                               ? 'border-blue-300 text-blue-700 bg-blue-50/50 font-bold'
-                              : 'border-emerald-300 text-emerald-700 bg-emerald-50/50 font-bold'
+                              : 'border-sky-300 text-sky-700 bg-sky-50/50 font-bold'
                           }
                         >
                           <MapPin className="h-3 w-3 mr-1" />
@@ -958,7 +958,7 @@ export default function Patrimonio() {
                                     variant="ghost"
                                     size="icon"
                                     onClick={() => handleOpenEdit(asset, false)}
-                                    className="h-8 w-8 rounded-xl text-[#2070A0] hover:text-[#185b84] hover:bg-[#2070A0]/10"
+                                    className="h-8 w-8 rounded-xl text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#2070A0]/10"
                                   >
                                     <Edit2 className="h-4 w-4" />
                                   </Button>

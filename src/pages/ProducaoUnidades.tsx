@@ -244,11 +244,11 @@ export default function ProducaoUnidades() {
   return (
     <div className="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
       {/* Cabeçalho da página */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#DCE8D6] pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#D6E3EE] pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <Factory className="h-6 w-6 text-[#5B8C51]" />
-            <h1 className="text-xl sm:text-2xl font-serif italic font-bold text-[#22301E] uppercase">
+            <Factory className="h-6 w-6 text-[#2070A0]" />
+            <h1 className="text-xl sm:text-2xl font-serif italic font-bold text-[#1B5E86] uppercase">
               PRODUÇÃO — UNIDADES OPERACIONAIS
             </h1>
           </div>
@@ -261,7 +261,7 @@ export default function ProducaoUnidades() {
           <Button
             type="button"
             onClick={handleOpenCreate}
-            className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold uppercase flex items-center gap-1.5 shadow-2xs"
+            className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-semibold uppercase flex items-center gap-1.5 shadow-2xs"
           >
             <Plus className="h-4 w-4" />+ NOVA UNIDADE
           </Button>
@@ -269,21 +269,21 @@ export default function ProducaoUnidades() {
       </div>
 
       {/* Regra de negócio destacada */}
-      <div className="p-4 rounded-2xl bg-[#EDF4E9]/70 border border-[#C5DEC0] flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
+      <div className="p-4 rounded-2xl bg-[#E3EEF6]/70 border border-[#D6E3EE] flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
         <div className="flex items-start gap-3">
-          <Info className="h-5 w-5 text-[#3F6B37] shrink-0 mt-0.5" />
+          <Info className="h-5 w-5 text-[#2070A0] shrink-0 mt-0.5" />
           <div className="space-y-0.5">
-            <p className="font-bold text-[#2D5A27] uppercase">
+            <p className="font-bold text-[#1B5E86] uppercase">
               DIRETRIZ CORPORATIVA: DISTRIBUIÇÃO DEFINIDA PELA MATRIZ
             </p>
-            <p className="text-[#556350] uppercase text-[11px]">
+            <p className="text-[#5A6D80] uppercase text-[11px]">
               A DISTRIBUIÇÃO DOS SERVIÇOS ENTRE MATRIZ E FILIAL É SEMPRE DEFINIDA PELA MATRIZ. AS
               ÁREAS DE <strong>COMERCIAL</strong>, <strong>PÓS-VENDA</strong> E{' '}
               <strong>FINANCEIRO</strong> SÃO CENTRALIZADAS EXCLUSIVAMENTE NA MATRIZ.
             </p>
           </div>
         </div>
-        <Badge className="bg-[#5B8C51] text-white border-none font-bold uppercase text-[10px] px-2.5 py-1 shrink-0">
+        <Badge className="bg-[#2070A0] text-white border-none font-bold uppercase text-[10px] px-2.5 py-1 shrink-0">
           CENTRAL MATRIZ ATIVA
         </Badge>
       </div>
@@ -291,22 +291,22 @@ export default function ProducaoUnidades() {
       {/* Filtros e Busca */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8FB887]" />
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#2070A0]/50" />
           <Input
             type="text"
             placeholder="BUSCA COMPLETA: NOME, CNPJ, CIDADE OU RESPONSÁVEL..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-10 pl-9 pr-3 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+            className="h-10 pl-9 pr-3 rounded-xl border-[#D6E3EE] bg-white text-xs uppercase"
           />
         </div>
 
         <div className="flex items-center gap-2">
           <Select value={filterAtivo} onValueChange={(val: any) => setFilterAtivo(val)}>
-            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase min-w-[140px]">
+            <SelectTrigger className="h-10 rounded-xl border-[#D6E3EE] bg-white text-xs font-semibold uppercase min-w-[140px]">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6]">
+            <SelectContent className="rounded-xl border-[#D6E3EE]">
               <SelectItem value="TODOS" className="text-xs uppercase">
                 TODOS OS STATUS
               </SelectItem>
@@ -327,13 +327,13 @@ export default function ProducaoUnidades() {
           CARREGANDO UNIDADES DE PRODUÇÃO...
         </div>
       ) : filteredUnits.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl bg-white border border-[#DCE8D6] text-xs text-[#6E7A68] uppercase space-y-3">
+        <div className="p-12 text-center rounded-2xl bg-white border border-[#D6E3EE] text-xs text-[#6E7A68] uppercase space-y-3">
           <p>NENHUMA UNIDADE ENCONTRADA COM OS FILTROS APLICADOS.</p>
           <Button
             type="button"
             variant="outline"
             onClick={handleOpenCreate}
-            className="h-8 rounded-xl border-[#8FB887] text-[#2D5A27] uppercase text-xs"
+            className="h-8 rounded-xl border-[#2070A0]/40 text-[#1B5E86] uppercase text-xs"
           >
             + CADASTRAR PRIMEIRA UNIDADE
           </Button>
@@ -345,22 +345,22 @@ export default function ProducaoUnidades() {
             return (
               <Card
                 key={unit.id}
-                className={`rounded-3xl border transition-all shadow-[0_4px_16px_rgba(91,140,81,0.05)] ${
+                className={`rounded-3xl border transition-all shadow-[0_4px_16px_rgba(32,112,160,0.05)] ${
                   isMatriz
-                    ? 'border-[#8FB887] bg-gradient-to-br from-white via-white to-[#F4F9F2]'
-                    : 'border-[#DCE8D6] bg-white'
+                    ? 'border-[#2070A0]/50 bg-gradient-to-br from-white via-white to-[#F2F7FA]'
+                    : 'border-[#D6E3EE] bg-white'
                 } ${!unit.ativo ? 'opacity-65' : ''}`}
               >
-                <CardHeader className="pb-3 border-b border-[#EDF4E9]">
+                <CardHeader className="pb-3 border-b border-[#E3EEF6]">
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2">
                         {isMatriz ? (
-                          <Building2 className="h-5 w-5 text-[#3F6B37] shrink-0" />
+                          <Building2 className="h-5 w-5 text-[#2070A0] shrink-0" />
                         ) : (
                           <Factory className="h-5 w-5 text-[#B45309] shrink-0" />
                         )}
-                        <CardTitle className="text-base font-serif italic font-bold text-[#22301E] uppercase truncate">
+                        <CardTitle className="text-base font-serif italic font-bold text-[#1B5E86] uppercase truncate">
                           {unit.nome}
                         </CardTitle>
                       </div>
@@ -373,7 +373,7 @@ export default function ProducaoUnidades() {
                       <Badge
                         className={`font-bold text-[10px] uppercase border px-2 py-0.5 ${
                           isMatriz
-                            ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
+                            ? 'bg-[#E3EEF6] text-[#1B5E86] border-[#D6E3EE]'
                             : 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
                         }`}
                       >
@@ -395,19 +395,19 @@ export default function ProducaoUnidades() {
                 <CardContent className="pt-4 space-y-3 text-xs">
                   {/* Selo e Áreas Fixas quando for MATRIZ */}
                   {isMatriz && (
-                    <div className="p-2.5 rounded-xl bg-[#EDF4E9] border border-[#C5DEC0] space-y-1">
-                      <p className="text-[10px] font-bold text-[#2D5A27] uppercase flex items-center gap-1">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#3F6B37]" />
+                    <div className="p-2.5 rounded-xl bg-[#E3EEF6] border border-[#D6E3EE] space-y-1">
+                      <p className="text-[10px] font-bold text-[#1B5E86] uppercase flex items-center gap-1">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#2070A0]" />
                         SEDE ADMINISTRATIVA & GESTÃO
                       </p>
                       <div className="flex flex-wrap gap-1 pt-1">
-                        <span className="px-2 py-0.5 rounded-md bg-white border border-[#A5D6A7] text-[10px] font-bold text-[#1B5E20] uppercase">
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-[#D6E3EE] text-[10px] font-bold text-[#1B5E86] uppercase">
                           ✓ COMERCIAL (FIXO)
                         </span>
-                        <span className="px-2 py-0.5 rounded-md bg-white border border-[#A5D6A7] text-[10px] font-bold text-[#1B5E20] uppercase">
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-[#D6E3EE] text-[10px] font-bold text-[#1B5E86] uppercase">
                           ✓ PÓS-VENDA (FIXO)
                         </span>
-                        <span className="px-2 py-0.5 rounded-md bg-white border border-[#A5D6A7] text-[10px] font-bold text-[#1B5E20] uppercase">
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-[#D6E3EE] text-[10px] font-bold text-[#1B5E86] uppercase">
                           ✓ FINANCEIRO (FIXO)
                         </span>
                       </div>
@@ -427,16 +427,16 @@ export default function ProducaoUnidades() {
                   )}
 
                   {/* Informações de contato e endereço */}
-                  <div className="space-y-1.5 text-[#556350]">
+                  <div className="space-y-1.5 text-[#5A6D80]">
                     <div className="flex items-center gap-2">
-                      <User className="h-3.5 w-3.5 text-[#8FB887] shrink-0" />
+                      <User className="h-3.5 w-3.5 text-[#2070A0]/50 shrink-0" />
                       <span className="font-medium truncate uppercase">
                         RESPONSÁVEL: {unit.responsavel || 'NÃO DESIGNADO'}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 text-[#8FB887] shrink-0" />
+                      <MapPin className="h-3.5 w-3.5 text-[#2070A0]/50 shrink-0" />
                       <span className="truncate uppercase">
                         {unit.endereco
                           ? `${unit.endereco} — ${unit.cidade || ''}/${unit.uf || ''}`
@@ -447,12 +447,12 @@ export default function ProducaoUnidades() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <Phone className="h-3.5 w-3.5 text-[#8FB887] shrink-0" />
+                      <Phone className="h-3.5 w-3.5 text-[#2070A0]/50 shrink-0" />
                       <span className="font-mono">{unit.telefone || 'SEM TELEFONE'}</span>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <Mail className="h-3.5 w-3.5 text-[#8FB887] shrink-0" />
+                      <Mail className="h-3.5 w-3.5 text-[#2070A0]/50 shrink-0" />
                       <span className="lowercase font-mono truncate">
                         {unit.email || 'sem e-mail'}
                       </span>
@@ -460,7 +460,7 @@ export default function ProducaoUnidades() {
                   </div>
 
                   {/* Ações do Card */}
-                  <div className="pt-3 border-t border-[#EDF4E9] flex flex-wrap items-center gap-1.5">
+                  <div className="pt-3 border-t border-[#E3EEF6] flex flex-wrap items-center gap-1.5">
                     <Button
                       type="button"
                       variant="outline"
@@ -468,8 +468,8 @@ export default function ProducaoUnidades() {
                       onClick={() => handleToggleAtivo(unit)}
                       className={`h-8 px-2 rounded-xl text-[10px] font-semibold uppercase flex items-center gap-1 border shrink-0 ${
                         unit.ativo
-                          ? 'border-[#DCE8D6] text-[#6E7A68] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
-                          : 'border-[#8FB887] text-[#2E7D32] hover:bg-[#DCFCE7]'
+                          ? 'border-[#D6E3EE] text-[#6E7A68] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
+                          : 'border-[#2070A0]/40 text-[#1B5E86] hover:bg-[#E3EEF6]'
                       }`}
                       title={unit.ativo ? 'DESATIVAR UNIDADE' : 'ATIVAR UNIDADE'}
                     >
@@ -508,7 +508,7 @@ export default function ProducaoUnidades() {
                       variant="outline"
                       size="sm"
                       onClick={() => handleOpenEdit(unit)}
-                      className="h-8 px-2 rounded-xl border-[#DCE8D6] text-[#2E7D32] hover:bg-[#E8F5E9] text-[10px] font-semibold uppercase flex items-center gap-1 shrink-0"
+                      className="h-8 px-2 rounded-xl border-[#D6E3EE] text-[#1B5E86] hover:bg-[#E3EEF6] text-[10px] font-semibold uppercase flex items-center gap-1 shrink-0"
                       title="EDITAR CADASTRO DA UNIDADE"
                     >
                       <Pencil className="h-3 w-3" />
@@ -538,11 +538,11 @@ export default function ProducaoUnidades() {
 
       {/* Modal Formulário Cadastro/Edição */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-xl rounded-3xl border-[#DCE8D6] p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[95vw] sm:max-w-xl rounded-3xl border-[#D6E3EE] p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
           <form onSubmit={handleSave} className="space-y-4">
             <DialogHeader>
-              <DialogTitle className="font-serif italic font-bold text-lg text-[#22301E] uppercase flex items-center gap-2">
-                <Factory className="h-5 w-5 text-[#5B8C51]" />
+              <DialogTitle className="font-serif italic font-bold text-lg text-[#1B5E86] uppercase flex items-center gap-2">
+                <Factory className="h-5 w-5 text-[#2070A0]" />
                 {editingUnit ? 'EDITAR UNIDADE DE PRODUÇÃO' : 'NOVA UNIDADE DE PRODUÇÃO'}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#6E7A68] uppercase">
@@ -671,11 +671,11 @@ export default function ProducaoUnidades() {
 
             {/* Aviso quando o tipo for MATRIZ */}
             {tipo === 'MATRIZ' && (
-              <div className="p-3 rounded-xl bg-[#EDF4E9] border border-[#C5DEC0] text-xs space-y-1">
-                <p className="font-bold text-[#2D5A27] uppercase">
+              <div className="p-3 rounded-xl bg-[#E3EEF6] border border-[#D6E3EE] text-xs space-y-1">
+                <p className="font-bold text-[#1B5E86] uppercase">
                   ✓ UNIDADE CENTRAL: COMERCIAL, PÓS-VENDA E FINANCEIRO VINCULADOS
                 </p>
-                <p className="text-[11px] text-[#556350] uppercase">
+                <p className="text-[11px] text-[#5A6D80] uppercase">
                   TODO O FLUXO COMERCIAL E FINANCEIRO PERMANECE EXCLUSIVO DA MATRIZ.
                 </p>
               </div>
@@ -693,7 +693,7 @@ export default function ProducaoUnidades() {
               <Button
                 type="submit"
                 disabled={saving}
-                className="h-10 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase"
+                className="h-10 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase"
               >
                 {saving ? 'GRAVANDO...' : editingUnit ? 'SALVAR ALTERAÇÕES' : 'CADASTRAR UNIDADE'}
               </Button>
