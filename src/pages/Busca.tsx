@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import {
   Search,
   Users,
@@ -7,8 +7,6 @@ import {
   Building,
   Edit2,
   AlertTriangle,
-  ChevronRight,
-  Filter,
   Phone,
   Mail,
   Tag,
@@ -66,18 +64,25 @@ export default function Busca() {
   return (
     <div className="space-y-6 animate-fade-in max-w-5xl mx-auto pb-12">
       {/* Topo */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
-        <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
-          Busca Geral do Sistema
-        </h1>
-        <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 mb-6">
-          Localize rapidamente clientes, CNPJ, chapas, tubos, serviços ou notas técnicas
-          cadastradas.
-        </p>
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#D6E3EE] shadow-[0_4px_20px_rgba(32,112,160,0.06)]">
+        <div className="flex items-start gap-3 mb-1">
+          <div className="h-10 w-10 rounded-xl bg-[#E3EEF6] border border-[#D6E3EE] text-[#2070A0] flex items-center justify-center shrink-0">
+            <Search className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#1B5E86]">
+              Busca Geral do Sistema
+            </h1>
+            <p className="text-xs sm:text-sm text-[#64748B] mt-1 mb-6">
+              Localize rapidamente clientes, CNPJ, chapas, tubos, serviços ou notas técnicas
+              cadastradas.
+            </p>
+          </div>
+        </div>
 
         {/* Input Grande de Busca */}
-        <div className="relative">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#5B8C51]">
+        <div className="relative mt-4">
+          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#2070A0]">
             <Search className="h-5 w-5" />
           </div>
           <Input
@@ -86,12 +91,12 @@ export default function Busca() {
             placeholder="Digite o nome do cliente, CNPJ, telefone, tipo de chapa ou serviço..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-14 pl-12 pr-10 rounded-2xl border-[#DCE8D6] text-base placeholder:text-[#6E7A68] shadow-inner focus-visible:ring-2 focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51]"
+            className="h-14 pl-12 pr-10 rounded-2xl border-[#D6E3EE] text-base placeholder:text-[#64748B] shadow-inner focus-visible:ring-2 focus-visible:ring-[#2070A0] focus-visible:border-[#1B5E86]"
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="absolute inset-y-0 right-0 pr-4 flex items-center text-xs font-semibold text-[#6E7A68] hover:text-[#22301E]"
+              className="absolute inset-y-0 right-0 pr-4 flex items-center text-xs font-semibold text-[#64748B] hover:text-[#1B5E86]"
             >
               Limpar
             </button>
@@ -101,22 +106,22 @@ export default function Busca() {
 
       {/* Resultados em Abas */}
       {!query.trim() ? (
-        <div className="bg-white rounded-3xl p-12 border border-[#DCE8D6] text-center space-y-3">
-          <div className="h-14 w-14 rounded-full bg-[#EDF4E9] text-[#5B8C51] flex items-center justify-center mx-auto">
+        <div className="bg-white rounded-3xl p-12 border border-[#D6E3EE] text-center space-y-3">
+          <div className="h-14 w-14 rounded-full bg-[#E3EEF6] border border-[#D6E3EE] text-[#2070A0] flex items-center justify-center mx-auto">
             <Search className="h-7 w-7" />
           </div>
-          <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+          <h3 className="text-lg font-bold text-[#1B5E86]">
             Digite para pesquisar em toda a empresa
           </h3>
-          <p className="text-xs text-[#6E7A68] max-w-sm mx-auto">
+          <p className="text-xs text-[#64748B] max-w-sm mx-auto">
             A busca consulta simultaneamente a base de clientes industriais e o catálogo de
             produtos, serviços e estoque.
           </p>
         </div>
       ) : loading ? (
         <div className="py-16 text-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
-          <p className="text-xs text-[#6E7A68]">Buscando resultados...</p>
+          <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#2070A0] border-t-transparent mx-auto mb-2" />
+          <p className="text-xs text-[#64748B]">Buscando resultados...</p>
         </div>
       ) : (
         <Tabs
@@ -124,17 +129,17 @@ export default function Busca() {
           onValueChange={(val) => setActiveTab(val as any)}
           className="space-y-4"
         >
-          <TabsList className="bg-white border border-[#DCE8D6] p-1 rounded-2xl h-12 w-full sm:w-auto">
+          <TabsList className="bg-[#F2F7FA] border border-[#D6E3EE] p-1 rounded-2xl h-12 w-full sm:w-auto">
             <TabsTrigger
               value="clientes"
-              className="rounded-xl px-5 text-xs font-semibold data-[state=active]:bg-[#5B8C51] data-[state=active]:text-white"
+              className="rounded-xl px-5 text-xs font-semibold text-[#64748B] data-[state=active]:bg-[#2070A0] data-[state=active]:text-white"
             >
               <Users className="h-4 w-4 mr-1.5" />
               Clientes ({clients.length})
             </TabsTrigger>
             <TabsTrigger
               value="itens"
-              className="rounded-xl px-5 text-xs font-semibold data-[state=active]:bg-[#5B8C51] data-[state=active]:text-white"
+              className="rounded-xl px-5 text-xs font-semibold text-[#64748B] data-[state=active]:bg-[#2070A0] data-[state=active]:text-white"
             >
               <Package className="h-4 w-4 mr-1.5" />
               Produtos e Serviços ({items.length})
@@ -144,7 +149,7 @@ export default function Busca() {
           {/* Aba Clientes */}
           <TabsContent value="clientes" className="space-y-3 mt-0">
             {clients.length === 0 ? (
-              <div className="bg-white rounded-3xl p-8 border border-[#DCE8D6] text-center text-xs text-[#6E7A68]">
+              <div className="bg-white rounded-3xl p-8 border border-[#D6E3EE] text-center text-xs text-[#64748B]">
                 Nenhum cliente encontrado para "{query}".
               </div>
             ) : (
@@ -153,17 +158,17 @@ export default function Busca() {
                   <div
                     key={client.id}
                     onClick={() => navigate(`/clientes/${client.id}`)}
-                    className="p-5 bg-white rounded-3xl border border-[#DCE8D6] hover:border-[#8FB887] hover:shadow-[0_4px_20px_rgba(91,140,81,0.1)] transition-all cursor-pointer flex flex-col justify-between"
+                    className="p-5 bg-white rounded-3xl border border-[#D6E3EE] hover:border-[#2070A0] hover:shadow-[0_4px_20px_rgba(32,112,160,0.1)] transition-all cursor-pointer flex flex-col justify-between"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2 mb-2">
                         <div className="flex items-center gap-2.5">
-                          <div className="h-8 w-8 rounded-xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-bold text-xs shrink-0">
+                          <div className="h-8 w-8 rounded-xl bg-[#E3EEF6] border border-[#D6E3EE] text-[#2070A0] flex items-center justify-center font-bold text-xs shrink-0">
                             <Building className="h-4 w-4" />
                           </div>
                           <div>
-                            <h3 className="font-semibold text-sm text-[#22301E]">{client.name}</h3>
-                            <p className="text-xs font-mono text-[#6E7A68]">
+                            <h3 className="font-semibold text-sm text-[#1B2A38]">{client.name}</h3>
+                            <p className="text-xs font-mono text-[#64748B]">
                               CNPJ: {client.cnpj || 'Não informado'}
                             </p>
                           </div>
@@ -172,7 +177,7 @@ export default function Busca() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-8 px-2 text-[#5B8C51]"
+                          className="h-8 px-2 text-[#2070A0] hover:bg-[#E3EEF6]"
                           onClick={(e) => {
                             e.stopPropagation()
                             navigate(`/clientes/${client.id}`)
@@ -182,19 +187,19 @@ export default function Busca() {
                         </Button>
                       </div>
 
-                      <div className="text-xs text-[#6E7A68] space-y-1 bg-[#F8FAF7] p-2.5 rounded-xl border border-[#DCE8D6]">
+                      <div className="text-xs text-[#64748B] space-y-1 bg-[#F2F7FA] p-2.5 rounded-xl border border-[#D6E3EE]">
                         {client.phone && (
                           <p className="flex items-center gap-1.5">
-                            <Phone className="h-3 w-3 text-[#5B8C51]" /> {client.phone}
+                            <Phone className="h-3 w-3 text-[#2070A0]" /> {client.phone}
                           </p>
                         )}
                         {client.email && (
                           <p className="flex items-center gap-1.5 truncate">
-                            <Mail className="h-3 w-3 text-[#5B8C51]" /> {client.email}
+                            <Mail className="h-3 w-3 text-[#2070A0]" /> {client.email}
                           </p>
                         )}
                         {client.notes && (
-                          <p className="text-[11px] text-[#3F6B37] line-clamp-2 pt-1 border-t border-[#E8F0E4]">
+                          <p className="text-[11px] text-[#64748B] line-clamp-2 pt-1 border-t border-[#D6E3EE]">
                             {client.notes}
                           </p>
                         )}
@@ -209,7 +214,7 @@ export default function Busca() {
           {/* Aba Produtos e Serviços */}
           <TabsContent value="itens" className="space-y-3 mt-0">
             {items.length === 0 ? (
-              <div className="bg-white rounded-3xl p-8 border border-[#DCE8D6] text-center text-xs text-[#6E7A68]">
+              <div className="bg-white rounded-3xl p-8 border border-[#D6E3EE] text-center text-xs text-[#64748B]">
                 Nenhum produto ou serviço encontrado para "{query}".
               </div>
             ) : (
@@ -221,17 +226,17 @@ export default function Busca() {
                     <div
                       key={item.id}
                       onClick={() => navigate(`/itens/${item.id}`)}
-                      className="p-5 bg-white rounded-3xl border border-[#DCE8D6] hover:border-[#8FB887] hover:shadow-[0_4px_20px_rgba(91,140,81,0.1)] transition-all cursor-pointer flex flex-col justify-between"
+                      className="p-5 bg-white rounded-3xl border border-[#D6E3EE] hover:border-[#2070A0] hover:shadow-[0_4px_20px_rgba(32,112,160,0.1)] transition-all cursor-pointer flex flex-col justify-between"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2 mb-2">
                           <div className="flex items-center gap-2.5">
-                            <div className="h-8 w-8 rounded-xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-bold text-xs shrink-0">
+                            <div className="h-8 w-8 rounded-xl bg-[#E3EEF6] border border-[#D6E3EE] text-[#2070A0] flex items-center justify-center font-bold text-xs shrink-0">
                               <Tag className="h-4 w-4" />
                             </div>
                             <div>
-                              <h3 className="font-semibold text-sm text-[#22301E]">{item.name}</h3>
-                              <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#EDF4E9] text-[#3F6B37]">
+                              <h3 className="font-semibold text-sm text-[#1B2A38]">{item.name}</h3>
+                              <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#E3EEF6] border border-[#D6E3EE] text-[#1B5E86]">
                                 {item.category || 'Outro'}
                               </span>
                             </div>
@@ -240,7 +245,7 @@ export default function Busca() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-8 px-2 text-[#5B8C51]"
+                            className="h-8 px-2 text-[#2070A0] hover:bg-[#E3EEF6]"
                             onClick={(e) => {
                               e.stopPropagation()
                               navigate(`/itens/${item.id}`)
@@ -250,10 +255,10 @@ export default function Busca() {
                           </Button>
                         </div>
 
-                        <div className="flex items-center justify-between text-xs pt-2 border-t border-[#F0F5EE]">
+                        <div className="flex items-center justify-between text-xs pt-2 border-t border-[#D6E3EE]">
                           <div>
                             {item.category === 'Serviço' ? (
-                              <span className="text-[#6E7A68] italic text-[11px]">Sob demanda</span>
+                              <span className="text-[#64748B] italic text-[11px]">Sob demanda</span>
                             ) : isOutOfStock ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FDF0EE] text-[#C76A5A]">
                                 <AlertTriangle className="h-3 w-3" />0 {item.unit || 'un'}
@@ -265,7 +270,7 @@ export default function Busca() {
                             )}
                           </div>
 
-                          <span className="font-bold text-sm text-[#22301E]">
+                          <span className="font-bold text-sm text-[#1B2A38]">
                             {formatCurrency(item.price)}
                           </span>
                         </div>

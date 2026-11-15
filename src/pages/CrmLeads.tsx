@@ -321,7 +321,7 @@ export default function CrmLeads() {
                               </p>
                             )}
                             {lead.telefone && !lead.whatsapp && (
-                              <p className="text-[#6E7A68] font-bold flex items-center gap-1">
+                              <p className="text-[#64748B] font-bold flex items-center gap-1">
                                 <Phone className="h-3 w-3" />
                                 {lead.telefone}
                               </p>

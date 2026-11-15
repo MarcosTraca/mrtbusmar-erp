@@ -26,7 +26,7 @@ import {
   type SaudeFinanceiraResultado,
 } from '@/services/saudeFinanceira'
 import { resumoParaAgente } from '@/services/saudeFinanceira'
-import { LayoutDashboard, Timeline } from 'lucide-react'
+import { History, LayoutDashboard } from 'lucide-react'
 
 /** Chave de persistência do alternador DASHBOARD / LINHA DO TEMPO */
 const SAUDE_FINANCEIRA_VIEW_KEY = 'saude_financeira_view'
@@ -182,7 +182,7 @@ function SaudeFinanceiraContent() {
                   : 'text-[#5A6B7B] hover:text-[#2070A0] hover:bg-[#E3EEF6]'
               }`}
             >
-              <Timeline className="h-3.5 w-3.5" />
+              <History className="h-3.5 w-3.5" />
               LINHA DO TEMPO
             </button>
           </div>

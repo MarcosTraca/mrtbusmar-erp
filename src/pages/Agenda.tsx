@@ -279,14 +279,14 @@ export default function Agenda() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#2070A0] flex items-center justify-center text-white shadow-sm">
+            <div className="w-9 h-9 rounded-lg bg-[#E3EEF6] border border-[#D6E3EE] flex items-center justify-center text-[#2070A0] shadow-sm">
               <CalendarIcon className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-xl font-black text-slate-900 tracking-wide uppercase">
+              <h1 className="text-xl font-black text-[#1B5E86] tracking-wide uppercase">
                 AGENDA CORPORATIVA MRT BUSMAR
               </h1>
-              <p className="text-xs text-slate-500 uppercase font-medium">
+              <p className="text-xs text-[#64748B] uppercase font-medium">
                 COMPROMISSOS, REUNIÕES ONLINE VIA ZOOM / TEAMS / MEET E COMUNICAÇÃO INTERNA
               </p>
             </div>
