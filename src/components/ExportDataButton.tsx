@@ -95,8 +95,11 @@ export function ExportDataButton<T = any>({
       style={headerAction ? HEADER_BTN_STYLE : undefined}
       aria-label={tooltipText}
     >
+      {/* Regra 0.0.721: ícone BRANCO somente quando o botão vive dentro de
+          cabeçalho azul (headerAction). Fora dele (botão outline sobre fundo
+          claro, ex. /patrimonio) o ícone é azul institucional — nunca branco. */}
       <Download
-        className="h-4 w-4 text-white"
+        className={headerAction ? 'h-4 w-4 text-white' : 'h-4 w-4 text-[#2070A0]'}
         style={headerAction ? { color: '#FFFFFF' } : undefined}
       />
     </Button>

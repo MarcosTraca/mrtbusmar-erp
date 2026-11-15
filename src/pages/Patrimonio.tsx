@@ -739,12 +739,12 @@ export default function Patrimonio() {
       <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
         <form onSubmit={handleSearchSubmit} className="flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="h-4 w-4 pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="BUSCA COMPLETA: NOME, PLACA, MODELO, SÉRIE, NF, FABRICANTE..."
-              className="pl-10 h-11 rounded-2xl border-slate-200 uppercase text-xs font-medium"
+              className="!pl-11 h-11 rounded-2xl border-slate-200 uppercase text-xs font-medium"
             />
           </div>
 
