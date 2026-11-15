@@ -25,14 +25,17 @@ const SelectTrigger = React.forwardRef<
     <SelectPrimitive.Trigger
       ref={ref}
       className={cn(
-        'flex h-10 w-full items-center justify-between rounded-md border border-input px-3 py-2 text-sm ring-offset-background data-[placeholder]:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
-        isOnBlue ? 'text-white' : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100',
+        'flex h-10 w-full items-center justify-between rounded-md border border-input px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+        isOnBlue
+          ? 'text-white data-[placeholder]:text-white/90'
+          : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 data-[placeholder]:text-muted-foreground',
         className,
-        // PLACEHOLDER BRANCO NO CABEÇALHO AZUL (0.0.726): data-[placeholder]:text-muted-foreground
-        // vencia o text-white (mesma especificidade, ordem posterior no arquivo) e pintava
+        // PLACEHOLDER BRANCO NO CABEÇALHO AZUL (0.0.726, reforçado 0.0.729): o
+        // data-[placeholder]:text-muted-foreground do shadcn vencia o branco na cascata e pintava
         // "TODAS AS CATEGORIAS"/"TODOS OS STATUS"/"TODOS OS CLIENTES" de azul-mutado sobre a
-        // faixa azul sólida — ilegível. Reaplica branco quando o trigger é "sobre azul".
-        isOnBlue && 'data-[placeholder]:text-white/90',
+        // faixa azul sólida #2070A0 — ilegível. Agora com !important: vence QUALQUER regra
+        // posterior (main.css, tema injetado, regra de outra camada), sem depender de ordem.
+        isOnBlue && 'data-[placeholder]:!text-white/90',
       )}
       {...props}
     >

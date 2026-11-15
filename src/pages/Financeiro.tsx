@@ -3143,7 +3143,7 @@ export default function Financeiro() {
               <Select value={categoryFilter} onValueChange={(v: any) => setCategoryFilter(v)}>
                 <SelectTrigger
                   data-header-filter="true"
-                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs uppercase data-[placeholder]:text-white/80"
+                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs uppercase"
                 >
                   <SelectValue placeholder="TODAS AS CATEGORIAS" />
                 </SelectTrigger>
@@ -3167,7 +3167,7 @@ export default function Financeiro() {
               <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
                 <SelectTrigger
                   data-header-filter="true"
-                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs uppercase data-[placeholder]:text-white/80"
+                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs uppercase"
                 >
                   <SelectValue placeholder="TODOS OS STATUS" />
                 </SelectTrigger>
@@ -3208,7 +3208,7 @@ export default function Financeiro() {
               <Select value={clientFilter} onValueChange={handleSelectClientFilter}>
                 <SelectTrigger
                   data-header-filter="true"
-                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs truncate data-[placeholder]:text-white/80"
+                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs truncate"
                 >
                   <SelectValue placeholder="TODOS OS CLIENTES" />
                 </SelectTrigger>

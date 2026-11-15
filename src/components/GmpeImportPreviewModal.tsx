@@ -175,10 +175,18 @@ export function GmpeImportPreviewModal({
     }
   }
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // O <input type="file"> fica SEMPRE montado (fora dos blocos condicionais) e o
+  // processamento é adiado para fora do evento change: o Chromium dispara
+  // "Failed to execute 'removeChild' on 'Node'" quando a subárvore que contém o
+  // input é desmontada ainda durante o dispatch do evento (intermitente).
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const fileToProcess = file
+    setTimeout(() => void processGmpeFile(fileToProcess), 0)
+  }
 
+  const processGmpeFile = async (file: File) => {
     setSelectedFile(file)
     setParseError('')
     setEntries([])
@@ -368,18 +376,18 @@ export function GmpeImportPreviewModal({
 
           <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1">
             {/* ETAPA 1: SELEÇÃO DO ARQUIVO */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+              className="hidden"
+              onChange={handleFileChange}
+            />
             {!selectedFile && !importSummary && (
               <div
                 onClick={() => fileInputRef.current?.click()}
                 className="border-2 border-dashed border-[#D6E3EE] rounded-xl p-8 text-center cursor-pointer hover:border-[#2070A0] hover:bg-[#F2F7FA] transition-all flex flex-col items-center justify-center gap-3"
               >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
-                  className="hidden"
-                  onChange={handleFileChange}
-                />
                 <div className="w-12 h-12 rounded-full bg-[#E3EEF6] border border-[#D6E3EE] flex items-center justify-center text-[#2070A0]">
                   <Upload className="h-6 w-6" />
                 </div>

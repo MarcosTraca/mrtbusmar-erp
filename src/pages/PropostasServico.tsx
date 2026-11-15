@@ -1011,7 +1011,7 @@ export default function PropostasServico() {
             <Select value={commercialFilter} onValueChange={(v: any) => setCommercialFilter(v)}>
               <SelectTrigger
                 data-header-filter="true"
-                className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase data-[placeholder]:text-white/80"
+                className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase"
               >
                 <SelectValue placeholder="TODOS OS STATUS COMERCIAIS" />
               </SelectTrigger>
@@ -1049,7 +1049,7 @@ export default function PropostasServico() {
             <Select value={sellerFilter} onValueChange={setSellerFilter}>
               <SelectTrigger
                 data-header-filter="true"
-                className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate data-[placeholder]:text-white/80"
+                className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate"
               >
                 <SelectValue placeholder="TODOS OS VENDEDORES" />
               </SelectTrigger>

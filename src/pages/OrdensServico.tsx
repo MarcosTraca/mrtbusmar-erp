@@ -1179,7 +1179,7 @@ export default function OrdensServico() {
                 <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
                   <SelectTrigger
                     data-header-filter="true"
-                    className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase data-[placeholder]:text-white/80"
+                    className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase"
                   >
                     <SelectValue placeholder="TODOS OS STATUS DA OS" />
                   </SelectTrigger>
@@ -1214,7 +1214,7 @@ export default function OrdensServico() {
                 <Select value={sellerFilter} onValueChange={setSellerFilter}>
                   <SelectTrigger
                     data-header-filter="true"
-                    className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate data-[placeholder]:text-white/80"
+                    className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate"
                   >
                     <SelectValue placeholder="TODOS OS VENDEDORES" />
                   </SelectTrigger>
