@@ -52,6 +52,10 @@ import { useToast } from '@/hooks/use-toast'
 import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
 import { getCompanyProfile, getCompanyLogoUrl } from '@/services/companyProfile'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import {
+  FormaPagamentoImportModal,
+  type FormaPagamentoImportRow,
+} from '@/components/FormaPagamentoImportModal'
 
 export default function FormasPagamento() {
   const { toast } = useToast()
@@ -905,15 +909,37 @@ export default function FormasPagamento() {
           </p>
         </div>
 
-        <Button
-          onClick={openCreateModal}
-          variant="outline"
-          className={HEADER_BTN_CLASS}
-          style={HEADER_BTN_STYLE}
-        >
-          <Plus className="h-4 w-4 text-white" />
-          <span>CADASTRAR FORMA DE PAGAMENTO</span>
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Exportar .xlsx (NOME/DESCRIÇÃO/STATUS/PESSOAL) das formas listadas */}
+          <ExportDataButton
+            headerAction
+            columns={exportColumns}
+            data={paymentMethods.map((pm) => ({
+              NOME: pm.name,
+              DESCRIÇÃO: buildPaymentDescription(pm),
+              STATUS: pm.active ? 'ATIVA' : 'INATIVA',
+              PESSOAL: pm.pessoal ? 'SIM' : 'NÃO',
+            }))}
+            fileName="formas-de-pagamento"
+          />
+
+          {/* Importar .xlsx com pré-visualização (padrão GmpeImportPreviewModal) */}
+          <FormaPagamentoImportModal
+            headerAction
+            onConfirm={handleImportConfirm}
+            onSuccess={() => loadData(search)}
+          />
+
+          <Button
+            onClick={openCreateModal}
+            variant="outline"
+            className={HEADER_BTN_CLASS}
+            style={HEADER_BTN_STYLE}
+          >
+            <Plus className="h-4 w-4 text-white" />
+            <span>CADASTRAR FORMA DE PAGAMENTO</span>
+          </Button>
+        </div>
       </div>
 
       {/* Barra de Filtro / Busca com Botão de Impressão e Alternador Balão/Lista */}
