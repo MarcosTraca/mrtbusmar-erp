@@ -607,7 +607,8 @@ export function OrdemServicoForm() {
   // com fallback para DEFAULT_PRODUCTION_TYPES apenas se o cadastro estiver vazio.
   // Deduplicação canônica em caixa alta sem duplicar itens.
   // 0.0.749 — Linhas do exportador de OS para planilha (cada item da ordem vira uma linha).
-  const osExportRows = useMemo<Record<string, string | number>>(() => {
+  // 0.0.751 — generic do useMemo corrigido: o retorno é o ARRAY de linhas (TS2345 da 0.0.749).
+  const osExportRows = useMemo<Record<string, string | number>[]>(() => {
     const rows: Record<string, string | number>[] = []
     items.forEach((it, i) => {
       rows.push({

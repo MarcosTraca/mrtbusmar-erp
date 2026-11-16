@@ -51,6 +51,7 @@ import { formatDate2Digits } from '@/lib/formatters'
 import { useToast } from '@/hooks/use-toast'
 import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
 import { getCompanyProfile, getCompanyLogoUrl } from '@/services/companyProfile'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 
 export default function FormasPagamento() {
   const { toast } = useToast()
@@ -883,17 +884,21 @@ export default function FormasPagamento() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto animate-fade-in">
-      {/* Top Banner */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Top Banner — Padrão Azul MRT Busmar (#2070A0) idêntico ao Financeiro */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-4 sm:p-5 text-white shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#5B8C51]">
-            <CreditCard className="h-4 w-4" />
-            Condições Comerciais & Faturamento
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white border border-white/30 uppercase">
+              Condições Comerciais & Faturamento
+            </span>
+            <span className="text-[11px] text-white/80 uppercase font-semibold">
+              FORMAS DE PAGAMENTO · MRT BUSMAR
+            </span>
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
+          <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-white mt-0.5 uppercase">
             Formas de Pagamento
           </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
+          <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-2xl">
             Cadastre as condições de pagamento autorizadas e a quantidade de parcelas. Essas opções
             alimentam automaticamente a lista suspensa na ficha cadastral de Pessoa Jurídica com
             faturamento liberado.
@@ -902,15 +907,17 @@ export default function FormasPagamento() {
 
         <Button
           onClick={openCreateModal}
-          className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 self-start sm:self-auto shrink-0"
+          variant="outline"
+          className={HEADER_BTN_CLASS}
+          style={HEADER_BTN_STYLE}
         >
-          <Plus className="h-4 w-4" />
-          Cadastrar Forma de Pagamento
+          <Plus className="h-4 w-4 text-white" />
+          <span>CADASTRAR FORMA DE PAGAMENTO</span>
         </Button>
       </div>
 
       {/* Barra de Filtro / Busca com Botão de Impressão e Alternador Balão/Lista */}
-      <div className="bg-white rounded-2xl p-3 sm:p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl p-3 sm:p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(32,112,160,0.04)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 flex-1 min-w-[220px]">
           <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
           <Input
@@ -960,7 +967,7 @@ export default function FormasPagamento() {
         </div>
 
         {/* ALTERNADOR DE VISUALIZAÇÃO: BALÃO (CARDS) VS LISTA (TABELA) */}
-        <div className="flex items-center gap-1 bg-[#F4F8F2] p-1 rounded-xl border border-[#DCE8D6]">
+        <div className="flex items-center gap-1 bg-[#F0F6FA] p-1 rounded-xl border border-[#DCE8D6]">
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -1012,12 +1019,12 @@ export default function FormasPagamento() {
       {/* Listagem */}
       {loading ? (
         <div className="py-20 text-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
+          <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#2070A0] border-t-transparent mx-auto mb-2" />
           <p className="text-xs text-[#6E7A68]">Carregando formas de pagamento...</p>
         </div>
       ) : paymentMethods.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-[#DCE8D6]">
-          <Layers className="h-12 w-12 text-[#8FB887] mx-auto mb-3" />
+          <Layers className="h-12 w-12 text-[#7FB3D8] mx-auto mb-3" />
           <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
             Nenhuma forma de pagamento cadastrada
           </h3>
@@ -1028,7 +1035,7 @@ export default function FormasPagamento() {
           </p>
           <Button
             onClick={openCreateModal}
-            className="h-10 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+            className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#185B84] text-white text-xs font-semibold"
           >
             <Plus className="h-4 w-4 mr-1.5" />
             Cadastrar Forma de Pagamento
@@ -1040,12 +1047,12 @@ export default function FormasPagamento() {
           {paymentMethods.map((pm, idx) => (
             <div
               key={pm.id}
-              className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.04)] hover:shadow-[0_6px_22px_rgba(91,140,81,0.08)] transition-all flex flex-col justify-between"
+              className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_16px_rgba(32,112,160,0.04)] hover:shadow-[0_6px_22px_rgba(32,112,160,0.08)] transition-all flex flex-col justify-between"
             >
               <div>
-                <div className="flex items-center gap-3 pb-3 border-b border-[#EDF4E9]">
+                <div className="flex items-center gap-3 pb-3 border-b border-[#EDF4FA]">
                   {/* CONTROLE DE ORDEM (SUBIR / DESCER) */}
-                  <div className="flex flex-col items-center justify-center gap-0.5 shrink-0 bg-[#F4F8F2] p-1 rounded-xl border border-[#DCE8D6]/70">
+                  <div className="flex flex-col items-center justify-center gap-0.5 shrink-0 bg-[#F0F6FA] p-1 rounded-xl border border-[#DCE8D6]/70">
                     <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -1085,7 +1092,7 @@ export default function FormasPagamento() {
                     </TooltipProvider>
                   </div>
 
-                  <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-bold text-base border border-[#8FB887]/40 shrink-0">
+                  <div className="h-10 w-10 rounded-2xl bg-[#EDF4FA] text-[#185B84] flex items-center justify-center font-bold text-base border border-[#7FB3D8]/40 shrink-0">
                     <Banknote className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -1098,7 +1105,7 @@ export default function FormasPagamento() {
                         : '01 PARCELA (À VISTA)'}
                     </p>
                   </div>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-xl bg-[#F4F8F2] text-[#2070A0] text-xs font-bold border border-[#2070A0]/20 shrink-0">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-xl bg-[#F0F6FA] text-[#2070A0] text-xs font-bold border border-[#2070A0]/20 shrink-0">
                     {String(pm.installments || 1).padStart(2, '0')}X
                   </span>
                 </div>
@@ -1107,11 +1114,11 @@ export default function FormasPagamento() {
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[11px] text-[#6E7A68] uppercase">INTERVALO:</span>
                     {pm.tipo_intervalo === 'alternado' && pm.intervalos_custom ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#2E7D32] font-semibold text-[11px] uppercase">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4FA] text-[#185B84] font-semibold text-[11px] uppercase">
                         ALTERNADO: {pm.intervalos_custom} DIAS
                       </span>
                     ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[11px] uppercase">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4FA] text-[#185B84] font-semibold text-[11px] uppercase">
                         FIXO: A CADA {pm.intervalo_dias || 30} DIAS
                       </span>
                     )}
@@ -1124,7 +1131,7 @@ export default function FormasPagamento() {
                     const today = new Date()
                     const dates = calculateDueDatePreviews(today, offs)
                     return (
-                      <div className="mt-1 pt-1 border-t border-[#EDF4E9]/60">
+                      <div className="mt-1 pt-1 border-t border-[#EDF4FA]/60">
                         <span className="text-[10px] text-[#6E7A68] block mb-0.5 uppercase">
                           EXEMPLO DE VENCIMENTOS (BASE HOJE):
                         </span>
@@ -1132,7 +1139,7 @@ export default function FormasPagamento() {
                           {dates.slice(0, 4).map((d, i) => (
                             <span
                               key={i}
-                              className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F8FAF7] border border-[#E3EDE0] text-[#22301E]"
+                              className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F6F9FB] border border-[#D8E8F4] text-[#22301E]"
                             >
                               P{i + 1}: {formatDate2Digits(d)} (+{offs[i]}d)
                             </span>
@@ -1149,7 +1156,7 @@ export default function FormasPagamento() {
 
                   {/* Se tiver formas selecionadas (à vista) ou sinal dividido */}
                   {parseFormasSelecionadas(pm.formas_selecionadas).length > 0 && (
-                    <div className="pt-1.5 border-t border-[#EDF4E9]/60">
+                    <div className="pt-1.5 border-t border-[#EDF4FA]/60">
                       <span className="text-[10px] text-[#6E7A68] block mb-1 uppercase">
                         FORMAS ACEITAS:
                       </span>
@@ -1157,7 +1164,7 @@ export default function FormasPagamento() {
                         {parseFormasSelecionadas(pm.formas_selecionadas).map((f, i) => (
                           <span
                             key={i}
-                            className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32] uppercase"
+                            className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#EDF4FA] text-[#185B84] uppercase"
                           >
                             {f}
                           </span>
@@ -1167,7 +1174,7 @@ export default function FormasPagamento() {
                   )}
 
                   {pm.permite_dividir && (
-                    <div className="p-2 rounded-xl bg-[#F0F7EE] border border-[#CDE3C8] text-[11px] text-[#2E7D32] uppercase">
+                    <div className="p-2 rounded-xl bg-[#EFF6FC] border border-[#BFDBF0] text-[11px] text-[#185B84] uppercase">
                       <span className="font-bold">DIVISÃO ATIVADA:</span>{' '}
                       {pm.tipo_sinal === 'valor'
                         ? `SINAL FIXO DE R$ ${(pm.valor_sinal || 0).toFixed(2)} + RESTANTE NA RETIRADA (2 VENCIMENTOS)`
@@ -1187,7 +1194,7 @@ export default function FormasPagamento() {
               </div>
 
               {/* AÇÕES: COPIAR, EDITAR, EXCLUIR */}
-              <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-end gap-1.5">
+              <div className="pt-3 border-t border-[#EDF4FA] flex items-center justify-end gap-1.5">
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -1219,7 +1226,7 @@ export default function FormasPagamento() {
                         variant="outline"
                         size="sm"
                         onClick={() => openEditModal(pm)}
-                        className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                        className="h-8 px-2.5 rounded-xl border-[#BFDBF0] text-[#2070A0] hover:bg-[#EDF4FA] text-xs font-semibold flex items-center gap-1.5"
                       >
                         <Edit2 className="h-3.5 w-3.5" />
                         <span>EDITAR</span>
@@ -1254,11 +1261,11 @@ export default function FormasPagamento() {
         </div>
       ) : (
         /* VISUALIZAÇÃO EM LISTA (TABELA) */
-        <div className="bg-white rounded-3xl border border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.04)] overflow-hidden">
+        <div className="bg-white rounded-3xl border border-[#DCE8D6] shadow-[0_4px_16px_rgba(32,112,160,0.04)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#2070A0] font-bold text-[11px] uppercase tracking-wider">
+                <tr className="bg-[#F0F6FA] border-b border-[#DCE8D6] text-[#2070A0] font-bold text-[11px] uppercase tracking-wider">
                   <th className="py-3 px-3 text-center w-16">ORDEM</th>
                   <th className="py-3 px-4">FORMA DE PAGAMENTO</th>
                   <th className="py-3 px-3 text-center">PARCELAS</th>
@@ -1267,11 +1274,11 @@ export default function FormasPagamento() {
                   <th className="py-3 px-4 text-right">AÇÕES</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EDF4E9]">
+              <tbody className="divide-y divide-[#EDF4FA]">
                 {paymentMethods.map((pm, idx) => (
                   <tr
                     key={pm.id}
-                    className="hover:bg-[#FDFEFC] transition-colors group text-[#22301E]"
+                    className="hover:bg-[#F8FBFD] transition-colors group text-[#22301E]"
                   >
                     {/* ORDEM */}
                     <td className="py-2.5 px-3 text-center">
@@ -1283,7 +1290,7 @@ export default function FormasPagamento() {
                                 type="button"
                                 onClick={() => handleMoveOrder(idx, 'up')}
                                 disabled={idx === 0 || reordering}
-                                className="p-1 rounded hover:bg-[#EDF4E9] text-[#2070A0] disabled:opacity-20 transition-colors"
+                                className="p-1 rounded hover:bg-[#EDF4FA] text-[#2070A0] disabled:opacity-20 transition-colors"
                               >
                                 <ChevronUp className="h-3.5 w-3.5" />
                               </button>
@@ -1303,7 +1310,7 @@ export default function FormasPagamento() {
                                 type="button"
                                 onClick={() => handleMoveOrder(idx, 'down')}
                                 disabled={idx === paymentMethods.length - 1 || reordering}
-                                className="p-1 rounded hover:bg-[#EDF4E9] text-[#2070A0] disabled:opacity-20 transition-colors"
+                                className="p-1 rounded hover:bg-[#EDF4FA] text-[#2070A0] disabled:opacity-20 transition-colors"
                               >
                                 <ChevronDown className="h-3.5 w-3.5" />
                               </button>
@@ -1319,7 +1326,7 @@ export default function FormasPagamento() {
                     {/* NOME */}
                     <td className="py-2.5 px-4 font-semibold uppercase">
                       <div className="flex items-center gap-2">
-                        <div className="h-7 w-7 rounded-lg bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center shrink-0">
+                        <div className="h-7 w-7 rounded-lg bg-[#EDF4FA] text-[#185B84] flex items-center justify-center shrink-0">
                           <Banknote className="h-4 w-4" />
                         </div>
                         <span className="truncate">{pm.name}</span>
@@ -1328,7 +1335,7 @@ export default function FormasPagamento() {
 
                     {/* PARCELAS */}
                     <td className="py-2.5 px-3 text-center">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#F4F8F2] text-[#2070A0] text-xs font-bold border border-[#2070A0]/20">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#F0F6FA] text-[#2070A0] text-xs font-bold border border-[#2070A0]/20">
                         {String(pm.installments || 1).padStart(2, '0')}X
                       </span>
                     </td>
@@ -1336,7 +1343,7 @@ export default function FormasPagamento() {
                     {/* INTERVALO */}
                     <td className="py-2.5 px-4 text-[11px] uppercase text-[#4A5545]">
                       {pm.tipo_intervalo === 'alternado' && pm.intervalos_custom ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#2E7D32] font-semibold">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4FA] text-[#185B84] font-semibold">
                           ALT: {pm.intervalos_custom}D
                         </span>
                       ) : (
@@ -1347,7 +1354,7 @@ export default function FormasPagamento() {
                     {/* DETALHES / REGRA */}
                     <td className="py-2.5 px-4 text-[11px] uppercase">
                       {pm.permite_dividir ? (
-                        <span className="text-[#2E7D32] font-semibold">
+                        <span className="text-[#185B84] font-semibold">
                           DIVISÃO:{' '}
                           {pm.tipo_sinal === 'valor'
                             ? `R$ ${(pm.valor_sinal || 0).toFixed(2)}`
@@ -1396,7 +1403,7 @@ export default function FormasPagamento() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => openEditModal(pm)}
-                                className="h-7 w-7 p-0 rounded-lg text-[#3F6B37] hover:bg-[#EDF4E9]"
+                                className="h-7 w-7 p-0 rounded-lg text-[#185B84] hover:bg-[#EDF4FA]"
                               >
                                 <Edit2 className="h-3.5 w-3.5" />
                               </Button>
@@ -1504,8 +1511,8 @@ export default function FormasPagamento() {
                         onClick={() => setTipoIntervalo('fixo')}
                         className={`rounded-xl text-xs font-semibold border transition-all ${
                           tipoIntervalo === 'fixo'
-                            ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
-                            : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F8FAF7]'
+                            ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84]'
+                            : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
                         }`}
                       >
                         Dias Fixos
@@ -1515,8 +1522,8 @@ export default function FormasPagamento() {
                         onClick={() => setTipoIntervalo('alternado')}
                         className={`rounded-xl text-xs font-semibold border transition-all ${
                           tipoIntervalo === 'alternado'
-                            ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
-                            : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F8FAF7]'
+                            ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84]'
+                            : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
                         }`}
                       >
                         Dias Alternados
@@ -1531,7 +1538,7 @@ export default function FormasPagamento() {
 
               {/* ITEM 2: CONFIGURAÇÃO DE CONDIÇÕES À VISTA (FORMAS E PIX/SINAL DIVIDIDO) */}
               {(Number(installments) <= 1 || name.toLowerCase().includes('vista')) && (
-                <div className="space-y-3 p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
+                <div className="space-y-3 p-3.5 rounded-2xl bg-[#F0F6FA] border border-[#DCE8D6]">
                   <div>
                     <Label className="text-xs font-bold text-[#22301E] block">
                       Formas de Pagamento Aceitas nesta Condição À Vista
@@ -1558,16 +1565,16 @@ export default function FormasPagamento() {
                           }}
                           className={`p-2.5 rounded-xl border text-xs font-semibold text-left transition-all flex items-center justify-between ${
                             isSelected
-                              ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32] shadow-xs'
-                              : 'bg-white border-[#DCE8D6] text-[#556350] hover:bg-[#F4F8F2]'
+                              ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84] shadow-xs'
+                              : 'bg-white border-[#DCE8D6] text-[#556350] hover:bg-[#F0F6FA]'
                           }`}
                         >
                           <span>{type}</span>
                           <span
                             className={`h-4 w-4 rounded-full border flex items-center justify-center text-[10px] ${
                               isSelected
-                                ? 'bg-[#2E7D32] border-[#2E7D32] text-white'
-                                : 'border-[#C5DDC0] bg-white'
+                                ? 'bg-[#2070A0] border-[#2070A0] text-white'
+                                : 'border-[#A8CCE8] bg-white'
                             }`}
                           >
                             {isSelected ? '✓' : ''}
@@ -1578,13 +1585,13 @@ export default function FormasPagamento() {
                   </div>
 
                   {/* Flag: Permite dividir (sinal + restante na retirada) */}
-                  <div className="pt-2 border-t border-[#E3EDE0] space-y-2">
+                  <div className="pt-2 border-t border-[#D8E8F4] space-y-2">
                     <label className="flex items-start gap-2.5 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={permiteDividir}
                         onChange={(e) => setPermiteDividir(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 rounded border-[#8FB887] text-[#2E7D32] focus:ring-[#5B8C51] accent-[#2E7D32]"
+                        className="mt-0.5 h-4 w-4 rounded border-[#7FB3D8] text-[#2070A0] focus:ring-[#2070A0] accent-[#2070A0]"
                       />
                       <div>
                         <span className="text-xs font-bold text-[#22301E] block">
@@ -1609,7 +1616,7 @@ export default function FormasPagamento() {
                               onClick={() => setTipoSinal('percentual')}
                               className={`px-2.5 py-1 font-semibold ${
                                 tipoSinal === 'percentual'
-                                  ? 'bg-[#2E7D32] text-white'
+                                  ? 'bg-[#2070A0] text-white'
                                   : 'bg-white text-[#6E7A68]'
                               }`}
                             >
@@ -1620,7 +1627,7 @@ export default function FormasPagamento() {
                               onClick={() => setTipoSinal('valor')}
                               className={`px-2.5 py-1 font-semibold ${
                                 tipoSinal === 'valor'
-                                  ? 'bg-[#2E7D32] text-white'
+                                  ? 'bg-[#2070A0] text-white'
                                   : 'bg-white text-[#6E7A68]'
                               }`}
                             >
@@ -1674,7 +1681,7 @@ export default function FormasPagamento() {
 
               {/* Configuração no Modo FIXO (para quando tiver mais de 1 parcela e não for à vista dividida) */}
               {Number(installments) > 1 && tipoIntervalo === 'fixo' ? (
-                <div className="space-y-1.5 p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
+                <div className="space-y-1.5 p-3 rounded-2xl bg-[#F0F6FA] border border-[#DCE8D6]">
                   <Label htmlFor="intervaloDias" className="text-xs font-semibold text-[#22301E]">
                     Dias Fixos entre Parcelas *
                   </Label>
@@ -1701,7 +1708,7 @@ export default function FormasPagamento() {
                 </div>
               ) : (
                 /* Configuração no Modo ALTERNADO */
-                <div className="space-y-3 p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
+                <div className="space-y-3 p-3.5 rounded-2xl bg-[#F0F6FA] border border-[#DCE8D6]">
                   <div className="flex items-center justify-between">
                     <div>
                       <Label className="text-xs font-semibold text-[#22301E] block">
@@ -1752,7 +1759,7 @@ export default function FormasPagamento() {
                         variant="ghost"
                         size="sm"
                         onClick={handleAddCustomIntervalItem}
-                        className="h-7 px-2 text-xs text-[#3F6B37] hover:bg-[#EDF4E9] rounded-lg flex items-center gap-1"
+                        className="h-7 px-2 text-xs text-[#2070A0] hover:bg-[#EDF4FA] rounded-lg flex items-center gap-1"
                       >
                         <PlusCircle className="h-3.5 w-3.5" />+ Adicionar intervalo
                       </Button>
@@ -1793,9 +1800,9 @@ export default function FormasPagamento() {
                   </div>
 
                   {/* Alternativa: Informar DATAS diretamente e o sistema calcula */}
-                  <div className="pt-2 border-t border-[#E3EDE0] space-y-1.5">
+                  <div className="pt-2 border-t border-[#D8E8F4] space-y-1.5">
                     <div className="flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-[#5B8C51]" />
+                      <Calendar className="h-3.5 w-3.5 text-[#2070A0]" />
                       <Label className="text-[11px] font-semibold text-[#22301E]">
                         Calcular intervalo a partir de uma data futura:
                       </Label>
@@ -1811,7 +1818,7 @@ export default function FormasPagamento() {
                         type="button"
                         variant="outline"
                         onClick={handleAddDateDirectly}
-                        className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0"
+                        className="h-9 px-3 rounded-xl border-[#BFDBF0] text-[#2070A0] hover:bg-[#EDF4FA] text-xs font-semibold shrink-0"
                       >
                         Calcular & Adicionar
                       </Button>
@@ -1825,10 +1832,10 @@ export default function FormasPagamento() {
               )}
 
               {/* CARD DE PRÉ-VISUALIZAÇÃO DAS DATAS DE VENCIMENTO RESULTANTES */}
-              <div className="p-3.5 rounded-2xl bg-[#FCFDFC] border border-[#8FB887]/60 space-y-2">
-                <div className="flex items-center justify-between pb-1.5 border-b border-[#EDF4E9]">
+              <div className="p-3.5 rounded-2xl bg-[#FCFDFC] border border-[#7FB3D8]/60 space-y-2">
+                <div className="flex items-center justify-between pb-1.5 border-b border-[#EDF4FA]">
                   <div className="flex items-center gap-1.5">
-                    <Clock className="h-4 w-4 text-[#5B8C51]" />
+                    <Clock className="h-4 w-4 text-[#2070A0]" />
                     <span className="text-xs font-bold text-[#22301E] uppercase tracking-wide">
                       Pré-visualização das Datas de Vencimento
                     </span>
@@ -1857,7 +1864,7 @@ export default function FormasPagamento() {
                           ):
                         </span>
                         <div className="text-right">
-                          <span className="font-bold text-[#2E7D32] block">
+                          <span className="font-bold text-[#185B84] block">
                             {formatDate2Digits(baseDateStr)}
                           </span>
                           <span className="text-[10px] text-[#6E7A68] font-normal block">
@@ -1868,7 +1875,7 @@ export default function FormasPagamento() {
                       <div className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono">
                         <span className="font-bold text-[#22301E]">Restante:</span>
                         <div className="text-right">
-                          <span className="font-bold text-[#2E7D32] block">
+                          <span className="font-bold text-[#185B84] block">
                             {formatDate2Digits(previewRestanteDate)}
                           </span>
                           <span className="text-[10px] text-[#6E7A68] font-normal block">
@@ -1889,7 +1896,7 @@ export default function FormasPagamento() {
                             Parcela {String(idx + 1).padStart(2, '0')}:
                           </span>
                           <div className="text-right">
-                            <span className="font-bold text-[#2E7D32] block">
+                            <span className="font-bold text-[#185B84] block">
                               {formatDate2Digits(dueDate)}
                             </span>
                             <span className="text-[10px] text-[#6E7A68] font-normal block">
@@ -1916,7 +1923,7 @@ export default function FormasPagamento() {
               <Button
                 type="submit"
                 disabled={saving}
-                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
+                className="rounded-xl bg-[#2070A0] hover:bg-[#185B84] text-white"
               >
                 {saving ? 'Salvando...' : editingMethod ? 'Salvar Alterações' : 'Cadastrar'}
               </Button>
