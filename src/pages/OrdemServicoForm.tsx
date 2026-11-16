@@ -173,7 +173,8 @@ import {
 } from '@/services/crm'
 import { HeartHandshake } from 'lucide-react'
 import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
-import ExportDataButton, { type ExportColumn } from '@/components/ExportDataButton'
+import ExportDataButton from '@/components/ExportDataButton'
+import type { ExportColumn } from '@/lib/exportUtils'
 import { HEADER_BTN_SOLID_CLASS, HEADER_BTN_SOLID_STYLE } from '@/lib/headerActionStyles'
 
 // Padrão de status da Ordem de Serviço
