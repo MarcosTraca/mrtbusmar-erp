@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Download, FileSpreadsheet, FileText } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -98,10 +98,11 @@ export function ExportDataButton<T = any>({
       {/* Regra 0.0.721: ícone BRANCO somente quando o botão vive dentro de
           cabeçalho azul (headerAction). Fora dele (botão outline sobre fundo
           claro, ex. /patrimonio) o ícone é azul institucional — nunca branco. */}
-      <Download
-        className={headerAction ? 'h-4 w-4 text-white' : 'h-4 w-4 text-[#2070A0]'}
-        style={headerAction ? { color: '#FFFFFF' } : undefined}
-      />
+      {/* 0.0.749: ícone "importar/exportar" — seta para baixo (exportar) sobre seta para cima (importar) */}
+      <span className="relative inline-flex h-4 w-4 items-center justify-center">
+        <ArrowUpFromLine className="absolute -top-0.5 right-0 h-2.5 w-2.5 opacity-60" />
+        <ArrowDownToLine className="absolute -bottom-0.5 left-0 h-3 w-3" />
+      </span>
     </Button>
   )
 

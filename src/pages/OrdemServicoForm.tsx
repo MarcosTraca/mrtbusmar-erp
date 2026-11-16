@@ -173,6 +173,8 @@ import {
 } from '@/services/crm'
 import { HeartHandshake } from 'lucide-react'
 import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
+import ExportDataButton, { type ExportColumn } from '@/components/ExportDataButton'
+import { HEADER_BTN_SOLID_CLASS, HEADER_BTN_SOLID_STYLE } from '@/lib/headerActionStyles'
 
 // Padrão de status da Ordem de Serviço
 const SERVICE_ORDER_STATUSES = [
@@ -238,6 +240,20 @@ function getCommercialStatusSelectTriggerClass(commercialStatus?: string): strin
       return 'h-10 rounded-xl text-xs uppercase shadow-sm bg-[#F8FAF7] text-[#22301E] border border-[#DCE8D6] font-medium'
   }
 }
+
+/**
+ * 0.0.749 — Colunas do exportador de OS para planilha (botão IMPORTAR/EXPORTAR do cabeçalho).
+ */
+const OS_EXPORT_COLUMNS: ExportColumn[] = [
+  { header: 'ITEM', key: 'item' },
+  { header: 'DESCRIÇÃO', key: 'descricao' },
+  { header: 'CÓDIGO', key: 'codigo' },
+  { header: 'QTD', key: 'qtd' },
+  { header: 'VALOR UNIT.', key: 'valorUnit' },
+  { header: 'FRETE RATEADO', key: 'frete' },
+  { header: 'SUBTOTAL', key: 'subtotal' },
+  { header: 'TIPOS DE SERVIÇO', key: 'servicos' },
+]
 
 export function OrdemServicoForm() {
   const { id } = useParams<{ id: string }>()
@@ -589,6 +605,24 @@ export function OrdemServicoForm() {
   // Tipos de serviço disponíveis consolidados: os cadastrados no banco (productionTypesList),
   // com fallback para DEFAULT_PRODUCTION_TYPES apenas se o cadastro estiver vazio.
   // Deduplicação canônica em caixa alta sem duplicar itens.
+  // 0.0.749 — Linhas do exportador de OS para planilha (cada item da ordem vira uma linha).
+  const osExportRows = useMemo<Record<string, string | number>>(() => {
+    const rows: Record<string, string | number>[] = []
+    items.forEach((it, i) => {
+      rows.push({
+        item: formatZeroPad(i + 1, 2),
+        descricao: (it.description || it.name || '').trim().toUpperCase(),
+        codigo: (it.code || '').trim(),
+        qtd: Number(it.quantity ?? 0),
+        valorUnit: Number(it.unitPriceBase ?? it.unit_price ?? 0),
+        frete: Number(it.freteRateadoUnitario ?? 0),
+        subtotal: Number(it.total_price ?? it.subtotal ?? 0),
+        servicos: (it.serviceTypes || []).join('; '),
+      })
+    })
+    return rows
+  }, [items])
+
   const availableServiceTypeNames = useMemo(() => {
     const custom = productionTypesList
       .map((pt) => (pt.name || '').trim().toUpperCase())
@@ -3405,6 +3439,17 @@ export function OrdemServicoForm() {
               <Tag className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
             </Button>
 
+            {/* 0.0.749: EXPORTAR OS PARA PLANILHA (.XLSX) — ícone de importar/exportar no padrão do cabeçalho */}
+            {!isProducaoUser && canViewValues && (
+              <ExportDataButton
+                headerAction
+                filename={`OS_${officialNumber ? officialNumber.replace(/[^\d]/g, '_') : orderSeq || 'NOVA'}`}
+                tooltipText="EXPORTAR OS PARA PLANILHA (EXCEL / CSV)"
+                columns={OS_EXPORT_COLUMNS}
+                data={osExportRows}
+              />
+            )}
+
             {/* Reenviar (DropdownMenu com WhatsApp e E-mail — oculto para PRODUÇÃO) */}
             {!isProducaoUser && (
               <DropdownMenu>
@@ -3578,11 +3623,12 @@ export function OrdemServicoForm() {
               <Button
                 type="button"
                 onClick={openQuickSend}
-                style={HEADER_BTN_STYLE}
-                className={HEADER_BTN_CLASS + ' !h-8 px-3 text-[10px]'}
+                disabled={effectiveReadOnly}
+                style={HEADER_BTN_SOLID_STYLE}
+                className={HEADER_BTN_SOLID_CLASS + ' !h-8 px-3 text-[10px]'}
                 title="Enviar OS por WhatsApp ou E-mail com destinatário livre"
               >
-                <Send className="h-3.5 w-3.5" />
+                <Send className="h-3.5 w-3.5 text-white" style={{ color: '#FFFFFF' }} />
                 ENVIAR
               </Button>
             )}
@@ -4343,12 +4389,13 @@ export function OrdemServicoForm() {
                                                 }}
                                                 className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono uppercase"
                                               />
+                                              {/* 0.0.749: sublinhado FRETE entra no alinhamento da linha — banda própria h-10 (mesma altura dos campos), sem desalinhar o eixo central do input */}
                                               {Boolean(
                                                 item.freteRateadoUnitario &&
                                                 item.freteRateadoUnitario > 0,
                                               ) && (
                                                 <div
-                                                  className="text-[10px] text-[#2E7D32] font-semibold text-right leading-tight whitespace-nowrap uppercase"
+                                                  className="flex h-10 items-center justify-end text-[10px] text-[#2E7D32] font-semibold whitespace-nowrap uppercase"
                                                   title={`BASE: ${formatCurrencyBRL(item.unitPriceBase ?? item.unit_price)} + FRETE RATEADO: ${formatCurrencyBRL(item.freteRateadoUnitario)}`}
                                                 >
                                                   + {formatCurrencyBRL(item.freteRateadoUnitario)}{' '}
