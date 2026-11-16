@@ -113,9 +113,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
-import { ExportDataButton } from '@/components/ExportDataButton'
 import { GmpeImportPreviewModal } from '@/components/GmpeImportPreviewModal'
-import type { ExportColumn } from '@/lib/exportUtils'
 import { convertGmpeRow, extractPaidDateFromNotes } from '@/lib/financeImport'
 import { getFinanceHistory, type FinanceHistoryModel } from '@/services/financeHistory'
 import { TablePagination } from '@/components/TablePagination'
@@ -2644,65 +2642,6 @@ export default function Financeiro() {
 
         {!selectedClient && (
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {(isAdmin || canExport) && (
-              <ExportDataButton
-                headerAction
-                filename="FINANCEIRO_MRT_BUSMAR"
-                columns={[
-                  {
-                    header: 'TIPO',
-                    formatter: (e: FinanceEntryModel) =>
-                      e.type === 'receivable' ? 'A RECEBER' : 'A PAGAR',
-                  },
-                  {
-                    header: 'DESCRIÇÃO',
-                    key: 'description',
-                  },
-                  {
-                    header: 'CLIENTE / FORNECEDOR',
-                    formatter: (e: FinanceEntryModel) =>
-                      e.expand?.client?.name ||
-                      e.expand?.supplier?.name ||
-                      e.provider_name ||
-                      'NÃO INFORMADO',
-                  },
-                  {
-                    header: 'CATEGORIA',
-                    key: 'category',
-                  },
-                  {
-                    header: 'Nº OS / NF',
-                    formatter: (e: FinanceEntryModel) =>
-                      [e.order_number, e.invoice_number].filter(Boolean).join(' / ') || '-',
-                  },
-                  {
-                    header: 'VENCIMENTO',
-                    formatter: (e: FinanceEntryModel) =>
-                      e.due_date ? formatDate(e.due_date) : '-',
-                  },
-                  {
-                    header: 'PAGAMENTO',
-                    formatter: (e: FinanceEntryModel) => (e.paid_at ? formatDate(e.paid_at) : '-'),
-                  },
-                  {
-                    header: 'STATUS',
-                    formatter: (e: FinanceEntryModel) => (e.status || 'ABERTO').toUpperCase(),
-                  },
-                  ...(canViewValues
-                    ? [
-                        {
-                          header: 'VALOR (R$)',
-                          formatter: (e: FinanceEntryModel) =>
-                            e.amount ? formatBRL(e.amount) : 'R$ 0,00',
-                        },
-                      ]
-                    : []),
-                ]}
-                data={entries}
-                tooltipText="EXPORTAR FINANCEIRO (CSV / EXCEL)"
-              />
-            )}
-
             {canAdd && (
               <GmpeImportPreviewModal
                 headerAction
