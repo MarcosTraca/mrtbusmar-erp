@@ -9,13 +9,14 @@ import {
   Layers,
   Banknote,
   Calendar,
+  ChevronDown,
+  Settings2,
   Clock,
   ArrowRight,
   PlusCircle,
   X,
   Printer,
   ChevronUp,
-  ChevronDown,
   LayoutGrid,
   List,
   Loader2,
@@ -109,6 +110,8 @@ export default function FormasPagamento() {
   )
   const [targetDateInput, setTargetDateInput] = useState<string>('')
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
+  // 0.0.756: seção avançada (intervalos, formas aceitas, sinal, pré-visualização) começa recolhida
+  const [advancedOpen, setAdvancedOpen] = useState(false)
 
   // Modal de exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -1544,11 +1547,12 @@ export default function FormasPagamento() {
         </div>
       )}
 
-      {/* Modal de Formulário (Cadastrar / Editar) */}
+      {/* Modal de Formulário (Cadastrar / Editar) — 0.0.756: tela única, obrigatórios no topo,
+          avançado recolhível, footer fixo. Validação e handleSubmit inalteradas. */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
-          <form onSubmit={handleSubmit}>
-            <DialogHeader>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-3xl gap-0 p-0 overflow-hidden max-h-[92vh]">
+          <form onSubmit={handleSubmit} className="flex flex-col max-h-[92vh] min-h-0">
+            <DialogHeader className="px-5 sm:px-6 pt-5 pb-3 border-b border-[#DCE8D6] shrink-0">
               <DialogTitle className="font-serif italic text-xl text-[#22301E]">
                 {editingMethod ? 'Editar Forma de Pagamento' : 'Cadastrar Forma de Pagamento'}
               </DialogTitle>
@@ -1557,28 +1561,30 @@ export default function FormasPagamento() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-4 py-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="methodName" className="text-xs font-semibold text-[#22301E]">
-                  Forma de Pagamento *
-                </Label>
-                <Input
-                  id="methodName"
-                  type="text"
-                  placeholder="Ex.: À vista, Sinal + retirada, Boleto faturado..."
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className={`h-11 rounded-xl border-[#DCE8D6] ${
-                    formErrors.name ? 'border-[#C76A5A]' : ''
-                  }`}
-                  autoFocus
-                />
-                {formErrors.name && (
-                  <p className="text-[11px] text-[#C76A5A] font-medium">{formErrors.name}</p>
-                )}
-              </div>
-
+            {/* Área rolável: obrigatórios no topo + opções avançadas recolhidas */}
+            <div className="overflow-y-auto min-h-0 px-5 sm:px-6 py-4 space-y-4">
+              {/* OBRIGATÓRIOS NO TOPO */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="methodName" className="text-xs font-semibold text-[#22301E]">
+                    Forma de Pagamento *
+                  </Label>
+                  <Input
+                    id="methodName"
+                    type="text"
+                    placeholder="Ex.: À vista, Sinal + retirada, Boleto faturado..."
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className={`h-11 rounded-xl border-[#DCE8D6] ${
+                      formErrors.name ? 'border-[#C76A5A]' : ''
+                    }`}
+                    autoFocus
+                  />
+                  {formErrors.name && (
+                    <p className="text-[11px] text-[#C76A5A] font-medium">{formErrors.name}</p>
+                  )}
+                </div>
+
                 <div className="space-y-1.5">
                   <Label htmlFor="installments" className="text-xs font-semibold text-[#22301E]">
                     Quantidade de Parcelas *
@@ -1602,420 +1608,455 @@ export default function FormasPagamento() {
                   )}
                   <p className="text-[11px] text-[#6E7A68]">Ex.: 1 para à vista, 2, 3...</p>
                 </div>
-
-                {/* Seletor de Modo de Intervalo: Fixo vs Alternado (relevante para parcelados) */}
-                {Number(installments) > 1 && (
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#22301E]">
-                      Modo de Intervalo
-                    </Label>
-                    <div className="grid grid-cols-2 gap-2 h-11">
-                      <button
-                        type="button"
-                        onClick={() => setTipoIntervalo('fixo')}
-                        className={`rounded-xl text-xs font-semibold border transition-all ${
-                          tipoIntervalo === 'fixo'
-                            ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84]'
-                            : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
-                        }`}
-                      >
-                        Dias Fixos
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTipoIntervalo('alternado')}
-                        className={`rounded-xl text-xs font-semibold border transition-all ${
-                          tipoIntervalo === 'alternado'
-                            ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84]'
-                            : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
-                        }`}
-                      >
-                        Dias Alternados
-                      </button>
-                    </div>
-                    <p className="text-[11px] text-[#6E7A68]">
-                      {tipoIntervalo === 'fixo' ? 'Ex: 30/30/30' : 'Ex: 7, 18, 35 dias'}
-                    </p>
-                  </div>
-                )}
               </div>
 
-              {/* ITEM 2: CONFIGURAÇÃO DE CONDIÇÕES À VISTA (FORMAS E PIX/SINAL DIVIDIDO) */}
-              {(Number(installments) <= 1 || name.toLowerCase().includes('vista')) && (
-                <div className="space-y-3 p-3.5 rounded-2xl bg-[#F0F6FA] border border-[#DCE8D6]">
-                  <div>
-                    <Label className="text-xs font-bold text-[#22301E] block">
-                      Formas de Pagamento Aceitas nesta Condição À Vista
-                    </Label>
-                    <p className="text-[11px] text-[#6E7A68]">
-                      Selecione uma ou mais formas aceitas (Dinheiro, Cartão, Boleto, Link,
-                      Transferência, Pix):
-                    </p>
-                  </div>
+              {/* AVANÇADO (recolhível): modo de intervalo, condição à vista, sinal, pré-visualização */}
+              <button
+                type="button"
+                onClick={() => setAdvancedOpen((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-2 rounded-2xl border border-[#DCE8D6] bg-[#F0F6FA] px-4 py-3 text-left transition-all hover:bg-[#E8F1F9]"
+              >
+                <span className="flex items-center gap-2">
+                  <Settings2 className="h-4 w-4 text-[#2070A0]" />
+                  <span className="text-sm font-semibold text-[#22301E]">Opções avançadas</span>
+                  <span className="text-[11px] font-normal text-[#6E7A68]">
+                    (intervalos, formas aceitas, sinal e pré-visualização)
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-[#2070A0] transition-transform duration-200 ${
+                    advancedOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
 
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    {AVAILABLE_PAYMENT_TYPES.map((type) => {
-                      const isSelected = formasSelecionadas.includes(type)
-                      return (
+              {advancedOpen && (
+                <div className="space-y-4 animate-fade-in">
+                  {/* Seletor de Modo de Intervalo: Fixo vs Alternado (relevante para parcelados) */}
+                  {Number(installments) > 1 && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-[#22301E]">
+                        Modo de Intervalo
+                      </Label>
+                      <div className="grid grid-cols-2 gap-2 h-11">
                         <button
-                          key={type}
                           type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              setFormasSelecionadas((prev) => prev.filter((t) => t !== type))
-                            } else {
-                              setFormasSelecionadas((prev) => [...prev, type])
-                            }
-                          }}
-                          className={`p-2.5 rounded-xl border text-xs font-semibold text-left transition-all flex items-center justify-between ${
-                            isSelected
-                              ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84] shadow-xs'
-                              : 'bg-white border-[#DCE8D6] text-[#556350] hover:bg-[#F0F6FA]'
+                          onClick={() => setTipoIntervalo('fixo')}
+                          className={`rounded-xl text-xs font-semibold border transition-all ${
+                            tipoIntervalo === 'fixo'
+                              ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84]'
+                              : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
                           }`}
                         >
-                          <span>{type}</span>
-                          <span
-                            className={`h-4 w-4 rounded-full border flex items-center justify-center text-[10px] ${
-                              isSelected
-                                ? 'bg-[#2070A0] border-[#2070A0] text-white'
-                                : 'border-[#A8CCE8] bg-white'
-                            }`}
-                          >
-                            {isSelected ? '✓' : ''}
-                          </span>
+                          Dias Fixos
                         </button>
-                      )
-                    })}
-                  </div>
-
-                  {/* Flag: Permite dividir (sinal + restante na retirada) */}
-                  <div className="pt-2 border-t border-[#D8E8F4] space-y-2">
-                    <label className="flex items-start gap-2.5 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={permiteDividir}
-                        onChange={(e) => setPermiteDividir(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 rounded border-[#7FB3D8] text-[#2070A0] focus:ring-[#2070A0] accent-[#2070A0]"
-                      />
-                      <div>
-                        <span className="text-xs font-bold text-[#22301E] block">
-                          Permite dividir (sinal + restante na retirada)
-                        </span>
-                        <span className="text-[11px] text-[#6E7A68] block">
-                          Gera exatamente 2 vencimentos: sinal na data da proposta/OS e restante na
-                          retirada/entrega.
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setTipoIntervalo('alternado')}
+                          className={`rounded-xl text-xs font-semibold border transition-all ${
+                            tipoIntervalo === 'alternado'
+                              ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84]'
+                              : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
+                          }`}
+                        >
+                          Dias Alternados
+                        </button>
                       </div>
-                    </label>
+                      <p className="text-[11px] text-[#6E7A68]">
+                        {tipoIntervalo === 'fixo' ? 'Ex: 30/30/30' : 'Ex: 7, 18, 35 dias'}
+                      </p>
+                    </div>
+                  )}
 
-                    {permiteDividir && (
-                      <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] space-y-2.5 animate-fade-in">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-xs font-semibold text-[#22301E]">
-                            Cálculo do Sinal
-                          </Label>
-                          <div className="flex rounded-lg border border-[#DCE8D6] overflow-hidden text-[11px]">
+                  {/* ITEM 2: CONFIGURAÇÃO DE CONDIÇÕES À VISTA (FORMAS E PIX/SINAL DIVIDIDO) */}
+                  {(Number(installments) <= 1 || name.toLowerCase().includes('vista')) && (
+                    <div className="space-y-3 p-3.5 rounded-2xl bg-[#F0F6FA] border border-[#DCE8D6]">
+                      <div>
+                        <Label className="text-xs font-bold text-[#22301E] block">
+                          Formas de Pagamento Aceitas nesta Condição À Vista
+                        </Label>
+                        <p className="text-[11px] text-[#6E7A68]">
+                          Selecione uma ou mais formas aceitas (Dinheiro, Cartão, Boleto, Link,
+                          Transferência, Pix):
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+                        {AVAILABLE_PAYMENT_TYPES.map((type) => {
+                          const isSelected = formasSelecionadas.includes(type)
+                          return (
                             <button
+                              key={type}
                               type="button"
-                              onClick={() => setTipoSinal('percentual')}
-                              className={`px-2.5 py-1 font-semibold ${
-                                tipoSinal === 'percentual'
-                                  ? 'bg-[#2070A0] text-white'
-                                  : 'bg-white text-[#6E7A68]'
+                              onClick={() => {
+                                if (isSelected) {
+                                  setFormasSelecionadas((prev) => prev.filter((t) => t !== type))
+                                } else {
+                                  setFormasSelecionadas((prev) => [...prev, type])
+                                }
+                              }}
+                              className={`p-2.5 rounded-xl border text-xs font-semibold text-left transition-all flex items-center justify-between ${
+                                isSelected
+                                  ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84] shadow-xs'
+                                  : 'bg-white border-[#DCE8D6] text-[#556350] hover:bg-[#F0F6FA]'
                               }`}
                             >
-                              Percentual (%)
+                              <span>{type}</span>
+                              <span
+                                className={`h-4 w-4 rounded-full border flex items-center justify-center text-[10px] ${
+                                  isSelected
+                                    ? 'bg-[#2070A0] border-[#2070A0] text-white'
+                                    : 'border-[#A8CCE8] bg-white'
+                                }`}
+                              >
+                                {isSelected ? '✓' : ''}
+                              </span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setTipoSinal('valor')}
-                              className={`px-2.5 py-1 font-semibold ${
-                                tipoSinal === 'valor'
-                                  ? 'bg-[#2070A0] text-white'
-                                  : 'bg-white text-[#6E7A68]'
-                              }`}
-                            >
-                              Valor Fixo (R$)
-                            </button>
-                          </div>
-                        </div>
+                          )
+                        })}
+                      </div>
 
-                        <div className="space-y-1">
-                          <Label
-                            htmlFor="sinalVal"
-                            className="text-[11px] font-medium text-[#556350]"
-                          >
-                            {tipoSinal === 'percentual'
-                              ? 'Percentual do sinal (%)'
-                              : 'Valor do sinal (R$)'}{' '}
-                            *
-                          </Label>
-                          <div className="relative">
-                            <Input
-                              id="sinalVal"
-                              type="number"
-                              min="1"
-                              max={tipoSinal === 'percentual' ? '99' : undefined}
-                              step="any"
-                              value={valorSinal}
-                              onChange={(e) => setValorSinal(e.target.value)}
-                              placeholder={tipoSinal === 'percentual' ? '50' : '0,00'}
-                              className={`h-9 text-xs rounded-xl border-[#DCE8D6] ${
-                                formErrors.valorSinal ? 'border-[#C76A5A]' : ''
-                              }`}
-                            />
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6E7A68]">
-                              {tipoSinal === 'percentual' ? '%' : 'R$'}
+                      {/* Flag: Permite dividir (sinal + restante na retirada) */}
+                      <div className="pt-2 border-t border-[#D8E8F4] space-y-2">
+                        <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={permiteDividir}
+                            onChange={(e) => setPermiteDividir(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-[#7FB3D8] text-[#2070A0] focus:ring-[#2070A0] accent-[#2070A0]"
+                          />
+                          <div>
+                            <span className="text-xs font-bold text-[#22301E] block">
+                              Permite dividir (sinal + restante na retirada)
+                            </span>
+                            <span className="text-[11px] text-[#6E7A68] block">
+                              Gera exatamente 2 vencimentos: sinal na data da proposta/OS e restante
+                              na retirada/entrega.
                             </span>
                           </div>
-                          {formErrors.valorSinal && (
-                            <p className="text-[11px] text-[#C76A5A]">{formErrors.valorSinal}</p>
-                          )}
-                          <p className="text-[10px] text-[#6E7A68]">
-                            {tipoSinal === 'percentual'
-                              ? `Exemplo: 50% de sinal agora e os 50% restantes no momento da retirada.`
-                              : `Exemplo: R$ ${valorSinal || '0'} de sinal na contratação e o saldo restante na entrega.`}
+                        </label>
+
+                        {permiteDividir && (
+                          <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] space-y-2.5 animate-fade-in">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs font-semibold text-[#22301E]">
+                                Cálculo do Sinal
+                              </Label>
+                              <div className="flex rounded-lg border border-[#DCE8D6] overflow-hidden text-[11px]">
+                                <button
+                                  type="button"
+                                  onClick={() => setTipoSinal('percentual')}
+                                  className={`px-2.5 py-1 font-semibold ${
+                                    tipoSinal === 'percentual'
+                                      ? 'bg-[#2070A0] text-white'
+                                      : 'bg-white text-[#6E7A68]'
+                                  }`}
+                                >
+                                  Percentual (%)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setTipoSinal('valor')}
+                                  className={`px-2.5 py-1 font-semibold ${
+                                    tipoSinal === 'valor'
+                                      ? 'bg-[#2070A0] text-white'
+                                      : 'bg-white text-[#6E7A68]'
+                                  }`}
+                                >
+                                  Valor Fixo (R$)
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label
+                                htmlFor="sinalVal"
+                                className="text-[11px] font-medium text-[#556350]"
+                              >
+                                {tipoSinal === 'percentual'
+                                  ? 'Percentual do sinal (%)'
+                                  : 'Valor do sinal (R$)'}{' '}
+                                *
+                              </Label>
+                              <div className="relative">
+                                <Input
+                                  id="sinalVal"
+                                  type="number"
+                                  min="1"
+                                  max={tipoSinal === 'percentual' ? '99' : undefined}
+                                  step="any"
+                                  value={valorSinal}
+                                  onChange={(e) => setValorSinal(e.target.value)}
+                                  placeholder={tipoSinal === 'percentual' ? '50' : '0,00'}
+                                  className={`h-9 text-xs rounded-xl border-[#DCE8D6] ${
+                                    formErrors.valorSinal ? 'border-[#C76A5A]' : ''
+                                  }`}
+                                />
+                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6E7A68]">
+                                  {tipoSinal === 'percentual' ? '%' : 'R$'}
+                                </span>
+                              </div>
+                              {formErrors.valorSinal && (
+                                <p className="text-[11px] text-[#C76A5A]">
+                                  {formErrors.valorSinal}
+                                </p>
+                              )}
+                              <p className="text-[10px] text-[#6E7A68]">
+                                {tipoSinal === 'percentual'
+                                  ? `Exemplo: 50% de sinal agora e os 50% restantes no momento da retirada.`
+                                  : `Exemplo: R$ ${valorSinal || '0'} de sinal na contratação e o saldo restante na entrega.`}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Configuração no Modo FIXO (para quando tiver mais de 1 parcela e não for à vista dividida) */}
+                  {Number(installments) > 1 && tipoIntervalo === 'fixo' && (
+                    <div className="space-y-1.5 p-3 rounded-2xl bg-[#F0F6FA] border border-[#DCE8D6]">
+                      <Label
+                        htmlFor="intervaloDias"
+                        className="text-xs font-semibold text-[#22301E]"
+                      >
+                        Dias Fixos entre Parcelas *
+                      </Label>
+                      <Input
+                        id="intervaloDias"
+                        type="number"
+                        min="1"
+                        step="1"
+                        placeholder="00"
+                        value={intervaloDias}
+                        onChange={(e) => setIntervaloDias(e.target.value)}
+                        className={`h-10 rounded-xl border-[#DCE8D6] bg-white ${
+                          formErrors.intervaloDias ? 'border-[#C76A5A]' : ''
+                        }`}
+                      />
+                      {formErrors.intervaloDias && (
+                        <p className="text-[11px] text-[#C76A5A] font-medium">
+                          {formErrors.intervaloDias}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-[#6E7A68]">
+                        A cada quantos dias vence a próxima parcela (ex.: 30, 15, 7 - padrão 30).
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Configuração no Modo ALTERNADO */}
+                  {Number(installments) > 1 && tipoIntervalo === 'alternado' && (
+                    <div className="space-y-3 p-3.5 rounded-2xl bg-[#F0F6FA] border border-[#DCE8D6]">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label className="text-xs font-semibold text-[#22301E] block">
+                            Intervalos Customizados (Dias entre cada parcela)
+                          </Label>
+                          <p className="text-[11px] text-[#6E7A68]">
+                            Informe a distância de cada parcela ou digite em lista separada por
+                            vírgula
                           </p>
                         </div>
                       </div>
-                    )}
-                  </div>
-                </div>
-              )}
 
-              {/* Configuração no Modo FIXO (para quando tiver mais de 1 parcela e não for à vista dividida) */}
-              {Number(installments) > 1 && tipoIntervalo === 'fixo' ? (
-                <div className="space-y-1.5 p-3 rounded-2xl bg-[#F0F6FA] border border-[#DCE8D6]">
-                  <Label htmlFor="intervaloDias" className="text-xs font-semibold text-[#22301E]">
-                    Dias Fixos entre Parcelas *
-                  </Label>
-                  <Input
-                    id="intervaloDias"
-                    type="number"
-                    min="1"
-                    step="1"
-                    placeholder="00"
-                    value={intervaloDias}
-                    onChange={(e) => setIntervaloDias(e.target.value)}
-                    className={`h-10 rounded-xl border-[#DCE8D6] bg-white ${
-                      formErrors.intervaloDias ? 'border-[#C76A5A]' : ''
-                    }`}
-                  />
-                  {formErrors.intervaloDias && (
-                    <p className="text-[11px] text-[#C76A5A] font-medium">
-                      {formErrors.intervaloDias}
-                    </p>
-                  )}
-                  <p className="text-[11px] text-[#6E7A68]">
-                    A cada quantos dias vence a próxima parcela (ex.: 30, 15, 7 - padrão 30).
-                  </p>
-                </div>
-              ) : (
-                /* Configuração no Modo ALTERNADO */
-                <div className="space-y-3 p-3.5 rounded-2xl bg-[#F0F6FA] border border-[#DCE8D6]">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label className="text-xs font-semibold text-[#22301E] block">
-                        Intervalos Customizados (Dias entre cada parcela)
-                      </Label>
-                      <p className="text-[11px] text-[#6E7A68]">
-                        Informe a distância de cada parcela ou digite em lista separada por vírgula
-                      </p>
-                    </div>
-                  </div>
+                      {/* Entrada rápida em lista separada por vírgula */}
+                      <div className="space-y-1">
+                        <Label className="text-[11px] font-medium text-[#556350]">
+                          Lista separada por vírgula:
+                        </Label>
+                        <Input
+                          type="text"
+                          placeholder="Ex.: 7, 18, 35"
+                          value={intervalosCustom}
+                          onChange={(e) => {
+                            setIntervalosCustom(e.target.value)
+                            const parsed = parseCustomIntervals(e.target.value)
+                            if (parsed.length > 0) {
+                              setCustomIntervalList(parsed)
+                              if (Number(installments) < parsed.length) {
+                                setInstallments(String(parsed.length))
+                              }
+                            }
+                          }}
+                          className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                        />
+                        {formErrors.intervalosCustom && (
+                          <p className="text-[11px] text-[#C76A5A] font-medium">
+                            {formErrors.intervalosCustom}
+                          </p>
+                        )}
+                      </div>
 
-                  {/* Entrada rápida em lista separada por vírgula */}
-                  <div className="space-y-1">
-                    <Label className="text-[11px] font-medium text-[#556350]">
-                      Lista separada por vírgula:
-                    </Label>
-                    <Input
-                      type="text"
-                      placeholder="Ex.: 7, 18, 35"
-                      value={intervalosCustom}
-                      onChange={(e) => {
-                        setIntervalosCustom(e.target.value)
-                        const parsed = parseCustomIntervals(e.target.value)
-                        if (parsed.length > 0) {
-                          setCustomIntervalList(parsed)
-                          if (Number(installments) < parsed.length) {
-                            setInstallments(String(parsed.length))
-                          }
-                        }
-                      }}
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
-                    />
-                    {formErrors.intervalosCustom && (
-                      <p className="text-[11px] text-[#C76A5A] font-medium">
-                        {formErrors.intervalosCustom}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Campos individuais adicionáveis (+ adicionar intervalo) */}
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-[#22301E]">
-                        Campos individuais de intervalo:
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleAddCustomIntervalItem}
-                        className="h-7 px-2 text-xs text-[#2070A0] hover:bg-[#EDF4FA] rounded-lg flex items-center gap-1"
-                      >
-                        <PlusCircle className="h-3.5 w-3.5" />+ Adicionar intervalo
-                      </Button>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {customIntervalList.map((val, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center gap-1.5 p-1.5 bg-white rounded-xl border border-[#DCE8D6]"
-                        >
-                          <span className="text-[10px] font-mono text-[#6E7A68] w-7 shrink-0 pl-1">
-                            P{idx + 1}:
+                      {/* Campos individuais adicionáveis (+ adicionar intervalo) */}
+                      <div className="space-y-2 pt-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-[#22301E]">
+                            Campos individuais de intervalo:
                           </span>
-                          <Input
-                            type="number"
-                            min="1"
-                            step="1"
-                            value={val || ''}
-                            onChange={(e) => handleUpdateCustomIntervalItem(idx, e.target.value)}
-                            className="h-8 text-xs font-mono p-1 border-[#DCE8D6]"
-                            placeholder="Dias"
-                          />
-                          <span className="text-[10px] text-[#6E7A68]">d</span>
-                          {customIntervalList.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveCustomIntervalItem(idx)}
-                              className="text-gray-400 hover:text-[#C76A5A] p-0.5 rounded"
-                              title="Remover intervalo"
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleAddCustomIntervalItem}
+                            className="h-7 px-2 text-xs text-[#2070A0] hover:bg-[#EDF4FA] rounded-lg flex items-center gap-1"
+                          >
+                            <PlusCircle className="h-3.5 w-3.5" />+ Adicionar intervalo
+                          </Button>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {customIntervalList.map((val, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-center gap-1.5 p-1.5 bg-white rounded-xl border border-[#DCE8D6]"
                             >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          )}
+                              <span className="text-[10px] font-mono text-[#6E7A68] w-7 shrink-0 pl-1">
+                                P{idx + 1}:
+                              </span>
+                              <Input
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={val || ''}
+                                onChange={(e) =>
+                                  handleUpdateCustomIntervalItem(idx, e.target.value)
+                                }
+                                className="h-8 text-xs font-mono p-1 border-[#DCE8D6]"
+                                placeholder="Dias"
+                              />
+                              <span className="text-[10px] text-[#6E7A68]">d</span>
+                              {customIntervalList.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveCustomIntervalItem(idx)}
+                                  className="text-gray-400 hover:text-[#C76A5A] p-0.5 rounded"
+                                  title="Remover intervalo"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
-                  </div>
+                      </div>
 
-                  {/* Alternativa: Informar DATAS diretamente e o sistema calcula */}
-                  <div className="pt-2 border-t border-[#D8E8F4] space-y-1.5">
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-[#2070A0]" />
-                      <Label className="text-[11px] font-semibold text-[#22301E]">
-                        Calcular intervalo a partir de uma data futura:
-                      </Label>
+                      {/* Alternativa: Informar DATAS diretamente e o sistema calcula */}
+                      <div className="pt-2 border-t border-[#D8E8F4] space-y-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <Calendar className="h-3.5 w-3.5 text-[#2070A0]" />
+                          <Label className="text-[11px] font-semibold text-[#22301E]">
+                            Calcular intervalo a partir de uma data futura:
+                          </Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="date"
+                            value={targetDateInput}
+                            onChange={(e) => setTargetDateInput(e.target.value)}
+                            className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleAddDateDirectly}
+                            className="h-9 px-3 rounded-xl border-[#BFDBF0] text-[#2070A0] hover:bg-[#EDF4FA] text-xs font-semibold shrink-0"
+                          >
+                            Calcular & Adicionar
+                          </Button>
+                        </div>
+                        <p className="text-[10px] text-[#6E7A68]">
+                          Selecione a data de vencimento desejada e o sistema calcula
+                          automaticamente a quantidade de dias até ela.
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        type="date"
-                        value={targetDateInput}
-                        onChange={(e) => setTargetDateInput(e.target.value)}
-                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleAddDateDirectly}
-                        className="h-9 px-3 rounded-xl border-[#BFDBF0] text-[#2070A0] hover:bg-[#EDF4FA] text-xs font-semibold shrink-0"
-                      >
-                        Calcular & Adicionar
-                      </Button>
+                  )}
+
+                  {/* CARD DE PRÉ-VISUALIZAÇÃO DAS DATAS DE VENCIMENTO RESULTANTES */}
+                  <div className="p-3.5 rounded-2xl bg-[#FCFDFC] border border-[#7FB3D8]/60 space-y-2">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-[#EDF4FA]">
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="h-4 w-4 text-[#2070A0]" />
+                        <span className="text-xs font-bold text-[#22301E] uppercase tracking-wide">
+                          Pré-visualização das Datas de Vencimento
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 text-[11px]">
+                        <span className="text-[#6E7A68]">Base:</span>
+                        <input
+                          type="date"
+                          value={baseDateStr}
+                          onChange={(e) => setBaseDateStr(e.target.value)}
+                          className="text-[11px] font-mono border border-[#DCE8D6] rounded-md px-1.5 py-0.5 bg-white text-[#22301E]"
+                        />
+                      </div>
                     </div>
-                    <p className="text-[10px] text-[#6E7A68]">
-                      Selecione a data de vencimento desejada e o sistema calcula automaticamente a
-                      quantidade de dias até ela.
-                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 max-h-48 overflow-y-auto">
+                      {permiteDividir &&
+                      (Number(installments) <= 1 || name.toLowerCase().includes('vista')) ? (
+                        <>
+                          <div className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono">
+                            <span className="font-bold text-[#22301E]">
+                              Sinal (
+                              {tipoSinal === 'percentual'
+                                ? `${valorSinal || 50}%`
+                                : `R$ ${valorSinal || '0'}`}
+                              ):
+                            </span>
+                            <div className="text-right">
+                              <span className="font-bold text-[#185B84] block">
+                                {formatDate2Digits(baseDateStr)}
+                              </span>
+                              <span className="text-[10px] text-[#6E7A68] font-normal block">
+                                No ato / emissão (+0d)
+                              </span>
+                            </div>
+                          </div>
+                          <div className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono">
+                            <span className="font-bold text-[#22301E]">Restante:</span>
+                            <div className="text-right">
+                              <span className="font-bold text-[#185B84] block">
+                                {formatDate2Digits(previewRestanteDate)}
+                              </span>
+                              <span className="text-[10px] text-[#6E7A68] font-normal block">
+                                Na retirada (+{previewStepDays}d)
+                              </span>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        previewDueDates.map((dueDate, idx) => {
+                          const offset = previewOffsets[idx] || 0
+                          return (
+                            <div
+                              key={idx}
+                              className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono"
+                            >
+                              <span className="font-bold text-[#22301E]">
+                                Parcela {String(idx + 1).padStart(2, '0')}:
+                              </span>
+                              <div className="text-right">
+                                <span className="font-bold text-[#185B84] block">
+                                  {formatDate2Digits(dueDate)}
+                                </span>
+                                <span className="text-[10px] text-[#6E7A68] font-normal block">
+                                  +{offset} dias da emissão
+                                </span>
+                              </div>
+                            </div>
+                          )
+                        })
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
-
-              {/* CARD DE PRÉ-VISUALIZAÇÃO DAS DATAS DE VENCIMENTO RESULTANTES */}
-              <div className="p-3.5 rounded-2xl bg-[#FCFDFC] border border-[#7FB3D8]/60 space-y-2">
-                <div className="flex items-center justify-between pb-1.5 border-b border-[#EDF4FA]">
-                  <div className="flex items-center gap-1.5">
-                    <Clock className="h-4 w-4 text-[#2070A0]" />
-                    <span className="text-xs font-bold text-[#22301E] uppercase tracking-wide">
-                      Pré-visualização das Datas de Vencimento
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1 text-[11px]">
-                    <span className="text-[#6E7A68]">Base:</span>
-                    <input
-                      type="date"
-                      value={baseDateStr}
-                      onChange={(e) => setBaseDateStr(e.target.value)}
-                      className="text-[11px] font-mono border border-[#DCE8D6] rounded-md px-1.5 py-0.5 bg-white text-[#22301E]"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 max-h-48 overflow-y-auto">
-                  {permiteDividir &&
-                  (Number(installments) <= 1 || name.toLowerCase().includes('vista')) ? (
-                    <>
-                      <div className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono">
-                        <span className="font-bold text-[#22301E]">
-                          Sinal (
-                          {tipoSinal === 'percentual'
-                            ? `${valorSinal || 50}%`
-                            : `R$ ${valorSinal || '0'}`}
-                          ):
-                        </span>
-                        <div className="text-right">
-                          <span className="font-bold text-[#185B84] block">
-                            {formatDate2Digits(baseDateStr)}
-                          </span>
-                          <span className="text-[10px] text-[#6E7A68] font-normal block">
-                            No ato / emissão (+0d)
-                          </span>
-                        </div>
-                      </div>
-                      <div className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono">
-                        <span className="font-bold text-[#22301E]">Restante:</span>
-                        <div className="text-right">
-                          <span className="font-bold text-[#185B84] block">
-                            {formatDate2Digits(previewRestanteDate)}
-                          </span>
-                          <span className="text-[10px] text-[#6E7A68] font-normal block">
-                            Na retirada (+{previewStepDays}d)
-                          </span>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    previewDueDates.map((dueDate, idx) => {
-                      const offset = previewOffsets[idx] || 0
-                      return (
-                        <div
-                          key={idx}
-                          className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono"
-                        >
-                          <span className="font-bold text-[#22301E]">
-                            Parcela {String(idx + 1).padStart(2, '0')}:
-                          </span>
-                          <div className="text-right">
-                            <span className="font-bold text-[#185B84] block">
-                              {formatDate2Digits(dueDate)}
-                            </span>
-                            <span className="text-[10px] text-[#6E7A68] font-normal block">
-                              +{offset} dias da emissão
-                            </span>
-                          </div>
-                        </div>
-                      )
-                    })
-                  )}
-                </div>
-              </div>
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
+            {/* FOOTER FIXO com SALVAR */}
+            <DialogFooter className="shrink-0 border-t border-[#DCE8D6] px-5 sm:px-6 py-3.5 bg-white gap-2 sm:gap-0">
               <Button
                 type="button"
                 variant="outline"

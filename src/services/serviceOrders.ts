@@ -4,7 +4,7 @@ import type { ClientModel } from './clients'
 import type { ProposalInstallment, ProposalAttachmentItem } from './serviceProposals'
 import { matchesSearch } from '@/lib/formatters'
 import { DEFAULT_PRODUCTION_TYPES, sanitizeServiceTypeNames } from './productionTypes'
-import { isCashOrDividedCash } from './serviceProposals'
+import { findOrderLinkedProposal, isCashOrDividedCash } from './serviceProposals'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 
 export type ServiceOrderStatus =
@@ -784,7 +784,38 @@ export async function uploadOrderAttachment(
 }
 
 export async function deleteServiceOrder(id: string): Promise<boolean> {
-  return await pb.collection('service_orders').delete(id)
+  // 0.0.756: antes de excluir a OS, localiza a proposta vinculada (via findOrderLinkedProposal,
+  // que cobre ref_proposal_number da OS e o fallback ref_order_number da proposta) e limpa o
+  // ref_order_number denormalizado dela — evita o "vínculo fantasma" que bloqueava a exclusão
+  // da proposta depois que a OS já não existia.
+  let linkedProposalId: string | null = null
+  try {
+    const linked = await findOrderLinkedProposal(id)
+    if (linked?.id) linkedProposalId = linked.id
+  } catch (lookupErr) {
+    console.warn(
+      `Não foi possível localizar a proposta vinculada à OS ${id} (seguindo com a exclusão):`,
+      lookupErr,
+    )
+  }
+
+  const deleted = await pb.collection('service_orders').delete(id)
+
+  if (linkedProposalId) {
+    try {
+      // Limpa o vínculo denormalizado (string vazia — campo é texto no schema)
+      await pb.collection('service_proposals').update(linkedProposalId, {
+        ref_order_number: '',
+      })
+    } catch (clearErr) {
+      console.warn(
+        `OS ${id} excluída, mas não foi possível limpar ref_order_number da proposta ${linkedProposalId}:`,
+        clearErr,
+      )
+    }
+  }
+
+  return deleted
 }
 
 /**

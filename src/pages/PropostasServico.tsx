@@ -55,6 +55,7 @@ import {
   deleteServiceProposal,
   duplicateServiceProposal,
   cancelServiceProposal,
+  checkProposalLinkedServiceOrder,
   buildProposalWhatsAppUrl,
   buildProposalMailtoUrl,
   buildProposalMessageBody,
@@ -628,31 +629,17 @@ export default function PropostasServico() {
     if (!proposalToDelete) return
     setDeleting(true)
     try {
-      // Verifica se há OS vinculada antes de tentar excluir
-      const offPropNum = formatProposalOfficialNumber(
-        proposalToDelete.number,
-        proposalToDelete.proposal_seq,
-        proposalToDelete.proposal_year,
-      )
-      const rawPropNum = (proposalToDelete.number || '').trim()
-      const refOrd = (proposalToDelete.ref_order_number || '').trim()
-
-      const matchedOrder = serviceOrdersList.find((ord) => {
-        const refProp = (ord.ref_proposal_number || '').trim()
-        if (refProp && (refProp === offPropNum || refProp === rawPropNum)) {
-          return true
-        }
-        if (refOrd && (ord.number === refOrd || ord.id === refOrd)) {
-          return true
-        }
-        return false
-      })
-
-      if (matchedOrder || refOrd) {
-        const orderIdentifier = matchedOrder?.number || refOrd
+      // 0.0.756: bloqueio APENAS por OS realmente existentes (query fresca na collection
+      // service_orders, via checkProposalLinkedServiceOrder). O campo denormalizado
+      // ref_order_number NÃO bloqueia mais — pode ficar órfão quando a OS foi excluída;
+      // entra apenas no texto do aviso.
+      const matchedOrder = await checkProposalLinkedServiceOrder(proposalToDelete.id)
+      if (matchedOrder) {
+        const refOrd = (proposalToDelete.ref_order_number || '').trim()
+        const orderIdentifier = matchedOrder.number || refOrd
         toast({
           title: 'EXCLUSÃO BLOQUEADA',
-          description: `NÃO É POSSÍVEL EXCLUIR ESTA PROPOSTA POIS ELA POSSUI A ORDEM DE SERVIÇO ${orderIdentifier.toUpperCase()} VINCULADA. EXCLUA PRIMEIRO A ORDEM DE SERVIÇO.`,
+          description: `NÃO É POSSÍVEL EXCLUIR ESTA PROPOSTA POIS ELA POSSUI A ORDEM DE SERVIÇO ${String(orderIdentifier).toUpperCase()} VINCULADA. EXCLUA PRIMEIRO A ORDEM DE SERVIÇO.`,
           variant: 'destructive',
         })
         setDeleting(false)

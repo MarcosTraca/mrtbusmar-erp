@@ -1592,11 +1592,20 @@ export async function checkProposalLinkedServiceOrder(
       }
     }
 
-    // Se a própria proposta guardava ref_order_number
+    // 0.0.756: ref_order_number é denormalizado e pode ficar ÓRFÃO (a OS já ter sido
+    // excluída). Só considera vínculo se uma OS com esse número/id existir de fato.
     if (propRec?.ref_order_number && propRec.ref_order_number.trim()) {
-      return {
-        id: propRec.ref_order_number,
-        number: propRec.ref_order_number,
+      const refOrd = propRec.ref_order_number.trim().replace(/'/g, "''")
+      const exists = await pb.collection('service_orders').getFullList({
+        filter: `number = '${refOrd}' || id = '${refOrd}'`,
+        limit: 1,
+        fields: 'id,number',
+      })
+      if (exists.length > 0) {
+        return {
+          id: exists[0].id,
+          number: exists[0].number || propRec.ref_order_number.trim(),
+        }
       }
     }
 
