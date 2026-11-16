@@ -52,6 +52,8 @@ import { useToast } from '@/hooks/use-toast'
 import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
 import { getCompanyProfile, getCompanyLogoUrl } from '@/services/companyProfile'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import { ExportDataButton } from '@/components/ExportDataButton'
+import type { ExportColumn } from '@/lib/exportUtils'
 import {
   FormaPagamentoImportModal,
   type FormaPagamentoImportRow,
@@ -863,6 +865,87 @@ export default function FormasPagamento() {
     setDeleteModalOpen(true)
   }
 
+  // ===== EXPORTAR .XLSX / CSV (0.0.754) =====
+  // Colunas reais da collection payment_methods (NÃO existem campos active/pessoal):
+  // STATUS é derivado de installments (PARCELADA / À VISTA). Descrição legível via
+  // buildPaymentDescription, com o mesmo rótulo de exibição do cadastro.
+  const exportColumns: ExportColumn<PaymentMethodModel>[] = [
+    { header: 'NOME', key: 'name' },
+    { header: 'DESCRIÇÃO', formatter: (pm) => buildPaymentDescription(pm) },
+    {
+      header: 'STATUS',
+      formatter: (pm) => (Number(pm.installments) > 1 ? 'PARCELADA' : 'À VISTA'),
+    },
+  ]
+
+  const buildPaymentDescription = (pm: PaymentMethodModel): string => {
+    const parts: string[] = []
+    const inst = Number(pm.installments) || 1
+
+    if (pm.permite_dividir) {
+      parts.push(
+        pm.tipo_sinal === 'valor'
+          ? `DIVISÃO: SINAL R$ ${Number(pm.valor_sinal || 0).toFixed(2)} + RESTANTE NA RETIRADA`
+          : `DIVISÃO: SINAL ${pm.valor_sinal || 50}% + RESTANTE NA RETIRADA`,
+      )
+    } else if (inst > 1) {
+      if (pm.tipo_intervalo === 'alternado' && pm.intervalos_custom) {
+        parts.push(
+          `${String(inst).padStart(2, '0')}X — INTERVALOS ALTERNADOS (DIAS): ${pm.intervalos_custom}`,
+        )
+      } else {
+        parts.push(`${String(inst).padStart(2, '0')}X — A CADA ${pm.intervalo_dias || 30} DIAS`)
+      }
+    } else {
+      const formas = parseFormasSelecionadas(pm.formas_selecionadas)
+      if (formas.length > 0) {
+        parts.push(`À VISTA — FORMAS ACEITAS: ${formas.join(', ')}`)
+      } else {
+        parts.push('À VISTA')
+      }
+    }
+
+    return parts.join(' · ')
+  }
+
+  // ===== IMPORTAR .XLSX (0.0.754) =====
+  // Mesmo padrão dos demais cadastros: criação via createPaymentMethod, mapeamento
+  // inverso do export (a pré-visualização/dedupe já acontece no modal).
+  const handleImportConfirm = async (
+    rows: FormaPagamentoImportRow[],
+  ): Promise<{ imported: number; failed: number; errors?: string[] }> => {
+    let imported = 0
+    const failed: string[] = []
+    const maxSort = paymentMethods.reduce(
+      (acc, curr) => Math.max(acc, Number(curr.sort_order) || 0),
+      0,
+    )
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]
+      try {
+        await createPaymentMethod({
+          name: row.name,
+          installments: row.installments,
+          intervalo_dias: row.intervalo_dias,
+          tipo_intervalo: row.tipo_intervalo,
+          intervalos_custom: '',
+          formas_selecionadas: [],
+          permite_dividir: row.permite_dividir,
+          tipo_sinal: row.tipo_sinal,
+          valor_sinal: row.valor_sinal,
+          sort_order: maxSort + (i + 1) * 10,
+        })
+        imported++
+      } catch (err: any) {
+        console.error('[FORMAS-IMPORT] Erro ao gravar linha:', row?.name, err)
+        failed.push(`${row?.name || 'LINHA SEM NOME'}: ${err?.message || 'ERRO DESCONHECIDO'}`)
+      }
+    }
+
+    return { imported, failed: failed.length, errors: failed }
+  }
+
   const handleDelete = async () => {
     if (!methodToDelete) return
     setDeleting(true)
@@ -910,17 +993,12 @@ export default function FormasPagamento() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {/* Exportar .xlsx (NOME/DESCRIÇÃO/STATUS/PESSOAL) das formas listadas */}
+          {/* Exportar .xlsx (NOME/DESCRIÇÃO/STATUS) das formas listadas */}
           <ExportDataButton
             headerAction
             columns={exportColumns}
-            data={paymentMethods.map((pm) => ({
-              NOME: pm.name,
-              DESCRIÇÃO: buildPaymentDescription(pm),
-              STATUS: pm.active ? 'ATIVA' : 'INATIVA',
-              PESSOAL: pm.pessoal ? 'SIM' : 'NÃO',
-            }))}
-            fileName="formas-de-pagamento"
+            data={paymentMethods}
+            filename="formas-de-pagamento"
           />
 
           {/* Importar .xlsx com pré-visualização (padrão GmpeImportPreviewModal) */}
