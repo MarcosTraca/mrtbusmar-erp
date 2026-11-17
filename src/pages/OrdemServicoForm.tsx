@@ -476,7 +476,7 @@ export function OrdemServicoForm() {
   const [invoiceNumber, setInvoiceNumber] = useState<string>('')
   const [invoiceType, setInvoiceType] = useState<string>('NFS-e')
   const [frete, setFrete] = useState<
-    'SEM FRETE' | 'FOB' | 'CIF' | 'CORREIOS' | 'MOTOBOY' | 'TERCEIRIZADO'
+    'SEM FRETE' | 'FOB' | 'CIF' | 'CORREIOS' | 'MOTOBOY' | 'TERCEIRIZADO' | 'RETIRADA NA FILIAL'
   >('SEM FRETE')
   const [freteTipoTerceirizado, setFreteTipoTerceirizado] = useState<string>('Transportadora')
   const [freteTerceirizadoNome, setFreteTerceirizadoNome] = useState<string>('')
@@ -5709,7 +5709,7 @@ export function OrdemServicoForm() {
                       <Label className="text-xs font-semibold text-[#22301E] block">
                         Transporte / Frete *
                       </Label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                         <label
                           className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
                             frete === 'FOB'
@@ -5775,6 +5775,31 @@ export function OrdemServicoForm() {
                             <span className="text-xs font-bold text-[#22301E]">TERCEIRIZADO</span>
                             <p className="text-xs text-[#556350]">
                               Transporte via parceiro / aplicativo terceirizado
+                            </p>
+                          </div>
+                        </label>
+
+                        <label
+                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                            frete === 'RETIRADA NA FILIAL'
+                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="frete"
+                            value="RETIRADA NA FILIAL"
+                            checked={frete === 'RETIRADA NA FILIAL'}
+                            onChange={() => setFrete('RETIRADA NA FILIAL')}
+                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                          />
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                              RETIRADA NA FILIAL
+                            </span>
+                            <p className="text-xs text-[#556350]">
+                              Retirada pelo cliente na unidade filial
                             </p>
                           </div>
                         </label>

@@ -279,11 +279,13 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 <span className="font-semibold">Frete:</span>{' '}
                 {order.frete === 'SEM FRETE'
                   ? 'SEM FRETE — RETIRA NO BALCÃO'
-                  : order.frete === 'CIF'
-                    ? 'CIF — POR CONTA DA CONTRATADA'
-                    : order.frete === 'TERCEIRIZADO'
-                      ? 'TERCEIRIZADO — VIA PARCEIRO'
-                      : 'FOB — POR CONTA DO CONTRATANTE (CLIENTE)'}
+                  : order.frete === 'RETIRADA NA FILIAL'
+                    ? 'RETIRADA NA FILIAL'
+                    : order.frete === 'CIF'
+                      ? 'CIF — POR CONTA DA CONTRATADA'
+                      : order.frete === 'TERCEIRIZADO'
+                        ? 'TERCEIRIZADO — VIA PARCEIRO'
+                        : 'FOB — POR CONTA DO CONTRATANTE (CLIENTE)'}
               </p>
             </div>
           </div>

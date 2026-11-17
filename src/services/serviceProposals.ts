@@ -2996,11 +2996,13 @@ export function buildProposalMessageBody(
       `🚚 *Frete:* ${
         proposal.frete === 'SEM FRETE'
           ? 'SEM FRETE — RETIRA NO BALCÃO'
-          : proposal.frete === 'CIF'
-            ? 'CIF — POR CONTA DA CONTRATADA'
-            : proposal.frete === 'TERCEIRIZADO'
-              ? 'TERCEIRIZADO — VIA PARCEIRO'
-              : 'FOB — POR CONTA DO CLIENTE'
+          : proposal.frete === 'RETIRADA NA FILIAL'
+            ? 'RETIRADA NA FILIAL'
+            : proposal.frete === 'CIF'
+              ? 'CIF — POR CONTA DA CONTRATADA'
+              : proposal.frete === 'TERCEIRIZADO'
+                ? 'TERCEIRIZADO — VIA PARCEIRO'
+                : 'FOB — POR CONTA DO CLIENTE'
       }\n` +
       `\n*Itens e Serviços:*\n${itemsText}\n` +
       (installmentsFormattedText ? `${installmentsFormattedText}\n` : '') +
