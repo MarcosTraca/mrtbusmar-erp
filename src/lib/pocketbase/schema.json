@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-17T05:38:32.414Z",
+  "generatedAt": "2026-11-17T06:20:43.745Z",
   "collections": [
     {
       "name": "users",
@@ -1125,6 +1125,36 @@
           "type": "number",
           "required": false,
           "system": false
+        },
+        {
+          "name": "formas_avista",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "Dinheiro",
+            "Pix",
+            "Transferência Bancária",
+            "Cartão de Crédito",
+            "Cartão de Débito",
+            "Link de Pagamento",
+            "Boleto"
+          ]
+        },
+        {
+          "name": "formas_faturado",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "Dinheiro",
+            "Pix",
+            "Transferência Bancária",
+            "Cartão de Crédito",
+            "Cartão de Débito",
+            "Link de Pagamento",
+            "Boleto"
+          ]
         }
       ],
       "indexes": ["CREATE INDEX idx_payment_methods_name ON payment_methods (name)"]

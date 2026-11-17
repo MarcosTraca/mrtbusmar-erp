@@ -45,6 +45,8 @@ import {
   formatPaymentMethodLabel,
   parseCustomIntervals,
   parseFormasSelecionadas,
+  parseFormasAvista,
+  parseFormasFaturado,
   calculateInstallmentDayOffsets,
   calculateSingleDueDate,
   calculateDueDatePreviews,
@@ -103,6 +105,17 @@ export default function FormasPagamento() {
   const [customIntervalList, setCustomIntervalList] = useState<number[]>([7, 18, 35])
   // Formas de pagamento selecionadas (Dinheiro, Cartão de Crédito, Cartão de Débito, Link, Transferência, Pix)
   const [formasSelecionadas, setFormasSelecionadas] = useState<string[]>([])
+  // 0.0.766: quitação POR PARCELA — formas aceitas por tipo de trecho
+  const [formasAvista, setFormasAvista] = useState<string[]>([])
+  const [formasFaturado, setFormasFaturado] = useState<string[]>([])
+  const toggleFormaAvista = (type: string) =>
+    setFormasAvista((prev) =>
+      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type],
+    )
+  const toggleFormaFaturado = (type: string) =>
+    setFormasFaturado((prev) =>
+      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type],
+    )
   // Flag de divisão de sinal + restante para condição À Vista
   const [permiteDividir, setPermiteDividir] = useState<boolean>(false)
   const [tipoSinal, setTipoSinal] = useState<'percentual' | 'valor'>('percentual')
@@ -184,6 +197,8 @@ export default function FormasPagamento() {
     const parsed = parseCustomIntervals(rawCust)
     setCustomIntervalList(parsed.length > 0 ? parsed : [7, 18, 35])
     setFormasSelecionadas(parseFormasSelecionadas(method.formas_selecionadas))
+    setFormasAvista(parseFormasAvista(method.formas_avista))
+    setFormasFaturado(parseFormasFaturado(method.formas_faturado))
     setPermiteDividir(Boolean(method.permite_dividir))
     setTipoSinal(method.tipo_sinal === 'valor' ? 'valor' : 'percentual')
     setValorSinal(
@@ -226,6 +241,8 @@ export default function FormasPagamento() {
         tipo_intervalo: source.tipo_intervalo ?? 'fixo',
         intervalos_custom: source.intervalos_custom ?? '',
         formas_selecionadas: parseFormasSelecionadas(source.formas_selecionadas),
+        formas_avista: parseFormasAvista(source.formas_avista),
+        formas_faturado: parseFormasFaturado(source.formas_faturado),
         permite_dividir: Boolean(source.permite_dividir),
         tipo_sinal: source.tipo_sinal ?? 'percentual',
         valor_sinal: source.valor_sinal ?? 50,
@@ -883,6 +900,8 @@ export default function FormasPagamento() {
       tipo_intervalo: tipoIntervalo,
       intervalos_custom: finalCustomStr,
       formas_selecionadas: isCash ? formasSelecionadas : [],
+      formas_avista: formasAvista,
+      formas_faturado: formasFaturado,
       permite_dividir: finalPermiteDividir,
       tipo_sinal: finalPermiteDividir ? tipoSinal : 'percentual',
       valor_sinal: finalPermiteDividir ? parsedSinalNum : undefined,
@@ -993,6 +1012,8 @@ export default function FormasPagamento() {
           tipo_intervalo: row.tipo_intervalo,
           intervalos_custom: '',
           formas_selecionadas: [],
+          formas_avista: [],
+          formas_faturado: [],
           permite_dividir: row.permite_dividir,
           tipo_sinal: row.tipo_sinal,
           valor_sinal: row.valor_sinal,
@@ -1325,6 +1346,47 @@ export default function FormasPagamento() {
                       </div>
                     )
                   })()}
+
+                  {/* 0.0.766: formas aceitas por tipo de parcela (quitação por parcela) */}
+                  {(parseFormasAvista(pm.formas_avista).length > 0 ||
+                    parseFormasFaturado(pm.formas_faturado).length > 0) && (
+                    <div className="pt-1.5 border-t border-[#EDF4FA]/60 space-y-1.5">
+                      {parseFormasAvista(pm.formas_avista).length > 0 && (
+                        <div>
+                          <span className="text-[10px] text-[#6E7A68] block mb-1 uppercase">
+                            À VISTA (SINAL):
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {parseFormasAvista(pm.formas_avista).map((f, i) => (
+                              <span
+                                key={i}
+                                className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#EDF4FA] text-[#185B84] uppercase"
+                              >
+                                {f}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {parseFormasFaturado(pm.formas_faturado).length > 0 && (
+                        <div>
+                          <span className="text-[10px] text-[#6E7A68] block mb-1 uppercase">
+                            FATURADO:
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {parseFormasFaturado(pm.formas_faturado).map((f, i) => (
+                              <span
+                                key={i}
+                                className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#EFF6FC] text-[#185B84] uppercase"
+                              >
+                                {f}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Se tiver formas selecionadas (à vista) ou sinal dividido */}
                   {parseFormasSelecionadas(pm.formas_selecionadas).length > 0 && (
@@ -1800,6 +1862,118 @@ export default function FormasPagamento() {
                   )}
                 </div>
               )}
+
+              {/* 0.0.766: QUITAÇÃO POR PARCELA — formas aceitas por tipo de trecho,
+                  no CORPO PRINCIPAL do formulário (uma única tela, fora do avançado) */}
+              <div className="space-y-3 p-3.5 rounded-2xl bg-[#F0F6FA] border border-[#DCE8D6]">
+                <div>
+                  <Label className="text-xs font-bold text-[#22301E] block">
+                    Formas de Pagamento Aceitas por Tipo de Parcela
+                  </Label>
+                  <p className="text-[11px] text-[#6E7A68]">
+                    Marque as formas aceitas em cada tipo de trecho da condição (ex.: SINAL aceita
+                    Pix/Dinheiro; FATURADO aceita Boleto/Transferência). Pode marcar várias.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
+                  {/* Grupo À VISTA (sinal / entrada) */}
+                  <div className="space-y-2 p-3 rounded-xl bg-white border border-[#DCE8D6]">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <Label className="text-[11px] font-bold text-[#185B84] uppercase">
+                        À VISTA (SINAL / ENTRADA)
+                      </Label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormasAvista(
+                            formasSelecionadas.length > 0 ? [...formasSelecionadas] : [],
+                          )
+                        }
+                        className="text-[10px] font-semibold text-[#2070A0] underline decoration-dotted hover:text-[#185B84]"
+                      >
+                        copiar das formas à vista
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {AVAILABLE_PAYMENT_TYPES.map((type) => {
+                        const isSelected = formasAvista.includes(type)
+                        return (
+                          <button
+                            key={type}
+                            type="button"
+                            onClick={() => toggleFormaAvista(type)}
+                            className={`p-2 rounded-xl border text-[11px] font-semibold text-left transition-all flex items-center justify-between ${
+                              isSelected
+                                ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84] shadow-xs'
+                                : 'bg-white border-[#DCE8D6] text-[#556350] hover:bg-[#F0F6FA]'
+                            }`}
+                          >
+                            <span className="truncate">{type}</span>
+                            <span
+                              className={`ml-1 h-4 w-4 shrink-0 rounded-full border flex items-center justify-center text-[10px] ${
+                                isSelected
+                                  ? 'bg-[#2070A0] border-[#2070A0] text-white'
+                                  : 'border-[#A8CCE8] bg-white'
+                              }`}
+                            >
+                              {isSelected ? '✓' : ''}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Grupo FATURADO (boleto / prazo) */}
+                  <div className="space-y-2 p-3 rounded-xl bg-white border border-[#DCE8D6]">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <Label className="text-[11px] font-bold text-[#185B84] uppercase">
+                        FATURADO (BOLETO / PRAZO)
+                      </Label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormasFaturado(
+                            formasSelecionadas.length > 0 ? [...formasSelecionadas] : [],
+                          )
+                        }
+                        className="text-[10px] font-semibold text-[#2070A0] underline decoration-dotted hover:text-[#185B84]"
+                      >
+                        copiar das formas aceitas
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {AVAILABLE_PAYMENT_TYPES.map((type) => {
+                        const isSelected = formasFaturado.includes(type)
+                        return (
+                          <button
+                            key={type}
+                            type="button"
+                            onClick={() => toggleFormaFaturado(type)}
+                            className={`p-2 rounded-xl border text-[11px] font-semibold text-left transition-all flex items-center justify-between ${
+                              isSelected
+                                ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84] shadow-xs'
+                                : 'bg-white border-[#DCE8D6] text-[#556350] hover:bg-[#F0F6FA]'
+                            }`}
+                          >
+                            <span className="truncate">{type}</span>
+                            <span
+                              className={`ml-1 h-4 w-4 shrink-0 rounded-full border flex items-center justify-center text-[10px] ${
+                                isSelected
+                                  ? 'bg-[#2070A0] border-[#2070A0] text-white'
+                                  : 'border-[#A8CCE8] bg-white'
+                              }`}
+                            >
+                              {isSelected ? '✓' : ''}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
 
               {/* AVANÇADO (recolhível): modo de intervalo, condição à vista, sinal, pré-visualização */}
               <button

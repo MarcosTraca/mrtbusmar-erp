@@ -25,7 +25,10 @@ export interface PaymentMethodModel extends RecordModel {
   vencimento_dias?: number
   // 0.0.757: dia fixo do mês (ex.: 10 = vence todo dia 10)
   dia_fixo_mes?: number
-  formas_selecionadas?: string[] | string // ex: ["Dinheiro", "Pix"]
+  formas_selecionadas?: string[]
+  // 0.0.766: quitação POR PARCELA — formas aceitas por tipo de trecho
+  formas_avista?: string[] | string // trechos À VISTA (sinal/entrada)
+  formas_faturado?: string[] | string // trechos FATURADO (boleto/prazo)
   permite_dividir?: boolean
   tipo_sinal?: 'percentual' | 'valor'
   valor_sinal?: number
@@ -41,6 +44,8 @@ export interface PaymentMethodInput {
   vencimento_dias?: number
   dia_fixo_mes?: number
   formas_selecionadas?: string[]
+  formas_avista?: string[]
+  formas_faturado?: string[]
   permite_dividir?: boolean
   tipo_sinal?: 'percentual' | 'valor'
   valor_sinal?: number
@@ -326,6 +331,45 @@ export function parseFormasSelecionadas(raw?: string[] | string | null): string[
     }
   }
   return []
+}
+
+/**
+ * 0.0.766: parse das formas por grupo de parcela (à vista / faturado)
+ */
+export function parseFormasAvista(raw?: string[] | string | null): string[] {
+  return parseFormasSelecionadas(raw)
+}
+
+export function parseFormasFaturado(raw?: string[] | string | null): string[] {
+  return parseFormasSelecionadas(raw)
+}
+
+/**
+ * 0.0.766: resolve as formas de quitação aceitas para um trecho da condição.
+ * isAvista=true (sinal/entrada) lê formas_avista; isAvista=false lê formas_faturado.
+ * Retrocompatível: grupo vazio ⇒ cai nas formas_selecionadas da condição (comportamento
+ * antigo), e vazio também ⇒ [] (o chamador decide o fallback).
+ */
+export function resolveFormasPorParcela(
+  method:
+    | {
+        formas_avista?: string[] | string
+        formas_faturado?: string[] | string
+        formas_selecionadas?: string[] | string
+      }
+    | null
+    | undefined,
+  isAvista: boolean,
+): string[] {
+  if (!method) return []
+  const group = parseFormasSelecionadas(isAvista ? method.formas_avista : method.formas_faturado)
+    .map((f) => (f || '').trim())
+    .filter(Boolean)
+  if (group.length > 0) return group
+  // Fallback retrocompatível: sem grupo preenchido, usa a regra geral da condição
+  return parseFormasSelecionadas(method.formas_selecionadas)
+    .map((f) => (f || '').trim())
+    .filter(Boolean)
 }
 
 /**
