@@ -34,6 +34,13 @@ import {
 } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   getPaymentMethods,
   createPaymentMethod,
   updatePaymentMethod,
@@ -116,6 +123,74 @@ export default function FormasPagamento() {
     setFormasFaturado((prev) =>
       prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type],
     )
+  // 0.0.769: ADICIONAR / EDITAR / EXCLUIR formas em cada grupo de "aceitas por tipo de parcela"
+  const FORMA_GROUP_LABEL: Record<'avista' | 'faturado', string> = {
+    avista: 'À VISTA (SINAL / ENTRADA)',
+    faturado: 'FATURADO (BOLETO / PRAZO)',
+  }
+  const getFormasGrupo = (group: 'avista' | 'faturado') =>
+    group === 'avista' ? formasAvista : formasFaturado
+  const openFormaGroupDialog = (group: 'avista' | 'faturado', mode: 'add' | 'edit' | 'delete') => {
+    const list = getFormasGrupo(group)
+    const current = list.length > 0 ? list[list.length - 1] : ''
+    setFormaGroupDialog({ mode, group })
+    setFormaGroupSelected(mode === 'add' ? '' : current)
+    setFormaGroupValue(mode === 'add' ? '' : current)
+    setFormaGroupError('')
+  }
+  const handleFormaGroupSelectedChange = (value: string) => {
+    setFormaGroupSelected(value)
+    setFormaGroupValue(value)
+    setFormaGroupError('')
+  }
+  const handleSaveFormaGroupDialog = () => {
+    if (!formaGroupDialog) return
+    const { mode, group } = formaGroupDialog
+    const list = getFormasGrupo(group)
+    const setter = group === 'avista' ? setFormasAvista : setFormasFaturado
+
+    if (mode === 'delete') {
+      if (!formaGroupSelected) {
+        setFormaGroupError('Selecione a forma que deseja excluir.')
+        return
+      }
+      setter(list.filter((v) => v !== formaGroupSelected))
+      toast({
+        title: 'Forma removida do grupo',
+        description: `"${formaGroupSelected}" saiu do grupo. Salve o cadastro para gravar.`,
+      })
+      setFormaGroupDialog(null)
+      return
+    }
+
+    const value = formaGroupValue.trim()
+    if (!value) {
+      setFormaGroupError('Informe o nome da forma de pagamento.')
+      return
+    }
+    const duplicado = list.some(
+      (v) =>
+        v.toLowerCase() === value.toLowerCase() && (mode === 'add' || v !== formaGroupSelected),
+    )
+    if (duplicado) {
+      setFormaGroupError('Esta forma já está na lista deste grupo.')
+      return
+    }
+    if (mode === 'add') {
+      setter([...list, value])
+      toast({
+        title: 'Forma adicionada ao grupo',
+        description: `"${value}" entrou na lista. Salve o cadastro para gravar.`,
+      })
+    } else {
+      setter(list.map((v) => (v === formaGroupSelected ? value : v)))
+      toast({
+        title: 'Forma atualizada',
+        description: `"${formaGroupSelected}" passou a "${value}". Salve o cadastro para gravar.`,
+      })
+    }
+    setFormaGroupDialog(null)
+  }
   // Flag de divisão de sinal + restante para condição À Vista
   const [permiteDividir, setPermiteDividir] = useState<boolean>(false)
   const [tipoSinal, setTipoSinal] = useState<'percentual' | 'valor'>('percentual')
@@ -131,6 +206,14 @@ export default function FormasPagamento() {
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
   // 0.0.756: seção avançada (intervalos, formas aceitas, sinal, pré-visualização) começa recolhida
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  // 0.0.769: diálogo de adicionar/editar/excluir forma em um grupo por tipo de parcela
+  const [formaGroupDialog, setFormaGroupDialog] = useState<null | {
+    mode: 'add' | 'edit' | 'delete'
+    group: 'avista' | 'faturado'
+  }>(null)
+  const [formaGroupSelected, setFormaGroupSelected] = useState('')
+  const [formaGroupValue, setFormaGroupValue] = useState('')
+  const [formaGroupError, setFormaGroupError] = useState('')
 
   // Modal de exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -1886,17 +1969,68 @@ export default function FormasPagamento() {
                       <Label className="text-[11px] font-bold text-[#185B84] uppercase">
                         À VISTA (SINAL / ENTRADA)
                       </Label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFormasAvista(
-                            formasSelecionadas.length > 0 ? [...formasSelecionadas] : [],
-                          )
-                        }
-                        className="text-[10px] font-semibold text-[#2070A0] underline decoration-dotted hover:text-[#185B84]"
-                      >
-                        copiar das formas à vista
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormasAvista(
+                              formasSelecionadas.length > 0 ? [...formasSelecionadas] : [],
+                            )
+                          }
+                          className="text-[10px] font-semibold text-[#2070A0] underline decoration-dotted hover:text-[#185B84]"
+                        >
+                          copiar das formas à vista
+                        </button>
+                        {/* 0.0.769: adicionar / editar / excluir formas do grupo */}
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => openFormaGroupDialog('avista', 'add')}
+                                className="p-1 rounded-lg border border-[#BFDBF0] text-[#2070A0] hover:bg-[#EDF4FA] transition-colors"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                              ADICIONAR
+                            </TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => openFormaGroupDialog('avista', 'edit')}
+                                disabled={formasAvista.length === 0}
+                                className="p-1 rounded-lg border border-[#BFDBF0] text-[#2070A0] hover:bg-[#EDF4FA] disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                              >
+                                <Edit2 className="h-3 w-3" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                              EDITAR
+                            </TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => openFormaGroupDialog('avista', 'delete')}
+                                disabled={formasAvista.length === 0}
+                                className="p-1 rounded-lg border border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                              EXCLUIR
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </div>
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       {AVAILABLE_PAYMENT_TYPES.map((type) => {
@@ -1925,6 +2059,34 @@ export default function FormasPagamento() {
                           </button>
                         )
                       })}
+                      {formasAvista
+                        .filter((v) => !AVAILABLE_PAYMENT_TYPES.includes(v as never))
+                        .map((extra) => {
+                          const isSelected = true
+                          return (
+                            <button
+                              key={extra}
+                              type="button"
+                              onClick={() => toggleFormaAvista(extra)}
+                              className={`p-2 rounded-xl border text-[11px] font-semibold text-left transition-all flex items-center justify-between ${
+                                isSelected
+                                  ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84] shadow-xs'
+                                  : 'bg-white border-[#DCE8D6] text-[#556350] hover:bg-[#F0F6FA]'
+                              }`}
+                            >
+                              <span className="truncate">{extra}</span>
+                              <span
+                                className={`ml-1 h-4 w-4 shrink-0 rounded-full border flex items-center justify-center text-[10px] ${
+                                  isSelected
+                                    ? 'bg-[#2070A0] border-[#2070A0] text-white'
+                                    : 'border-[#A8CCE8] bg-white'
+                                }`}
+                              >
+                                {isSelected ? '✓' : ''}
+                              </span>
+                            </button>
+                          )
+                        })}
                     </div>
                   </div>
 
@@ -1934,17 +2096,68 @@ export default function FormasPagamento() {
                       <Label className="text-[11px] font-bold text-[#185B84] uppercase">
                         FATURADO (BOLETO / PRAZO)
                       </Label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFormasFaturado(
-                            formasSelecionadas.length > 0 ? [...formasSelecionadas] : [],
-                          )
-                        }
-                        className="text-[10px] font-semibold text-[#2070A0] underline decoration-dotted hover:text-[#185B84]"
-                      >
-                        copiar das formas aceitas
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormasFaturado(
+                              formasSelecionadas.length > 0 ? [...formasSelecionadas] : [],
+                            )
+                          }
+                          className="text-[10px] font-semibold text-[#2070A0] underline decoration-dotted hover:text-[#185B84]"
+                        >
+                          copiar das formas aceitas
+                        </button>
+                        {/* 0.0.769: adicionar / editar / excluir formas do grupo */}
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => openFormaGroupDialog('faturado', 'add')}
+                                className="p-1 rounded-lg border border-[#BFDBF0] text-[#2070A0] hover:bg-[#EDF4FA] transition-colors"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                              ADICIONAR
+                            </TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => openFormaGroupDialog('faturado', 'edit')}
+                                disabled={formasFaturado.length === 0}
+                                className="p-1 rounded-lg border border-[#BFDBF0] text-[#2070A0] hover:bg-[#EDF4FA] disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                              >
+                                <Edit2 className="h-3 w-3" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                              EDITAR
+                            </TooltipContent>
+                          </Tooltip>
+
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() => openFormaGroupDialog('faturado', 'delete')}
+                                disabled={formasFaturado.length === 0}
+                                className="p-1 rounded-lg border border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="text-[10px] font-semibold uppercase bg-[#22301E] text-white">
+                              EXCLUIR
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </div>
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       {AVAILABLE_PAYMENT_TYPES.map((type) => {
@@ -1973,6 +2186,34 @@ export default function FormasPagamento() {
                           </button>
                         )
                       })}
+                      {formasFaturado
+                        .filter((v) => !AVAILABLE_PAYMENT_TYPES.includes(v as never))
+                        .map((extra) => {
+                          const isSelected = true
+                          return (
+                            <button
+                              key={extra}
+                              type="button"
+                              onClick={() => toggleFormaFaturado(extra)}
+                              className={`p-2 rounded-xl border text-[11px] font-semibold text-left transition-all flex items-center justify-between ${
+                                isSelected
+                                  ? 'bg-[#E3F0FA] border-[#7FB3D8] text-[#185B84] shadow-xs'
+                                  : 'bg-white border-[#DCE8D6] text-[#556350] hover:bg-[#F0F6FA]'
+                              }`}
+                            >
+                              <span className="truncate">{extra}</span>
+                              <span
+                                className={`ml-1 h-4 w-4 shrink-0 rounded-full border flex items-center justify-center text-[10px] ${
+                                  isSelected
+                                    ? 'bg-[#2070A0] border-[#2070A0] text-white'
+                                    : 'border-[#A8CCE8] bg-white'
+                                }`}
+                              >
+                                {isSelected ? '✓' : ''}
+                              </span>
+                            </button>
+                          )
+                        })}
                     </div>
                   </div>
                 </div>
@@ -2472,6 +2713,123 @@ export default function FormasPagamento() {
               className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white"
             >
               {deleting ? 'Excluindo...' : 'Excluir'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 0.0.769: Diálogo ADICIONAR / EDITAR / EXCLUIR forma em um grupo
+          de "Formas de Pagamento Aceitas por Tipo de Parcela" */}
+      <Dialog
+        open={formaGroupDialog !== null}
+        onOpenChange={(open) => {
+          if (!open) setFormaGroupDialog(null)
+        }}
+      >
+        <DialogContent className="rounded-3xl border-[#DCE8D6]">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+              {formaGroupDialog?.mode === 'add' && 'Adicionar Forma ao Grupo'}
+              {formaGroupDialog?.mode === 'edit' && 'Editar Forma do Grupo'}
+              {formaGroupDialog?.mode === 'delete' && 'Excluir Forma do Grupo'}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] pt-2">
+              {formaGroupDialog && FORMA_GROUP_LABEL[formaGroupDialog.group]}
+              {formaGroupDialog?.mode !== 'delete' &&
+                ' — o valor pode ser um dos tipos canônicos ou um nome livre.'}
+              {formaGroupDialog?.mode === 'delete' &&
+                ' — a forma sai da lista deste grupo (nada é apagado globalmente).'}
+            </DialogDescription>
+          </DialogHeader>
+
+          {formaGroupDialog?.mode === 'delete' ? (
+            <div className="space-y-2 pt-1">
+              <Label className="text-xs font-semibold text-[#22301E]">Forma a excluir *</Label>
+              <Select value={formaGroupSelected} onValueChange={handleFormaGroupSelectedChange}>
+                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] w-full">
+                  <SelectValue placeholder="Selecione a forma..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {getFormasGrupo(formaGroupDialog.group).map((v) => (
+                    <SelectItem key={v} value={v}>
+                      {v}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-[#6E7A68]">
+                A forma deixa de aparecer marcada neste grupo. Salve o cadastro para gravar a
+                alteração.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2 pt-1">
+              {formaGroupDialog?.mode === 'edit' && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-[#22301E]">Forma existente *</Label>
+                  <Select value={formaGroupSelected} onValueChange={handleFormaGroupSelectedChange}>
+                    <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] w-full">
+                      <SelectValue placeholder="Selecione a forma..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getFormasGrupo(formaGroupDialog.group).map((v) => (
+                        <SelectItem key={v} value={v}>
+                          {v}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="space-y-1.5">
+                <Label htmlFor="formaGroupValue" className="text-xs font-semibold text-[#22301E]">
+                  {formaGroupDialog?.mode === 'edit' ? 'Novo nome *' : 'Nome da forma *'}
+                </Label>
+                <Input
+                  id="formaGroupValue"
+                  type="text"
+                  placeholder="Ex.: Cartão de Crédito, Cheque, Boleto 30/60..."
+                  value={formaGroupValue}
+                  onChange={(e) => {
+                    setFormaGroupValue(e.target.value)
+                    setFormaGroupError('')
+                  }}
+                  className={`h-11 rounded-xl border-[#DCE8D6] ${
+                    formaGroupError ? 'border-[#C76A5A]' : ''
+                  }`}
+                  autoFocus
+                />
+                <p className="text-[11px] text-[#6E7A68]">
+                  Pode ser um dos 7 tipos do sistema ou um valor livre (ex.: "Cheque", "Débito
+                  Automático").
+                </p>
+                {formaGroupError && (
+                  <p className="text-[11px] text-[#C76A5A] font-medium">{formaGroupError}</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button
+              variant="outline"
+              onClick={() => setFormaGroupDialog(null)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSaveFormaGroupDialog}
+              className={
+                formaGroupDialog?.mode === 'delete'
+                  ? 'rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white'
+                  : 'rounded-xl bg-[#2070A0] hover:bg-[#185B84] text-white'
+              }
+            >
+              {formaGroupDialog?.mode === 'add' && 'Adicionar'}
+              {formaGroupDialog?.mode === 'edit' && 'Salvar'}
+              {formaGroupDialog?.mode === 'delete' && 'Excluir'}
             </Button>
           </DialogFooter>
         </DialogContent>
