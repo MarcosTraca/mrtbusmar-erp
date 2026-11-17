@@ -995,6 +995,9 @@ export function OrdemServicoForm() {
   // quitação preenchida; vazia/indefinida da proposta ⇒ chips editáveis na OS.
   const [quitacaoSomenteLeituraProposta, setQuitacaoSomenteLeituraProposta] =
     useState<boolean>(false)
+  // [0.0.765] OS vinda de proposta SEM quitação definida na proposta (sem modalidade):
+  // evita o auto-preenchimento dos chips marcá-los 'À VISTA' — ficam vazios/editáveis.
+  const isLinkedPropostaSemQuitacaoRef = useRef<boolean>(false)
 
   // Mapas de conversão entre modalidade gravada (payment_modality) e rótulo da quitação
   const FORMA_BY_MODALITY: Record<string, string> = {
@@ -1450,11 +1453,28 @@ export function OrdemServicoForm() {
     setFocusedInstallmentIndex(null)
   }
 
-  // Sincroniza os chips quando a condição chega pelo auto-preenchimento da análise de crédito
+  // [0.0.765] Sincroniza os chips quando a condição chega (auto-preenchimento da
+  // análise de crédito OU condição herdada da proposta ao abrir a OS). Em EDIÇÃO
+  // de OS vinda de proposta SEM quitação definida, os chips continuam VAZIOS
+  // (editáveis) — nada é marcado automaticamente; e nunca se presume 'À VISTA'.
   useEffect(() => {
+    const t = (paymentTerm || '').trim()
+    if (!t) {
+      lastQuitacaoAutoKeyRef.current = ''
+      setSelectedQuitacaoFormas((prev) => (prev.length > 0 ? [] : prev))
+      setPaymentModality((prev) => (prev ? prev : ''))
+      return
+    }
+    const upper = t.toUpperCase()
+    if (isEditing && isLinkedPropostaSemQuitacaoRef.current && upper) {
+      // Condição parcelada ou não, nada é marcado automaticamente em OS vinda
+      // de proposta sem quitação: chips ficam vazios (editáveis pelo usuário).
+      lastQuitacaoAutoKeyRef.current = `${upper}::__MANUAL__`
+      return
+    }
     applyQuitacaoFromCondition(paymentTerm)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paymentTerm, paymentMethodsList])
+  }, [paymentTerm, paymentMethodsList, isEditing])
 
   // AUTO-PREENCHIMENTO da Condição de Pagamento (OS nova): quando o cliente é
   // selecionado/trocado, aplica o payment_term aprovado na análise de crédito
@@ -1569,17 +1589,23 @@ export function OrdemServicoForm() {
           }
         }
         // 0.0.760: fallback de exibição legado 'À Vista' -> 'À VISTA INTEGRAL'
-        setPaymentTerm(loadedTerm || 'À VISTA INTEGRAL')
+        setPaymentTerm(loadedTerm || '')
         setPaymentModality(loadedModality)
         setCardBrand(loadedCardBrand)
-        // [0.0.761] chips de quitação refletem a modalidade gravada na OS
+        // [0.0.765] chips de quitação refletem APENAS a quitação REALMENTE gravada na
+        // OS/proposta. Se a proposta não definiu quitação (sem modalidade), os chips
+        // ficam VAZIOS e EDITÁVEIS — nunca presumir 'À VISTA'/Dinheiro quando a
+        // condição herdada é parcelada (ex.: "50% SINAL + 50% FATURADO 10 DD").
         const formaGravada = FORMA_BY_MODALITY[(loadedModality || '').toUpperCase()]
-        setSelectedQuitacaoFormas(formaGravada ? [formaGravada] : [])
+        setSelectedQuitacaoFormas(
+          (loadedModality || '').trim() && formaGravada ? [formaGravada] : [],
+        )
         // [0.0.764] Somente leitura APENAS quando a proposta trouxer quitação REALMENTE
         // preenchida (modalidade gravada ou chips marcados); vazia da proposta ⇒ chips
         // editáveis na OS (com as opções da condição, resolvidas adiante).
-        const quitacaoVindaDaProposta = Boolean((loadedModality || '').trim() || formaGravada)
-        setQuitacaoSomenteLeituraProposta(quitacaoVindaDaProposta)
+        setQuitacaoSomenteLeituraProposta(Boolean((loadedModality || '').trim() || formaGravada))
+        isLinkedPropostaSemQuitacaoRef.current =
+          Boolean((ord.ref_proposal_number || '').trim()) && !(loadedModality || '').trim()
         setNotes(ord.notes || '')
 
         // Resolve a proposta vinculada (id + número) para o botão ABRIR PS
@@ -5905,6 +5931,11 @@ export function OrdemServicoForm() {
                               upper.includes('CARTÃO') ||
                               upper.includes('CARTAO') ||
                               upper.includes('LINK')
+                            // 0.0.765: condição de texto parcelada ("50% SINAL + 50% FATURADO 10 DD")
+                            // NÃO é à vista — cai no multi-select de quitação. isCash só vale
+                            // para condições de quitação à vista verdadeiras.
+                            const isParsedInstallment =
+                              !isCard && parseConditionText(paymentTerm).dayOffsets.length > 1
                             const isCash = upper.includes('VISTA')
 
                             const isLinkedProposal = Boolean(
@@ -6020,7 +6051,7 @@ export function OrdemServicoForm() {
                               )
                             }
 
-                            if (isCash) {
+                            if (isCash && !isParsedInstallment) {
                               // [0.0.764] OS vinda de proposta: somente leitura APENAS se a
                               // proposta trouxer quitação preenchida; vazia ⇒ chips editáveis
                               // (mesmos chips da OS nova, opções da condição).
@@ -6038,7 +6069,11 @@ export function OrdemServicoForm() {
                                             .join(' + ')
                                         : paymentModality === 'TRANSFERENCIA'
                                           ? 'TRANSFERÊNCIA BANCÁRIA'
-                                          : paymentModality || 'NÃO INFORMADA'}
+                                          : paymentModality
+                                            ? FORMA_BY_MODALITY[
+                                                (paymentModality || '').toUpperCase()
+                                              ] || paymentModality
+                                            : 'NÃO INFORMADA'}
                                     </div>
                                   </div>
                                 )
@@ -6064,6 +6099,99 @@ export function OrdemServicoForm() {
                                         TRAZER DA CONDIÇÃO
                                       </button>
                                     )}
+                                  </div>
+                                  {quitacaoOptions.length > 0 ? (
+                                    <div className="flex flex-wrap gap-2 pt-1">
+                                      {quitacaoOptions.map((f) => {
+                                        const checked = selectedQuitacaoFormas.includes(f)
+                                        return (
+                                          <button
+                                            key={f}
+                                            type="button"
+                                            disabled={effectiveReadOnly}
+                                            onClick={() => toggleQuitacaoForma(f)}
+                                            aria-pressed={checked}
+                                            className={`h-8 px-3 rounded-full text-[11px] font-bold uppercase border transition-colors cursor-pointer ${
+                                              checked
+                                                ? 'bg-[#2070A0] border-[#185880] text-white shadow-xs'
+                                                : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
+                                            }`}
+                                          >
+                                            {checked ? '✓ ' : ''}
+                                            {f}
+                                          </button>
+                                        )
+                                      })}
+                                    </div>
+                                  ) : (
+                                    <Select
+                                      value={paymentModality}
+                                      onValueChange={(val) => setPaymentModality(val)}
+                                    >
+                                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
+                                        <SelectValue placeholder="SELECIONE A FORMA" />
+                                      </SelectTrigger>
+                                      <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                        <SelectItem
+                                          value="DINHEIRO"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          DINHEIRO
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="PIX"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          PIX
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="TRANSFERENCIA"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          TRANSFERÊNCIA BANCÁRIA
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="CARTAO_CREDITO"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          CARTÃO DE CRÉDITO
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="CARTAO_DEBITO"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          CARTÃO DE DÉBITO
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="LINK_PAGAMENTO"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          LINK DE PAGAMENTO
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="BOLETO"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          BOLETO
+                                        </SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  )}
+                                </div>
+                              )
+                            }
+
+                            // [0.0.765] Condição parcelada (texto livre herdado da proposta, ex.:
+                            // "50% SINAL + 50% FATURADO 10 DD"): quitação abre VAZIA e EDITÁVEL
+                            // (multi-select de chips) — NUNCA presume 'À VISTA' quando a
+                            // proposta não trouxe quitação definida.
+                            if (!isCard && !isCash && isParsedInstallment) {
+                              return (
+                                <div className="space-y-1.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                                      FORMA DE QUITAÇÃO
+                                    </Label>
                                   </div>
                                   {quitacaoOptions.length > 0 ? (
                                     <div className="flex flex-wrap gap-2 pt-1">
