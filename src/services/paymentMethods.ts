@@ -373,6 +373,50 @@ export function resolveFormasPorParcela(
 }
 
 /**
+ * 0.0.766: resolve os grupos de quitação POR PARCELA de uma condição parcelada.
+ * Procura a condição pelo nome no cadastro e devolve as formas aceitas de cada
+ * trecho: avista = SINAL/ENTRADA (formas_avista), faturado = FATURADO (formas_faturado).
+ * hasGroups=false quando a condição não está no cadastro ou nenhum grupo foi
+ * preenchido — o chamador mantém então o comportamento antigo (formas_selecionadas).
+ */
+export function resolveQuitacaoPorParcela(
+  term: string,
+  methods:
+    | Array<{
+        name?: string
+        formas_avista?: string[] | string
+        formas_faturado?: string[] | string
+      }>
+    | null
+    | undefined,
+): { avista: string[]; faturado: string[]; hasGroups: boolean } {
+  const t = (term || '').trim().toUpperCase()
+  if (!t) return { avista: [], faturado: [], hasGroups: false }
+  const pm = (methods || []).find((p) => (p.name || '').trim().toUpperCase() === t)
+  if (!pm) return { avista: [], faturado: [], hasGroups: false }
+
+  // Mantém só valores do catálogo canônico (os 7 tipos de forma)
+  const canonical = (list: string[]) => {
+    const filtered = AVAILABLE_PAYMENT_TYPES.filter((c) =>
+      list.some((f) => (f || '').trim().toUpperCase() === c.toUpperCase()),
+    )
+    return filtered
+  }
+
+  const rawAvista = parseFormasSelecionadas(pm.formas_avista)
+    .map((f) => (f || '').trim())
+    .filter(Boolean)
+  const rawFaturado = parseFormasSelecionadas(pm.formas_faturado)
+    .map((f) => (f || '').trim())
+    .filter(Boolean)
+
+  const avista = canonical(rawAvista)
+  const faturado = canonical(rawFaturado)
+  const hasGroups = avista.length > 0 || faturado.length > 0
+  return { avista, faturado, hasGroups }
+}
+
+/**
  * Calcula os valores de sinal e restante para uma condição à vista com divisão (sinal + retirada)
  */
 export function calculateDividedCashAmounts(

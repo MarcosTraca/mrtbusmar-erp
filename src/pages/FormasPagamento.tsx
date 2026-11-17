@@ -166,6 +166,9 @@ export default function FormasPagamento() {
     setIntervalosCustom('')
     setCustomIntervalList([7, 18, 35])
     setFormasSelecionadas([])
+    // 0.0.766: quitação por parcela também começa limpa no cadastro
+    setFormasAvista([])
+    setFormasFaturado([])
     setPermiteDividir(false)
     setTipoSinal('percentual')
     setValorSinal('50')

@@ -107,6 +107,7 @@ import {
   calculateDueDatePreviews,
   calculateDividedCashAmounts,
   stripColorNamesFromCondition,
+  resolveQuitacaoPorParcela,
 } from '@/services/paymentMethods'
 import {
   getProductionTypes,
@@ -990,6 +991,12 @@ export function OrdemServicoForm() {
 
   // [0.0.761] Forma de quitação múltipla (OS nova): chips marcáveis combináveis
   const [selectedQuitacaoFormas, setSelectedQuitacaoFormas] = useState<string[]>([])
+  // [0.0.766] Grupos de quitação POR PARCELA: formas aceitas de SINAL (à vista) e
+  // de FATURADO, vindas do cadastro da condição (payment_methods.formas_avista/faturado)
+  const [quitacaoPorParcela, setQuitacaoPorParcela] = useState<{
+    avista: string[]
+    faturado: string[]
+  }>({ avista: [], faturado: [] })
   const lastQuitacaoAutoKeyRef = useRef<string>('')
   // [0.0.764] Quitação somente leitura APENAS quando a proposta de origem trouxer
   // quitação preenchida; vazia/indefinida da proposta ⇒ chips editáveis na OS.
@@ -1288,19 +1295,112 @@ export function OrdemServicoForm() {
     return fromCondition.length > 0 ? fromCondition : [...AVAILABLE_PAYMENT_TYPES]
   }, [paymentTerm, paymentMethodsList])
 
+  // [0.0.766] Grupos por parcela da condição (SINAL → formas_avista, FATURADO →
+  // formas_faturado). hasGroups=false mantém o comportamento atual (formas_selecionadas
+  // / lista canônica completa) — sem regressão para condições antigas.
+  const quitacaoPorParcelaGroups = useMemo(() => {
+    return resolveQuitacaoPorParcela(paymentTerm, paymentMethodsList)
+  }, [paymentTerm, paymentMethodsList])
+
+  // [0.0.766] Estado do chip marcado POR GRUPO (uma forma por trecho): SINAL marca em
+  // selectedQuitacaoAvista, FATURADO em selectedQuitacaoFaturado. payment_modality
+  // continua gravando a forma do SINAL (à vista) — igual ao comportamento de hoje.
+  const [selectedQuitacaoAvista, setSelectedQuitacaoAvista] = useState<string>('')
+  const [selectedQuitacaoFaturado, setSelectedQuitacaoFaturado] = useState<string>('')
+  const prevQuitacaoGroupsKeyRef = useRef<string>('')
+  const selectedQuitacaoAvistaRef = useRef<string>('')
+  const selectedQuitacaoFaturadoRef = useRef<string>('')
+
+  // Sincroniza a seleção por grupo quando a condição muda ou o cadastro carrega:
+  // mantém a marca só se a forma ainda existir no novo grupo; senão limpa.
+  useEffect(() => {
+    const groupsKey = `${quitacaoPorParcelaGroups.avista.join('|')}::${quitacaoPorParcelaGroups.faturado.join('|')}`
+    if (groupsKey === prevQuitacaoGroupsKeyRef.current) return
+    prevQuitacaoGroupsKeyRef.current = groupsKey
+    const avistaOk =
+      selectedQuitacaoAvistaRef.current &&
+      quitacaoPorParcelaGroups.avista.includes(selectedQuitacaoAvistaRef.current)
+        ? selectedQuitacaoAvistaRef.current
+        : ''
+    const faturadoOk =
+      selectedQuitacaoFaturadoRef.current &&
+      quitacaoPorParcelaGroups.faturado.includes(selectedQuitacaoFaturadoRef.current)
+        ? selectedQuitacaoFaturadoRef.current
+        : ''
+    selectedQuitacaoAvistaRef.current = avistaOk
+    selectedQuitacaoFaturadoRef.current = faturadoOk
+    setSelectedQuitacaoAvista(avistaOk)
+    setSelectedQuitacaoFaturado(faturadoOk)
+    // payment_modality segue a forma do SINAL (1ª marcada no combinável)
+    setSelectedQuitacaoFormas(() => {
+      if (!quitacaoPorParcelaGroups.hasGroups) return []
+      const nextCombo = [...(avistaOk ? [avistaOk] : []), ...(faturadoOk ? [faturadoOk] : [])]
+      setPaymentModality(nextCombo.length > 0 ? MODALITY_BY_FORMA[nextCombo[0]] || '' : '')
+      return nextCombo
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quitacaoPorParcelaGroups])
+
+  // Marca de forma por grupo (uma forma por trecho). selectedQuitacaoFormas continua
+  // sendo a fonte de gravação (array combinável legado): 1ª do SINAL + FATURADO.
+  const toggleQuitacaoFormaPorGrupo = (grupo: 'avista' | 'faturado', forma: string) => {
+    if (grupo === 'avista') {
+      const next = selectedQuitacaoAvistaRef.current === forma ? '' : forma
+      selectedQuitacaoAvistaRef.current = next
+      setSelectedQuitacaoAvista(next)
+      const comboFaturado = selectedQuitacaoFaturadoRef.current
+        ? [selectedQuitacaoFaturadoRef.current]
+        : []
+      const nextCombo = next ? [next, ...comboFaturado] : comboFaturado
+      setSelectedQuitacaoFormas(nextCombo)
+      setPaymentModality(nextCombo.length > 0 ? MODALITY_BY_FORMA[nextCombo[0]] || '' : '')
+    } else {
+      const next = selectedQuitacaoFaturadoRef.current === forma ? '' : forma
+      selectedQuitacaoFaturadoRef.current = next
+      setSelectedQuitacaoFaturado(next)
+      const comboAvista = selectedQuitacaoAvistaRef.current
+        ? [selectedQuitacaoAvistaRef.current]
+        : []
+      const nextCombo = next ? [...comboAvista, next] : comboAvista
+      setSelectedQuitacaoFormas(nextCombo)
+      setPaymentModality(nextCombo.length > 0 ? MODALITY_BY_FORMA[nextCombo[0]] || '' : '')
+    }
+  }
+
   // [0.0.761] Aplica a(s) forma(s) de quitação da condição selecionada (auto dos chips).
   // force=true re-marca as formas da REGRA mesmo que já estejam marcadas.
+  // [0.0.766] Em modo por parcela, também marca a 1ª forma de cada grupo do cadastro.
   const applyQuitacaoFromCondition = (term: string, force = false) => {
     const formas = resolveQuitacaoOptions(term)
     const key = `${(term || '').trim().toUpperCase()}::${formas.join('|')}`
     if (!force && key === lastQuitacaoAutoKeyRef.current) return
     lastQuitacaoAutoKeyRef.current = key
+    const groups = resolveQuitacaoPorParcela(term, paymentMethodsList)
     if (formas.length > 0) {
-      setSelectedQuitacaoFormas(formas)
-      setPaymentModality(MODALITY_BY_FORMA[formas[0]] || '')
+      let avista = ''
+      let faturado = ''
+      if (groups.hasGroups) {
+        // Modo por parcela: combo gravado = 1ª forma do SINAL + 1ª do FATURADO
+        avista = groups.avista.includes(formas[0]) ? formas[0] : (groups.avista[0] ?? '')
+        faturado = groups.faturado[0] ?? ''
+        const combo = [...(avista ? [avista] : []), ...(faturado ? [faturado] : [])]
+        setSelectedQuitacaoFormas(combo)
+        setPaymentModality(combo.length > 0 ? MODALITY_BY_FORMA[combo[0]] || '' : '')
+      } else {
+        setSelectedQuitacaoFormas(formas)
+        setPaymentModality(MODALITY_BY_FORMA[formas[0]] || '')
+      }
+      selectedQuitacaoAvistaRef.current = avista
+      selectedQuitacaoFaturadoRef.current = faturado
+      setSelectedQuitacaoAvista(avista)
+      setSelectedQuitacaoFaturado(faturado)
     } else {
       setSelectedQuitacaoFormas([])
       setPaymentModality('')
+      selectedQuitacaoAvistaRef.current = ''
+      selectedQuitacaoFaturadoRef.current = ''
+      setSelectedQuitacaoAvista('')
+      setSelectedQuitacaoFaturado('')
     }
   }
 
@@ -1311,6 +1411,10 @@ export function OrdemServicoForm() {
       setPaymentModality(next.length > 0 ? MODALITY_BY_FORMA[next[0]] || '' : '')
       return next
     })
+    selectedQuitacaoAvistaRef.current = ''
+    selectedQuitacaoFaturadoRef.current = ''
+    setSelectedQuitacaoAvista('')
+    setSelectedQuitacaoFaturado('')
   }
 
   // [0.0.761] Auto-preencher as PARCELAS a partir da condição selecionada — mesmo
@@ -1600,6 +1704,19 @@ export function OrdemServicoForm() {
         setSelectedQuitacaoFormas(
           (loadedModality || '').trim() && formaGravada ? [formaGravada] : [],
         )
+        // [0.0.766] Espelha a quitação gravada nos grupos por parcela (SINAL/FATURADO)
+        // para que os chips de grupo exibam a forma marcada na proposta/OS.
+        const groupsLoaded = resolveQuitacaoPorParcela(loadedTerm, paymentMethodsList)
+        const marcaAvista =
+          formaGravada && groupsLoaded.avista.includes(formaGravada) ? formaGravada : ''
+        const marcaFaturado =
+          formaGravada && !marcaAvista && groupsLoaded.faturado.includes(formaGravada)
+            ? formaGravada
+            : ''
+        selectedQuitacaoAvistaRef.current = marcaAvista
+        selectedQuitacaoFaturadoRef.current = marcaFaturado
+        setSelectedQuitacaoAvista(marcaAvista)
+        setSelectedQuitacaoFaturado(marcaFaturado)
         // [0.0.764] Somente leitura APENAS quando a proposta trouxer quitação REALMENTE
         // preenchida (modalidade gravada ou chips marcados); vazia da proposta ⇒ chips
         // editáveis na OS (com as opções da condição, resolvidas adiante).
@@ -6100,7 +6217,70 @@ export function OrdemServicoForm() {
                                       </button>
                                     )}
                                   </div>
-                                  {quitacaoOptions.length > 0 ? (
+                                  {quitacaoPorParcelaGroups.hasGroups ? (
+                                    <div className="space-y-2 pt-1">
+                                      {/* Grupo SINAL / À VISTA: formas_avista do cadastro */}
+                                      <div className="space-y-1">
+                                        <div className="text-[10px] font-bold uppercase text-[#6E7A68]">
+                                          SINAL / À VISTA
+                                        </div>
+                                        <div className="flex flex-wrap gap-2">
+                                          {quitacaoPorParcelaGroups.avista.map((f) => {
+                                            const checked = selectedQuitacaoAvista === f
+                                            return (
+                                              <button
+                                                key={f}
+                                                type="button"
+                                                disabled={effectiveReadOnly}
+                                                onClick={() =>
+                                                  toggleQuitacaoFormaPorGrupo('avista', f)
+                                                }
+                                                aria-pressed={checked}
+                                                className={`h-8 px-3 rounded-full text-[11px] font-bold uppercase border transition-colors cursor-pointer ${
+                                                  checked
+                                                    ? 'bg-[#2070A0] border-[#185880] text-white shadow-xs'
+                                                    : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
+                                                }`}
+                                              >
+                                                {checked ? '✓ ' : ''}
+                                                {f}
+                                              </button>
+                                            )
+                                          })}
+                                        </div>
+                                      </div>
+                                      {/* Grupo FATURADO: formas_faturado do cadastro */}
+                                      <div className="space-y-1">
+                                        <div className="text-[10px] font-bold uppercase text-[#6E7A68]">
+                                          FATURADO
+                                        </div>
+                                        <div className="flex flex-wrap gap-2">
+                                          {quitacaoPorParcelaGroups.faturado.map((f) => {
+                                            const checked = selectedQuitacaoFaturado === f
+                                            return (
+                                              <button
+                                                key={f}
+                                                type="button"
+                                                disabled={effectiveReadOnly}
+                                                onClick={() =>
+                                                  toggleQuitacaoFormaPorGrupo('faturado', f)
+                                                }
+                                                aria-pressed={checked}
+                                                className={`h-8 px-3 rounded-full text-[11px] font-bold uppercase border transition-colors cursor-pointer ${
+                                                  checked
+                                                    ? 'bg-[#2070A0] border-[#185880] text-white shadow-xs'
+                                                    : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
+                                                }`}
+                                              >
+                                                {checked ? '✓ ' : ''}
+                                                {f}
+                                              </button>
+                                            )
+                                          })}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ) : quitacaoOptions.length > 0 ? (
                                     <div className="flex flex-wrap gap-2 pt-1">
                                       {quitacaoOptions.map((f) => {
                                         const checked = selectedQuitacaoFormas.includes(f)
@@ -6186,6 +6366,30 @@ export function OrdemServicoForm() {
                             // (multi-select de chips) — NUNCA presume 'À VISTA' quando a
                             // proposta não trouxe quitação definida.
                             if (!isCard && !isCash && isParsedInstallment) {
+                              // [0.0.766] OS vinda de proposta COM quitação definida continua
+                              // somente leitura (mesma regra do trecho à vista); sem quitação
+                              // na proposta ⇒ chips vazios e editáveis (correção 0.0.765).
+                              if (isLinkedProposal && quitacaoTravada) {
+                                return (
+                                  <div className="space-y-1.5 flex flex-col justify-end">
+                                    <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                                      FORMA DE QUITAÇÃO
+                                    </Label>
+                                    <div className="h-10 px-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center text-xs font-bold font-mono text-[#2070A0] uppercase shadow-xs">
+                                      MODALIDADE:{' '}
+                                      {selectedQuitacaoFormas.length > 0
+                                        ? selectedQuitacaoFormas
+                                            .map((f) => MODALITY_BY_FORMA[f] || f)
+                                            .join(' + ')
+                                        : paymentModality
+                                          ? FORMA_BY_MODALITY[
+                                              (paymentModality || '').toUpperCase()
+                                            ] || paymentModality
+                                          : 'NÃO INFORMADA'}
+                                    </div>
+                                  </div>
+                                )
+                              }
                               return (
                                 <div className="space-y-1.5">
                                   <div className="flex items-center justify-between gap-2">
@@ -6193,7 +6397,70 @@ export function OrdemServicoForm() {
                                       FORMA DE QUITAÇÃO
                                     </Label>
                                   </div>
-                                  {quitacaoOptions.length > 0 ? (
+                                  {quitacaoPorParcelaGroups.hasGroups ? (
+                                    <div className="space-y-2 pt-1">
+                                      {/* Grupo SINAL / À VISTA: formas_avista do cadastro */}
+                                      <div className="space-y-1">
+                                        <div className="text-[10px] font-bold uppercase text-[#6E7A68]">
+                                          SINAL / À VISTA
+                                        </div>
+                                        <div className="flex flex-wrap gap-2">
+                                          {quitacaoPorParcelaGroups.avista.map((f) => {
+                                            const checked = selectedQuitacaoAvista === f
+                                            return (
+                                              <button
+                                                key={f}
+                                                type="button"
+                                                disabled={effectiveReadOnly}
+                                                onClick={() =>
+                                                  toggleQuitacaoFormaPorGrupo('avista', f)
+                                                }
+                                                aria-pressed={checked}
+                                                className={`h-8 px-3 rounded-full text-[11px] font-bold uppercase border transition-colors cursor-pointer ${
+                                                  checked
+                                                    ? 'bg-[#2070A0] border-[#185880] text-white shadow-xs'
+                                                    : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
+                                                }`}
+                                              >
+                                                {checked ? '✓ ' : ''}
+                                                {f}
+                                              </button>
+                                            )
+                                          })}
+                                        </div>
+                                      </div>
+                                      {/* Grupo FATURADO: formas_faturado do cadastro */}
+                                      <div className="space-y-1">
+                                        <div className="text-[10px] font-bold uppercase text-[#6E7A68]">
+                                          FATURADO
+                                        </div>
+                                        <div className="flex flex-wrap gap-2">
+                                          {quitacaoPorParcelaGroups.faturado.map((f) => {
+                                            const checked = selectedQuitacaoFaturado === f
+                                            return (
+                                              <button
+                                                key={f}
+                                                type="button"
+                                                disabled={effectiveReadOnly}
+                                                onClick={() =>
+                                                  toggleQuitacaoFormaPorGrupo('faturado', f)
+                                                }
+                                                aria-pressed={checked}
+                                                className={`h-8 px-3 rounded-full text-[11px] font-bold uppercase border transition-colors cursor-pointer ${
+                                                  checked
+                                                    ? 'bg-[#2070A0] border-[#185880] text-white shadow-xs'
+                                                    : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
+                                                }`}
+                                              >
+                                                {checked ? '✓ ' : ''}
+                                                {f}
+                                              </button>
+                                            )
+                                          })}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ) : quitacaoOptions.length > 0 ? (
                                     <div className="flex flex-wrap gap-2 pt-1">
                                       {quitacaoOptions.map((f) => {
                                         const checked = selectedQuitacaoFormas.includes(f)
