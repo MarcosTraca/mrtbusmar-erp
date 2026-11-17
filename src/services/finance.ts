@@ -9,6 +9,7 @@ import {
   calculateInstallmentDayOffsets,
   calculateDueDatePreviews,
   calculateDividedCashAmounts,
+  calculateSingleDueDate,
 } from './paymentMethods'
 import { matchesSearch, formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { recordFinanceHistory, getCurrentAuthUserName } from './financeHistory'
@@ -1267,6 +1268,8 @@ async function buildExpectedReceivablesForOrder(
   const baseDate = issueDate ? new Date(issueDate) : new Date()
   const validBaseDate = isNaN(baseDate.getTime()) ? new Date() : baseDate
   const baseDateIso = validBaseDate.toISOString()
+  // 0.0.758: vencimento calculado da parcela única (dias corridos/dia fixo), quando a forma tiver
+  let singlePaymentDueDate: Date | undefined
 
   const entriesToCreate: Partial<FinanceEntryModel>[] = []
 
@@ -1343,6 +1346,13 @@ async function buildExpectedReceivablesForOrder(
         isSinglePayment = false
         installmentsCount = pm.installments || 1
         dayOffsets = calculateInstallmentDayOffsets(pm)
+      } else if (pm) {
+        // 0.0.758: parcela única com vencimento_dias/dia_fixo_mes (ex.: FATURADO 28 DD) —
+        // o título único nasce com a data de vencimento calculada, não na data de emissão
+        const singleDue = calculateSingleDueDate(pm, validBaseDate)
+        if (singleDue) {
+          singlePaymentDueDate = singleDue
+        }
       }
     }
 
@@ -1403,6 +1413,10 @@ async function buildExpectedReceivablesForOrder(
         created_by_name: responsibleName || 'Sistema / Comercial',
       })
     } else if (isSinglePayment || installmentsCount <= 1) {
+      // 0.0.758: título único vence conforme o vencimento único da forma (ex.: FATURADO 28 DD)
+      const singleEntryDueIso = singlePaymentDueDate
+        ? singlePaymentDueDate.toISOString()
+        : baseDateIso
       entriesToCreate.push({
         type: 'receivable',
         client: clientId,
@@ -1418,7 +1432,7 @@ async function buildExpectedReceivablesForOrder(
           refProposalNumber,
         }),
         amount: total,
-        due_date: baseDateIso,
+        due_date: singleEntryDueIso,
         notes: normalizeFinanceDescription(
           `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'}.`,
         ),

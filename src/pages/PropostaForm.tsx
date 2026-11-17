@@ -146,6 +146,7 @@ import {
   calculateInstallmentDayOffsets,
   calculateDueDatePreviews,
   calculateDividedCashAmounts,
+  calculateSingleDueDate,
 } from '@/services/paymentMethods'
 import {
   getProductionTypes,
@@ -2218,16 +2219,23 @@ export default function PropostaForm() {
     }
 
     // Caso 3: PARCELA ÚNICA / À VISTA PADRÃO
+    // 0.0.758: parcela única com vencimento (ex.: FATURADO 28 DD) — vence em dias corridos
+    // (vencimento_dias) ou no dia fixo do mês (dia_fixo_mes), a partir da data de emissão
+    const singleDueDate = calculateSingleDueDate(pm, baseDate)
     const offsets = calculateInstallmentDayOffsets({
       installments: 1,
       intervalo_dias: pm.intervalo_dias,
       tipo_intervalo: pm.tipo_intervalo,
       intervalos_custom: pm.intervalos_custom,
+      vencimento_dias: pm.vencimento_dias,
+      dia_fixo_mes: pm.dia_fixo_mes,
     })
     const dueDates = calculateDueDatePreviews(baseDate, offsets)
-    const dueStr = dueDates[0]
-      ? dueDates[0].toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10)
+    const dueStr = singleDueDate
+      ? singleDueDate.toISOString().slice(0, 10)
+      : dueDates[0]
+        ? dueDates[0].toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10)
 
     isInstallmentsManuallyEditedRef.current = false
     setInstallments([

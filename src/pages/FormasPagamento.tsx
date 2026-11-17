@@ -46,6 +46,7 @@ import {
   parseCustomIntervals,
   parseFormasSelecionadas,
   calculateInstallmentDayOffsets,
+  calculateSingleDueDate,
   calculateDueDatePreviews,
   getNextPaymentMethodSortOrder,
   formatVencimentoUnicoLabel,
@@ -288,6 +289,10 @@ export default function FormasPagamento() {
     }
   }
 
+  // 0.0.758: condição à vista que usa divisão sinal+retirada dispensa o vencimento único
+  // (os 2 vencimentos já vêm da divisão: sinal na emissão + restante na retirada)
+  const isCashConditionWithDivision = (isCash: boolean, dividir: boolean) => isCash && dividir
+
   const validate = () => {
     const errs: { [key: string]: string } = {}
     if (!name.trim()) {
@@ -301,14 +306,20 @@ export default function FormasPagamento() {
     // Pelo menos um dos dois deve estar informado (o backend grava o que vier).
     const vencDiasNum = parseInt(vencimentoDias, 10)
     const diaFixoNum = parseInt(diaFixoMes, 10)
+    const isCashCondition = instNum <= 1 || name.toLowerCase().includes('vista')
+    // 0.0.758: vencimento único obrigatório só quando a condição NÃO é à vista com sinal dividido
+    // (a divisão já tem os 2 vencimentos: sinal na data + restante na retirada)
     const temVencimento =
       (!isNaN(vencDiasNum) && vencDiasNum > 0 && vencDiasNum <= 365) ||
       (!isNaN(diaFixoNum) && diaFixoNum >= 1 && diaFixoNum <= 31)
-    if (Number.isInteger(instNum) && instNum === 1 && !temVencimento) {
+    if (
+      instNum === 1 &&
+      !isCashConditionWithDivision(isCashCondition, permiteDividir) &&
+      !temVencimento
+    ) {
       errs.vencimento =
         'Informe o vencimento da parcela única: dias corridos (ex.: 28) ou dia fixo do mês (ex.: 10).'
     }
-    const isCashCondition = instNum <= 1 || name.toLowerCase().includes('vista')
 
     if (!isCashCondition) {
       if (tipoIntervalo === 'fixo') {
@@ -414,15 +425,21 @@ export default function FormasPagamento() {
     const isAlt = tipoIntervalo === 'alternado'
     const daysNum = parseInt(intervaloDias, 10) || 30
     const custStr = intervalosCustom || customIntervalList.join(', ')
-
-    const offsets = calculateInstallmentDayOffsets({
-      installments: instNum,
-      intervalo_dias: daysNum,
-      tipo_intervalo: tipoIntervalo,
-      intervalos_custom: isAlt ? custStr : undefined,
-    })
-
     const base = new Date(`${baseDateStr}T12:00:00`)
+
+    // 0.0.758: preview considera o vencimento único (dias corridos / dia fixo) para 1 parcela
+    const offsets = calculateInstallmentDayOffsets(
+      {
+        installments: instNum,
+        intervalo_dias: daysNum,
+        tipo_intervalo: tipoIntervalo,
+        intervalos_custom: isAlt ? custStr : undefined,
+        vencimento_dias: parseInt(vencimentoDias, 10) || undefined,
+        dia_fixo_mes: parseInt(diaFixoMes, 10) || undefined,
+      },
+      base,
+    )
+
     const dueDates = calculateDueDatePreviews(base, offsets)
 
     // Para divisão de sinal + restante: data do restante somando intervalo real
@@ -938,11 +955,17 @@ export default function FormasPagamento() {
         parts.push(`${String(inst).padStart(2, '0')}X — A CADA ${pm.intervalo_dias || 30} DIAS`)
       }
     } else {
-      const formas = parseFormasSelecionadas(pm.formas_selecionadas)
-      if (formas.length > 0) {
-        parts.push(`À VISTA — FORMAS ACEITAS: ${formas.join(', ')}`)
+      const singleLabel = formatVencimentoUnicoLabel(pm)
+      if (singleLabel) {
+        // 0.0.758: parcela única com vencimento (dias corridos ou dia fixo)
+        parts.push(`À VISTA — ${singleLabel}`)
       } else {
-        parts.push('À VISTA')
+        const formas = parseFormasSelecionadas(pm.formas_selecionadas)
+        if (formas.length > 0) {
+          parts.push(`À VISTA — FORMAS ACEITAS: ${formas.join(', ')}`)
+        } else {
+          parts.push('À VISTA')
+        }
       }
     }
 
@@ -1261,6 +1284,10 @@ export default function FormasPagamento() {
                       <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4FA] text-[#185B84] font-semibold text-[11px] uppercase">
                         ALTERNADO: {pm.intervalos_custom} DIAS
                       </span>
+                    ) : formatVencimentoUnicoLabel(pm) ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4FA] text-[#185B84] font-semibold text-[11px] uppercase">
+                        VENCE EM {formatVencimentoUnicoLabel(pm)}
+                      </span>
                     ) : (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4FA] text-[#185B84] font-semibold text-[11px] uppercase">
                         FIXO: A CADA {pm.intervalo_dias || 30} DIAS
@@ -1271,7 +1298,8 @@ export default function FormasPagamento() {
                   {/* Demonstração rápida dos vencimentos */}
                   {(() => {
                     const offs = calculateInstallmentDayOffsets(pm)
-                    if (offs.length <= 1) return null
+                    // 0.0.758: parcela única com vencimento (28 DD etc.) também mostra o exemplo
+                    if (offs.length <= 1 && (offs[0] || 0) <= 0) return null
                     const today = new Date()
                     const dates = calculateDueDatePreviews(today, offs)
                     return (
@@ -1490,6 +1518,10 @@ export default function FormasPagamento() {
                         <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4FA] text-[#185B84] font-semibold">
                           ALT: {pm.intervalos_custom}D
                         </span>
+                      ) : formatVencimentoUnicoLabel(pm) ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4FA] text-[#185B84] font-semibold">
+                          VENCE EM {formatVencimentoUnicoLabel(pm)}
+                        </span>
                       ) : (
                         <span>A CADA {pm.intervalo_dias || 30} DIAS</span>
                       )}
@@ -1588,7 +1620,17 @@ export default function FormasPagamento() {
           avançado recolhível, footer fixo. Validação e handleSubmit inalteradas. */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-3xl gap-0 p-0 overflow-hidden max-h-[92vh]">
-          <form onSubmit={handleSubmit} className="flex flex-col max-h-[92vh] min-h-0">
+          <form
+            onSubmit={handleSubmit}
+            onKeyDown={(e) => {
+              // 0.0.758: neutraliza o submit implícito — Enter em campo de texto/número
+              // não submete o formulário (bug do "1" voltando para a 1ª tela)
+              if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
+                e.preventDefault()
+              }
+            }}
+            className="flex flex-col max-h-[92vh] min-h-0"
+          >
             <DialogHeader className="px-5 sm:px-6 pt-5 pb-3 border-b border-[#DCE8D6] shrink-0">
               <DialogTitle className="font-serif italic text-xl text-[#22301E]">
                 {editingMethod ? 'Editar Forma de Pagamento' : 'Cadastrar Forma de Pagamento'}
@@ -1633,7 +1675,17 @@ export default function FormasPagamento() {
                     step="1"
                     placeholder="0"
                     value={installments}
-                    onChange={(e) => setInstallments(e.target.value)}
+                    onChange={(e) => {
+                      const prevNum = parseInt(installments, 10) || 1
+                      setInstallments(e.target.value)
+                      // 0.0.758: fluxo 2→1 parcela — os dias já informados (intervalo)
+                      // viram o vencimento único em dias corridos, para salvar sem erro
+                      const newNum = parseInt(e.target.value, 10) || 1
+                      if (prevNum > 1 && newNum === 1 && !vencimentoDias && !diaFixoMes) {
+                        const d = parseInt(intervaloDias, 10)
+                        if (!isNaN(d) && d > 0) setVencimentoDias(String(d))
+                      }
+                    }}
                     className={`h-11 rounded-xl border-[#DCE8D6] ${
                       formErrors.installments ? 'border-[#C76A5A]' : ''
                     }`}
@@ -1646,6 +1698,108 @@ export default function FormasPagamento() {
                   <p className="text-[11px] text-[#6E7A68]">Ex.: 1 para à vista, 2, 3...</p>
                 </div>
               </div>
+
+              {/* 0.0.758: VENCIMENTO ÚNICO + PRESETS (1 parcela) — fora do avançado, é obrigatório */}
+              {parseInt(installments, 10) === 1 && (
+                <div className="space-y-2.5 p-3.5 rounded-2xl bg-[#F0F6FA] border border-[#DCE8D6]">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <Label className="text-xs font-bold text-[#22301E]">
+                      Vencimento da Parcela Única *
+                    </Label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[28, 30, 45, 60, 90].map((d) => (
+                        <Button
+                          key={d}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setInstallments('1')
+                            setVencimentoDias(String(d))
+                            setDiaFixoMes('')
+                          }}
+                          className={`h-7 px-2.5 rounded-lg text-[11px] font-bold border transition-colors ${
+                            vencimentoDias === String(d)
+                              ? 'bg-[#2070A0] border-[#2070A0] text-white hover:bg-[#185B84]'
+                              : 'bg-white border-[#BFDBF0] text-[#2070A0] hover:bg-[#EDF4FA]'
+                          }`}
+                        >
+                          {d === 28 ? 'FATURADO 28 DD' : `${d} DD`}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="vencDias" className="text-[11px] font-medium text-[#556350]">
+                        Dias corridos após o faturamento (DD)
+                      </Label>
+                      <Input
+                        id="vencDias"
+                        type="number"
+                        min="1"
+                        max="365"
+                        step="1"
+                        placeholder="Ex.: 28"
+                        value={vencimentoDias}
+                        onChange={(e) => {
+                          setVencimentoDias(e.target.value)
+                          if (e.target.value) setDiaFixoMes('')
+                        }}
+                        className={`h-10 rounded-xl border-[#DCE8D6] bg-white ${
+                          formErrors.vencimento ? 'border-[#C76A5A]' : ''
+                        }`}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="diaFixo" className="text-[11px] font-medium text-[#556350]">
+                        Dia fixo do mês (alternativa)
+                      </Label>
+                      <Input
+                        id="diaFixo"
+                        type="number"
+                        min="1"
+                        max="31"
+                        step="1"
+                        placeholder="Ex.: 10"
+                        value={diaFixoMes}
+                        onChange={(e) => {
+                          setDiaFixoMes(e.target.value)
+                          if (e.target.value) setVencimentoDias('')
+                        }}
+                        className={`h-10 rounded-xl border-[#DCE8D6] bg-white ${
+                          formErrors.vencimento ? 'border-[#C76A5A]' : ''
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const singleMethod = {
+                      installments: 1,
+                      vencimento_dias: parseInt(vencimentoDias, 10) || undefined,
+                      dia_fixo_mes: parseInt(diaFixoMes, 10) || undefined,
+                    }
+                    const label = formatVencimentoUnicoLabel(singleMethod)
+                    if (!label) return null
+                    const preview = calculateSingleDueDate(singleMethod, `${baseDateStr}T12:00:00`)
+                    return (
+                      <p className="text-[11px] text-[#185B84] font-semibold uppercase">
+                        VENCIMENTO ÚNICO: {label}
+                        {preview
+                          ? ` — EMITE ${formatDate2Digits(baseDateStr)}, VENCE ${formatDate2Digits(preview)}`
+                          : ''}
+                      </p>
+                    )
+                  })()}
+                  {formErrors.vencimento && (
+                    <p className="text-[11px] text-[#C76A5A] font-medium">
+                      {formErrors.vencimento}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* AVANÇADO (recolhível): modo de intervalo, condição à vista, sinal, pré-visualização */}
               <button
