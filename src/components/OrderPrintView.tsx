@@ -21,6 +21,7 @@ import {
   type CompanyProfileModel,
 } from '@/services/companyProfile'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
+import pb from '@/lib/pocketbase/client'
 
 interface OrderPrintViewProps {
   order: Partial<ServiceOrderModel> & {
@@ -61,6 +62,36 @@ function formatCompanyAddress(profile?: CompanyProfileModel | null): string {
   return parts.join(' · ')
 }
 
+/**
+ * [0.0.781] Localiza a entrada de composição de UM item em itemsComposition.
+ * Antes o bloco "COMPOSIÇÃO DO ITEM" só aparecia no item 01 porque a busca
+ * parava na primeira entrada (ou casava por índice de outra origem).
+ * Retorna a entrada APENAS se ela tiver dados reais (material ou serviços);
+ * entradas vazias (legado da geração da OS) devolvem null para o chamador
+ * buscar na composição da proposta vinculada.
+ */
+function findCompForItem(data: ValueCompositionData | null, item: any, idx: number): any | null {
+  const entries = data?.itemsComposition
+  if (!Array.isArray(entries) || entries.length === 0) return null
+
+  const matches = (c: any) =>
+    c.itemIndex === idx ||
+    (c.itemId && (c.itemId === item.itemId || c.itemId === item.code)) ||
+    (c.itemName && c.itemName === item.name)
+
+  const hasData = (c: any) =>
+    !!c &&
+    (c.materialValue !== undefined || (c.serviceValues && Object.keys(c.serviceValues).length > 0))
+
+  const byMatch = entries.find((c: any) => matches(c))
+  if (byMatch && hasData(byMatch)) return byMatch
+
+  const byIndex = entries[idx]
+  if (byIndex && hasData(byIndex)) return byIndex
+
+  return null
+}
+
 export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
   ({ order, hidePrices = false, hidePaymentTerms = false }, ref) => {
     const items = parseProposalItems(order.items)
@@ -73,6 +104,59 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     const valueCompositionData: ValueCompositionData | null = parseValueComposition(
       order.value_composition,
     )
+
+    // [0.0.781] Fallback: composição por item gravada na PROPOSTA vinculada.
+    // OS geradas antes da correção carregam itemsComposition só do item 01;
+    // os demais itens buscam a composição na proposta de origem (PS ref.).
+    const [proposalComp, setProposalComp] = useState<ValueCompositionData | null>(null)
+    // [0.0.781] LOCAL do serviço por tag (cadastro de Tipos de Serviço: campo LOCAL/Execução)
+    const [tagLocalMap, setTagLocalMap] = useState<Record<string, string>>({})
+
+    useEffect(() => {
+      const refNum = String(order.ref_proposal_number || '').trim()
+      if (!refNum) return
+      let cancelled = false
+      ;(async () => {
+        try {
+          const recs = await pb.collection('service_proposals').getFullList({
+            filter: `number = '${refNum.replace(/'/g, "''")}'`,
+            sort: '-created',
+          })
+          if (!cancelled && recs.length > 0) {
+            setProposalComp(parseValueComposition((recs[0] as any).value_composition))
+          }
+        } catch {
+          /* sem proposta vinculada: mantém apenas a composição da própria OS */
+        }
+      })()
+      return () => {
+        cancelled = true
+      }
+    }, [order.ref_proposal_number])
+
+    useEffect(() => {
+      let cancelled = false
+      pb.collection('production_types')
+        .getFullList({ sort: 'order,name' })
+        .then((recs) => {
+          if (cancelled) return
+          const map: Record<string, string> = {}
+          for (const r of recs) {
+            const n = String(r.name || '')
+              .trim()
+              .toUpperCase()
+            const l = String(r.execution || '')
+              .trim()
+              .toUpperCase()
+            if (n && l) map[n] = l
+          }
+          setTagLocalMap(map)
+        })
+        .catch(() => null)
+      return () => {
+        cancelled = true
+      }
+    }, [])
 
     useEffect(() => {
       getCompanyProfile()
@@ -357,16 +441,12 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                           // Nunca repetir a descrição/nome do item como se fosse tag
                           .filter((s) => s.toUpperCase() !== (item.name || '').trim().toUpperCase())
 
-                        // Composição de valores do item
+                        // [0.0.781] Composição de valores do item: busca em TODAS as
+                        // entradas da OS e, se a entrada estiver vazia (legado), usa a
+                        // composição da proposta vinculada — em todos os itens.
                         const itemComp =
-                          valueCompositionData?.itemsComposition?.find(
-                            (c: any) =>
-                              c.itemIndex === idx ||
-                              (c.itemId && (c.itemId === item.itemId || c.itemId === item.code)) ||
-                              (c.itemName && c.itemName === item.name),
-                          ) ||
-                          valueCompositionData?.itemsComposition?.[idx] ||
-                          null
+                          findCompForItem(valueCompositionData, item, idx) ||
+                          findCompForItem(proposalComp, item, idx)
 
                         const svcVals = itemComp?.serviceValues || {}
                         const svcQtys = itemComp?.serviceQuantities || {}
@@ -412,6 +492,31 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                               </div>
                             )}
 
+                            {/* [0.0.781] LOCAL de execução dos serviços do item (cadastro da tag) */}
+                            {(() => {
+                              const locals = Array.from(
+                                new Set(
+                                  allServices
+                                    .map((s) => tagLocalMap[String(s).trim().toUpperCase()])
+                                    .filter(Boolean),
+                                ),
+                              )
+                              if (locals.length === 0) return null
+                              return (
+                                <div className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-gray-500">
+                                  {locals.length === 1
+                                    ? `LOCAL: ${locals[0]}`
+                                    : `LOCAIS: ${allServices
+                                        .map((s) => {
+                                          const l = tagLocalMap[String(s).trim().toUpperCase()]
+                                          return l ? `${s} — ${l}` : null
+                                        })
+                                        .filter(Boolean)
+                                        .join(' · ')}`}
+                                </div>
+                              )
+                            })()}
+
                             {/* Detalhamento da Composição de Valores (Material + Serviços com Qtd/Valores/Subtotais) */}
                             {hasDetailedComp && (
                               <div className="text-[9.5px] text-gray-700 mt-1.5 bg-gray-50/80 p-2 rounded border border-gray-200 space-y-1">
@@ -454,13 +559,18 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                               </div>
                             )}
 
-                            {item.description &&
-                              item.description.trim() &&
-                              !allServices.includes(item.description.trim()) && (
+                            {/* [0.0.781] Guarda: NÃO repetir a caixa de descrição quando ela
+                                for idêntica ao nome do item (trim/caixa) — some do impresso */}
+                            {(() => {
+                              const nameKey = (item.name || '').trim().toLowerCase()
+                              const rawDesc = (item.description || '').trim()
+                              const showDesc = !!rawDesc && rawDesc.toLowerCase() !== nameKey
+                              return showDesc ? (
                                 <div className="text-[10px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1 rounded border border-gray-200">
                                   {item.description}
                                 </div>
-                              )}
+                              ) : null
+                            })()}
                           </>
                         )
                       })()}
