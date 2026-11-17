@@ -26,6 +26,7 @@ import {
   formatInstallmentLabel,
 } from '@/lib/formatters'
 import { wrapPdfText } from '@/lib/pdfTextWrap'
+import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
 
 /**
  * Quebra de linha para textos do cabeçalho do PDF que podem ultrapassar a
@@ -740,7 +741,8 @@ export async function exportProposalToPdf(
     currentY = 36
   }
 
-  const payTerm = (proposal.payment_term || 'À VISTA').toUpperCase()
+  // 0.0.760: legado 'À VISTA' exibido como 'À VISTA INTEGRAL'
+  const payTerm = displayPaymentTermLabel(proposal.payment_term || 'À VISTA INTEGRAL').toUpperCase()
   const modality = proposal.payment_modality ? ` · MODALIDADE: ${proposal.payment_modality}` : ''
   const brand = proposal.card_brand ? ` · BANDEIRA: ${proposal.card_brand}` : ''
   const fullPayDesc = `${payTerm}${modality}${brand}`.toUpperCase()
@@ -1518,7 +1520,8 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     currentY = 36
   }
 
-  const payTerm = (order.payment_term || 'À VISTA').toUpperCase()
+  // 0.0.760: legado 'À VISTA' exibido como 'À VISTA INTEGRAL'
+  const payTerm = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
   const modality = order.payment_modality ? ` · MODALIDADE: ${order.payment_modality}` : ''
   const brand = order.card_brand ? ` · BANDEIRA: ${order.card_brand}` : ''
   const fullPayDesc = `${payTerm}${modality}${brand}`.toUpperCase()

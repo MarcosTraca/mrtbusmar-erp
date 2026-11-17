@@ -20,6 +20,7 @@ import {
   formatZeroPad,
   formatInstallmentLabel,
 } from '@/lib/formatters'
+import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
 
 interface ProposalPrintViewProps {
   proposal: ServiceProposalModel
@@ -538,7 +539,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-700 mb-1.5 uppercase">
               <p>
                 <strong>CONDIÇÃO ACORDADA:</strong>{' '}
-                {(proposal.payment_term || 'À VISTA').toUpperCase()}
+                {displayPaymentTermLabel(proposal.payment_term || 'À VISTA INTEGRAL').toUpperCase()}
                 {proposal.payment_modality && (
                   <span className="ml-1 font-semibold text-[#2070A0]">
                     · MODALIDADE:{' '}

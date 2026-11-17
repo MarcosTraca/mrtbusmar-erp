@@ -20,6 +20,7 @@ import {
   getCompanyLogoUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
+import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
 
 interface OrderPrintViewProps {
   order: Partial<ServiceOrderModel> & {
@@ -244,7 +245,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               {!hidePaymentTerms && (
                 <p className="text-gray-700 uppercase">
                   <span className="font-semibold">CONDIÇÃO DE PAGAMENTO:</span>{' '}
-                  {(order.payment_term || 'À VISTA').toUpperCase()}
+                  {displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()}
                   {order.payment_modality && (
                     <span className="ml-1 font-semibold text-[#2070A0]">
                       · MODALIDADE:{' '}
@@ -479,60 +480,62 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         </div>
 
         {/* PARCELAMENTO / FATURAMENTO (exibido tanto com valor quanto sem valor se houver parcelas configuradas) */}
-        {!hidePaymentTerms && installments.length > 0 && order.payment_term && (
-          <div className="mb-5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1.5">
-              Programação de Pagamento {!hidePrices ? '& Recibos' : ''}
-            </div>
-            <div className="border border-gray-200 rounded-lg overflow-hidden">
-              <table className="w-full text-left text-[10px]">
-                <thead>
-                  <tr className="bg-gray-100 text-gray-600 font-semibold border-b border-gray-200">
-                    <th className="py-1 px-3">Parcela</th>
-                    <th className="py-1 px-3">Vencimento</th>
-                    {!hidePrices && <th className="py-1 px-3 text-right">Valor</th>}
-                    {!hidePrices && <th className="py-1 px-3 text-center">Status</th>}
-                    {!hidePrices && <th className="py-1 px-3">Recibo</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {installments.map((inst, i) => (
-                    <tr key={i} className="even:bg-gray-50/40">
-                      <td className="py-1 px-3 font-medium text-gray-800 font-mono">
-                        {inst.label && inst.label.includes('Parcela') && installments.length > 1
-                          ? formatInstallmentLabel(i, installments.length)
-                          : inst.label}
-                      </td>
-                      <td className="py-1 px-3 font-mono text-gray-700 font-semibold text-[#2E7D32]">
-                        venc.{' '}
-                        {inst.dueDate || inst.vencimento
-                          ? formatDate2Digits(inst.dueDate || inst.vencimento)
-                          : 'À vista'}
-                      </td>
-                      {!hidePrices && (
-                        <>
-                          <td className="py-1 px-3 text-right font-mono font-bold text-gray-900">
-                            {formatCurrencyBRL(inst.amount)}
-                          </td>
-                          <td className="py-1 px-3 text-center">
-                            <span className="px-1.5 py-0.2 rounded text-[9px] bg-gray-100 font-bold">
-                              {inst.status}
-                            </span>
-                          </td>
-                          <td className="py-1 px-3 text-gray-700">
-                            {installments.length > 1
-                              ? `Recibo da Parcela (${formatCurrencyBRL(inst.amount)})`
-                              : `Recibo Total (${formatCurrencyBRL(order.total || 0)})`}
-                          </td>
-                        </>
-                      )}
+        {!hidePaymentTerms &&
+          installments.length > 0 &&
+          displayPaymentTermLabel(order.payment_term) && (
+            <div className="mb-5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1.5">
+                Programação de Pagamento {!hidePrices ? '& Recibos' : ''}
+              </div>
+              <div className="border border-gray-200 rounded-lg overflow-hidden">
+                <table className="w-full text-left text-[10px]">
+                  <thead>
+                    <tr className="bg-gray-100 text-gray-600 font-semibold border-b border-gray-200">
+                      <th className="py-1 px-3">Parcela</th>
+                      <th className="py-1 px-3">Vencimento</th>
+                      {!hidePrices && <th className="py-1 px-3 text-right">Valor</th>}
+                      {!hidePrices && <th className="py-1 px-3 text-center">Status</th>}
+                      {!hidePrices && <th className="py-1 px-3">Recibo</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {installments.map((inst, i) => (
+                      <tr key={i} className="even:bg-gray-50/40">
+                        <td className="py-1 px-3 font-medium text-gray-800 font-mono">
+                          {inst.label && inst.label.includes('Parcela') && installments.length > 1
+                            ? formatInstallmentLabel(i, installments.length)
+                            : inst.label}
+                        </td>
+                        <td className="py-1 px-3 font-mono text-gray-700 font-semibold text-[#2E7D32]">
+                          venc.{' '}
+                          {inst.dueDate || inst.vencimento
+                            ? formatDate2Digits(inst.dueDate || inst.vencimento)
+                            : 'À vista'}
+                        </td>
+                        {!hidePrices && (
+                          <>
+                            <td className="py-1 px-3 text-right font-mono font-bold text-gray-900">
+                              {formatCurrencyBRL(inst.amount)}
+                            </td>
+                            <td className="py-1 px-3 text-center">
+                              <span className="px-1.5 py-0.2 rounded text-[9px] bg-gray-100 font-bold">
+                                {inst.status}
+                              </span>
+                            </td>
+                            <td className="py-1 px-3 text-gray-700">
+                              {installments.length > 1
+                                ? `Recibo da Parcela (${formatCurrencyBRL(inst.amount)})`
+                                : `Recibo Total (${formatCurrencyBRL(order.total || 0)})`}
+                            </td>
+                          </>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
         {/* OBSERVAÇÕES */}
         {order.notes && (

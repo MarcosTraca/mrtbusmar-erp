@@ -959,7 +959,7 @@ export default function OrdensServico() {
     },
     { key: 'quantity', label: 'QUANTIDADE', required: true, example: '10' },
     { key: 'unit_price', label: 'VALOR UNITÁRIO (R$)', example: '125,50' },
-    { key: 'payment_term', label: 'CONDIÇÃO DE PAGAMENTO', example: 'A VISTA' },
+    { key: 'payment_term', label: 'CONDIÇÃO DE PAGAMENTO', example: 'À VISTA INTEGRAL' },
     { key: 'order_responsible', label: 'RESPONSÁVEL COMERCIAL', example: 'JOAO DA SILVA' },
   ]
 
@@ -983,7 +983,8 @@ export default function OrdensServico() {
         const unitPrice = parseCurrencyInput(r.unit_price)
         const issueDateISO =
           parseFlexibleDateToISO(r.issue_date) || new Date().toISOString().slice(0, 10)
-        const paymentTerm = (r.payment_term || '').trim().toUpperCase() || 'A VISTA'
+        // 0.0.760: default de importação também gravado como 'À VISTA INTEGRAL'
+        const paymentTerm = (r.payment_term || '').trim().toUpperCase() || 'À VISTA INTEGRAL'
 
         const item = {
           name: (r.item_name || 'ITEM IMPORTADO').trim().toUpperCase(),

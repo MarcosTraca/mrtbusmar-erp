@@ -115,6 +115,7 @@ import {
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { exportOrderToPdf } from '@/lib/pdfExport'
+import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
 import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
@@ -491,7 +492,8 @@ export function OrdemServicoForm() {
   const [totalPeso, setTotalPeso] = useState<number>(0)
   const [volumeItems, setVolumeItems] = useState<VolumeItemRow[]>([])
 
-  const [paymentTerm, setPaymentTerm] = useState<string>('À Vista')
+  // 0.0.760: condição padrão de OS nova exibida/gravada como 'À VISTA INTEGRAL'
+  const [paymentTerm, setPaymentTerm] = useState<string>('À VISTA INTEGRAL')
   const [paymentModality, setPaymentModality] = useState<string>('')
   const [cardBrand, setCardBrand] = useState<string>('')
   const [notes, setNotes] = useState<string>('')
@@ -1311,7 +1313,8 @@ export function OrdemServicoForm() {
           setVolumeItems([])
         }
 
-        setPaymentTerm(ord.payment_term || 'À Vista')
+        // 0.0.760: fallback de exibição legado 'À Vista' -> 'À VISTA INTEGRAL'
+        setPaymentTerm(ord.payment_term || 'À VISTA INTEGRAL')
         setPaymentModality(ord.payment_modality || '')
         setCardBrand(ord.card_brand || '')
         setNotes(ord.notes || '')
@@ -1472,7 +1475,7 @@ export function OrdemServicoForm() {
           commercial_status: ord.commercial_status || 'Aprovada',
           service_type: ord.service_type || 'Corte e Dobra',
           execution_deadline: ord.execution_deadline || '',
-          payment_term: ord.payment_term || 'À Vista',
+          payment_term: ord.payment_term || 'À VISTA INTEGRAL',
           order_responsible: ord.order_responsible || ord.responsible || '',
           purchase_order_number: ord.purchase_order_number || '',
           ref_proposal_number: ord.ref_proposal_number || '',
@@ -2266,7 +2269,8 @@ export function OrdemServicoForm() {
         .replace(/\{vendedor\}/g, sellerName)
         .replace(/\{item\}/g, firstItem)
     } else {
-      message = `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${sellerName}* · MRT Busmar Corte e Dobra`
+      const term = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
+      message = `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Condição de Pagamento: *${term}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${sellerName}* · MRT Busmar Corte e Dobra`
     }
 
     return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
@@ -2293,7 +2297,8 @@ export function OrdemServicoForm() {
     const totalFormatted = formatCurrencyBRL(Number(order.total) || 0)
 
     const subject = `OS ${orderNum} Pronta / Finalizada — MRT Busmar Corte e Dobra`
-    const body = `Olá, ${clientName},\n\nSua Ordem de Serviço ${orderNum} foi concluída com sucesso na MRT Busmar Corte e Dobra RJ.\n\nResumo da Ordem de Serviço:\n- Número: ${orderNum}\n- Valor Total: ${totalFormatted}\n- Status: Pronta / Finalizada\n\nSeus materiais estão liberados para faturamento e expedição.\n\nAtenciosamente,\n${sellerName}\nMRT Busmar Corte e Dobra RJ`
+    const term = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
+    const body = `Olá, ${clientName},\n\nSua Ordem de Serviço ${orderNum} foi concluída com sucesso na MRT Busmar Corte e Dobra RJ.\n\nResumo da Ordem de Serviço:\n- Número: ${orderNum}\n- Valor Total: ${totalFormatted}\n- Condição de Pagamento: ${term}\n- Status: Pronta / Finalizada\n\nSeus materiais estão liberados para faturamento e expedição.\n\nAtenciosamente,\n${sellerName}\nMRT Busmar Corte e Dobra RJ`
 
     return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
   }
@@ -5599,8 +5604,11 @@ export function OrdemServicoForm() {
                                   )}
                                 {paymentMethodsList.length === 0 && (
                                   <>
-                                    <SelectItem value="À Vista" className="text-xs uppercase">
-                                      À VISTA
+                                    <SelectItem
+                                      value="À VISTA INTEGRAL"
+                                      className="text-xs uppercase"
+                                    >
+                                      À VISTA INTEGRAL
                                     </SelectItem>
                                     <SelectItem value="30 Dias" className="text-xs uppercase">
                                       30 DIAS
@@ -5785,6 +5793,30 @@ export function OrdemServicoForm() {
                                         className="text-xs uppercase font-semibold"
                                       >
                                         TRANSFERÊNCIA BANCÁRIA
+                                      </SelectItem>
+                                      <SelectItem
+                                        value="CARTAO_CREDITO"
+                                        className="text-xs uppercase font-semibold"
+                                      >
+                                        CARTÃO DE CRÉDITO
+                                      </SelectItem>
+                                      <SelectItem
+                                        value="CARTAO_DEBITO"
+                                        className="text-xs uppercase font-semibold"
+                                      >
+                                        CARTÃO DE DÉBITO
+                                      </SelectItem>
+                                      <SelectItem
+                                        value="LINK_PAGAMENTO"
+                                        className="text-xs uppercase font-semibold"
+                                      >
+                                        LINK DE PAGAMENTO
+                                      </SelectItem>
+                                      <SelectItem
+                                        value="BOLETO"
+                                        className="text-xs uppercase font-semibold"
+                                      >
+                                        BOLETO
                                       </SelectItem>
                                     </SelectContent>
                                   </Select>
