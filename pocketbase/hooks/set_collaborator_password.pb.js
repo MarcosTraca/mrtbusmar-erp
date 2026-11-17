@@ -90,11 +90,8 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
       }
 
       if (sellerRec) {
-        // Flag de delegação explícita dada pelo administrador
-        if (sellerRec.getBool('can_reset_password') === true) {
-          return true
-        }
-
+        // Apenas ADMINISTRATIVO (cargo ou departamento) e ADMIN definem senhas.
+        // Delegação can_reset_password e Financeiro não concedem mais essa permissão.
         const role = toSafeStr(sellerRec.getString('role')).toLowerCase()
         const deptId = toSafeStr(sellerRec.getString('department')).trim()
         let deptName = ''
@@ -105,19 +102,9 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
           } catch (_) {}
         }
 
-        const isAdminRole =
-          role.indexOf('admin') !== -1 ||
-          deptName.indexOf('admin') !== -1 ||
-          role.indexOf('diretor') !== -1 ||
-          deptName.indexOf('diretoria') !== -1
+        const isAdminRole = role.indexOf('admin') !== -1 || deptName.indexOf('admin') !== -1
 
-        const isFinanceiroRole =
-          role.indexOf('financ') !== -1 ||
-          deptName.indexOf('financ') !== -1 ||
-          role.indexOf('fatur') !== -1 ||
-          deptName.indexOf('fatur') !== -1
-
-        if (isAdminRole || isFinanceiroRole) {
+        if (isAdminRole) {
           return true
         }
       }
@@ -160,8 +147,7 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
     )
     return e.json(403, {
       success: false,
-      message:
-        'BLOQUEIO: APENAS ADMINISTRADOR, FINANCEIRO OU COLABORADOR COM PERMISSÃO DELEGADA PODE DEFINIR SENHA.',
+      message: 'BLOQUEIO: APENAS ADMINISTRATIVO OU ADMINISTRADOR PODE DEFINIR SENHA.',
     })
   }
 
@@ -422,11 +408,6 @@ routerAdd('POST', '/backend/v1/mrt/generate-reset-link', (e) => {
       }
 
       if (sellerRec) {
-        // Flag de delegação explícita dada pelo administrador
-        if (sellerRec.getBool('can_reset_password') === true) {
-          return true
-        }
-
         const role = toSafeStr(sellerRec.getString('role')).toLowerCase()
         const deptId = toSafeStr(sellerRec.getString('department')).trim()
         let deptName = ''
@@ -437,19 +418,10 @@ routerAdd('POST', '/backend/v1/mrt/generate-reset-link', (e) => {
           } catch (_) {}
         }
 
-        const isAdminRole =
-          role.indexOf('admin') !== -1 ||
-          deptName.indexOf('admin') !== -1 ||
-          role.indexOf('diretor') !== -1 ||
-          deptName.indexOf('diretoria') !== -1
+        // Somente ADMINISTRATIVO (cargo ou departamento; contém 'admin') e ADMIN geram links.
+        const isAdminRole = role.indexOf('admin') !== -1 || deptName.indexOf('admin') !== -1
 
-        const isFinanceiroRole =
-          role.indexOf('financ') !== -1 ||
-          deptName.indexOf('financ') !== -1 ||
-          role.indexOf('fatur') !== -1 ||
-          deptName.indexOf('fatur') !== -1
-
-        if (isAdminRole || isFinanceiroRole) {
+        if (isAdminRole) {
           return true
         }
       }
@@ -493,7 +465,7 @@ routerAdd('POST', '/backend/v1/mrt/generate-reset-link', (e) => {
     return e.json(403, {
       success: false,
       message:
-        'BLOQUEIO: APENAS ADMINISTRADOR, FINANCEIRO OU COLABORADOR COM PERMISSÃO DELEGADA PODE GERAR LINK DE REDEFINIÇÃO.',
+        'BLOQUEIO: APENAS ADMINISTRATIVO OU ADMINISTRADOR PODE GERAR LINK DE REDEFINIÇÃO DE SENHA.',
     })
   }
 

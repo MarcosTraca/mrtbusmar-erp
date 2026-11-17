@@ -55,12 +55,20 @@ import {
 } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 
+// Administrador de credenciais: cargo ou departamento ADMINISTRATIVO (mesmo critério do servidor: contém 'ADMIN')
+function isAdministrativoCollaborator(collab: CollaboratorModel | null | undefined): boolean {
+  if (!collab) return false
+  const roleStr = (collab.role || '').trim().toUpperCase()
+  const deptStr = (collab.expand?.department?.name || '').trim().toUpperCase()
+  return roleStr.includes('ADMIN') || deptStr.includes('ADMIN')
+}
+
 export default function CredenciaisColaboradores() {
   const { user } = useAuth()
   const isAdmin = isUserAdmin(user)
 
   const [canReleaseSystem, setCanReleaseSystem] = useState(false)
-  const [currentUserDelegated, setCurrentUserDelegated] = useState(false)
+  const [isAdministrativo, setIsAdministrativo] = useState(false)
 
   useEffect(() => {
     checkBillingPermission(user).then((res) => {
@@ -69,24 +77,20 @@ export default function CredenciaisColaboradores() {
 
     if (user?.email) {
       const uEmail = user.email.trim().toLowerCase()
-      // Checa se o usuário atual tem a flag de delegação can_reset_password ativa
+      // Verifica se o usuário atual é ADMINISTRATIVO (administrador de credenciais)
       getCollaborators()
         .then((collabs) => {
           const currentSeller = collabs.find(
             (c) => (c.email || '').trim().toLowerCase() === uEmail || c.user_account === user.id,
           )
-          if (currentSeller && currentSeller.can_reset_password) {
-            setCurrentUserDelegated(true)
-          } else {
-            setCurrentUserDelegated(false)
-          }
+          setIsAdministrativo(isAdministrativoCollaborator(currentSeller))
         })
         .catch(() => {})
     }
   }, [user])
 
-  // Usuário tem permissão para gerenciar senhas se for Admin, Financeiro/Faturamento ou Delegado
-  const canManagePasswords = isAdmin || canReleaseSystem || currentUserDelegated
+  // Gerar, liberar e alterar senhas: somente ADMINISTRATIVO e ADMINISTRADOR (espelha o servidor)
+  const canManagePasswords = isAdmin || isAdministrativo
 
   // Identifica se um determinado colaborador possui perfil/cargo de Administrador
   const isCollaboratorAdmin = (collab: CollaboratorModel | null | undefined): boolean => {
@@ -637,10 +641,10 @@ export default function CredenciaisColaboradores() {
               <ShieldCheck className="h-3.5 w-3.5 text-white" />
               ADMINISTRADOR — CONTROLE TOTAL
             </span>
-          ) : currentUserDelegated ? (
+          ) : isAdministrativo ? (
             <span className="text-[11px] uppercase font-bold text-white bg-white/20 px-3 py-1.5 rounded-full border border-white/30 flex items-center gap-1.5">
               <UserCog className="h-3.5 w-3.5 text-white" />
-              PERMISSÃO DELEGADA — REDEFINIÇÃO DE SENHAS
+              ADMINISTRATIVO — GERA E ALTERA SENHAS
             </span>
           ) : canReleaseSystem ? (
             <span className="text-[11px] uppercase font-bold text-white bg-white/20 px-3 py-1.5 rounded-full border border-white/30 flex items-center gap-1.5">
@@ -839,7 +843,7 @@ export default function CredenciaisColaboradores() {
 
                 {/* Botões de Ação do Card */}
                 <div className="pt-4 mt-3 border-t border-[#EDF4E9] flex items-center justify-between gap-2">
-                  {!isCollaboratorAdmin(collab) && (isAdmin || canReleaseSystem) && (
+                  {!isCollaboratorAdmin(collab) && canManagePasswords && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -956,7 +960,7 @@ export default function CredenciaisColaboradores() {
                     </strong>
                   </div>
 
-                  {(isAdmin || canReleaseSystem) && (
+                  {canManagePasswords && (
                     <Button
                       type="button"
                       size="sm"
@@ -996,7 +1000,7 @@ export default function CredenciaisColaboradores() {
                   <div className="text-[11px] leading-relaxed uppercase">
                     <span className="font-bold">ACESSO RESTRITO A CREDENCIAIS:</span> VINCULAÇÃO E
                     EDIÇÃO DE E-MAIL E SENHA DESTE COLABORADOR SÃO EXCLUSIVAS DO{' '}
-                    <strong>ADMINISTRADOR</strong> OU A QUEM ELE DELEGAR.
+                    <strong>ADMINISTRATIVO</strong> OU <strong>ADMINISTRADOR</strong>.
                   </div>
                 </div>
               )}
