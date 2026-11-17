@@ -6222,6 +6222,7 @@ export function OrdemServicoForm() {
                                           : quitacaoOpcoesParaCondicao(paymentTerm)
                                       }
                                       disabled
+                                      onChange={() => {}}
                                     />
                                   </div>
                                 )
@@ -6335,6 +6336,7 @@ export function OrdemServicoForm() {
                                           : quitacaoOpcoesParaCondicao(paymentTerm)
                                       }
                                       disabled
+                                      onChange={() => {}}
                                     />
                                   </div>
                                 )
