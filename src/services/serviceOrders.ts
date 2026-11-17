@@ -63,6 +63,8 @@ export interface ServiceOrderModel extends RecordModel {
   execution_deadline?: string
   payment_term?: string
   payment_modality?: string
+  // [0.0.771] Lista completa das formas de quitação (multi) — espelho de payment_modality
+  payment_modalities?: string[] | string
   card_brand?: string
   installments_data?: ProposalInstallment[] | string
   attachments_data?: ProposalAttachmentItem[] | string
@@ -629,6 +631,16 @@ export async function createServiceOrder(
     const sanitizedItems = parseOrderItems(payload.items)
     payload.items = JSON.stringify(sanitizedItems)
   }
+  // [0.0.771] lista completa de formas de quitação: array de strings (PocketBase select
+  // multi aceita array de valores). Normaliza para string[] antes de enviar.
+  if (payload.payment_modalities !== undefined && !Array.isArray(payload.payment_modalities)) {
+    payload.payment_modalities = payload.payment_modalities
+      ? String(payload.payment_modalities)
+          .split(',')
+          .map((s: string) => s.trim())
+          .filter(Boolean)
+      : []
+  }
   if (payload.installments_data && typeof payload.installments_data !== 'string') {
     payload.installments_data = JSON.stringify(payload.installments_data)
   }
@@ -674,6 +686,15 @@ export async function updateServiceOrder(
   }
   if (payload.volume_items && typeof payload.volume_items !== 'string') {
     payload.volume_items = JSON.stringify(payload.volume_items)
+  }
+  // [0.0.771] normaliza a lista completa de formas (string[] para o select multi)
+  if (payload.payment_modalities !== undefined && !Array.isArray(payload.payment_modalities)) {
+    payload.payment_modalities = payload.payment_modalities
+      ? String(payload.payment_modalities)
+          .split(',')
+          .map((s: string) => s.trim())
+          .filter(Boolean)
+      : []
   }
 
   const updated = await pb.collection('service_orders').update<ServiceOrderModel>(id, payload, {

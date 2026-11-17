@@ -16,6 +16,25 @@ import {
 } from './productionTypes'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 
+// [0.0.771] Normaliza a lista de formas de quitação (payment_modalities):
+// aceita string JSON, array ou valor único legado e devolve sempre string[] limpa.
+export function normalizeModalitiesList(raw: unknown): string[] {
+  let list: unknown[] = []
+  if (Array.isArray(raw)) list = raw
+  else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw)
+      list = Array.isArray(parsed) ? parsed : [raw]
+    } catch {
+      list = [raw]
+    }
+  }
+  return list
+    .map((v) => String(v ?? '').trim())
+    .filter(Boolean)
+    .filter((v, i, arr) => arr.indexOf(v) === i)
+}
+
 export type ServiceProposalStatus =
   | 'rascunho'
   | 'enviada'
@@ -147,6 +166,8 @@ export interface ServiceProposalModel extends RecordModel {
   ref_order_number?: string
   payment_term?: string
   payment_modality?: string
+  // [0.0.771] lista completa de formas de quitação (códigos MODALITY_BY_FORMA ou forma única legada)
+  payment_modalities?: string[]
   card_brand?: string
   installments_data?: ProposalInstallment[] | string
   attachments_data?: ProposalAttachmentItem[] | string
@@ -839,6 +860,15 @@ export async function createServiceProposal(
   if (payload.value_composition && typeof payload.value_composition !== 'string') {
     payload.value_composition = JSON.stringify(payload.value_composition)
   }
+  // [0.0.771] normaliza a lista completa de formas de quitação (array p/ select multi)
+  if (payload.payment_modalities !== undefined && !Array.isArray(payload.payment_modalities)) {
+    payload.payment_modalities = payload.payment_modalities
+      ? String(payload.payment_modalities)
+          .split(',')
+          .map((s: string) => s.trim())
+          .filter(Boolean)
+      : []
+  }
 
   // Garante status comercial normalizado para um dos 7 canônicos
   if (!payload.commercial_status || !payload.commercial_status.trim()) {
@@ -1034,6 +1064,10 @@ export async function approveProposalByClient(
         notes: proposal.notes || '',
         payment_term: proposal.payment_term || 'À vista',
         payment_modality: proposal.payment_modality || '',
+        // [0.0.771] propaga a lista completa de formas de quitação para a OS gerada
+        payment_modalities: normalizeModalitiesList(
+          (proposal as any).payment_modalities ?? proposal.payment_modality,
+        ),
         card_brand: proposal.card_brand || '',
         responsible: proposal.order_responsible || proposal.responsible || 'Comercial',
       })
@@ -1367,6 +1401,10 @@ export async function createMirrorServiceOrder(
     value_composition: valueComp,
     payment_term: proposal.payment_term,
     payment_modality: proposal.payment_modality,
+    // [0.0.771] espelha a lista completa de formas na OS gerada (fallback: modalidade única)
+    payment_modalities: normalizeModalitiesList(
+      (proposal as any).payment_modalities ?? proposal.payment_modality,
+    ),
     card_brand: proposal.card_brand,
     notes: proposal.notes,
     // Faturamento sem liberação: À VISTA e 50% SINAL + 50% NA RETIRADA (permite_dividir)
@@ -1491,6 +1529,10 @@ export async function duplicateServiceProposal(
     valid_until: new Date(Date.now() + 10 * 86400000).toISOString(),
     payment_term: sourceProposal.payment_term || 'À vista',
     payment_modality: sourceProposal.payment_modality || '',
+    // [0.0.771] duplicação da proposta preserva a lista completa de formas
+    payment_modalities: normalizeModalitiesList(
+      (sourceProposal as any).payment_modalities ?? sourceProposal.payment_modality,
+    ),
     card_brand: sourceProposal.card_brand || '',
     authorization_status: sourceProposal.authorization_status || 'Pendente',
     order_responsible: sourceProposal.order_responsible || '',
@@ -1930,6 +1972,22 @@ export async function syncProposalToLinkedOrder(
       sourceProposal.payment_modality !== orderRec.payment_modality
     ) {
       updatePayload.payment_modality = sourceProposal.payment_modality
+    }
+
+    // [0.0.771] sync da lista completa de formas (json em string estável)
+    if ((sourceProposal as any).payment_modalities !== undefined) {
+      const srcModalJson = JSON.stringify(
+        normalizeModalitiesList((sourceProposal as any).payment_modalities),
+      )
+      const curModalJson = JSON.stringify(
+        normalizeModalitiesList((orderRec as any).payment_modalities),
+      )
+      if (srcModalJson !== curModalJson) {
+        // envia ARRAY normalizado (select multi), comparação por json estável acima
+        updatePayload.payment_modalities = normalizeModalitiesList(
+          (sourceProposal as any).payment_modalities,
+        )
+      }
     }
 
     if (
@@ -2394,6 +2452,22 @@ export async function syncOrderToLinkedProposal(
       sourceOrder.payment_modality !== propRec.payment_modality
     ) {
       updatePayload.payment_modality = sourceOrder.payment_modality
+    }
+
+    // [0.0.771] sync reverso da lista completa de formas (json em string estável)
+    if ((sourceOrder as any).payment_modalities !== undefined) {
+      const srcModalJson = JSON.stringify(
+        normalizeModalitiesList((sourceOrder as any).payment_modalities),
+      )
+      const curModalJson = JSON.stringify(
+        normalizeModalitiesList((propRec as any).payment_modalities),
+      )
+      if (srcModalJson !== curModalJson) {
+        // envia ARRAY normalizado (select multi), comparação por json estável acima
+        updatePayload.payment_modalities = normalizeModalitiesList(
+          (sourceOrder as any).payment_modalities,
+        )
+      }
     }
 
     if (sourceOrder.card_brand !== undefined && sourceOrder.card_brand !== propRec.card_brand) {
