@@ -40,7 +40,20 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<'input'>>(
         type !== 'month' &&
         type !== 'datetime-local'
       ) {
-        e.target.value = e.target.value.toUpperCase()
+        // 0.0.757: preserva a posição do cursor ao converter para maiúsculas.
+        // Antes: e.target.value = upper resetava o caret para o fim sempre que o
+        // usuário digitava uma letra minúscula no meio da palavra.
+        const el = e.target
+        const { selectionStart, selectionEnd } = el
+        const upper = el.value.toUpperCase()
+        if (upper !== el.value) {
+          el.value = upper
+          try {
+            el.setSelectionRange(selectionStart, selectionEnd)
+          } catch {
+            /* inputs sem suporte a selection (ex. alguns tipos) */
+          }
+        }
       }
       if (onChange) {
         onChange(e)

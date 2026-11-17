@@ -21,6 +21,10 @@ export interface PaymentMethodModel extends RecordModel {
   intervalo_dias?: number
   tipo_intervalo?: PaymentIntervalType | string
   intervalos_custom?: string // ex: "7, 18, 35"
+  // 0.0.757: vencimento em dias corridos para parcela única (ex.: 28 = 28 dias após o faturamento)
+  vencimento_dias?: number
+  // 0.0.757: dia fixo do mês (ex.: 10 = vence todo dia 10)
+  dia_fixo_mes?: number
   formas_selecionadas?: string[] | string // ex: ["Dinheiro", "Pix"]
   permite_dividir?: boolean
   tipo_sinal?: 'percentual' | 'valor'
@@ -34,6 +38,8 @@ export interface PaymentMethodInput {
   intervalo_dias?: number
   tipo_intervalo?: PaymentIntervalType | string
   intervalos_custom?: string
+  vencimento_dias?: number
+  dia_fixo_mes?: number
   formas_selecionadas?: string[]
   permite_dividir?: boolean
   tipo_sinal?: 'percentual' | 'valor'
@@ -66,15 +72,31 @@ export function parseCustomIntervals(raw?: string): number[] {
  * 1ª parcela: +30 dias (ou +0 se entrada; no sistema anterior: 0, 30, 60 ou 30, 60, 90)
  * Na regra do briefing: "1ª parcela a 7 dias, 2ª a +18 dias, 3ª a +35 dias"
  * Para fixo: se intervalo_dias for 30 e 3x, 1ª a 30, 2ª a 60, 3ª a 90 (ou 0 se à vista).
+ *
+ * 0.0.757: para parcela única com vencimento_dias (dias corridos) ou dia_fixo_mes,
+ * o offset é calculado a partir da data base (dias corridos) ou até o próximo dia fixo.
  */
-export function calculateInstallmentDayOffsets(method: {
-  installments?: number
-  intervalo_dias?: number
-  tipo_intervalo?: string
-  intervalos_custom?: string
-}): number[] {
+export function calculateInstallmentDayOffsets(
+  method: {
+    installments?: number
+    intervalo_dias?: number
+    tipo_intervalo?: string
+    intervalos_custom?: string
+    vencimento_dias?: number
+    dia_fixo_mes?: number
+  },
+  baseDate?: Date,
+): number[] {
   const count = Math.max(1, method.installments || 1)
   if (count <= 1) {
+    // 0.0.757: vencimento único em dias corridos ou dia fixo do mês
+    const vd = Number(method.vencimento_dias) || 0
+    if (vd > 0) return [vd]
+    const df = Number(method.dia_fixo_mes) || 0
+    if (df >= 1 && df <= 31) {
+      const base = baseDate ? new Date(baseDate.getTime()) : new Date()
+      return [daysUntilFixedDay(base, df)]
+    }
     return [0]
   }
 
@@ -109,6 +131,82 @@ export function calculateInstallmentDayOffsets(method: {
 }
 
 /**
+ * 0.0.757: dias até o próximo "dia fixo do mês" a partir da data base.
+ * Se o dia fixo ainda não passou neste mês, conta até ele; se já passou, conta até o mês seguinte.
+ * Se o mês não tiver o dia (ex.: dia 31 em fevereiro), usa o último dia do mês.
+ */
+export function daysUntilFixedDay(base: Date, fixedDay: number): number {
+  const day = Math.min(31, Math.max(1, Math.round(fixedDay)))
+  const y = base.getFullYear()
+  const m = base.getMonth()
+  const lastDayOfCurrentMonth = new Date(y, m + 1, 0).getDate()
+  const targetDay = Math.min(day, lastDayOfCurrentMonth)
+
+  // Se a base já passou do dia fixo deste mês, vai para o mês seguinte
+  if (base.getDate() >= targetDay) {
+    const next = new Date(y, m + 1, 1, 12)
+    const lastDayNext = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()
+    next.setDate(Math.min(day, lastDayNext))
+    return Math.round((next.getTime() - base.getTime()) / (1000 * 60 * 60 * 24))
+  }
+  return targetDay - base.getDate()
+}
+
+/**
+ * 0.0.757: calcula a data de vencimento da parcela única a partir da data base,
+ * considerando dias corridos (vencimento_dias) ou dia fixo do mês (dia_fixo_mes).
+ * Retorna null quando a forma não tem vencimento especial.
+ */
+export function calculateSingleDueDate(
+  method:
+    | {
+        installments?: number
+        vencimento_dias?: number
+        dia_fixo_mes?: number
+      }
+    | null
+    | undefined,
+  baseDate: Date | string,
+): Date | null {
+  if (!method) return null
+  if ((Number(method.installments) || 1) > 1) return null
+  const vd = Number(method.vencimento_dias) || 0
+  const df = Number(method.dia_fixo_mes) || 0
+  if (vd <= 0 && !(df >= 1 && df <= 31)) return null
+
+  const base =
+    typeof baseDate === 'string'
+      ? new Date(`${String(baseDate).slice(0, 10)}T12:00:00`)
+      : new Date(baseDate.getTime())
+  if (isNaN(base.getTime())) return null
+
+  if (vd > 0) {
+    const d = new Date(base.getTime())
+    d.setDate(d.getDate() + vd)
+    return d
+  }
+  const d = new Date(base.getTime())
+  d.setDate(d.getDate() + daysUntilFixedDay(base, df))
+  return d
+}
+
+/**
+ * 0.0.757: rótulo curto do vencimento único para exibição (ex.: "28 DD" ou "DIA 10").
+ */
+export function formatVencimentoUnicoLabel(method: {
+  installments?: number
+  vencimento_dias?: number
+  dia_fixo_mes?: number
+}): string | null {
+  if ((Number(method?.installments) || 1) > 1) return null
+  const vd = Number(method?.vencimento_dias) || 0
+  const df = Number(method?.dia_fixo_mes) || 0
+  if (vd > 0) return `${vd} DD`
+  if (df >= 1 && df <= 31) return `DIA ${df}`
+  return null
+}
+
+/**
  * Calcula as datas de vencimento resultantes a partir de uma data base
  */
 export function calculateDueDatePreviews(baseDate: Date | string, offsets: number[]): Date[] {
@@ -132,6 +230,21 @@ export async function getPaymentMethods(search?: string): Promise<PaymentMethodM
   }
 
   return await pb.collection('payment_methods').getFullList<PaymentMethodModel>(options)
+}
+
+/**
+ * Retorna o próximo sort_order disponível (para o novo registro ir SEMPRE para o fim da lista).
+ */
+export async function getNextPaymentMethodSortOrder(): Promise<number> {
+  try {
+    const last = await pb.collection('payment_methods').getList<PaymentMethodModel>(1, 1, {
+      sort: '-sort_order',
+    })
+    const maxSort = Number(last.items?.[0]?.sort_order) || 0
+    return maxSort + 10
+  } catch {
+    return 10
+  }
 }
 
 /**

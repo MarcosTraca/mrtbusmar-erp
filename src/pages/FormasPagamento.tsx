@@ -47,6 +47,8 @@ import {
   parseFormasSelecionadas,
   calculateInstallmentDayOffsets,
   calculateDueDatePreviews,
+  getNextPaymentMethodSortOrder,
+  formatVencimentoUnicoLabel,
 } from '@/services/paymentMethods'
 import { formatDate2Digits } from '@/lib/formatters'
 import { useToast } from '@/hooks/use-toast'
@@ -108,6 +110,9 @@ export default function FormasPagamento() {
   const [baseDateStr, setBaseDateStr] = useState<string>(() =>
     new Date().toISOString().slice(0, 10),
   )
+  // 0.0.757: vencimento único (parcela única) — dias corridos OU dia fixo do mês
+  const [vencimentoDias, setVencimentoDias] = useState<string>('')
+  const [diaFixoMes, setDiaFixoMes] = useState<string>('')
   const [targetDateInput, setTargetDateInput] = useState<string>('')
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
   // 0.0.756: seção avançada (intervalos, formas aceitas, sinal, pré-visualização) começa recolhida
@@ -151,6 +156,8 @@ export default function FormasPagamento() {
     setTipoSinal('percentual')
     setValorSinal('50')
     setBaseDateStr(new Date().toISOString().slice(0, 10))
+    setVencimentoDias('')
+    setDiaFixoMes('')
     setTargetDateInput('')
     setFormErrors({})
     setFormOpen(true)
@@ -184,6 +191,16 @@ export default function FormasPagamento() {
         : '50',
     )
     setBaseDateStr(new Date().toISOString().slice(0, 10))
+    setVencimentoDias(
+      method.vencimento_dias !== undefined && method.vencimento_dias !== null
+        ? String(method.vencimento_dias)
+        : '',
+    )
+    setDiaFixoMes(
+      method.dia_fixo_mes !== undefined && method.dia_fixo_mes !== null
+        ? String(method.dia_fixo_mes)
+        : '',
+    )
     setTargetDateInput('')
     setFormErrors({})
     setFormOpen(true)
@@ -197,11 +214,9 @@ export default function FormasPagamento() {
         ? `CÓPIA DE ${baseName.replace(/^CÓPIA DE\s+/i, '')}`
         : `CÓPIA DE ${baseName}`
 
-      // Encontra a maior sort_order atual para posicionar a cópia no fim
-      const maxSort = paymentMethods.reduce(
-        (acc, curr) => Math.max(acc, Number(curr.sort_order) || 0),
-        0,
-      )
+      // 0.0.757: sempre pergunta ao SERVIDOR o próximo sort_order (max + 10),
+      // para a cópia ir ao fim da lista mesmo com filtros/registros fora do cache local
+      const nextSort = await getNextPaymentMethodSortOrder()
 
       const payload = {
         name: copyName,
@@ -213,7 +228,9 @@ export default function FormasPagamento() {
         permite_dividir: Boolean(source.permite_dividir),
         tipo_sinal: source.tipo_sinal ?? 'percentual',
         valor_sinal: source.valor_sinal ?? 50,
-        sort_order: maxSort + 10,
+        vencimento_dias: Number(source.vencimento_dias) || undefined,
+        dia_fixo_mes: Number(source.dia_fixo_mes) || undefined,
+        sort_order: nextSort,
       }
 
       const created = await createPaymentMethod(payload)
@@ -279,6 +296,17 @@ export default function FormasPagamento() {
     const instNum = Number(installments)
     if (installments && (isNaN(instNum) || instNum < 1 || !Number.isInteger(instNum))) {
       errs.installments = 'Quantidade de parcelas deve ser um número inteiro maior ou igual a 1.'
+    }
+    // 0.0.757: vencimento único (1 parcela) — dias corridos OU dia fixo do mês.
+    // Pelo menos um dos dois deve estar informado (o backend grava o que vier).
+    const vencDiasNum = parseInt(vencimentoDias, 10)
+    const diaFixoNum = parseInt(diaFixoMes, 10)
+    const temVencimento =
+      (!isNaN(vencDiasNum) && vencDiasNum > 0 && vencDiasNum <= 365) ||
+      (!isNaN(diaFixoNum) && diaFixoNum >= 1 && diaFixoNum <= 31)
+    if (Number.isInteger(instNum) && instNum === 1 && !temVencimento) {
+      errs.vencimento =
+        'Informe o vencimento da parcela única: dias corridos (ex.: 28) ou dia fixo do mês (ex.: 10).'
     }
     const isCashCondition = instNum <= 1 || name.toLowerCase().includes('vista')
 
@@ -824,7 +852,14 @@ export default function FormasPagamento() {
     const finalPermiteDividir = isCash ? permiteDividir : false
     const parsedSinalNum = Number(valorSinal) || 50
 
-    const payload = {
+    // 0.0.757: vencimento único da parcela única — dias corridos OU dia fixo do mês.
+    // Fluxo 2→1 parcela: ao voltar para 1, grava só o vencimento único (limpa intervalos).
+    const singleVencDias = parseInt(vencimentoDias, 10)
+    const singleDiaFixo = parseInt(diaFixoMes, 10)
+    const temVencDias = !isNaN(singleVencDias) && singleVencDias > 0 && singleVencDias <= 365
+    const temDiaFixo = !isNaN(singleDiaFixo) && singleDiaFixo >= 1 && singleDiaFixo <= 31
+
+    const payload: Parameters<typeof createPaymentMethod>[0] = {
       name: name.trim(),
       installments: isNaN(instNum) ? 1 : instNum,
       intervalo_dias: isNaN(daysNum) ? 30 : daysNum,
@@ -834,6 +869,9 @@ export default function FormasPagamento() {
       permite_dividir: finalPermiteDividir,
       tipo_sinal: finalPermiteDividir ? tipoSinal : 'percentual',
       valor_sinal: finalPermiteDividir ? parsedSinalNum : undefined,
+      vencimento_dias: instNum === 1 && temVencDias ? singleVencDias : undefined,
+      dia_fixo_mes: instNum === 1 && temDiaFixo ? singleDiaFixo : undefined,
+      ...(editingMethod ? {} : { sort_order: await getNextPaymentMethodSortOrder() }),
     }
 
     try {
@@ -919,10 +957,8 @@ export default function FormasPagamento() {
   ): Promise<{ imported: number; failed: number; errors?: string[] }> => {
     let imported = 0
     const failed: string[] = []
-    const maxSort = paymentMethods.reduce(
-      (acc, curr) => Math.max(acc, Number(curr.sort_order) || 0),
-      0,
-    )
+    // 0.0.757: parte do próximo sort_order do SERVIDOR (max + 10), não do cache local
+    let nextSort = await getNextPaymentMethodSortOrder()
 
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i]
@@ -937,8 +973,9 @@ export default function FormasPagamento() {
           permite_dividir: row.permite_dividir,
           tipo_sinal: row.tipo_sinal,
           valor_sinal: row.valor_sinal,
-          sort_order: maxSort + (i + 1) * 10,
+          sort_order: nextSort,
         })
+        nextSort += 10
         imported++
       } catch (err: any) {
         console.error('[FORMAS-IMPORT] Erro ao gravar linha:', row?.name, err)

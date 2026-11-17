@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-16T12:56:42.714Z",
+  "generatedAt": "2026-11-17T03:27:46.825Z",
   "collections": [
     {
       "name": "users",
@@ -1110,6 +1110,18 @@
         },
         {
           "name": "sort_order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vencimento_dias",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "dia_fixo_mes",
           "type": "number",
           "required": false,
           "system": false
