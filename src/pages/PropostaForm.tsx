@@ -5121,7 +5121,7 @@ export default function PropostaForm() {
               </Button>
             )}
 
-            {/* Salvar Proposta mantém ícone + texto */}
+            {/* Salvar Proposta — apenas ícone (tooltip mantém o rótulo) */}
             {!effectiveReadOnly && (isEditing ? canUpdate : canAdd) && (
               <Button
                 type="button"
@@ -5129,22 +5129,16 @@ export default function PropostaForm() {
                 onClick={handleSaveProposal}
                 className={HEADER_BTN_CLASS}
                 style={HEADER_BTN_STYLE}
-                title="Salvar Proposta"
-                aria-label="Salvar Proposta"
+                title="Salvar proposta"
+                aria-label="Salvar proposta"
               >
                 {saving ? (
-                  <>
-                    <Loader2
-                      className="h-4 w-4 animate-spin text-white"
-                      style={{ color: '#FFFFFF' }}
-                    />
-                    <span style={{ color: '#FFFFFF' }}>SALVANDO...</span>
-                  </>
+                  <Loader2
+                    className="h-4 w-4 animate-spin text-white"
+                    style={{ color: '#FFFFFF' }}
+                  />
                 ) : (
-                  <>
-                    <Save className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
-                    <span style={{ color: '#FFFFFF' }}>SALVAR PROPOSTA</span>
-                  </>
+                  <Save className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
                 )}
               </Button>
             )}
@@ -9040,11 +9034,11 @@ export default function PropostaForm() {
               variant="outline"
               onClick={handleOpenDeleteProposalModal}
               disabled={deleting}
-              className="h-10 px-4 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] hover:text-[#9B3222] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+              className="h-10 px-3.5 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] hover:text-[#9B3222] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
               title="Excluir esta proposta comercial"
+              aria-label="Excluir esta proposta comercial"
             >
               <Trash2 className="h-4 w-4" />
-              <span>Excluir</span>
             </Button>
           )}
 
@@ -9230,7 +9224,27 @@ export default function PropostaForm() {
             </DropdownMenu>
           )}
 
-          {/* Botão GERAR OS no rodapé ENTRE Imprimir e Salvar Proposta */}
+          {/* Botão SALVAR no rodapé ENTRE Imprimir e Gerar OS — mesma ação do Salvar do cabeçalho */}
+          {!effectiveReadOnly && (isEditing ? canUpdate : canAdd) && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={handleSaveProposal}
+              className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+              title="SALVAR PROPOSTA"
+              aria-label="SALVAR PROPOSTA"
+            >
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+              ) : (
+                <Save className="h-4 w-4 text-[#2070A0]" />
+              )}
+              <span>SALVAR</span>
+            </Button>
+          )}
+
+          {/* Botão GERAR OS no rodapé ENTRE Imprimir e Salvar */}
           {!effectiveReadOnly && (
             <Button
               type="button"
@@ -9248,33 +9262,6 @@ export default function PropostaForm() {
                 <>
                   <ClipboardList className="h-4 w-4 text-white" />
                   <span>GERAR OS</span>
-                </>
-              )}
-            </Button>
-          )}
-
-          {/* Salvar Proposta (oculto em modo somente-leitura ou se cancelada) */}
-          {!effectiveReadOnly && (isEditing ? canUpdate : canAdd) && (
-            <Button
-              type="button"
-              disabled={saving}
-              onClick={handleSaveProposal}
-              className={HEADER_BTN_CLASS + ' !h-10 !px-5 !text-xs'}
-              style={HEADER_BTN_STYLE}
-              title="SALVAR PROPOSTA"
-            >
-              {saving ? (
-                <>
-                  <Loader2
-                    className="h-4 w-4 animate-spin text-white"
-                    style={{ color: '#FFFFFF' }}
-                  />
-                  <span style={{ color: '#FFFFFF' }}>SALVANDO...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
-                  <span style={{ color: '#FFFFFF' }}>SALVAR PROPOSTA</span>
                 </>
               )}
             </Button>
