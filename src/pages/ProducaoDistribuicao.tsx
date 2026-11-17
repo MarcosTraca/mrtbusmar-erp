@@ -3007,7 +3007,7 @@ export default function ProducaoDistribuicao() {
                                             {/* 1. Destino do Serviço (MATRIZ / FILIAL / TERCEIRIZADO) */}
                                             <div className="grid grid-cols-[105px_1fr] items-center gap-2">
                                               <span className="text-[9px] font-bold uppercase text-[#6E7A68] truncate">
-                                                DESTINO:
+                                                LOCAL:
                                               </span>
                                               <Select
                                                 value={safeTagScope}

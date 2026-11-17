@@ -270,8 +270,8 @@ export default function TiposProducao() {
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl uppercase">
             GERENCIE OS PROCESSOS FABRIS E SERVIÇOS EXECUTADOS PELA MRT BUSMAR (CORTE A LASER,
             PLASMA, HIDROJATO, GUILHOTINA, DOBRA DE CHAPA, DOBRA DE TUBO, CALANDRA, CALHAS E RUFOS,
-            SOLDA LASER, SOLDA TIG, SOLDA MAG...). A EXECUÇÃO DEFINE O DESTINO AUTOMÁTICO NA
-            DISTRIBUIÇÃO DA OS (MATRIZ / FILIAL / TERCEIRIZADO).
+            SOLDA LASER, SOLDA TIG, SOLDA MAG...). O LOCAL DEFINE O DESTINO AUTOMÁTICO NA
+            DISTRIBUIÇÃO DA OS (MATRIZ / FILIAL / TERCEIRIZADO).{' '}
           </p>
         </div>
 
@@ -301,7 +301,7 @@ export default function TiposProducao() {
         <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
         <Input
           type="text"
-          placeholder="BUSCAR TIPO DE SERVIÇO OU EXECUÇÃO..."
+          placeholder="BUSCAR TIPO DE SERVIÇO OU LOCAL..."
           value={search}
           onChange={(e) => setSearch(e.target.value.toUpperCase())}
           className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent uppercase"
@@ -334,7 +334,7 @@ export default function TiposProducao() {
           <p className="text-xs text-[#6E7A68] mt-1 mb-4 max-w-md mx-auto">
             {search
               ? 'NENHUM RESULTADO CORRESPONDE À BUSCA.'
-              : 'CADASTRE OS SERVIÇOS FABRIS E DEFINA A EXECUÇÃO (MATRIZ / FILIAL / TERCEIRIZADO).'}
+              : 'CADASTRE OS SERVIÇOS FABRIS E DEFINA O LOCAL (MATRIZ / FILIAL / TERCEIRIZADO).'}
           </p>
           <Button
             onClick={openCreateModal}
@@ -443,7 +443,7 @@ export default function TiposProducao() {
                   {editingItem ? 'EDITAR TIPO DE SERVIÇO' : 'NOVO TIPO DE SERVIÇO'}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-[#6E7A68] uppercase">
-                  INFORME O NOME DO PROCESSO E A EXECUÇÃO (MATRIZ / FILIAL / TERCEIRIZADO).
+                  INFORME O NOME DO PROCESSO E O LOCAL (MATRIZ / FILIAL / TERCEIRIZADO).
                 </DialogDescription>
               </DialogHeader>
 
@@ -474,13 +474,13 @@ export default function TiposProducao() {
                   )}
                 </div>
 
-                {/* Execução (MATRIZ / FILIAL / TERCEIRIZADO) */}
+                {/* LOCAL (MATRIZ / FILIAL / TERCEIRIZADO) */}
                 <div className="space-y-1.5">
                   <Label
                     htmlFor="prodExec"
                     className="text-xs font-semibold text-[#22301E] uppercase"
                   >
-                    EXECUÇÃO DO SERVIÇO *
+                    LOCAL *
                   </Label>
                   <Select
                     value={execution}
@@ -490,7 +490,7 @@ export default function TiposProducao() {
                       id="prodExec"
                       className="h-11 rounded-xl border-[#DCE8D6] uppercase font-bold text-xs"
                     >
-                      <SelectValue placeholder="SELECIONE A EXECUÇÃO..." />
+                      <SelectValue placeholder="SELECIONE O LOCAL..." />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[#DCE8D6] uppercase">
                       <SelectItem value="MATRIZ" className="text-xs font-bold uppercase py-2">

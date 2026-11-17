@@ -1779,19 +1779,40 @@ export function OrdemServicoForm() {
         }
 
         // Composição de custos (padronizado com parseValueComposition)
+        // [0.0.782] MERGE POR ÍNDICE: OS antigas gravam itemsComposition só do item 01
+        // (composição parcial). Cada item SEM entrada real (ou com material/serviços
+        // vazios) herda a entrada correspondente da composição da proposta vinculada —
+        // o fallback da proposta nunca é mais pulado quando a OS tem composição parcial.
         const parsedComposition = parseValueComposition(ord.value_composition)
-        if (parsedComposition && Array.isArray(parsedComposition.itemsComposition)) {
-          setItemsCostComposition(parsedComposition.itemsComposition)
-        } else if (ord.ref_proposal_id) {
+        let mergedItemsComp: Array<any> | null =
+          parsedComposition && Array.isArray(parsedComposition.itemsComposition)
+            ? [...parsedComposition.itemsComposition]
+            : null
+        if (ord.ref_proposal_id) {
           try {
             const linkedProp = await getServiceProposalById(ord.ref_proposal_id)
             const propComp = parseValueComposition(linkedProp.value_composition)
-            if (propComp && Array.isArray(propComp.itemsComposition)) {
-              setItemsCostComposition(propComp.itemsComposition)
+            const propItemsComp =
+              propComp && Array.isArray(propComp.itemsComposition)
+                ? propComp.itemsComposition
+                : null
+            const hasData = (e: any) =>
+              !!e &&
+              ((e.materialValue !== undefined && Number(e.materialValue) !== 0) ||
+                (e.serviceValues && Object.keys(e.serviceValues).length > 0))
+            if (mergedItemsComp && propItemsComp) {
+              mergedItemsComp = mergedItemsComp.map((c, i) =>
+                hasData(c) ? c : propItemsComp[i] || c,
+              )
+            } else if (!mergedItemsComp && propItemsComp) {
+              mergedItemsComp = propItemsComp
             }
           } catch (pErr) {
             console.warn('Erro ao carregar composição da proposta vinculada:', pErr)
           }
+        }
+        if (mergedItemsComp && mergedItemsComp.length > 0) {
+          setItemsCostComposition(mergedItemsComp)
         }
 
         // Itens
@@ -5328,10 +5349,20 @@ export function OrdemServicoForm() {
 
                                                   // Dados de alocação deste item/tag
                                                   const itemAlloc = orderAllocations[index]
+                                                  // [0.0.782] LOCAL da tag: gravado na alocação;
+                                                  // senão, EXECUÇÃO cadastrada do tipo de serviço;
+                                                  // senão, MATRIZ
+                                                  const allocPt = productionTypesList.find(
+                                                    (pt) =>
+                                                      pt.name &&
+                                                      pt.name.trim().toUpperCase() ===
+                                                        svcName.trim().toUpperCase(),
+                                                  )
                                                   const tagScope =
                                                     (itemAlloc?.tag_scopes &&
                                                       itemAlloc.tag_scopes[svcName]) ||
                                                     itemAlloc?.exec_scope ||
+                                                    allocPt?.execution ||
                                                     'MATRIZ'
                                                   const tagDelivery =
                                                     (itemAlloc?.tag_deliveries &&
@@ -5421,10 +5452,10 @@ export function OrdemServicoForm() {
 
                                                       {/* Colunas operacionais e financeiras */}
                                                       <div className="flex flex-wrap items-center gap-2.5 shrink-0 justify-end">
-                                                        {/* ESCOPO DE EXECUÇÃO */}
+                                                        {/* LOCAL DE EXECUÇÃO */}
                                                         <div className="flex items-center gap-1">
                                                           <span className="text-[10px] font-bold text-[#64748B] uppercase whitespace-nowrap">
-                                                            ESCOPO:
+                                                            LOCAL:
                                                           </span>
                                                           <Select
                                                             value={tagScope}
