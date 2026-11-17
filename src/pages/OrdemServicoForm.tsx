@@ -97,7 +97,17 @@ import {
   CANONICAL_COMMERCIAL_STATUSES,
   getCommercialStatusStyle,
 } from '@/services/commercialStatuses'
-import { getPaymentMethods, PaymentMethodModel } from '@/services/paymentMethods'
+import {
+  getPaymentMethods,
+  PaymentMethodModel,
+  AVAILABLE_PAYMENT_TYPES,
+  parseFormasSelecionadas,
+  parseCustomIntervals,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
+  calculateDividedCashAmounts,
+  stripColorNamesFromCondition,
+} from '@/services/paymentMethods'
 import {
   getProductionTypes,
   DEFAULT_PRODUCTION_TYPES,
@@ -978,6 +988,24 @@ export function OrdemServicoForm() {
   const lastPaymentTermRef = useRef<string>('')
   const lastTotalAmountRef = useRef<number>(0)
 
+  // [0.0.761] Forma de quitação múltipla (OS nova): chips marcáveis combináveis
+  const [selectedQuitacaoFormas, setSelectedQuitacaoFormas] = useState<string[]>([])
+  const lastQuitacaoAutoKeyRef = useRef<string>('')
+
+  // Mapas de conversão entre modalidade gravada (payment_modality) e rótulo da quitação
+  const FORMA_BY_MODALITY: Record<string, string> = {
+    DINHEIRO: 'Dinheiro',
+    PIX: 'Pix',
+    TRANSFERENCIA: 'Transferência Bancária',
+    CARTAO_CREDITO: 'Cartão de Crédito',
+    CARTAO_DEBITO: 'Cartão de Débito',
+    LINK_PAGAMENTO: 'Link de Pagamento',
+    BOLETO: 'Boleto',
+  }
+  const MODALITY_BY_FORMA: Record<string, string> = Object.fromEntries(
+    Object.entries(FORMA_BY_MODALITY).map(([k, v]) => [v, k]),
+  )
+
   // Três blocos de anexos independentes
   const [drawingsAttachments, setDrawingsAttachments] = useState<OrderAttachmentItem[]>([])
   const [fiscalAttachments, setFiscalAttachments] = useState<OrderAttachmentItem[]>([])
@@ -1222,6 +1250,199 @@ export function OrdemServicoForm() {
     loadData()
   }, [])
 
+  // [0.0.761] Forma de quitação da condição: resolve o cadastro da condição (payment_methods)
+  // e devolve a REGRA (formas_selecionadas) — o que aquela condição aceita de quitação
+  const resolveQuitacaoOptions = (term: string): string[] => {
+    const t = (term || '').trim()
+    if (!t) return []
+    const pm = paymentMethodsList.find(
+      (p) => (p.name || '').trim().toUpperCase() === t.toUpperCase(),
+    )
+    if (!pm) return []
+    const formas = parseFormasSelecionadas(pm.formas_selecionadas)
+      .map((f) => (f || '').trim())
+      .filter(Boolean)
+    if (formas.length > 0) {
+      // Filtra pela lista canônica para não exibir texto livre fora do padrão
+      const canonical = AVAILABLE_PAYMENT_TYPES.filter((c) =>
+        formas.some((f) => f.toUpperCase() === c.toUpperCase()),
+      )
+      return canonical.length > 0 ? canonical : [...AVAILABLE_PAYMENT_TYPES]
+    }
+    return []
+  }
+
+  // [0.0.761] Aplica a(s) forma(s) de quitação da condição selecionada (auto dos chips).
+  // force=true re-marca as formas da REGRA mesmo que já estejam marcadas.
+  const applyQuitacaoFromCondition = (term: string, force = false) => {
+    const formas = resolveQuitacaoOptions(term)
+    const key = `${(term || '').trim().toUpperCase()}::${formas.join('|')}`
+    if (!force && key === lastQuitacaoAutoKeyRef.current) return
+    lastQuitacaoAutoKeyRef.current = key
+    if (formas.length > 0) {
+      setSelectedQuitacaoFormas(formas)
+      setPaymentModality(MODALITY_BY_FORMA[formas[0]] || '')
+    } else {
+      setSelectedQuitacaoFormas([])
+      setPaymentModality('')
+    }
+  }
+
+  // [0.0.761] Marca/desmarca uma forma de quitação (combinável, ex.: Pix + Cartão)
+  const toggleQuitacaoForma = (forma: string) => {
+    setSelectedQuitacaoFormas((prev) => {
+      const next = prev.includes(forma) ? prev.filter((f) => f !== forma) : [...prev, forma]
+      setPaymentModality(next.length > 0 ? MODALITY_BY_FORMA[next[0]] || '' : '')
+      return next
+    })
+  }
+
+  // [0.0.761] Auto-preencher as PARCELAS a partir da condição selecionada — mesmo
+  // comportamento da proposta (PropostaForm): a condição parcelada traz os prazos
+  // já preenchidos (ex.: "50% sinal + 50% faturado 10 dd" → 2 prazos) sem o usuário
+  // precisar clicar em INSERIR PARCELA. À vista integral NÃO cria parcelas.
+  const computeDueDate = (dayOffset: number): string => {
+    const base = issueDate ? new Date(issueDate + 'T12:00:00') : new Date()
+    base.setDate(base.getDate() + (Number(dayOffset) || 0))
+    return base.toISOString().split('T')[0]
+  }
+
+  // Rótulo da parcela a partir do cadastro da condição (ex.: "SINAL", "FATURADO 10 DD")
+  const getInstallmentLabel = (pm: PaymentMethodModel, idx: number): string => {
+    // 1ª parcela com sinal configurado → "SINAL (50%)"; demais → "FATURADO 10 DD"
+    if (idx === 0 && pm.tipo_sinal && pm.valor_sinal) {
+      const sig =
+        pm.tipo_sinal === 'percentual'
+          ? `${Math.round(Number(pm.valor_sinal) * 100) / 100}%`
+          : formatCurrencyValue(Number(pm.valor_sinal))
+      return `SINAL (${sig})`
+    }
+    const offset =
+      pm.tipo_intervalo === 'alternado'
+        ? parseCustomIntervals(pm.intervalos_custom)[idx - 1]
+        : Number(pm.intervalo_dias) || 30
+    if (offset > 0) return `FATURADO ${offset} DD`
+    return `FATURADO (EMISSÃO)`
+  }
+
+  // Parser de texto de condição fora do cadastro (mesma gramática da proposta):
+  // "50% sinal + 50% faturado 10 dd", "30/60", "30 dias", "entrada + 30/60"
+  const parseConditionText = (t: string): { dayOffsets: number[]; labels: string[] } => {
+    const upper = (t || '').toUpperCase()
+    if (!upper) return { dayOffsets: [], labels: [] }
+    // "50% sinal + 50% faturado 10 dd" — pares (percentual, tipo, dias)
+    const parts = upper.split('+').map((p) => p.trim())
+    const dayOffsets: number[] = []
+    const labels: string[] = []
+    const ddRegex = /(\d+)\s*DIAS?(?:\s*(?:CORRIDOS|ÚTEIS|UTEIS))?/
+    const pctRegex = /(\d+(?:[.,]\d+)?)\s*%/
+    for (const part of parts) {
+      const isSinal = part.includes('SINAL') || part.includes('ENTRADA')
+      const dd = ddRegex.exec(part)
+      const pct = pctRegex.exec(part)
+      if (isSinal && !dd) {
+        dayOffsets.push(0)
+        labels.push('SINAL')
+      } else if (dd) {
+        dayOffsets.push(parseInt(dd[1], 10))
+        labels.push(pct ? `${pct[1]}% FATURADO ${dd[1]} DD` : `FATURADO ${dd[1]} DD`)
+      } else if (pct) {
+        dayOffsets.push(0)
+        labels.push(`${pct[1]}%`)
+      } else {
+        // "30/60", "30 60" — dias simples separados por barra
+        const dias = part.match(/(\d+)\s*\/\s*(\d+(?:\s*\/\s*\d+)*)/)
+        if (dias) {
+          dias[1]
+            .split('/')
+            .map((d) => d.trim())
+            .filter(Boolean)
+            .forEach((d) => {
+              dayOffsets.push(parseInt(d, 10))
+              labels.push(`${d} DD`)
+            })
+        } else {
+          const single = part.match(/^(\d+)\s*(DIAS?)?$/)
+          if (single) {
+            dayOffsets.push(parseInt(single[1], 10))
+            labels.push(`${single[1]} DD`)
+          }
+        }
+      }
+    }
+    return { dayOffsets, labels }
+  }
+
+  const applyConditionInstallments = (term: string) => {
+    if (isEditing) return // só em OS nova (edição preserva o que foi gravado)
+    const t = (term || '').trim()
+    const upper = t.toUpperCase()
+    const pm = paymentMethodsList.find((p) => (p.name || '').trim().toUpperCase() === upper)
+    const totalNum = totalAmount
+
+    // À vista (condição cadastrada sem parcelas OU nome contendo "VISTA" sem parcelas):
+    // sem parcelas, quitação à vista
+    const pmHasInstallments = pm
+      ? Number(pm.installments) > 1
+      : upper.includes('DIAS') || upper.includes('PARCELA') || upper.includes('/')
+    const isCashCondition = !pmHasInstallments
+
+    // Condição mudou: libera o auto-preenchimento novamente
+    if (lastPaymentTermRef.current !== t) {
+      isInstallmentsManuallyEditedRef.current = false
+      lastPaymentTermRef.current = t
+    }
+
+    if (isCashCondition) {
+      setInstallments([])
+      setRawInstallmentInputs({})
+      setFocusedInstallmentIndex(null)
+      return
+    }
+
+    // Usuário já ajustou as parcelas manualmente: respeitar
+    if (isInstallmentsManuallyEditedRef.current) return
+    // Valor total ainda não definido: sem base para dividir
+    if (totalNum <= 0) return
+
+    let dayOffsets: number[] = []
+    let labels: string[] = []
+    const pmCount = pm ? Math.max(1, Number(pm.installments) || 1) : 0
+    if (pm && pmCount > 1) {
+      dayOffsets = calculateInstallmentDayOffsets(pm, new Date(issueDate + 'T12:00:00'))
+      labels = dayOffsets.map((_, i) => getInstallmentLabel(pm, i))
+    } else {
+      // Condição fora do cadastro ("50% sinal + 50% faturado 10 dd" digitada à mão):
+      // parser de texto (mesma gramática da proposta)
+      const parsed = parseConditionText(t)
+      dayOffsets = parsed.dayOffsets
+      labels = parsed.labels
+    }
+    if (dayOffsets.length === 0) return
+
+    const per = Math.floor((totalNum / dayOffsets.length) * 100) / 100
+    const next = dayOffsets.map((offset, i) => ({
+      parcela: i + 1,
+      vencimento: computeDueDate(offset),
+      valor:
+        i === dayOffsets.length - 1
+          ? Math.round((totalNum - per * (dayOffsets.length - 1)) * 100) / 100
+          : per,
+      forma_pagamento: 'Boleto Bancário',
+      documento_numero: '',
+      observacao: labels[i] || `Parcela ${i + 1}`,
+    }))
+    setInstallments(next)
+    setRawInstallmentInputs({})
+    setFocusedInstallmentIndex(null)
+  }
+
+  // Sincroniza os chips quando a condição chega pelo auto-preenchimento da análise de crédito
+  useEffect(() => {
+    applyQuitacaoFromCondition(paymentTerm)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paymentTerm, paymentMethodsList])
+
   // AUTO-PREENCHIMENTO da Condição de Pagamento (OS nova): quando o cliente é
   // selecionado/trocado, aplica o payment_term aprovado na análise de crédito
   // (gravado no cliente pelo Financeiro). Cliente sem condição gravada mantém o padrão "À Vista".
@@ -1317,6 +1538,9 @@ export function OrdemServicoForm() {
         setPaymentTerm(ord.payment_term || 'À VISTA INTEGRAL')
         setPaymentModality(ord.payment_modality || '')
         setCardBrand(ord.card_brand || '')
+        // [0.0.761] chips de quitação refletem a modalidade gravada na OS
+        const formaGravada = FORMA_BY_MODALITY[(ord.payment_modality || '').toUpperCase()]
+        setSelectedQuitacaoFormas(formaGravada ? [formaGravada] : [])
         setNotes(ord.notes || '')
 
         // Resolve a proposta vinculada (id + número) para o botão ABRIR PS
@@ -5555,12 +5779,14 @@ export function OrdemServicoForm() {
                                 if (!isCard && !isCash) {
                                   setPaymentModality('')
                                   setCardBrand('')
+                                  setSelectedQuitacaoFormas([])
                                 } else if (isCard) {
                                   if (
                                     paymentModality !== 'CREDITO' &&
                                     paymentModality !== 'DEBITO'
                                   ) {
                                     setPaymentModality('')
+                                    setSelectedQuitacaoFormas([])
                                   }
                                 } else if (isCash) {
                                   if (
@@ -5572,6 +5798,10 @@ export function OrdemServicoForm() {
                                   }
                                   setCardBrand('')
                                 }
+                                // [0.0.761] Forma de quitação vem da REGRA da condição (chips)
+                                applyQuitacaoFromCondition(val)
+                                // [0.0.761] Auto-preencher as parcelas da condição (igual proposta)
+                                applyConditionInstallments(val)
                               }}
                             >
                               <SelectTrigger
@@ -5755,71 +5985,116 @@ export function OrdemServicoForm() {
                                     </Label>
                                     <div className="h-10 px-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center text-xs font-bold font-mono text-[#2070A0] uppercase shadow-xs">
                                       MODALIDADE:{' '}
-                                      {paymentModality === 'TRANSFERENCIA'
-                                        ? 'TRANSFERÊNCIA BANCÁRIA'
-                                        : paymentModality || 'NÃO INFORMADA'}
+                                      {selectedQuitacaoFormas.length > 0
+                                        ? selectedQuitacaoFormas
+                                            .map((f) => MODALITY_BY_FORMA[f] || f)
+                                            .join(' + ')
+                                        : paymentModality === 'TRANSFERENCIA'
+                                          ? 'TRANSFERÊNCIA BANCÁRIA'
+                                          : paymentModality || 'NÃO INFORMADA'}
                                     </div>
                                   </div>
                                 )
                               }
 
+                              // [0.0.761] OS nova (sem proposta): chips combináveis, opções
+                              // vindas da REGRA da condição (FORMAS ACEITAS no cadastro)
                               return (
                                 <div className="space-y-1.5">
-                                  <Label className="text-xs font-semibold uppercase text-[#22301E]">
-                                    FORMA DE QUITAÇÃO À VISTA *
-                                  </Label>
-                                  <Select
-                                    value={paymentModality}
-                                    onValueChange={(val) => setPaymentModality(val)}
-                                  >
-                                    <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
-                                      <SelectValue placeholder="SELECIONE A FORMA" />
-                                    </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-[#DCE8D6]">
-                                      <SelectItem
-                                        value="DINHEIRO"
-                                        className="text-xs uppercase font-semibold"
+                                  <div className="flex items-center justify-between gap-2">
+                                    <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                                      FORMA DE QUITAÇÃO {quitacaoOptions.length > 0 ? '' : '*'}
+                                    </Label>
+                                    {quitacaoOptions.length === 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          applyQuitacaoFromCondition(paymentTerm, true)
+                                        }
+                                        className="text-[10px] font-bold uppercase text-[#2070A0] bg-[#EFF6FA] border border-[#A5CBE3] px-2 py-0.5 rounded-md hover:bg-[#DBEAFE] transition-colors cursor-pointer"
+                                        title="BUSCAR AS FORMAS ACEITAS NA CONDIÇÃO DE PAGAMENTO"
                                       >
-                                        DINHEIRO
-                                      </SelectItem>
-                                      <SelectItem
-                                        value="PIX"
-                                        className="text-xs uppercase font-semibold"
-                                      >
-                                        PIX
-                                      </SelectItem>
-                                      <SelectItem
-                                        value="TRANSFERENCIA"
-                                        className="text-xs uppercase font-semibold"
-                                      >
-                                        TRANSFERÊNCIA BANCÁRIA
-                                      </SelectItem>
-                                      <SelectItem
-                                        value="CARTAO_CREDITO"
-                                        className="text-xs uppercase font-semibold"
-                                      >
-                                        CARTÃO DE CRÉDITO
-                                      </SelectItem>
-                                      <SelectItem
-                                        value="CARTAO_DEBITO"
-                                        className="text-xs uppercase font-semibold"
-                                      >
-                                        CARTÃO DE DÉBITO
-                                      </SelectItem>
-                                      <SelectItem
-                                        value="LINK_PAGAMENTO"
-                                        className="text-xs uppercase font-semibold"
-                                      >
-                                        LINK DE PAGAMENTO
-                                      </SelectItem>
-                                      <SelectItem
-                                        value="BOLETO"
-                                        className="text-xs uppercase font-semibold"
-                                      >
-                                        BOLETO
-                                      </SelectItem>
-                                    </SelectContent>
-                                  </Select>
+                                        TRAZER DA CONDIÇÃO
+                                      </button>
+                                    )}
+                                  </div>
+                                  {quitacaoOptions.length > 0 ? (
+                                    <div className="flex flex-wrap gap-2 pt-1">
+                                      {quitacaoOptions.map((f) => {
+                                        const checked = selectedQuitacaoFormas.includes(f)
+                                        return (
+                                          <button
+                                            key={f}
+                                            type="button"
+                                            disabled={effectiveReadOnly}
+                                            onClick={() => toggleQuitacaoForma(f)}
+                                            aria-pressed={checked}
+                                            className={`h-8 px-3 rounded-full text-[11px] font-bold uppercase border transition-colors cursor-pointer ${
+                                              checked
+                                                ? 'bg-[#2070A0] border-[#185880] text-white shadow-xs'
+                                                : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F0F6FA]'
+                                            }`}
+                                          >
+                                            {checked ? '✓ ' : ''}
+                                            {f}
+                                          </button>
+                                        )
+                                      })}
+                                    </div>
+                                  ) : (
+                                    <Select
+                                      value={paymentModality}
+                                      onValueChange={(val) => setPaymentModality(val)}
+                                    >
+                                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
+                                        <SelectValue placeholder="SELECIONE A FORMA" />
+                                      </SelectTrigger>
+                                      <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                        <SelectItem
+                                          value="DINHEIRO"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          DINHEIRO
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="PIX"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          PIX
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="TRANSFERENCIA"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          TRANSFERÊNCIA BANCÁRIA
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="CARTAO_CREDITO"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          CARTÃO DE CRÉDITO
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="CARTAO_DEBITO"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          CARTÃO DE DÉBITO
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="LINK_PAGAMENTO"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          LINK DE PAGAMENTO
+                                        </SelectItem>
+                                        <SelectItem
+                                          value="BOLETO"
+                                          className="text-xs uppercase font-semibold"
+                                        >
+                                          BOLETO
+                                        </SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  )}
                                 </div>
                               )
                             }
