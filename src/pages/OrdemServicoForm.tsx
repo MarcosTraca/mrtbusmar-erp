@@ -991,6 +991,10 @@ export function OrdemServicoForm() {
   // [0.0.761] Forma de quitação múltipla (OS nova): chips marcáveis combináveis
   const [selectedQuitacaoFormas, setSelectedQuitacaoFormas] = useState<string[]>([])
   const lastQuitacaoAutoKeyRef = useRef<string>('')
+  // [0.0.764] Quitação somente leitura APENAS quando a proposta de origem trouxer
+  // quitação preenchida; vazia/indefinida da proposta ⇒ chips editáveis na OS.
+  const [quitacaoSomenteLeituraProposta, setQuitacaoSomenteLeituraProposta] =
+    useState<boolean>(false)
 
   // Mapas de conversão entre modalidade gravada (payment_modality) e rótulo da quitação
   const FORMA_BY_MODALITY: Record<string, string> = {
@@ -1543,13 +1547,39 @@ export function OrdemServicoForm() {
           setVolumeItems([])
         }
 
+        // [0.0.764] OS gerada de proposta pode ter vindo sem payment_term gravado (geração
+        // antiga não copiava a condição). Herda a condição EXATA da proposta de origem
+        // antes de cair no fallback padrão 'À VISTA INTEGRAL'.
+        let loadedTerm = (ord.payment_term || '').trim()
+        let loadedModality = ord.payment_modality || ''
+        let loadedCardBrand = ord.card_brand || ''
+        if (!loadedTerm && ord.ref_proposal_number && ord.ref_proposal_number.trim()) {
+          try {
+            const linked = await findOrderLinkedProposal(id!, ord.ref_proposal_number)
+            if (linked?.id) {
+              const linkedProp = await getServiceProposalById(linked.id)
+              if ((linkedProp?.payment_term || '').trim()) {
+                loadedTerm = (linkedProp.payment_term || '').trim()
+                loadedModality = loadedModality || linkedProp?.payment_modality || ''
+                loadedCardBrand = loadedCardBrand || linkedProp?.card_brand || ''
+              }
+            }
+          } catch (propTermErr) {
+            console.warn('Erro ao herdar condição de pagamento da proposta vinculada:', propTermErr)
+          }
+        }
         // 0.0.760: fallback de exibição legado 'À Vista' -> 'À VISTA INTEGRAL'
-        setPaymentTerm(ord.payment_term || 'À VISTA INTEGRAL')
-        setPaymentModality(ord.payment_modality || '')
-        setCardBrand(ord.card_brand || '')
+        setPaymentTerm(loadedTerm || 'À VISTA INTEGRAL')
+        setPaymentModality(loadedModality)
+        setCardBrand(loadedCardBrand)
         // [0.0.761] chips de quitação refletem a modalidade gravada na OS
-        const formaGravada = FORMA_BY_MODALITY[(ord.payment_modality || '').toUpperCase()]
+        const formaGravada = FORMA_BY_MODALITY[(loadedModality || '').toUpperCase()]
         setSelectedQuitacaoFormas(formaGravada ? [formaGravada] : [])
+        // [0.0.764] Somente leitura APENAS quando a proposta trouxer quitação REALMENTE
+        // preenchida (modalidade gravada ou chips marcados); vazia da proposta ⇒ chips
+        // editáveis na OS (com as opções da condição, resolvidas adiante).
+        const quitacaoVindaDaProposta = Boolean((loadedModality || '').trim() || formaGravada)
+        setQuitacaoSomenteLeituraProposta(quitacaoVindaDaProposta)
         setNotes(ord.notes || '')
 
         // Resolve a proposta vinculada (id + número) para o botão ABRIR PS
@@ -5880,6 +5910,10 @@ export function OrdemServicoForm() {
                             const isLinkedProposal = Boolean(
                               refProposalNumber && refProposalNumber.trim(),
                             )
+                            // [0.0.764] Travamento da quitação: só quando a proposta trouxer
+                            // quitação REALMENTE preenchida; vazia da proposta ⇒ editável.
+                            const quitacaoTravada =
+                              isLinkedProposal && quitacaoSomenteLeituraProposta
 
                             if (isCard) {
                               if (isLinkedProposal) {
@@ -5987,7 +6021,10 @@ export function OrdemServicoForm() {
                             }
 
                             if (isCash) {
-                              if (isLinkedProposal) {
+                              // [0.0.764] OS vinda de proposta: somente leitura APENAS se a
+                              // proposta trouxer quitação preenchida; vazia ⇒ chips editáveis
+                              // (mesmos chips da OS nova, opções da condição).
+                              if (isLinkedProposal && quitacaoTravada) {
                                 return (
                                   <div className="space-y-1.5 flex flex-col justify-end">
                                     <Label className="text-xs font-semibold uppercase text-[#22301E]">

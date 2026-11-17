@@ -3224,6 +3224,11 @@ export default function PropostaForm() {
             total: totalAmount,
             installments_data: installments,
             attachments_data: allAttachments,
+            // [0.0.764] OS herda a condição de pagamento EXATA da proposta (0.0.763: os
+            // campos ficavam de fora e a OS nascia sem condição → exibia À VISTA INTEGRAL)
+            payment_term: paymentTerm,
+            payment_modality: paymentModality,
+            card_brand: cardBrand,
             notes: notes.trim(),
             responsible: user?.name || user?.email || 'Comercial',
           })
