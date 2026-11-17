@@ -3217,7 +3217,10 @@ export default function PropostaForm() {
                 originalUnitPrice: it.originalUnitPrice,
                 freteRateadoUnitario: it.freteRateadoUnitario,
                 serviceTypes: Array.isArray(it.serviceTypes) ? it.serviceTypes : [],
-                description: it.description || it.name,
+                // [0.0.779] NÃO copia o nome do item para a description: a impressão
+                // (Proposta/OS) renderizava a description como linha extra, duplicando
+                // a descrição ("balão repetido"). Só salva descrição textual real.
+                description: (it.description || '').trim(),
               })),
               availableServiceTypeNames,
             ),

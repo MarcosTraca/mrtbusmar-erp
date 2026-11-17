@@ -338,16 +338,24 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                     <td className="border border-gray-300 py-2 px-3 font-medium text-gray-900">
                       {item.name}
                       {(() => {
-                        const descServices = (item.description || '')
-                          .split(';')
-                          .map((s) => s.trim())
-                          .filter(Boolean)
+                        // [0.0.779] A description NÃO entra mais como "serviço/tag":
+                        // com o fallback antigo (description = nome do item) a descrição
+                        // do item aparecia duplicada como tag fantasma com R$ 0,00.
+                        // As TAGS vêm APENAS de serviceTypes (as cadastradas no item).
+                        const descServices: string[] = []
                         const extraService = (item as any).service_type
                           ? String((item as any).service_type).trim()
                           : ''
+                        const tagTypes = Array.isArray((item as any).serviceTypes)
+                          ? (item as any).serviceTypes
+                          : []
                         const allServices = Array.from(
-                          new Set([...(extraService ? [extraService] : []), ...descServices]),
+                          new Set([...(extraService ? [extraService] : []), ...tagTypes]),
                         )
+                          .map((s) => String(s).trim())
+                          .filter(Boolean)
+                          // Nunca repetir a descrição/nome do item como se fosse tag
+                          .filter((s) => s.toUpperCase() !== (item.name || '').trim().toUpperCase())
 
                         // Composição de valores do item
                         const itemComp =
@@ -362,7 +370,15 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
 
                         const svcVals = itemComp?.serviceValues || {}
                         const svcQtys = itemComp?.serviceQuantities || {}
-                        const svcNames = allServices.length > 0 ? allServices : Object.keys(svcVals)
+                        // [0.0.779] Só entra tag cujo valor existe (>= 0) — descarta
+                        // chaves "fantasma" (ex.: nome do item legado com R$ 0,00)
+                        const realSvcNames = Object.keys(svcVals).filter(
+                          (k) =>
+                            svcVals[k] !== undefined &&
+                            svcVals[k] !== null &&
+                            !isNaN(Number(svcVals[k])),
+                        )
+                        const svcNames = allServices.length > 0 ? allServices : realSvcNames
 
                         const hasDetailedComp =
                           itemComp &&
@@ -400,7 +416,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                             {hasDetailedComp && (
                               <div className="text-[9.5px] text-gray-700 mt-1.5 bg-gray-50/80 p-2 rounded border border-gray-200 space-y-1">
                                 <div className="font-bold text-[9px] uppercase tracking-wider text-[#2070A0] border-b border-gray-200 pb-0.5">
-                                  Composição de Custos do Item (Interno)
+                                  Composição do Item
                                 </div>{' '}
                                 <div className="space-y-0.5">
                                   <div className="flex items-center justify-between text-gray-700">

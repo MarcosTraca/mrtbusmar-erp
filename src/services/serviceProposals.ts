@@ -1052,7 +1052,8 @@ export async function approveProposalByClient(
           quantity: it.quantity,
           unitPrice: it.unitPrice,
           subtotal: it.subtotal,
-          description: it.description,
+          // [0.0.779] sem fallback para o nome do item (evita "balão" duplicado na impressão)
+          description: (it.description || '').trim(),
           serviceTypes: sanitizeServiceTypeNames(it.serviceTypes || [], [
             ...canonicalProductionTypes,
           ]),
@@ -1366,10 +1367,10 @@ export async function createMirrorServiceOrder(
       // [0.0.774] A descrição digitada pelo usuário PREVALECE na OS — a tag/tipo de serviço
       // vai apenas no campo serviceTypes (indicativo para a produção), nunca como descrição.
       // Fallback: descrição antiga da proposta, depois o nome do item.
-      description:
-        it.description !== undefined && String(it.description).trim()
-          ? it.description
-          : it.name || '',
+      // [0.0.779] NÃO copia o nome do item para a description: na impressão da OS a
+      // description caía no allServices (split ';') e virava uma "tag fantasma" com
+      // R$ 0,00 no balão de composição, além de duplicar a descrição. Só descrição real.
+      description: (it.description !== undefined ? String(it.description) : '').trim(),
       quantity: Number(it.quantity) || 1,
       unit: it.unit || 'UN',
       unitPrice: Number(it.unitPrice) || 0,
