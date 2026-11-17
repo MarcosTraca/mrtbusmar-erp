@@ -841,7 +841,14 @@ export default function PropostaForm() {
   void totalServicesCost
 
   // 4. Condição de Pagamento (alimentada pelo módulo Formas de Pagamento)
-  const [paymentTerm, setPaymentTerm] = useState('À VISTA')
+  // 0.0.759: rótulo — 'À VISTA'/'A VISTA' legados são exibidos como 'À VISTA INTEGRAL'
+  // (somente exibição: o valor gravado em propostas antigas permanece e continua válido)
+  const displayTerm = (raw?: string | null) => {
+    const up = (raw || '').trim().toUpperCase()
+    if (up === 'À VISTA' || up === 'A VISTA') return 'À VISTA INTEGRAL'
+    return (raw || '').trim()
+  }
+  const [paymentTerm, setPaymentTerm] = useState('À VISTA INTEGRAL')
   const [paymentModality, setPaymentModality] = useState('')
   const [cardBrand, setCardBrand] = useState('')
   const [paymentTermDropdownOpen, setPaymentTermDropdownOpen] = useState(false)
@@ -1069,24 +1076,23 @@ export default function PropostaForm() {
             setStatus(prop.status || 'rascunho')
             const loadedCommercial =
               normalizeCommercialStatusName(prop.commercial_status) || 'Em Digitação'
-            const loadedPayment = prop.payment_term || (deps?.pms[0]?.name ?? 'À vista')
+            const loadedPayment = displayTerm(
+              prop.payment_term || (deps?.pms[0]?.name ?? 'À VISTA INTEGRAL'),
+            )
             setCommercialStatus(loadedCommercial)
             setPaymentTerm(loadedPayment)
             setPaymentModality(prop.payment_modality || '')
             setCardBrand(prop.card_brand || '')
 
             // Se ao carregar já for Aprovada + À Vista, garante autoReleasedRef marcado se já vier liberado
-            const rawAuth = prop.authorization_status || 'Autorizado à Vista'
+            const rawAuth = prop.authorization_status || 'Autorizado à Vista Integral'
             // Normaliza legado 'CONTA DÉBITO' / 'Bloqueado por Débito' para 'CONSTA DÉBITO'
             const initialAuth =
               rawAuth === 'CONTA DÉBITO' || rawAuth === 'Bloqueado por Débito'
                 ? 'CONSTA DÉBITO'
                 : rawAuth
             const isApprovedLoaded = loadedCommercial.trim().toUpperCase() === 'APROVADA'
-            const isCashLoaded =
-              loadedPayment.trim().toUpperCase() === 'À VISTA' ||
-              loadedPayment.trim().toUpperCase() === 'A VISTA' ||
-              loadedPayment.trim().toUpperCase().includes('VISTA')
+            const isCashLoaded = loadedPayment.trim().toUpperCase().includes('VISTA')
             if (isApprovedLoaded && isCashLoaded && initialAuth === 'Faturamento Liberado') {
               autoReleasedRef.current = true
             }
@@ -7449,7 +7455,7 @@ export default function PropostaForm() {
                             aria-expanded={paymentTermDropdownOpen}
                             aria-autocomplete="list"
                             disabled={effectiveReadOnly}
-                            value={paymentTerm}
+                            value={displayTerm(paymentTerm)}
                             onChange={(e) => {
                               handlePaymentTermChange(e.target.value.toUpperCase())
                               if (!paymentTermDropdownOpen) setPaymentTermDropdownOpen(true)
@@ -7553,7 +7559,7 @@ export default function PropostaForm() {
                                   const parcelasLabel =
                                     pm.installments && pm.installments > 1
                                       ? `${String(pm.installments).padStart(2, '0')}X`
-                                      : 'À VISTA (1X)'
+                                      : 'À VISTA INTEGRAL (1X)'
 
                                   return (
                                     <div
@@ -7755,7 +7761,7 @@ export default function PropostaForm() {
                           return (
                             <div className="md:col-span-6 space-y-1.5">
                               <Label className="text-xs font-semibold text-[#22301E] uppercase">
-                                FORMA DE QUITAÇÃO À VISTA *
+                                FORMA DE QUITAÇÃO À VISTA INTEGRAL *
                               </Label>
                               <Select
                                 disabled={effectiveReadOnly}
@@ -7783,6 +7789,30 @@ export default function PropostaForm() {
                                     className="uppercase font-semibold text-xs"
                                   >
                                     TRANSFERÊNCIA BANCÁRIA
+                                  </SelectItem>
+                                  <SelectItem
+                                    value="CARTAO_CREDITO"
+                                    className="uppercase font-semibold text-xs"
+                                  >
+                                    CARTÃO DE CRÉDITO
+                                  </SelectItem>
+                                  <SelectItem
+                                    value="CARTAO_DEBITO"
+                                    className="uppercase font-semibold text-xs"
+                                  >
+                                    CARTÃO DE DÉBITO
+                                  </SelectItem>
+                                  <SelectItem
+                                    value="LINK_PAGAMENTO"
+                                    className="uppercase font-semibold text-xs"
+                                  >
+                                    LINK DE PAGAMENTO
+                                  </SelectItem>
+                                  <SelectItem
+                                    value="BOLETO"
+                                    className="uppercase font-semibold text-xs"
+                                  >
+                                    BOLETO
                                   </SelectItem>
                                 </SelectContent>
                               </Select>
