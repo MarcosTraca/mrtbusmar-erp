@@ -1272,6 +1272,15 @@ export function OrdemServicoForm() {
     return []
   }
 
+  // [0.0.761] Opções de FORMA DE QUITAÇÃO exibidas nos chips: derivadas das formas
+  // aceitas da condição selecionada (REGRA no cadastro payment_methods) quando houver,
+  // ou a lista canônica completa como fallback (condição fora do cadastro).
+  const quitacaoOptions = useMemo<string[]>(() => {
+    if (!paymentTerm.trim()) return []
+    const fromCondition = resolveQuitacaoOptions(paymentTerm)
+    return fromCondition.length > 0 ? fromCondition : [...AVAILABLE_PAYMENT_TYPES]
+  }, [paymentTerm, paymentMethodsList])
+
   // [0.0.761] Aplica a(s) forma(s) de quitação da condição selecionada (auto dos chips).
   // force=true re-marca as formas da REGRA mesmo que já estejam marcadas.
   const applyQuitacaoFromCondition = (term: string, force = false) => {
@@ -5860,6 +5869,7 @@ export function OrdemServicoForm() {
 
                           {/* MODALIDADE E BANDEIRA: SE FOR GERADA POR PROPOSTA (SOMENTE LEITURA), SE INDEPENDENTE (SELECTS) */}
                           {(() => {
+                            const quitacaoOptions = resolveQuitacaoOptions(paymentTerm)
                             const upper = (paymentTerm || '').trim().toUpperCase()
                             const isCard =
                               upper.includes('CARTÃO') ||
