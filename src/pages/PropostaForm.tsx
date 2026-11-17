@@ -490,6 +490,17 @@ export default function PropostaForm() {
 
   // Helper para alternar tipo de serviço em um item específico (mantém cur.serviceTypes sem tocar na cur.description)
   const handleToggleItemServiceType = (itemIndex: number, serviceName: string) => {
+    // Auto-expansão: ao MARCAR uma tag de serviço, abre o bloco de composição do item
+    // na hora (mesmo comportamento de handleUpdateItemMaterial/handleUpdateItemService)
+    const curItem = items[itemIndex]
+    const currentTypes = Array.isArray(curItem?.serviceTypes) ? [...curItem.serviceTypes] : []
+    const alreadyHas = currentTypes.some(
+      (t) => t.toLowerCase() === serviceName.trim().toLowerCase(),
+    )
+    if (!alreadyHas) {
+      setExpandedItems((prev) => ({ ...prev, [itemIndex]: true }))
+      setHideServicesList(false)
+    }
     setItems((prev) => {
       const copy = [...prev]
       const cur = { ...copy[itemIndex] }

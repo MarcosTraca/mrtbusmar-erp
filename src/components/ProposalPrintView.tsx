@@ -136,7 +136,12 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
       const serviceList = rawTypes.map((s: any) => String(s).trim()).filter(Boolean)
 
       // Descrição textual do item (sem poluição com valores de R$)
-      const rawDesc = (it.description || '').trim()
+      // Guarda: em registros antigos a description foi gravada igual ao nome do item
+      // (fallback description=it.name); nesse caso não repetimos o balão de descrição.
+      const itemNameTrim = (it.name || '').trim()
+      const rawDescRaw = (it.description || '').trim()
+      const rawDesc =
+        itemNameTrim && rawDescRaw.toLowerCase() === itemNameTrim.toLowerCase() ? '' : rawDescRaw
       const cleanDesc = rawDesc
         ? rawDesc
             .replace(/R\$\s*[\d.,]+/gi, '')

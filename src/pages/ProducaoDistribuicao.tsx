@@ -857,9 +857,12 @@ export default function ProducaoDistribuicao() {
         current.tag_statuses = updatedStatuses
 
         // Preenche automaticamente data_finalizacao quando item fica pronto/finalizado
+        // [0.0.780] A data de retirada só é gravada para saída RETIRADA / RETIRADA NA FILIAL;
+        // PRONTA/ENTREGUE ficam com a data em branco.
         if (
           (value === 'PRONTA' || value === 'RETIRADO' || value === 'ENTREGUE') &&
-          !current.data_finalizacao
+          !current.data_finalizacao &&
+          String(current.retirada || '').toUpperCase() !== 'CLIENTE'
         ) {
           current.data_finalizacao = getNowDateTimeLocal()
         }
@@ -966,12 +969,15 @@ export default function ProducaoDistribuicao() {
       }
 
       // Preenchimento automático da data de finalização quando item fica pronto/finalizado
+      // [0.0.780] A data de retirada só é gravada para saída RETIRADA / RETIRADA NA FILIAL
+      // (NOSSO CARRO / RETIRADA NA FILIAL); saída CLIENTE fica com a data em branco.
       if (
         (current.status === 'PRONTA' ||
           current.status === 'RETIRADO' ||
           status === 'PRONTA' ||
           status === 'RETIRADO') &&
-        !current.data_finalizacao
+        !current.data_finalizacao &&
+        String(current.retirada || '').toUpperCase() !== 'CLIENTE'
       ) {
         current.data_finalizacao = getNowDateTimeLocal()
       }
@@ -1387,8 +1393,9 @@ export default function ProducaoDistribuicao() {
   const getOrderRetiradaDisplay = (orderId: string): string => {
     const orderAllocs = allocations.filter((a) => a.service_order === orderId)
     if (orderAllocs.length === 0) return 'NOSSO CARRO'
-    const hasCliente = orderAllocs.some((a) => a.retirada === 'CLIENTE')
-    return hasCliente ? 'CLIENTE' : 'NOSSO CARRO'
+    if (orderAllocs.some((a) => a.retirada === 'CLIENTE')) return 'CLIENTE'
+    if (orderAllocs.some((a) => a.retirada === 'RETIRADA NA FILIAL')) return 'RETIRADA NA FILIAL'
+    return 'NOSSO CARRO'
   }
 
   // Helper para truncar texto no PDF (limita a largura da coluna sem quebrar o layout)
@@ -1985,8 +1992,8 @@ export default function ProducaoDistribuicao() {
       example: 'NOSSO CARRO',
       validate: (v) => {
         const s = v.trim().toUpperCase()
-        if (s && s !== 'NOSSO CARRO' && s !== 'CLIENTE') {
-          return 'RETIRADA DEVE SER "NOSSO CARRO" OU "CLIENTE"'
+        if (s && s !== 'NOSSO CARRO' && s !== 'CLIENTE' && s !== 'RETIRADA NA FILIAL') {
+          return 'RETIRADA DEVE SER "NOSSO CARRO", "CLIENTE" OU "RETIRADA NA FILIAL"'
         }
         return null
       },
@@ -2033,8 +2040,13 @@ export default function ProducaoDistribuicao() {
         }
 
         const retiradaInput = (r.retirada || '').trim().toUpperCase()
-        if (retiradaInput && retiradaInput !== 'NOSSO CARRO' && retiradaInput !== 'CLIENTE') {
-          throw new Error('RETIRADA DEVE SER "NOSSO CARRO" OU "CLIENTE"')
+        if (
+          retiradaInput &&
+          retiradaInput !== 'NOSSO CARRO' &&
+          retiradaInput !== 'CLIENTE' &&
+          retiradaInput !== 'RETIRADA NA FILIAL'
+        ) {
+          throw new Error('RETIRADA DEVE SER "NOSSO CARRO", "CLIENTE" OU "RETIRADA NA FILIAL"')
         }
 
         // Unidade de execução informada: aceita NOME da unidade operacional ou TIPO (MATRIZ/FILIAL)
@@ -2733,6 +2745,12 @@ export default function ProducaoDistribuicao() {
                                               className="text-xs uppercase font-bold text-[#2070A0]"
                                             >
                                               CLIENTE
+                                            </SelectItem>
+                                            <SelectItem
+                                              value="RETIRADA NA FILIAL"
+                                              className="text-xs uppercase font-bold text-[#6E7A68]"
+                                            >
+                                              RETIRADA NA FILIAL
                                             </SelectItem>
                                           </SelectContent>
                                         </Select>
