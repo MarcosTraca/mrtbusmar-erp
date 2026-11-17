@@ -627,7 +627,8 @@ export function OrdemServicoForm() {
     items.forEach((it, i) => {
       rows.push({
         item: formatZeroPad(i + 1, 2),
-        descricao: (it.description || it.name || '').trim().toUpperCase(),
+        // [0.0.774] descrição do item = SEMPRE a digitada pelo vendedor (nunca a tag)
+        descricao: (it.name || it.description || '').trim().toUpperCase(),
         codigo: (it.code || '').trim(),
         qtd: Number(it.quantity ?? 0),
         valorUnit: Number(it.unitPriceBase ?? it.unit_price ?? 0),
@@ -659,17 +660,38 @@ export function OrdemServicoForm() {
   // Estado da busca dentro do card/popover de seleção de Tipos de Serviço (por índice do item)
   const [serviceTypeSearchTerms, setServiceTypeSearchTerms] = useState<Record<number, string>>({})
 
-  // Helper para alternar tipo de serviço em um item específico da OS
+  // [0.0.774] Tags de serviço do item: fonte canônica é serviceTypes (metadata de
+  // produção). Fallback legado: descrição antiga cujos fragmentos são TODOS tipos
+  // de serviço cadastrados (era assim que as tags eram gravadas antes).
+  const getItemServiceTags = (
+    it: Partial<ServiceOrderItem> & { serviceTypes?: string[]; name?: string },
+  ): string[] => {
+    const st = (it as any)?.serviceTypes
+    if (Array.isArray(st) && st.length > 0) {
+      return st.map((s) => String(s).trim()).filter(Boolean)
+    }
+    const legacy = String((it as any)?.description || '')
+      .split(';')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (
+      legacy.length > 0 &&
+      legacy.every((frag) => availableServiceTypeNames.includes(frag.toUpperCase()))
+    ) {
+      return legacy
+    }
+    return []
+  }
+
+  // Helper para alternar tipo de serviço em um item específico da OS.
+  // [0.0.774] As tags ficam APENAS em serviceTypes — a descrição digitada pelo
+  // vendedor nunca é sobrescrita pelas tags.
   const handleToggleItemServiceType = (itemIndex: number, serviceName: string) => {
     setItems((prev) => {
       const copy = [...prev]
-      const cur = { ...copy[itemIndex] }
-      const currentDesc = cur.description || ''
+      const cur = { ...copy[itemIndex] } as ServiceOrderItem & { serviceTypes?: string[] }
 
-      const currentTypes = currentDesc
-        .split(';')
-        .map((s) => s.trim())
-        .filter(Boolean)
+      const currentTypes = getItemServiceTags(cur).slice()
 
       const exists = currentTypes.some((t) => t.toLowerCase() === serviceName.trim().toLowerCase())
 
@@ -682,23 +704,17 @@ export function OrdemServicoForm() {
         updatedTypes = [...currentTypes, serviceName.trim()]
       }
 
-      cur.description = updatedTypes.join('; ')
+      cur.serviceTypes = updatedTypes
       copy[itemIndex] = cur
       return copy
     })
   }
 
-  // Lista agregada de todos os serviços presentes nas descrições dos itens (separados por ;)
+  // Lista agregada de todos os serviços presentes nos itens (serviceTypes; fallback legado)
   const selectedDistinctServices = useMemo(() => {
     const list: string[] = []
     items.forEach((it) => {
-      const desc = it.description || ''
-      if (!desc.trim()) return
-      const parts = desc
-        .split(';')
-        .map((p) => p.trim())
-        .filter(Boolean)
-      parts.forEach((p) => {
+      getItemServiceTags(it).forEach((p) => {
         if (!list.some((existing) => existing.toLowerCase() === p.toLowerCase())) {
           list.push(p)
         }
@@ -1793,8 +1809,10 @@ export function OrdemServicoForm() {
                   : currentUnitPrice
             return {
               id: it.id || `item-${idx + 1}`,
-              description: it.description || it.name || '',
+              // [0.0.774] descrição digitada (name) tem prioridade sobre tag legada
+              description: it.name || it.description || '',
               name: it.name || it.description || '',
+              serviceTypes: Array.isArray(it.serviceTypes) ? it.serviceTypes : undefined,
               quantity: Number(it.quantity) || 1,
               unit: it.unit || 'UND',
               unit_price: currentUnitPrice,
@@ -1863,7 +1881,7 @@ export function OrdemServicoForm() {
             return {
               id: found?.id,
               service_order_item_id: key,
-              service_type: it.description || it.name || `ITEM ${idx + 1}`,
+              service_type: it.name || it.description || `ITEM ${idx + 1}`,
               exec_scope: scope,
               exec_unit: found?.exec_unit || (scope === 'FILIAL' ? filialU?.id : matrizU?.id),
               delivery_unit: found?.delivery_unit || matrizU?.id,
@@ -2056,12 +2074,12 @@ export function OrdemServicoForm() {
           // Se já foi modificado manualmente (touched === true), preserva escopo, unidade e status
           return {
             ...existing,
-            service_type: it.description || it.name || `ITEM ${idx + 1}`,
+            service_type: it.name || it.description || `ITEM ${idx + 1}`,
           }
         }
         return {
           service_order_item_id: key,
-          service_type: it.description || it.name || `ITEM ${idx + 1}`,
+          service_type: it.name || it.description || `ITEM ${idx + 1}`,
           exec_scope: 'MATRIZ' as ProductionExecScope,
           exec_unit: matrizU?.id,
           delivery_unit: matrizU?.id,
@@ -2416,8 +2434,9 @@ export function OrdemServicoForm() {
         cur.item_id = strVal
         const cat = availableItems.find((ci) => ci.id === value)
         if (cat) {
+          // [0.0.774] descrição do item é sempre a digitada/selecionada, nunca a tag
           cur.name = cat.name
-          cur.description = cur.description || cat.name
+          if (!(cur.description || '').trim()) cur.description = cat.name
           cur.unit = cat.unit || 'UND'
           if (cat.price) {
             const catPrice = Number(cat.price) || 0
@@ -2483,8 +2502,10 @@ export function OrdemServicoForm() {
       const current: ServiceOrderItem = {
         ...next[idx],
         item_id: it.id,
-        description: it.name,
+        // [0.0.774] descrição do item = o que o vendedor digitou/selecionou, nunca a tag
+        description: next[idx].description?.trim() ? next[idx].description : it.name,
         name: it.name,
+        serviceTypes: getItemServiceTags(next[idx] as any),
         unit: it.unit || 'UND',
         unitPriceBase: catPrice,
         originalUnitPrice: catPrice,
@@ -3081,9 +3102,11 @@ export function OrdemServicoForm() {
         payment_modalities: selectedQuitacaoFormas.map((f) => MODALITY_BY_FORMA[f] || f),
         card_brand: cardBrand,
         notes: notes.trim(),
+        // [0.0.774] name = descrição digitada pelo vendedor; tags ficam em serviceTypes
         items: items.map((it) => ({
           ...it,
-          name: it.description,
+          name: it.name || it.description,
+          serviceTypes: getItemServiceTags(it),
           unit_price: it.unit_price,
           unitPrice: it.unit_price,
           unitPriceBase: it.unitPriceBase,
@@ -3445,7 +3468,9 @@ export function OrdemServicoForm() {
         items: items.map((it, idx) => ({
           ...it,
           id: `item-${idx + 1}`,
-          name: it.description || it.name,
+          // [0.0.774] name = descrição digitada; tags ficam em serviceTypes
+          name: it.name || it.description,
+          serviceTypes: getItemServiceTags(it),
           unit_price: it.unit_price,
           unitPrice: it.unit_price,
           unitPriceBase: it.unitPriceBase,
@@ -4593,10 +4618,10 @@ export function OrdemServicoForm() {
                                 return (found?.name || keyOrId).toUpperCase().trim()
                               }
 
-                              const descServices = (item.description || '')
-                                .split(';')
-                                .map((s) => s.trim().toUpperCase())
-                                .filter(Boolean)
+                              // [0.0.774] tags de serviço do item (serviceTypes; fallback legado)
+                              const descServices = getItemServiceTags(item).map((s) =>
+                                s.trim().toUpperCase(),
+                              )
 
                               const compServices = Object.keys(comp.serviceValues || {})
                                 .filter(
@@ -5012,10 +5037,9 @@ export function OrdemServicoForm() {
                                                   return (
                                                     <div className="min-w-[620px] grid grid-cols-4 gap-1.5">
                                                       {filteredTypes.map((svcName) => {
-                                                        const descTypes = (item.description || '')
-                                                          .split(';')
-                                                          .map((s) => s.trim().toLowerCase())
-                                                          .filter(Boolean)
+                                                        const descTypes = getItemServiceTags(
+                                                          item,
+                                                        ).map((s) => s.trim().toLowerCase())
                                                         const isChecked = descTypes.includes(
                                                           svcName.trim().toLowerCase(),
                                                         )
@@ -5337,9 +5361,10 @@ export function OrdemServicoForm() {
                                                         : {
                                                             service_order_item_id:
                                                               item.id || `item-${index}`,
+                                                            // [0.0.774] descrição digitada tem prioridade
                                                             service_type:
-                                                              item.description ||
                                                               item.name ||
+                                                              item.description ||
                                                               `ITEM ${index + 1}`,
                                                             exec_scope:
                                                               'MATRIZ' as ProductionExecScope,
