@@ -333,6 +333,14 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     description: 'TIPOS E CATEGORIAS DE CUSTO (PADRÃO: SOMENTE ADMINISTRADOR)',
   },
   {
+    key: 'relatorios',
+    name: 'RELATÓRIOS',
+    path: '/relatorios',
+    category: 'PRINCIPAL',
+    description:
+      'RELATÓRIOS DE PROPOSTAS, OS, FINANCEIRO, COMPRAS, MANUTENÇÃO E PATRIMÔNIO (POR SUBMÓDULO)',
+  },
+  {
     key: 'permissoes',
     name: 'PERMISSÕES DE ACESSO',
     path: '/permissoes',
@@ -397,6 +405,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     zerar_dados: false,
     cost_categories: false,
     saude_financeira: false,
+    relatorios: true,
   },
   FINANCEIRO: {
     painel: true,
@@ -441,6 +450,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     zerar_dados: false,
     cost_categories: false,
     saude_financeira: true,
+    relatorios: true,
   },
   ADMINISTRATIVO: {
     painel: true,
@@ -485,6 +495,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     zerar_dados: false,
     cost_categories: false,
     saude_financeira: true,
+    relatorios: true,
   },
   COMERCIAL: {
     painel: true,
@@ -529,6 +540,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     zerar_dados: false,
     cost_categories: false,
     saude_financeira: false,
+    relatorios: true,
   },
 }
 

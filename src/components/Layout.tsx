@@ -522,7 +522,8 @@ export default function Layout() {
       name: 'Relatórios',
       path: '/relatorios',
       icon: BarChart3,
-      visible: rawRelatoriosSubItems.length > 0,
+      // [0.0.797] Pasta agora também respeita a permissão RELATÓRIOS da matriz (/permissoes)
+      visible: rawRelatoriosSubItems.length > 0 && isMenuVisible('relatorios'),
     },
     {
       key: 'patrimonio',

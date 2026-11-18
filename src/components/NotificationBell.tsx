@@ -30,7 +30,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
 import { useRealtime } from '@/hooks/use-realtime'
-import { getUserCanonicalRole } from '@/services/rolePermissions'
+import { getUserCanonicalRole, getRolePermissionsMap } from '@/services/rolePermissions'
 import {
   getNotifications,
   markNotificationAsRead,
@@ -141,6 +141,38 @@ const APPROVAL_SOUND_MUTE_KEY = 'proposal_approval_sound_muted'
  * SOM de sino para APROVAÇÃO DE PROPOSTA pelo cliente (Web Audio API, sem arquivos externos).
  * Dois toques ascendentes de sino (ding-ding), distintos dos beeps de crédito.
  */
+// [0.0.797] Mapeia o tipo da notificação para a chave de módulo da matriz de permissões
+// (usada pela regra: PRODUÇÃO só vê notificações destinadas a ele ou do módulo permitido)
+function getNotificationModuleKey(type: string): string {
+  switch (type) {
+    case 'proposal_viewed':
+    case 'proposal_rated':
+    case 'proposal_approved':
+    case 'proposal_rejected':
+    case 'proposal_sent_whatsapp':
+    case 'proposal_sent_email':
+      return 'propostas'
+    case 'order_sent_whatsapp':
+    case 'order_sent_email':
+      return 'ordens_servico'
+    case 'credit_request':
+    case 'credit_approved':
+    case 'credit_rejected':
+    case 'credit_analysis_requested':
+    case 'credit_analysis_completed':
+    case 'credit_release_requested':
+      return 'analise_credito'
+    case 'maintenance_request':
+      return 'manutencao'
+    case 'suggestion':
+      return 'sugestoes_ideias'
+    case 'pos_venda_pendencia':
+      return 'crm_pos_venda'
+    default:
+      return ''
+  }
+}
+
 function playApprovalAudio() {
   try {
     const AudioContextClass =
@@ -191,7 +223,10 @@ export function NotificationBell() {
 
   // SOM DE APROVAÇÃO: identificação do vendedor responsável e do perfil gerente/admin
   const sellerNameRef = useRef<string>('')
+  const sellerIdRef = useRef<string>('')
   const isManagerOrAdminRef = useRef(false)
+  // [0.0.797] Módulos com permissão do cargo PRODUÇÃO (filtro de notificações do sino)
+  const [productionAllowedModules, setProductionAllowedModules] = useState<Set<string>>(new Set())
   const [isManagerOrAdminUser, setIsManagerOrAdminUser] = useState(false)
   const [approvalSoundMuted, setApprovalSoundMuted] = useState(false)
   const approvalSoundMutedRef = useRef(false)
@@ -240,10 +275,14 @@ export function NotificationBell() {
             sellerNameRef.current = String(rec?.name || '')
               .trim()
               .toUpperCase()
+            sellerIdRef.current = String(rec?.id || '')
           }
         })
         .catch(() => {
-          if (active) sellerNameRef.current = ''
+          if (active) {
+            sellerNameRef.current = ''
+            sellerIdRef.current = ''
+          }
         })
     }
 
@@ -278,6 +317,20 @@ export function NotificationBell() {
       getUserCanonicalRole(user)
         .then((r) => {
           if (active) setUserRole(r)
+          // [0.0.797] Cargo PRODUÇÃO: carrega os módulos com permissão para o filtro do sino
+          if (active && r === 'PRODUÇÃO') {
+            getRolePermissionsMap('PRODUÇÃO')
+              .then((map) => {
+                if (active) {
+                  const allowed = new Set<string>()
+                  Object.entries(map || {}).forEach(([k, v]) => {
+                    if (v === true) allowed.add(k)
+                  })
+                  setProductionAllowedModules(allowed)
+                }
+              })
+              .catch(() => null)
+          }
         })
         .catch(() => {
           if (active) setUserRole('ADMINISTRATIVO')
@@ -320,6 +373,21 @@ export function NotificationBell() {
                 .trim()
                 .toUpperCase()
               if (metaLocal !== 'FILIAL' && metaLocal !== 'MATRIZ E FILIAL') {
+                return false
+              }
+            }
+          }
+
+          // [0.0.797] REGRA PEDIDA: usuário de PRODUÇÃO só vê notificações DESTINADAS a ele
+          // (target_user / target_collaborador) ou do módulo ao qual tem permissão.
+          if (isProductionRole) {
+            const isDirectlyAddressed =
+              notif.target_user === user.id ||
+              (Boolean(sellerIdRef.current) && notif.target_collaborator === sellerIdRef.current)
+
+            if (!isDirectlyAddressed) {
+              const notifModuleKey = getNotificationModuleKey(notif.type)
+              if (!notifModuleKey || !productionAllowedModules.has(notifModuleKey)) {
                 return false
               }
             }

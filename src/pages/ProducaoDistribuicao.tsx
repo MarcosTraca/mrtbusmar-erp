@@ -12,11 +12,14 @@ import {
   Download,
   ExternalLink,
   FileText,
+  ImageIcon,
   Truck,
   User,
   Printer,
   Calendar,
   Loader2,
+  X,
+  AlertTriangle,
 } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
@@ -126,6 +129,23 @@ function getNowDateTimeLocal(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`
 }
 
+// [0.0.797] Formatos aceitos na exibição de anexos na distribuição:
+// desenhos (DWG/DXF), documentos (PDF) e IMAGENS (visualização por thumbnail)
+const ATTACHMENT_IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp']
+const ATTACHMENT_DOC_EXTS = ['dwg', 'dxf', 'pdf']
+
+export function getAttachmentExt(name?: string): string {
+  return (name || '').trim().toLowerCase().split('.').pop() || ''
+}
+
+export function isImageAttachment(att: { name?: string }): boolean {
+  return ATTACHMENT_IMAGE_EXTS.includes(getAttachmentExt(att.name))
+}
+
+export function isDocumentOrDrawingAttachment(att: { name?: string }): boolean {
+  return ATTACHMENT_DOC_EXTS.includes(getAttachmentExt(att.name))
+}
+
 function parseJsonMapSafe(val: unknown): Record<string, any> {
   if (!val) return {}
   if (typeof val === 'string') {
@@ -182,6 +202,11 @@ export default function ProducaoDistribuicao() {
   const [orderDrawingsAttachments, setOrderDrawingsAttachments] = useState<
     ProposalAttachmentItem[]
   >([])
+  // [0.0.797] Anexo de imagem aberto em visualização ampliada
+  const [previewAttachment, setPreviewAttachment] = useState<ProposalAttachmentItem | null>(null)
+  const attachmentPreviewUrl = previewAttachment?.file_data || ''
+  // [0.0.797] OS selecionada não tem nenhum serviço destinado à unidade do usuário logado
+  const [orderHasNoServicesForUserUnit, setOrderHasNoServicesForUserUnit] = useState(false)
 
   // Resumo de contadores de status de produção
   const [stats, setStats] = useState({
@@ -587,18 +612,28 @@ export default function ProducaoDistribuicao() {
       .toUpperCase()
     setOrderSeller(resolvedSeller)
 
-    // Filtrar somente anexos DWG, DXF e PDF da Ordem de Serviço
+    // [0.0.797] Filtrar anexos DWG, DXF, PDF e IMAGENS (png/jpg/jpeg/webp/gif/svg/bmp)
     const allAttachments = parseOrderAttachments(order.attachments_data)
-    const drawingsAndDocs = allAttachments.filter((att) => {
-      const name = (att.name || '').trim().toLowerCase()
-      return name.endsWith('.dwg') || name.endsWith('.dxf') || name.endsWith('.pdf')
-    })
+    const drawingsAndDocs = allAttachments.filter(
+      (att) => isDocumentOrDrawingAttachment(att) || isImageAttachment(att),
+    )
     setOrderDrawingsAttachments(drawingsAndDocs)
+    setOrderHasNoServicesForUserUnit(false)
 
     try {
       const parsedItems = parseOrderItems(order.items)
       const existingAllocations = await getAllocationsByOrder(order.id)
       setOriginalAllocations(existingAllocations)
+
+      // [0.0.797] Usuário de FILIAL: se nenhum serviço desta OS está destinado à
+      // filial, esconder os anexos e mostrar o aviso correspondente
+      if (isUserFilial) {
+        const hasFilialService =
+          existingAllocations.length > 0
+            ? existingAllocations.some((a) => checkAllocationBelongsToFilial(a))
+            : checkOrderHasFilialWork(order, [])
+        setOrderHasNoServicesForUserUnit(!hasFilialService)
+      }
 
       const matrizUnit = units.find((u) => u.tipo === 'MATRIZ') || units[0]
       const filialUnit = units.find((u) => u.tipo === 'FILIAL') || units[1] || matrizUnit
@@ -3153,28 +3188,38 @@ export default function ProducaoDistribuicao() {
                     <div className="flex items-center gap-2">
                       <Paperclip className="h-4 w-4 text-[#2070A0]" />
                       <h3 className="font-bold text-xs text-[#1B5E86] uppercase">
-                        ANEXOS DA OS (DESENHOS E DOCUMENTOS — DWG, DXF, PDF)
+                        ANEXOS DA OS (DESENHOS, IMAGENS E DOCUMENTOS — DWG, DXF, PDF, PNG, JPG)
                       </h3>
                     </div>
-                    <Badge
-                      variant="outline"
-                      className="border-[#A5CBE3] text-[#2070A0] font-mono text-[10px] px-2 py-0.5 uppercase"
-                    >
-                      {orderDrawingsAttachments.length}{' '}
-                      {orderDrawingsAttachments.length === 1 ? 'ARQUIVO' : 'ARQUIVOS'}
-                    </Badge>
+                    {!orderHasNoServicesForUserUnit && (
+                      <Badge
+                        variant="outline"
+                        className="border-[#A5CBE3] text-[#2070A0] font-mono text-[10px] px-2 py-0.5 uppercase"
+                      >
+                        {orderDrawingsAttachments.length}{' '}
+                        {orderDrawingsAttachments.length === 1 ? 'ARQUIVO' : 'ARQUIVOS'}
+                      </Badge>
+                    )}
                   </div>
 
                   <div className="pt-2.5">
-                    {orderDrawingsAttachments.length === 0 ? (
+                    {orderHasNoServicesForUserUnit ? (
+                      <div className="flex items-center gap-2 py-2.5 px-3 rounded-lg bg-[#FFF7ED] border border-[#FDBA74]">
+                        <AlertTriangle className="h-4 w-4 text-[#C2410C] shrink-0" />
+                        <p className="text-[11px] font-bold text-[#C2410C] uppercase">
+                          ESTA OS NÃO TEM SERVIÇOS PARA A FILIAL
+                        </p>
+                      </div>
+                    ) : orderDrawingsAttachments.length === 0 ? (
                       <p className="text-[11px] text-[#6E7A68] italic uppercase py-1">
-                        NENHUM DESENHO OU DOCUMENTO NOS FORMATOS DWG, DXF OU PDF ANEXADO NESTA ORDEM
-                        DE SERVIÇO.
+                        NENHUM DESENHO, IMAGEM OU DOCUMENTO (DWG, DXF, PDF, PNG, JPG) ANEXADO NESTA
+                        ORDEM DE SERVIÇO.
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                         {orderDrawingsAttachments.map((att, attIdx) => {
-                          const fileExt = (att.name.split('.').pop() || '').toUpperCase()
+                          const fileExt = getAttachmentExt(att.name).toUpperCase()
+                          const attIsImage = isImageAttachment(att)
                           const hasDirectUrl = Boolean(
                             att.file_data &&
                             (att.file_data.startsWith('http://') ||
@@ -3189,7 +3234,26 @@ export default function ProducaoDistribuicao() {
                               className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#F8FAFC] border border-[#D6E3EE] text-xs hover:border-[#2070A0] transition-colors uppercase"
                             >
                               <div className="flex items-center gap-1.5 min-w-0">
-                                <FileText className="h-4 w-4 text-[#2070A0] shrink-0" />
+                                {attIsImage ? (
+                                  hasDirectUrl ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewAttachment(att)}
+                                      className="h-10 w-10 rounded-md overflow-hidden border border-[#D6E3EE] shrink-0 bg-white hover:border-[#2070A0] transition-colors"
+                                      title="VISUALIZAR IMAGEM"
+                                    >
+                                      <img
+                                        src={att.file_data}
+                                        alt={att.name}
+                                        className="h-full w-full object-cover"
+                                      />
+                                    </button>
+                                  ) : (
+                                    <ImageIcon className="h-4 w-4 text-[#2070A0] shrink-0" />
+                                  )
+                                ) : (
+                                  <FileText className="h-4 w-4 text-[#2070A0] shrink-0" />
+                                )}
                                 <div className="min-w-0">
                                   <p
                                     className="font-mono text-[11px] font-bold text-[#22301E] uppercase truncate"
@@ -3204,6 +3268,16 @@ export default function ProducaoDistribuicao() {
                               </div>
 
                               <div className="flex items-center gap-1 shrink-0">
+                                {attIsImage && hasDirectUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPreviewAttachment(att)}
+                                    className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors inline-flex items-center justify-center"
+                                    title="VISUALIZAR IMAGEM"
+                                  >
+                                    <ImageIcon className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
                                 {hasDirectUrl && (
                                   <a
                                     href={att.file_data}
@@ -3266,6 +3340,47 @@ export default function ProducaoDistribuicao() {
                   </Button>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* [0.0.797] Visualização ampliada de imagem anexada */}
+          {previewAttachment && attachmentPreviewUrl && (
+            <div
+              className="fixed inset-0 z-[60] bg-black/80 flex flex-col items-center justify-center p-4 gap-3"
+              onClick={() => setPreviewAttachment(null)}
+            >
+              <div className="flex items-center justify-between w-full max-w-4xl">
+                <p className="text-white text-xs font-bold uppercase truncate">
+                  {previewAttachment.name}
+                </p>
+                <button
+                  type="button"
+                  className="text-white/80 hover:text-white p-1 rounded-md hover:bg-white/10 transition-colors"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setPreviewAttachment(null)
+                  }}
+                  title="FECHAR"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <img
+                src={attachmentPreviewUrl}
+                alt={previewAttachment.name}
+                className="max-h-[80vh] max-w-full object-contain rounded-lg shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              />
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  downloadOrderAttachment(previewAttachment)
+                }}
+                className="text-white text-xs font-bold uppercase border border-white/40 hover:bg-white/10 rounded-lg px-3 py-1.5 transition-colors"
+              >
+                BAIXAR IMAGEM
+              </button>
             </div>
           )}
         </DialogContent>
