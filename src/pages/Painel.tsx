@@ -811,12 +811,6 @@ export default function Painel() {
                         </p>
                       </div>
                     </div>
-                    <Link
-                      to="/producao/distribuicao"
-                      className="text-xs font-bold text-[#245D9E] dark:text-[#60A5FA] hover:underline flex items-center gap-0.5 uppercase"
-                    >
-                      DISTRIBUIÇÃO <ChevronRight className="h-3.5 w-3.5" />
-                    </Link>
                   </div>
 
                   <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -871,12 +865,6 @@ export default function Painel() {
                   <span className="text-[#5A6D80] dark:text-[#8EABC0] uppercase">
                     DISTRIBUIÇÃO CENTRALIZADA PELA MATRIZ
                   </span>
-                  <Link
-                    to="/producao/unidades"
-                    className="font-bold text-[#245D9E] dark:text-[#60A5FA] hover:underline uppercase"
-                  >
-                    UNIDADES DE PRODUÇÃO →
-                  </Link>
                 </div>
               </div>
             </DraggableWidget>
@@ -1159,30 +1147,21 @@ export default function Painel() {
               minWidth={240}
               minHeight={140}
             >
-              <Link
-                to="/ordens-servico"
-                className="group flex flex-col justify-between h-full bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] hover:shadow-[0_8px_30px_rgba(32,112,160,0.14)] hover:-translate-y-0.5 transition-all"
-              >
+              <div className="flex flex-col justify-between h-full bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)]">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0] uppercase">
                     ORDENS DE SERVIÇO
                   </span>
-                  <div className="h-9 w-9 rounded-2xl bg-[#EFF5FC] dark:bg-[#1E293B] text-[#245D9E] dark:text-[#60A5FA] flex items-center justify-center group-hover:bg-[#245D9E] group-hover:text-white transition-all">
-                    <TrendingUp className="h-4.5 w-4.5" />
-                  </div>
                 </div>
-                <div className="mt-4 flex items-baseline justify-between">
+                <div className="mt-4">
                   <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#1B2A38] dark:text-[#E1EAF2]">
                     {loading ? '-' : openServiceOrdersCount}
-                  </span>
-                  <span className="text-xs text-[#245D9E] dark:text-[#60A5FA] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform uppercase">
-                    FÁBRICA <ChevronRight className="h-3 w-3" />
                   </span>
                 </div>
                 <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1 uppercase">
                   ENVIADO A PRODUÇÃO OU NA LINHA CNC
                 </p>
-              </Link>
+              </div>
             </DraggableWidget>
           )}
         </div>
@@ -1610,12 +1589,6 @@ export default function Painel() {
                         SITUAÇÃO DE ENTREGA
                       </h3>
                     </div>
-                    <Link
-                      to="/ordens-servico"
-                      className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5 uppercase"
-                    >
-                      VER OS <ChevronRight className="h-3.5 w-3.5" />
-                    </Link>
                   </div>
 
                   <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4 uppercase">
@@ -1641,14 +1614,13 @@ export default function Painel() {
                         const isDelivered = so.status === 'entregue'
 
                         return (
-                          <Link
+                          <div
                             key={so.id}
-                            to={`/ordens-servico/${so.id}`}
-                            className="flex items-center justify-between p-3 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144] hover:bg-white dark:hover:bg-[#182332] hover:border-[#2070A0] hover:shadow-[0_4px_14px_rgba(32,112,160,0.08)] transition-all group"
+                            className="flex items-center justify-between p-3 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144]"
                           >
                             <div className="min-w-0 pr-3">
                               <div className="flex items-center gap-2">
-                                <span className="font-bold text-xs text-[#1B2A38] dark:text-[#E1EAF2] group-hover:text-[#2070A0] transition-colors">
+                                <span className="font-bold text-xs text-[#1B2A38] dark:text-[#E1EAF2]">
                                   {so.number}
                                 </span>
                                 <span
@@ -1676,11 +1648,8 @@ export default function Painel() {
                               <span className="text-xs font-bold text-[#1B2A38] dark:text-[#E1EAF2]">
                                 {canViewOrderValues ? formatCurrencyBRL(so.total) : '—'}
                               </span>
-                              <span className="block text-[10px] text-[#2070A0] dark:text-[#6DB8E8] font-semibold mt-0.5 group-hover:underline uppercase">
-                                VER OS →
-                              </span>
                             </div>
-                          </Link>
+                          </div>
                         )
                       })}
                     </div>
