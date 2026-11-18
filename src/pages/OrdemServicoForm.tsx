@@ -439,7 +439,7 @@ export function OrdemServicoForm() {
       status: ProductionAllocationStatus
       observacoes?: string
       responsavel?: string
-      touched?: boolean
+      touched: boolean
       tag_scopes?: Record<string, string>
       // [0.0.783] espelho do tag_scopes preenchido pelo CADASTRO (não pelo default
       // MATRIZ) — usado como fonte de exibição quando a tag não foi salva
@@ -3465,7 +3465,9 @@ export function OrdemServicoForm() {
                 status: a.status,
                 observacoes: a.observacoes,
                 responsavel: a.responsavel,
-                touched: Boolean(a.touched),
+                // [0.0.796] touched SEMPRE definido: alocação que o form já tinha com
+                // id (registro real) preserva touched:true; linha nova do form = false
+                touched: Boolean(a.touched) || Boolean(a.id),
                 tag_scopes: a.tag_scopes,
                 tag_statuses: a.tag_statuses,
                 tag_deliveries: a.tag_deliveries,
@@ -3502,7 +3504,8 @@ export function OrdemServicoForm() {
                 status: a.status,
                 observacoes: a.observacoes,
                 responsavel: a.responsavel,
-                touched: Boolean(a.touched),
+                // [0.0.796] touched SEMPRE definido (id = registro real carregado do banco)
+                touched: Boolean(a.touched) || Boolean(a.id),
                 tag_scopes: a.tag_scopes,
                 tag_statuses: a.tag_statuses,
                 tag_deliveries: a.tag_deliveries,

@@ -84,6 +84,12 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
     const [logoFailed, setLogoFailed] = useState(false)
     const [printDizeres, setPrintDizeres] = useState<string>('')
 
+    // [0.0.796] RESPONSÁVEL do impresso = VENDEDOR que fez a proposta. O campo
+    // order_responsible é o nome digitado no form; quando vazio, usa o campo
+    // responsible (criador gravado no save, ex.: "Marcos Traça") — nunca o nome
+    // da empresa.
+    const printResponsible = (proposal.order_responsible || proposal.responsible || '').trim()
+
     useEffect(() => {
       getCompanyProfile()
         .then((cp) => setCompanyProfile(cp))
@@ -420,7 +426,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             </p>
             <p className="text-[10px] text-gray-700 leading-tight uppercase">
               <strong className="text-gray-900">RESPONSÁVEL:</strong>{' '}
-              {(proposal.order_responsible || 'MRT BUSMAR').toUpperCase()}
+              {(printResponsible || 'MRT BUSMAR').toUpperCase()}
             </p>
             <div className="text-[10px] text-gray-700 leading-tight uppercase">
               <strong className="text-gray-900">TRANSPORTE / FRETE:</strong>{' '}

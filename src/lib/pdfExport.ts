@@ -445,7 +445,9 @@ export async function exportProposalToPdf(
     color: COLOR_DARK,
   })
 
-  const respStr = (proposal.order_responsible || 'MRT BUSMAR').toUpperCase()
+  // [0.0.796] RESPONSÁVEL = vendedor que fez a proposta: order_responsible digitado
+  // no form; quando vazio, o campo responsible (criador gravado no save).
+  const respStr = (proposal.order_responsible || proposal.responsible || 'MRT BUSMAR').toUpperCase()
   doc.drawText({
     text: `RESPONSÁVEL: ${respStr}`.slice(0, 48),
     x: colRightX,
@@ -1389,7 +1391,14 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     color: COLOR_DARK,
   })
 
-  const respStr = (order.order_responsible || order.responsible || 'MRT BUSMAR').toUpperCase()
+  // [0.0.796] RESPONSÁVEL = vendedor vinculado: order_responsible digitado; quando
+  // vazio, responsible (criador gravado no save) e então o usuário responsável expandido.
+  const respStr = (
+    order.order_responsible ||
+    order.responsible ||
+    order.expand?.responsible_user?.name ||
+    'MRT BUSMAR'
+  ).toUpperCase()
   doc.drawText({
     text: `RESPONSÁVEL: ${respStr}`.slice(0, 48),
     x: colRightX,

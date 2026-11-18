@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-18T11:58:13.653Z",
+  "generatedAt": "2026-11-18T12:30:20.884Z",
   "collections": [
     {
       "name": "users",
@@ -6418,13 +6418,6 @@
           "system": false
         },
         {
-          "name": "retirada",
-          "type": "select",
-          "required": false,
-          "system": false,
-          "selectValues": ["NOSSO CARRO", "CLIENTE"]
-        },
-        {
           "name": "data_finalizacao",
           "type": "text",
           "required": false,
@@ -6466,6 +6459,13 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "retirada",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["NOSSO CARRO", "CLIENTE", "RETIRADA NA FILIAL"]
         }
       ],
       "indexes": [

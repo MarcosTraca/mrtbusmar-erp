@@ -344,100 +344,192 @@ export async function getAllocations(options?: {
   })
 }
 
+type AllocationSaveItem = {
+  id?: string
+  service_order_item_id?: string
+  service_type?: string
+  exec_scope: ProductionExecScope
+  exec_unit?: string
+  delivery_unit?: string
+  status: ProductionAllocationStatus
+  observacoes?: string
+  responsavel?: string
+  touched?: boolean
+  tag_scopes?: TagScopeMap
+  tag_statuses?: TagStatusMap
+  tag_deliveries?: TagDeliveryMap
+}
+
+function buildAllocationPayload(orderId: string, item: AllocationSaveItem): any {
+  const payload: any = {
+    service_order: orderId,
+    service_order_item_id: item.service_order_item_id || '',
+    service_type: item.service_type ? String(item.service_type).toUpperCase().trim() : '',
+    exec_scope: item.exec_scope || 'MATRIZ',
+    exec_unit: item.exec_unit || undefined,
+    delivery_unit: item.delivery_unit || undefined,
+    status: item.status || 'PENDENTE',
+    observacoes: item.observacoes ? String(item.observacoes).toUpperCase().trim() : '',
+    responsavel: item.responsavel ? String(item.responsavel).toUpperCase().trim() : '',
+    touched: Boolean(item.touched),
+  }
+
+  if ((item as any).motivo_retrabalho !== undefined) {
+    payload.motivo_retrabalho = String((item as any).motivo_retrabalho || '')
+      .toUpperCase()
+      .trim()
+  }
+  if ((item as any).retirada !== undefined) {
+    payload.retirada = (item as any).retirada || 'NOSSO CARRO'
+  }
+  if ((item as any).data_finalizacao !== undefined) {
+    payload.data_finalizacao = (item as any).data_finalizacao || ''
+  }
+  if ((item as any).portador_nome !== undefined) {
+    payload.portador_nome = String((item as any).portador_nome || '')
+      .toUpperCase()
+      .trim()
+  }
+  if ((item as any).portador_cpf !== undefined) {
+    payload.portador_cpf = String((item as any).portador_cpf || '').trim()
+  }
+  if ((item as any).portador_placa !== undefined) {
+    payload.portador_placa = String((item as any).portador_placa || '')
+      .toUpperCase()
+      .trim()
+  }
+  if ((item as any).portador_qtd_pecas !== undefined) {
+    payload.portador_qtd_pecas = String((item as any).portador_qtd_pecas || '').trim()
+  }
+  if ((item as any).retirada_tipo !== undefined) {
+    payload.retirada_tipo = (item as any).retirada_tipo || 'TOTAL'
+  }
+  if ((item as any).retirada_parcial_info !== undefined) {
+    payload.retirada_parcial_info = String((item as any).retirada_parcial_info || '')
+      .toUpperCase()
+      .trim()
+  }
+
+  if (item.tag_scopes !== undefined) {
+    payload.tag_scopes = item.tag_scopes
+  }
+  if (item.tag_statuses !== undefined) {
+    payload.tag_statuses = item.tag_statuses
+  }
+  if (item.tag_deliveries !== undefined) {
+    payload.tag_deliveries = item.tag_deliveries
+  }
+
+  return payload
+}
+
+/**
+ * Salva as alocações de uma OS REGISTRO A REGISTRO:
+ * - dedupe por service_order_item_id (quando o form manda duas linhas para o mesmo
+ *   item, só a linha com touched:true — ou a primeira — é gravada; as duplicatas
+ *   quase vazias são ignoradas e não criam registros fantasmas);
+ * - quando a linha não tem id, procura registro existente da MESMA OS com o MESMO
+ *   service_order_item_id (preferindo o touched:true) para ATUALIZAR em vez de criar;
+ * - falha em um registro (ex.: valor de select rejeitado) NÃO aborta o lote: o erro é
+ *   logado e os demais registros são salvos normalmente;
+ * - como o payload de UPDATE é completo (o form manda a linha inteira), registros
+ *   duplicados antigos (linhas-fantasma touched:false) ficam obsoletos ao lado do
+ *   registro real atualizado — a consolidação de status e a tela já os ignoram.
+ */
 export async function saveAllocationsForOrder(
   orderId: string,
-  allocations: Array<{
-    id?: string
-    service_order_item_id?: string
-    service_type?: string
-    exec_scope: ProductionExecScope
-    exec_unit?: string
-    delivery_unit?: string
-    status: ProductionAllocationStatus
-    observacoes?: string
-    responsavel?: string
-    touched?: boolean
-    tag_scopes?: TagScopeMap
-    tag_statuses?: TagStatusMap
-    tag_deliveries?: TagDeliveryMap
-  }>,
+  allocations: AllocationSaveItem[],
 ): Promise<ProductionAllocationModel[]> {
   const savedList: ProductionAllocationModel[] = []
+  if (!orderId) return savedList
+  if (allocations.length === 0) return savedList
 
+  // Registros existentes desta OS, indexados por service_order_item_id.
+  // Preferência: touched:true; desempate: mais recente (updated).
+  const existingByItemId = new Map<string, ProductionAllocationModel>()
+  let existing: ProductionAllocationModel[] = []
+  try {
+    existing = await pb
+      .collection('production_allocations')
+      .getFullList<ProductionAllocationModel>({
+        filter: `service_order = '${orderId}'`,
+        sort: '-updated',
+      })
+    const sorted = [...existing].sort(
+      (a, b) => Number(Boolean(b.touched)) - Number(Boolean(a.touched)),
+    )
+    sorted.forEach((rec) => {
+      const key = String(rec.service_order_item_id || '').trim()
+      if (!key) return
+      if (!existingByItemId.has(key)) existingByItemId.set(key, rec)
+    })
+  } catch (err) {
+    console.warn('saveAllocationsForOrder: falha ao carregar alocações existentes:', err)
+  }
+
+  // Dedupe de ENTRADA por service_order_item_id: para o mesmo item, grava só a
+  // linha mais forte (touched:true). Duplicatas quase vazias (touched:false)
+  // são descartadas ANTES da gravação e não criam registros fantasmas.
+  const chosenByItemKey = new Map<string, AllocationSaveItem>()
+  const chosen: AllocationSaveItem[] = []
   for (const item of allocations) {
-    const payload: any = {
-      service_order: orderId,
-      service_order_item_id: item.service_order_item_id || '',
-      service_type: item.service_type ? String(item.service_type).toUpperCase().trim() : '',
-      exec_scope: item.exec_scope || 'MATRIZ',
-      exec_unit: item.exec_unit || undefined,
-      delivery_unit: item.delivery_unit || undefined,
-      status: item.status || 'PENDENTE',
-      observacoes: item.observacoes ? String(item.observacoes).toUpperCase().trim() : '',
-      responsavel: item.responsavel ? String(item.responsavel).toUpperCase().trim() : '',
-      touched: Boolean(item.touched),
+    const itemKey = String(item.service_order_item_id || '').trim()
+    if (!itemKey) {
+      chosen.push(item)
+      continue
+    }
+    const current = chosenByItemKey.get(itemKey)
+    if (!current) {
+      chosenByItemKey.set(itemKey, item)
+      chosen.push(item)
+    } else if (item.touched && !current.touched) {
+      chosenByItemKey.set(itemKey, item)
+      const idx = chosen.indexOf(current)
+      if (idx >= 0) chosen[idx] = item
+    }
+  }
+
+  for (const item of chosen) {
+    const itemKey = String(item.service_order_item_id || '').trim()
+
+    const payload = buildAllocationPayload(orderId, item)
+
+    // Resolve o alvo: id explícito do form OU registro existente do mesmo item.
+    let targetId = item.id
+    let existingTarget: ProductionAllocationModel | undefined
+    if (targetId) {
+      existingTarget = existing?.find?.((r: ProductionAllocationModel) => r.id === targetId)
+    } else if (itemKey && existingByItemId.has(itemKey)) {
+      existingTarget = existingByItemId.get(itemKey)
+      targetId = existingTarget!.id
+    }
+    // Quando o chamador não define 'touched' (ex.: tela de distribuição), preserva
+    // o valor do registro existente para não desmarcar a linha real do item.
+    if (existingTarget && (item as any).touched === undefined) {
+      payload.touched = Boolean(existingTarget.touched)
     }
 
-    if ((item as any).motivo_retrabalho !== undefined) {
-      payload.motivo_retrabalho = String((item as any).motivo_retrabalho || '')
-        .toUpperCase()
-        .trim()
-    }
-    if ((item as any).retirada !== undefined) {
-      payload.retirada = (item as any).retirada || 'NOSSO CARRO'
-    }
-    if ((item as any).data_finalizacao !== undefined) {
-      payload.data_finalizacao = (item as any).data_finalizacao || ''
-    }
-    if ((item as any).portador_nome !== undefined) {
-      payload.portador_nome = String((item as any).portador_nome || '')
-        .toUpperCase()
-        .trim()
-    }
-    if ((item as any).portador_cpf !== undefined) {
-      payload.portador_cpf = String((item as any).portador_cpf || '').trim()
-    }
-    if ((item as any).portador_placa !== undefined) {
-      payload.portador_placa = String((item as any).portador_placa || '')
-        .toUpperCase()
-        .trim()
-    }
-    if ((item as any).portador_qtd_pecas !== undefined) {
-      payload.portador_qtd_pecas = String((item as any).portador_qtd_pecas || '').trim()
-    }
-    if ((item as any).retirada_tipo !== undefined) {
-      payload.retirada_tipo = (item as any).retirada_tipo || 'TOTAL'
-    }
-    if ((item as any).retirada_parcial_info !== undefined) {
-      payload.retirada_parcial_info = String((item as any).retirada_parcial_info || '')
-        .toUpperCase()
-        .trim()
-    }
-
-    if (item.tag_scopes !== undefined) {
-      payload.tag_scopes = item.tag_scopes
-    }
-    if (item.tag_statuses !== undefined) {
-      payload.tag_statuses = item.tag_statuses
-    }
-    if (item.tag_deliveries !== undefined) {
-      payload.tag_deliveries = item.tag_deliveries
-    }
-
-    if (item.id) {
-      const updated = await pb
-        .collection('production_allocations')
-        .update<ProductionAllocationModel>(item.id, payload, {
-          expand: 'exec_unit,delivery_unit',
-        })
-      savedList.push(updated)
-    } else {
-      const created = await pb
-        .collection('production_allocations')
-        .create<ProductionAllocationModel>(payload, {
-          expand: 'exec_unit,delivery_unit',
-        })
-      savedList.push(created)
+    try {
+      if (targetId) {
+        const updated = await pb
+          .collection('production_allocations')
+          .update<ProductionAllocationModel>(targetId, payload, {
+            expand: 'exec_unit,delivery_unit',
+          })
+        savedList.push(updated)
+      } else {
+        const created = await pb
+          .collection('production_allocations')
+          .create<ProductionAllocationModel>(payload, {
+            expand: 'exec_unit,delivery_unit',
+          })
+        savedList.push(created)
+      }
+    } catch (err) {
+      console.error(
+        `saveAllocationsForOrder: falha ao gravar alocação do item "${itemKey}" da OS ${orderId}:`,
+        err,
+      )
     }
   }
 
@@ -453,11 +545,13 @@ export async function updateAllocationStatus(
   if (responsavel) {
     payload.responsavel = responsavel.toUpperCase().trim()
   }
-  return await pb
-    .collection('production_allocations')
-    .update<ProductionAllocationModel>(id, payload, {
+  return await pb.collection('production_allocations').update<ProductionAllocationModel>(
+    id,
+    { ...payload, touched: true },
+    {
       expand: 'exec_unit,delivery_unit',
-    })
+    },
+  )
 }
 
 export async function deleteAllocation(id: string): Promise<boolean> {

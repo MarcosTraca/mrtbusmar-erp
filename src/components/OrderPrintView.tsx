@@ -30,6 +30,7 @@ interface OrderPrintViewProps {
     installments_data?: any
     expand?: {
       client?: any
+      responsible_user?: any
     }
   }
   hidePrices?: boolean
@@ -358,7 +359,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               )}
               <p className="text-gray-700">
                 <span className="font-semibold">Responsável:</span>{' '}
-                {order.order_responsible || order.responsible || 'MRT Busmar'}
+                {order.order_responsible ||
+                  order.responsible ||
+                  order.expand?.responsible_user?.name ||
+                  'MRT Busmar'}
               </p>
               <p className="text-gray-700">
                 <span className="font-semibold">Frete:</span>{' '}
