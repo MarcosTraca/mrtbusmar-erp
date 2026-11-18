@@ -736,7 +736,15 @@ export async function exportProposalToPdf(
   }
 
   // TOTAL DA PROPOSTA (permanece exibido tanto COM quanto SEM VALORES)
+  // 0.0.785: guarda de quebra de página ANTES da barra de total — quando a
+  // tabela termina rente à margem inferior, a barra (e o texto) era desenhada
+  // passando do limite e "trepava" no cabeçalho da página seguinte no visual
+  // do documento. Também repetimos o cabeçalho da tabela nas novas páginas.
   const totalBarH = 22
+  if (currentY + totalBarH + 10 > doc.pageHeight - 60) {
+    doc.addPage()
+    currentY = 36
+  }
   doc.drawRect({
     x: marginX,
     y: currentY,
