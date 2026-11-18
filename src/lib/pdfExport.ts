@@ -980,8 +980,8 @@ export async function exportProposalToPdf(
   if (showComentarios && commentsList.length > 0) {
     const commentLines: string[] = []
     for (const c of commentsList) {
-      const header = `[${formatDate2Digits(c.date || c.created || '')} · ${(c.author || c.autor || '').toUpperCase()}]`
-      const text = `${header} ${(c.text || c.comment || '').trim().toUpperCase()}`
+      const header = `[${formatDate2Digits(c.created_at || '')} · ${(c.author_name || '').toUpperCase()}]`
+      const text = `${header} ${(c.content || '').trim().toUpperCase()}`
       const words = text.split(/\s+/)
       let curLine = ''
       for (const w of words) {

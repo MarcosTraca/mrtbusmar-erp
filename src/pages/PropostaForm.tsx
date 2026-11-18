@@ -4153,7 +4153,12 @@ export default function PropostaForm() {
       items,
       installments_data: installments,
       // [0.0.790] anexos, comentários internos e toggles de impressão no PDF exportado
-      attachments_data: allAttachments,
+      attachments_data: [
+        ...drawingsAttachments,
+        ...fiscalAttachments,
+        ...receiptAttachments,
+        ...clientDocsAttachments,
+      ],
       internal_comments: internalComments,
       print_observacoes: printObservacoes,
       print_comentarios: printComentarios,
