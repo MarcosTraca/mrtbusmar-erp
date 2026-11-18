@@ -518,19 +518,39 @@ export default function ProducaoDistribuicao() {
   useRealtime('production_types', () => loadData(), true)
 
   // Helper para extrair tags/tipos de serviço a partir de um item de OS
+  // [0.0.815] A PEÇA (item.name) NÃO é serviço: nunca mais vira tag. Itens legados gravavam
+  // a descrição como "PEÇA; SERVIÇO1; SERVIÇO2" — o fragmento idêntico ao nome da peça
+  // (tag-fantasma) é descartado na leitura, em qualquer OS.
   const extractServiceTagsFromItem = (
     item: ServiceOrderItem,
     order: ServiceOrderModel,
   ): string[] => {
     const tagsSet = new Set<string>()
+    const pieceName = (item.name || '').trim().toUpperCase()
 
-    // 1. Tags na descrição separadas por ponto e vírgula
+    const addServiceTag = (s: string) => {
+      const t = (s || '').trim().toUpperCase()
+      if (!t) return
+      // Tag-fantasma: fragmento idêntico ao nome da peça não é serviço
+      if (pieceName && t === pieceName) return
+      tagsSet.add(t)
+    }
+
+    // 1. Tags na descrição separadas por ponto e vírgula (formato legado "PEÇA; SERV1; SERV2")
     if (item.description && typeof item.description === 'string') {
       item.description
         .split(';')
         .map((s) => s.trim())
         .filter(Boolean)
-        .forEach((s) => tagsSet.add(s.toUpperCase()))
+        .forEach(addServiceTag)
+    }
+
+    // 1b. Tipos de serviço canônicos do item (serviceTypes vindos da proposta/OS)
+    const rawServiceTypes = (item as any).serviceTypes
+    if (Array.isArray(rawServiceTypes)) {
+      rawServiceTypes.forEach((s: any) => {
+        if (typeof s === 'string') addServiceTag(s)
+      })
     }
 
     // 2. Campo production_type do item
@@ -539,7 +559,7 @@ export default function ProducaoDistribuicao() {
         .split(';')
         .map((s) => s.trim())
         .filter(Boolean)
-        .forEach((s) => tagsSet.add(s.toUpperCase()))
+        .forEach(addServiceTag)
     }
 
     // 3. Tipos presentes na composição de valores (value_composition da OS)
@@ -553,7 +573,7 @@ export default function ProducaoDistribuicao() {
         // Composição geral de serviços
         if (comp.serviceValues && typeof comp.serviceValues === 'object') {
           Object.keys(comp.serviceValues).forEach((s) => {
-            if (s && s.trim()) tagsSet.add(s.trim().toUpperCase())
+            if (s && s.trim()) addServiceTag(s)
           })
         }
 
@@ -568,7 +588,7 @@ export default function ProducaoDistribuicao() {
           )
           if (matchComp?.serviceValues && typeof matchComp.serviceValues === 'object') {
             Object.keys(matchComp.serviceValues).forEach((s) => {
-              if (s && s.trim()) tagsSet.add(s.trim().toUpperCase())
+              if (s && s.trim()) addServiceTag(s)
             })
           }
         }
@@ -583,15 +603,14 @@ export default function ProducaoDistribuicao() {
         .split(';')
         .map((s) => s.trim())
         .filter(Boolean)
-        .forEach((s) => tagsSet.add(s.toUpperCase()))
+        .forEach(addServiceTag)
     }
 
-    // 5. Se nenhuma tag foi detectada, e o item tem nome/descrição, utiliza como tag única
+    // 5. [0.0.815] Fallback: NUNCA usar o nome da peça nem a descrição como tag.
+    // Se houver um service_type real no cabeçalho da OS, usa ele; caso contrário, sem tags.
     if (tagsSet.size === 0) {
-      const fallbackTag = (item.name || item.description || order.service_type || 'SERVIÇO GERAL')
-        .trim()
-        .toUpperCase()
-      tagsSet.add(fallbackTag)
+      const headerService = (order.service_type || '').trim()
+      if (headerService) addServiceTag(headerService)
     }
 
     return Array.from(tagsSet)
@@ -754,6 +773,19 @@ export default function ProducaoDistribuicao() {
           if (!parsedTagDeliveries[tag]) {
             parsedTagDeliveries[tag] = defaultDeliveryUnit || matrizUnit?.id || ''
           }
+        })
+
+        // [0.0.815] Descarta chaves de tag-fantasma (nome da peça) gravadas no banco
+        // em rodadas anteriores — os status das tags REAIS são preservados.
+        const validTags = new Set(serviceTags)
+        Object.keys(parsedTagScopes).forEach((k) => {
+          if (!validTags.has(k)) delete parsedTagScopes[k]
+        })
+        Object.keys(parsedTagStatuses).forEach((k) => {
+          if (!validTags.has(k)) delete parsedTagStatuses[k]
+        })
+        Object.keys(parsedTagDeliveries).forEach((k) => {
+          if (!validTags.has(k)) delete parsedTagDeliveries[k]
         })
 
         return {
@@ -1061,7 +1093,23 @@ export default function ProducaoDistribuicao() {
   }
 
   const buildPayloadForItem = (it: EditableAllocationItem) => {
-    const tagStatusesList = Object.values(it.tag_statuses || {})
+    // [0.0.815] Grava somente as tags de serviço reais: descarta tag-fantasma (nome da
+    // peça) que possa ter ficado gravada no banco em rodadas anteriores.
+    const savedTags = new Set(it.serviceTags || [])
+    const cleanScopes: TagScopeMap = {}
+    const cleanStatuses: TagStatusMap = {}
+    const cleanDeliveries: TagDeliveryMap = {}
+    Object.entries(it.tag_scopes || {}).forEach(([k, v]) => {
+      if (savedTags.has(k)) cleanScopes[k] = v
+    })
+    Object.entries(it.tag_statuses || {}).forEach(([k, v]) => {
+      if (savedTags.has(k)) cleanStatuses[k] = v
+    })
+    Object.entries(it.tag_deliveries || {}).forEach(([k, v]) => {
+      if (savedTags.has(k)) cleanDeliveries[k] = v
+    })
+
+    const tagStatusesList = Object.values(cleanStatuses)
     let derivedStatus: ProductionAllocationStatus = it.status || 'PENDENTE'
     if (tagStatusesList.length > 0) {
       if (tagStatusesList.every((s) => s === 'RETIRADO' || s === 'ENTREGUE')) {
@@ -1081,7 +1129,7 @@ export default function ProducaoDistribuicao() {
       }
     }
 
-    const tagDeliveriesList = Object.values(it.tag_deliveries || {}).filter(Boolean)
+    const tagDeliveriesList = Object.values(cleanDeliveries).filter(Boolean)
     const derivedDeliveryUnit =
       tagDeliveriesList.length > 0 ? tagDeliveriesList[0] : it.delivery_unit
 
@@ -1113,9 +1161,9 @@ export default function ProducaoDistribuicao() {
         status: derivedStatus,
         observacoes: it.observacoes,
         responsavel: it.responsavel,
-        tag_scopes: it.tag_scopes,
-        tag_statuses: it.tag_statuses,
-        tag_deliveries: it.tag_deliveries,
+        tag_scopes: cleanScopes,
+        tag_statuses: cleanStatuses,
+        tag_deliveries: cleanDeliveries,
         ...extraFields,
       }
     }
@@ -1172,12 +1220,23 @@ export default function ProducaoDistribuicao() {
       }
     }
 
-    const mergedTagStatuses: TagStatusMap = { ...it.tag_statuses }
+    Object.keys(preservedTagScopes).forEach((k) => {
+      if (!savedTags.has(k)) delete preservedTagScopes[k]
+    })
+    Object.keys(preservedTagDeliveries).forEach((k) => {
+      if (!savedTags.has(k)) delete preservedTagDeliveries[k]
+    })
+
+    const mergedTagStatuses: TagStatusMap = { ...cleanStatuses }
     it.serviceTags.forEach((t) => {
       if (!isTagFilialTarget(it, t) && originalTagStatuses[t]) {
         // Preserva o status definido pela matriz
         mergedTagStatuses[t] = originalTagStatuses[t]
       }
+    })
+    // [0.0.815] Descarta status de tag-fantasma herdados do banco
+    Object.keys(mergedTagStatuses).forEach((k) => {
+      if (!savedTags.has(k)) delete mergedTagStatuses[k]
     })
 
     return {
