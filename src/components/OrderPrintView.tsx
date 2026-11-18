@@ -10,6 +10,7 @@ import {
 import {
   parseProposalItems,
   parseProposalInstallments,
+  parseProposalInternalComments,
   parseValueComposition,
   type ProposalItem,
   type ProposalInstallment,
@@ -665,8 +666,8 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             </div>
           )}
 
-        {/* OBSERVAÇÕES */}
-        {order.notes && (
+        {/* OBSERVAÇÕES — [0.0.791] só sai na impressão se print_observacoes !== false (mesmo gate do PDF) */}
+        {(order as any).print_observacoes !== false && order.notes && (
           <div className="mb-6 border border-gray-200 rounded-lg p-3 bg-gray-50/30">
             <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1">
               Observações Técnicas e de Produção
@@ -676,6 +677,39 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             </p>
           </div>
         )}
+
+        {/* COMENTÁRIOS INTERNOS — [0.0.791] só sai na impressão se print_comentarios === true (mesmo gate do PDF) */}
+        {(() => {
+          const printOrderComments = parseProposalInternalComments((order as any).internal_comments)
+          if ((order as any).print_comentarios !== true || printOrderComments.length === 0)
+            return null
+          return (
+            <div className="mb-6 border border-gray-200 rounded-lg p-3 bg-gray-50/30">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1">
+                Comentários Internos
+              </div>
+              <div className="space-y-1.5">
+                {printOrderComments.map((c) => (
+                  <p
+                    key={c.id}
+                    className="text-gray-700 whitespace-pre-line text-[10.5px] leading-relaxed"
+                  >
+                    <span className="font-bold text-[#2070A0]">
+                      [{formatDate2Digits(c.created_at || '')} ·{' '}
+                      {(c.author_name || '').toUpperCase()}]
+                    </span>{' '}
+                    {c.content.trim()}
+                    {c.attachments && c.attachments.length > 0 && (
+                      <span className="block text-[9px] text-gray-500 mt-0.5">
+                        ANEXOS: {c.attachments.map((a) => a.name).join(', ')}
+                      </span>
+                    )}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )
+        })()}
 
         {/* ASSINATURA NEUTRA */}
         <div className="pt-10 mt-8 border-t border-gray-300 text-center">

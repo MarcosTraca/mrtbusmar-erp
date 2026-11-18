@@ -8,6 +8,7 @@ import {
   formatProposalOfficialNumber,
   parseProposalItems,
   parseProposalInstallments,
+  parseProposalInternalComments,
   parseValueComposition,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
@@ -16,6 +17,7 @@ import {
   formatOrderOfficialNumber,
   parseOrderItems,
   parseOrderInstallments,
+  parseOrderInternalComments,
   type ServiceOrderModel,
   type ServiceOrderItem,
 } from '@/services/serviceOrders'
@@ -1706,7 +1708,9 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   currentY += payBoxH + 10
 
   // 5. OBSERVAÇÕES
-  if (order.notes && order.notes.trim()) {
+  // [0.0.791] só sai na impressão se print_observacoes !== false (default: sai) — mesmo gate da proposta
+  const showOrderObservacoes = (order as any).print_observacoes !== false
+  if (showOrderObservacoes && order.notes && order.notes.trim()) {
     if (currentY + 45 > doc.pageHeight - 60) {
       doc.addPage()
       currentY = 36
@@ -1737,6 +1741,70 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       color: COLOR_DARK,
     })
     currentY += 46
+  }
+
+  // 5.2. COMENTÁRIOS INTERNOS — [0.0.791] só sai na impressão se print_comentarios === true — mesmo gate da proposta
+  const orderCommentsList = parseOrderInternalComments((order as any).internal_comments)
+  const showOrderComentarios = (order as any).print_comentarios === true
+  if (showOrderComentarios && orderCommentsList.length > 0) {
+    const orderCommentLines: string[] = []
+    for (const c of orderCommentsList) {
+      const header = `[${formatDate2Digits(c.date || c.created || '')} · ${(c.author || c.autor || '').toUpperCase()}]`
+      const text = `${header} ${(c.text || c.comment || '').trim().toUpperCase()}`
+      const words = text.split(/\s+/)
+      let curLine = ''
+      for (const w of words) {
+        if ((curLine + ' ' + w).trim().length <= 85) {
+          curLine = (curLine + ' ' + w).trim()
+        } else {
+          if (curLine) orderCommentLines.push(curLine)
+          curLine = w
+        }
+      }
+      if (curLine) orderCommentLines.push(curLine)
+      orderCommentLines.push('')
+    }
+    if (orderCommentLines.length > 0 && orderCommentLines[orderCommentLines.length - 1] === '')
+      orderCommentLines.pop()
+
+    const boxH = Math.max(38, 22 + orderCommentLines.length * 11)
+
+    if (currentY + boxH > doc.pageHeight - 60) {
+      doc.addPage()
+      currentY = 36
+    }
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: boxH,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'COMENTÁRIOS INTERNOS',
+      x: marginX + 8,
+      y: currentY + 12,
+      fontSize: 8,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    let lineY = currentY + 24
+    for (const cLine of orderCommentLines) {
+      if (cLine) {
+        doc.drawText({
+          text: cLine,
+          x: marginX + 8,
+          y: lineY,
+          fontSize: 7,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+      }
+      lineY += 11
+    }
+    currentY += boxH + 8
   }
 
   // 6. ASSINATURA

@@ -4,6 +4,7 @@ import {
   formatProposalOfficialNumber,
   parseProposalItems,
   parseProposalInstallments,
+  parseProposalInternalComments,
   parseValueComposition,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
@@ -712,19 +713,58 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           </div>
         )}
 
-        {/* OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES) — Rótulo equalizado em caixa alta e exibindo as observações */}
-        {proposal.notes && proposal.notes.trim() && (
-          <div className="mb-3 text-[10.5px] text-gray-700 break-inside-avoid">
-            <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6]">
-              <strong className="block text-[#2070A0] uppercase text-[9.5px] font-bold tracking-wider mb-1">
-                OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES)
-              </strong>
-              <p className="whitespace-pre-line text-gray-800 text-[10px] uppercase leading-relaxed font-sans">
-                {proposal.notes.trim()}
-              </p>
+        {/* OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES) — [0.0.791] só sai na impressão se print_observacoes !== false (mesmo gate do PDF) */}
+        {(proposal as any).print_observacoes !== false &&
+          proposal.notes &&
+          proposal.notes.trim() && (
+            <div className="mb-3 text-[10.5px] text-gray-700 break-inside-avoid">
+              <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6]">
+                <strong className="block text-[#2070A0] uppercase text-[9.5px] font-bold tracking-wider mb-1">
+                  OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES)
+                </strong>
+                <p className="whitespace-pre-line text-gray-800 text-[10px] uppercase leading-relaxed font-sans">
+                  {proposal.notes.trim()}
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+
+        {/* COMENTÁRIOS INTERNOS — [0.0.791] só sai na impressão se print_comentarios === true (mesmo gate do PDF) */}
+        {(() => {
+          const printCommentsList = parseProposalInternalComments(
+            (proposal as any).internal_comments,
+          )
+          if ((proposal as any).print_comentarios !== true || printCommentsList.length === 0)
+            return null
+          return (
+            <div className="mb-3 text-[10.5px] text-gray-700 break-inside-avoid">
+              <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6]">
+                <strong className="block text-[#2070A0] uppercase text-[9.5px] font-bold tracking-wider mb-1">
+                  COMENTÁRIOS INTERNOS
+                </strong>
+                <div className="space-y-1.5 mt-1">
+                  {printCommentsList.map((c) => (
+                    <p
+                      key={c.id}
+                      className="text-gray-800 text-[9.5px] uppercase leading-relaxed font-sans whitespace-pre-line"
+                    >
+                      <span className="font-bold text-[#2070A0]">
+                        [{formatDate2Digits(c.created_at || '')} ·{' '}
+                        {(c.author_name || '').toUpperCase()}]
+                      </span>{' '}
+                      {c.content.trim()}
+                      {c.attachments && c.attachments.length > 0 && (
+                        <span className="block text-[8.5px] text-gray-500 mt-0.5">
+                          ANEXOS: {c.attachments.map((a) => a.name).join(', ')}
+                        </span>
+                      )}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )
+        })()}
 
         {/* DIZERES PADRÃO IMPRESSOS DA PROPOSTA (DESTINO IMPRESSÃO/PDF) */}
         {printDizeres && printDizeres.trim() && (
