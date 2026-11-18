@@ -1171,7 +1171,7 @@ export default function FormasPagamento() {
             filename="formas-de-pagamento"
           />
 
-          {/* Importar .xlsx com pré-visualização (padrão GmpeImportPreviewModal) */}
+          {/* Importar .xlsx com pré-visualização (padrão GmpeImportPreviewModal) — botão só-ícone (0.0.807) */}
           <FormaPagamentoImportModal
             headerAction
             onConfirm={handleImportConfirm}

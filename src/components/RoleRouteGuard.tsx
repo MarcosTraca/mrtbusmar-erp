@@ -30,8 +30,12 @@ function withPermissionTimeout<T>(promise: Promise<T>, fallback: T): Promise<T> 
 export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardProps) {
   const { user, isLoading } = useAuth()
   const location = useLocation()
+  // SEGURANÇA (0.0.807): o conteúdo só pode ser MONTADO quando já existe decisão
+  // explícita de permissão — o padrão "permitir por padrão" deixava, na troca de
+  // rota, um instante do painel/página completa visível para cargos restritos
+  // (ex.: PRODUÇÃO) antes do filtro aplicar. Estado inicial agora é INDETERMINADO.
   const [checking, setChecking] = useState(true)
-  const [isAllowed, setIsAllowed] = useState(true)
+  const [isAllowed, setIsAllowed] = useState<boolean | null>(null)
   const [userRoleName, setUserRoleName] = useState<string>('')
 
   useEffect(() => {
@@ -135,7 +139,9 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
     }
   }, [user, isLoading, moduleKey])
 
-  if (isLoading || checking) {
+  // Enquanto o cargo/permissão não foi resolvido, NUNCA monta o conteúdo da página.
+  // Tela neutra (mesma assinatura visual anterior) — nada do módulo é renderizado.
+  if (isLoading || checking || isAllowed === null) {
     return (
       <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase">
         VERIFICANDO PERMISSÃO DE ACESSO...

@@ -365,7 +365,7 @@ export function GmpeImportPreviewModal({
               </div>
               <div>
                 <DialogTitle className="text-base font-bold text-[#1B5E86] uppercase">
-                  IMPORTAR BACKUP FINANCEIRO (GMPE)
+                  BACKUP FINANCEIRO (GMPE)
                 </DialogTitle>
                 <DialogDescription className="text-xs text-[#64748B] uppercase mt-0.5">
                   PRÉ-VISUALIZAÇÃO DAS LINHAS ANTES DE GRAVAR — NADA É SALVO SEM SUA CONFIRMAÇÃO

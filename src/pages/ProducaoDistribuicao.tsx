@@ -2205,7 +2205,6 @@ export default function ProducaoDistribuicao() {
               ]}
               onImport={handleBatchImportDistribution}
               onSuccess={loadData}
-              buttonText="IMPORTAR"
               buttonTooltip="IMPORTAR DISTRIBUIÇÃO (STATUS / UND. EXECUÇÃO / RETIRADA POR Nº OS)"
               headerAction
             />

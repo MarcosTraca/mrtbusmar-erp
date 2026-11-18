@@ -535,8 +535,21 @@ export default function Painel() {
   const formatDate = (dateStr?: string) => formatDate2Digits(dateStr)
   const formatDateTime = (dateStr: string) => formatDateTime2Digits(dateStr)
 
+  // SEGURANÇA (0.0.807): enquanto as permissões de seção do Painel Geral não forem
+  // resolvidas, NADA do painel é renderizado — nem com o padrão "tudo visível".
+  // Isso elimina o flash do painel completo para cargos restritos (ex.: PRODUÇÃO)
+  // na troca de tela, sem adicionar atraso para o admin (a checagem já é a primeira
+  // coisa que roda; a renderização só espera a resolução, que é rápida).
+  if (permissionsLoading) {
+    return (
+      <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase">
+        CARREGANDO PAINEL GERAL...
+      </div>
+    )
+  }
+
   // Se o usuário não tem nenhuma seção liberada no Painel Geral, exibir tela de bloqueio em CAIXA ALTA
-  if (!permissionsLoading && hasNoCardsAtAll) {
+  if (hasNoCardsAtAll) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white dark:bg-[#141E2B] border-2 border-[#D6E3EE] dark:border-[#203144] rounded-3xl p-8 text-center shadow-lg space-y-4">
