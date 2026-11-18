@@ -312,6 +312,59 @@ export async function registrarPontoLogin(): Promise<void> {
   }
 }
 
+/**
+ * SAÍDA AUTOMÁTICA NO LOGOUT (0.0.824): dispara o endpoint logout-registrar-ponto
+ * ANTES do redirect. Como signOut() é síncrono e vários contextos redirecionam com
+ * window.location.href logo em seguida (o que cancelaria um fetch comum em voo),
+ * a requisição usa fetch com keepalive:true — o navegador a conclui mesmo após o
+ * descarregamento da página — e, se o keepalive falhar, cai para navigator
+ * .sendBeacon com o token no CORPO (beacon não envia headers; o hook aceita
+ * body.token). Fire-and-forget: nunca bloqueia nem derruba o logout.
+ */
+export function registrarPontoLogout(): void {
+  try {
+    const token = pb.authStore.token
+    if (!token) return
+    const url = `${pb.baseUrl}/backend/v1/mrt/logout-registrar-ponto`
+    const payload = JSON.stringify({ token })
+
+    try {
+      const res = fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: token,
+        },
+        body: payload,
+        keepalive: true,
+      })
+      // Log best-effort quando a resposta chegar (não bloqueia o logout)
+      void res
+        .then((r) => r.json().catch(() => null))
+        .then((data) => {
+          if (data?.registered) {
+            console.info(
+              `[PONTO LOGOUT] ${String(data.eventLabel || data.event || 'SAÍDA')} às ${String(data.time || '')}`,
+            )
+          }
+        })
+        .catch(() => {})
+    } catch {
+      // Fallback: sendBeacon com o token no corpo (o hook resolve auth por body.token)
+      try {
+        if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
+          const blob = new Blob([payload], { type: 'application/json' })
+          navigator.sendBeacon(url, blob)
+        }
+      } catch {
+        /* silencioso: saída automática é best-effort */
+      }
+    }
+  } catch (err) {
+    console.info('[PONTO LOGOUT] Saída automática indisponível.', err)
+  }
+}
+
 export async function registrarPontoKiosk(params: {
   sellerId: string
   pin: string

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { RecordModel } from 'pocketbase'
 import pb from '@/lib/pocketbase/client'
 import { clearTabClosedMark, shouldRestoreStoredSession } from '@/lib/sessionGrace'
-import { registrarPontoLogin } from '@/services/timeTracking'
+import { registrarPontoLogin, registrarPontoLogout } from '@/services/timeTracking'
 import {
   checkCollaboratorSchedule,
   resolveEffectiveSchedule,
@@ -238,6 +238,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const signOut = () => {
+    // SAÍDA AUTOMÁTICA DO PONTO NO LOGOUT (0.0.824): dispara ANTES de limpar o
+    // authStore, com fetch keepalive (sobrevive ao window.location.href dos 4
+    // contextos de logout: manual, fim de expediente, bloqueio por admin e
+    // bloqueio por inatividade). Fire-and-forget e silencioso.
+    registrarPontoLogout()
+
     pb.authStore.clear()
     setUser(null)
     setToken(null)
