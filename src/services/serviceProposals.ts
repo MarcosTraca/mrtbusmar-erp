@@ -2985,7 +2985,11 @@ export function buildProposalMessageBody(
   const paymentTerm = proposal.payment_term || 'À Vista'
   const reviewUrl = getProposalReviewUrl(proposal.id)
   const shareToken = proposal.share_token || proposal.id
-  const shareUrl = getProposalShareUrl(shareToken)
+  // 0.0.825: na variante SEM VALORES o link público carrega ?valores=0 — a página
+  // pública deriva hidePricesPublic dele (VisualizacaoPropostaPublica.tsx)
+  const shareUrl = hidePrices
+    ? `${getProposalShareUrl(shareToken)}?valores=0`
+    : getProposalShareUrl(shareToken)
   // 0.0.734: Aprovado/Não Aprovado usam as rotas públicas curtas /a/<token> e
   // /r/<token> nos DOIS canais (e-mail igual ao WhatsApp). As rotas curtas
   // preservam acao+canal no destino e usam o mesmo origin do link /p/.
