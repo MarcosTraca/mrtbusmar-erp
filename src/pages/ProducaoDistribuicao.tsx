@@ -616,6 +616,24 @@ export default function ProducaoDistribuicao() {
     return Array.from(tagsSet)
   }
 
+  // [0.0.818] Remove o prefixo do NOME DA PEÇA do início da descrição de serviço.
+  // Itens legados gravavam "PEÇA; SERVIÇO1; SERVIÇO2" — a peça não é serviço.
+  const stripPieceNamePrefix = (desc: string, name: string): string => {
+    const d = (desc || '').trim()
+    const n = (name || '').trim()
+    if (!d || !n) return d
+    const upD = d.toUpperCase()
+    const upN = n.toUpperCase()
+    if (upD === upN) return ''
+    if (upD.startsWith(upN)) {
+      return d
+        .slice(n.length)
+        .replace(/^[\s;:]+/, '')
+        .trim()
+    }
+    return d
+  }
+
   // Ao clicar em uma OS, carrega itens e alocações salvas
   const handleOpenDistribution = async (order: ServiceOrderModel) => {
     setSelectedOrder(order)
@@ -689,8 +707,9 @@ export default function ProducaoDistribuicao() {
 
         // Se o item já tem alocação manual salva no banco, preserva o destino salvo
         // Se NÃO tem alocação salva, aplica a DISTRIBUIÇÃO AUTOMÁTICA conforme o tipo de serviço
+        // [0.0.818] Fallback nunca usa o nome da peça como "serviço"
         const autoScopeForItem = resolveDefaultScopeForService(
-          serviceTags[0] || primaryName || descDetails || order.service_type || '',
+          serviceTags[0] || order.service_type || '',
         )
 
         const defaultScope: ProductionExecScope = existing ? existing.exec_scope : autoScopeForItem
@@ -794,7 +813,9 @@ export default function ProducaoDistribuicao() {
           service_order_item_id: itemKey,
           service_type: fullDisplayTitle,
           itemName: fullDisplayTitle,
-          descriptionDetails: descDetails !== primaryName ? descDetails : '',
+          // [0.0.818] SERVIÇO sem o nome da peça no início: se sobrar vazio,
+          // a renderização cai para item.serviceTags.join('; ') (já sem tag-fantasma)
+          descriptionDetails: stripPieceNamePrefix(descDetails, primaryName),
           code: item.code || '',
           unit: item.unit || 'UN',
           quantity: item.quantity || 1,
