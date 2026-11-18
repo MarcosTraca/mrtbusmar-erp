@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import {
   Landmark,
   Plus,
@@ -74,6 +74,13 @@ import {
   type BrazilianBankOption,
 } from '@/services/bankDirectory'
 import { getClients, type ClientModel } from '@/services/clients'
+import {
+  collectClientRecipients,
+  getCadastroEmail,
+  getCadastroWhatsApp,
+  type ClientRecipientOption,
+} from '@/lib/clientRecipients'
+import { ClientContactCombobox } from '@/components/ClientContactCombobox'
 import { getLoggedCollaboratorSignature } from '@/services/documentTexts'
 import {
   EmailClientChoiceModal,
@@ -156,6 +163,51 @@ export function Bancos() {
   const [sendEmailTouched, setSendEmailTouched] = useState(false)
   // Nome livre do destinatário (quando não escolher cliente da lista)
   const [sendRecipientName, setSendRecipientName] = useState('')
+
+  // ===== Lista suspensa de contatos do cliente (autopreenchimento por nome/departamento) =====
+  const [sendContactTerm, setSendContactTerm] = useState('')
+  const [sendContactOpen, setSendContactOpen] = useState(false)
+  const [selectedSendContact, setSelectedSendContact] = useState<ClientRecipientOption | null>(null)
+  const sendSendContactOptions = useMemo<ClientRecipientOption[]>(
+    () => collectClientRecipients(clients.find((c) => c.id === sendClientId) || null),
+    [clients, sendClientId],
+  )
+  // Autopreenche o campo de destino ao escolher um contato da lista (nome sai no envio)
+  const handlePickSendContact = (opt: ClientRecipientOption) => {
+    setSelectedSendContact(opt)
+    setSendRecipientName(opt.name)
+    if (sendChannel === 'whatsapp') {
+      setSendPhoneTouched(true)
+      setSendPhone(formatWaDisplay(opt.whatsapp || opt.phone || ''))
+    } else {
+      setSendEmailTouched(true)
+      setSendEmail(opt.email || '')
+    }
+    setSendContactOpen(false)
+  }
+  // Autopreenchimento do canal (WhatsApp/e-mail do cadastro) ao trocar canal ou cliente
+  useEffect(() => {
+    if (sendSendContactOptions.length === 1) {
+      const only = sendSendContactOptions[0]
+      setSelectedSendContact(only)
+      setSendRecipientName(only.name)
+    }
+    if (sendChannel === 'whatsapp') {
+      const wa = getCadastroWhatsApp(clients.find((c) => c.id === sendClientId) || null)
+      setSendPhoneTouched(true)
+      setSendPhone(wa ? formatWaDisplay(wa) : '')
+    } else {
+      const em = getCadastroEmail(clients.find((c) => c.id === sendClientId) || null)
+      setSendEmailTouched(true)
+      setSendEmail(em)
+    }
+  }, [sendChannel, sendClientId])
+  // Limpa seleção de contato quando o cliente muda
+  useEffect(() => {
+    setSelectedSendContact(null)
+    setSendContactTerm('')
+    setSendContactOpen(false)
+  }, [sendClientId])
 
   // Modal de escolha de cliente de e-mail (padrão proposta/OS)
   const [emailChoiceOpen, setEmailChoiceOpen] = useState(false)
@@ -1853,6 +1905,20 @@ export function Bancos() {
                 className="h-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] bg-white dark:bg-[#111A24] text-xs uppercase"
               />
             </div>
+
+            {/* Lista suspensa de contatos do cliente (só com >1 contato no canal) */}
+            {sendClientId && (
+              <ClientContactCombobox
+                options={sendSendContactOptions}
+                term={sendContactTerm}
+                open={sendContactOpen}
+                selected={selectedSendContact}
+                channelLabel={sendChannel === 'whatsapp' ? 'WhatsApp' : 'E-mail'}
+                onTermChange={setSendContactTerm}
+                onOpenChange={setSendContactOpen}
+                onPick={handlePickSendContact}
+              />
+            )}
 
             {/* Canal */}
             <div className="space-y-1.5">

@@ -28,6 +28,8 @@ import {
   Loader2,
   Clock,
   PackageCheck,
+  Users,
+  ChevronDown,
 } from 'lucide-react'
 import {
   isValidRecipientEmail,
@@ -35,6 +37,8 @@ import {
   formatWaDisplay,
   normalizeWaNumber,
 } from '@/lib/recipientUtils'
+import { type ClientRecipientOption } from '@/lib/clientRecipients'
+import { ClientContactCombobox } from '@/components/ClientContactCombobox'
 
 export type SendChannel = 'whatsapp' | 'email'
 
@@ -51,6 +55,12 @@ export const DEFAULT_SEND_DOC_FORMAT: SendDocFormat = 'link'
  * - includeProposal: proposta/OS (LINK ou PDF) — marcado por padrão
  * - includeOperatingHours: horário de funcionamento do cadastro da empresa
  * - includePickupWindows: horário de entrega e retirada calculado do turno
+ *
+ * Autopreenchimento (0.0.826): com clientRecipients preenchido, WhatsApp/e-mail
+ * nascem com o contato do cadastro e, havendo MAIS DE UM contato (nome ou
+ * departamento), aparece lista suspensa que filtra ao digitar; escolher um
+ * contato preenche o campo e remete a mensagem com o NOME da pessoa escolhida.
+ * Campos seguem sempre editáveis.
  */
 export interface SendExtrasPayload {
   bank?: unknown
@@ -90,6 +100,8 @@ interface SendRecipientModalProps {
   operatingHoursText?: string
   /** Janelas de entrega/retirada calculadas do turno do colaborador (["DAS 08:10 ÀS 11:30", ...]) */
   pickupWindowsText?: string[]
+  /** Contatos do cadastro do cliente (autopreenchimento + lista suspensa quando >1) */
+  clientRecipients?: ClientRecipientOption[]
   onSend: (channel: SendChannel, recipient: string, extras: SendExtrasPayload) => void
 }
 
@@ -110,6 +122,7 @@ export function SendRecipientModal({
   docFormat: docFormatProp,
   operatingHoursText = '',
   pickupWindowsText = [],
+  clientRecipients = [],
   onSend,
 }: SendRecipientModalProps) {
   const [channel, setChannel] = useState<SendChannel>('whatsapp')
@@ -133,12 +146,46 @@ export function SendRecipientModal({
   const [bankTouched, setBankTouched] = useState(false)
   const [unitTouched, setUnitTouched] = useState(false)
 
+  // Contatos do cadastro do cliente, separados por canal
+  const waRecipients = useMemo(
+    () => clientRecipients.filter((o) => o.whatsapp || o.phone),
+    [clientRecipients],
+  )
+  const emailRecipients = useMemo(() => clientRecipients.filter((o) => o.email), [clientRecipients])
+
+  // Autopreenchimento: 1 contato -> ele direto; vários -> o contato principal (último da lista)
+  const autoPhone = useMemo(
+    () =>
+      defaultPhone ||
+      (waRecipients.length
+        ? waRecipients[waRecipients.length - 1].whatsapp ||
+          waRecipients[waRecipients.length - 1].phone
+        : ''),
+    [defaultPhone, waRecipients],
+  )
+  const autoEmail = useMemo(
+    () =>
+      defaultEmail ||
+      (emailRecipients.length ? emailRecipients[emailRecipients.length - 1].email : ''),
+    [defaultEmail, emailRecipients],
+  )
+
+  // Combobox de contatos (só aparece quando o cliente tem MAIS DE UM contato no canal)
+  const [contactTerm, setContactTerm] = useState('')
+  const [contactOpen, setContactOpen] = useState(false)
+  const [selectedContact, setSelectedContact] = useState<ClientRecipientOption | null>(null)
+  const contactOptions = useMemo(
+    () =>
+      filterRecipientOptions(channel === 'whatsapp' ? waRecipients : emailRecipients, contactTerm),
+    [channel, waRecipients, emailRecipients, contactTerm],
+  )
+
   useEffect(() => {
     if (open) {
       setChannel('whatsapp')
       setDocFormat(docFormatProp ?? DEFAULT_SEND_DOC_FORMAT)
-      setPhone(defaultPhone)
-      setEmail(defaultEmail)
+      setPhone(autoPhone)
+      setEmail(autoEmail)
       setTouchedPhone(false)
       setTouchedEmail(false)
       setSending(false)
@@ -151,8 +198,39 @@ export function SendRecipientModal({
       setSelectedUnitId(defaultUnitId)
       setBankTouched(false)
       setUnitTouched(false)
+      setContactTerm('')
+      setContactOpen(false)
+      setSelectedContact(null)
     }
-  }, [open, defaultPhone, defaultEmail, defaultBankId, defaultUnitId, docFormatProp])
+  }, [open, autoPhone, autoEmail, defaultBankId, defaultUnitId, docFormatProp])
+
+  /** Ao trocar de canal, autopreenche o campo do canal se ainda não foi editado. */
+  const handleChannelChange = (next: SendChannel) => {
+    setChannel(next)
+    if (next === 'email') {
+      if (!touchedEmail) setEmail(autoEmail)
+      setContactTerm('')
+      setContactOpen(false)
+    } else {
+      if (!touchedPhone) setPhone(autoPhone)
+      setContactTerm('')
+      setContactOpen(false)
+    }
+  }
+
+  /** Escolhe um contato da lista suspensa e preenche o campo do canal ativo. */
+  const handlePickContact = (opt: ClientRecipientOption) => {
+    setSelectedContact(opt)
+    if (channel === 'whatsapp') {
+      setPhone(opt.whatsapp || opt.phone || autoPhone)
+      setTouchedPhone(true)
+    } else {
+      setEmail(opt.email || autoEmail)
+      setTouchedEmail(true)
+    }
+    setContactTerm('')
+    setContactOpen(false)
+  }
 
   const phoneError =
     channel === 'whatsapp' && touchedPhone && phone.trim() !== '' && !isValidWaNumber(phone.trim())
@@ -263,7 +341,7 @@ export function SendRecipientModal({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setChannel('whatsapp')}
+                onClick={() => handleChannelChange('whatsapp')}
                 className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
                   channel === 'whatsapp'
                     ? 'border-[#25D366] bg-[#25D366]/10 text-[#128C4A]'
@@ -273,9 +351,10 @@ export function SendRecipientModal({
                 <MessageCircle className="h-4 w-4" />
                 {whatsappLabel}
               </button>
+              {/* (fecho do grid mantido abaixo) */}
               <button
                 type="button"
-                onClick={() => setChannel('email')}
+                onClick={() => handleChannelChange('email')}
                 className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
                   channel === 'email'
                     ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
@@ -288,7 +367,7 @@ export function SendRecipientModal({
             </div>
           </div>
 
-          {/* DESTINATÁRIO LIVRE (editável) */}
+          {/* DESTINATÁRIO LIVRE (editável) + lista suspensa de contatos do cadastro */}
           {channel === 'whatsapp' ? (
             <div className="space-y-1">
               <Label
@@ -315,6 +394,19 @@ export function SendRecipientModal({
               {missingPhone && (
                 <p className="text-[11px] text-red-600">Informe o número de WhatsApp.</p>
               )}
+              <ClientContactCombobox
+                options={waRecipients}
+                term={contactTerm}
+                open={contactOpen}
+                selected={selectedContact}
+                channelLabel="WhatsApp"
+                onTermChange={(v) => {
+                  setContactTerm(v)
+                  setContactOpen(true)
+                }}
+                onOpenChange={setContactOpen}
+                onPick={handlePickContact}
+              />
             </div>
           ) : (
             <div className="space-y-1">
@@ -342,7 +434,26 @@ export function SendRecipientModal({
               {missingEmail && (
                 <p className="text-[11px] text-red-600">Informe o e-mail do destinatário.</p>
               )}
+              <ClientContactCombobox
+                options={emailRecipients}
+                term={contactTerm}
+                open={contactOpen}
+                selected={selectedContact}
+                channelLabel="e-mail"
+                onTermChange={(v) => {
+                  setContactTerm(v)
+                  setContactOpen(true)
+                }}
+                onOpenChange={setContactOpen}
+                onPick={handlePickContact}
+              />
             </div>
+          )}
+          {selectedContact && (
+            <p className="text-[11px] text-[#2070A0] font-semibold uppercase">
+              Enviando como: {selectedContact.name}
+              {selectedContact.role ? ` — ${selectedContact.role}` : ''}
+            </p>
           )}
 
           {/* FORMATO DO DOCUMENTO: PDF anexado ou LINK público (LINK padrão) */}
