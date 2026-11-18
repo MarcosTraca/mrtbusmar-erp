@@ -67,6 +67,7 @@ import {
   Send,
   Bot,
   HeartPulse,
+  ShieldAlert,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -567,8 +568,10 @@ export default function Layout() {
       path: '/alteracoes-sistema',
       icon: FileCode2,
     },
-  ].filter((item: SidebarItem) =>
-    item.visible !== undefined ? item.visible : isMenuVisible(item.key),
+  ].filter(
+    (item: SidebarItem) =>
+      // Pasta SISTEMA: visível apenas para ADMINISTRADOR (0.0.804)
+      isAdmin && (item.visible !== undefined ? item.visible : isMenuVisible(item.key)),
   )
 
   // Ordem personalizada salva pelo usuário no backend
@@ -631,8 +634,10 @@ export default function Layout() {
     },
     { key: 'etiquetas', name: 'Etiquetas', path: '/etiquetas', icon: Printer },
     { key: 'dizeres', name: 'Notas do Sistema', path: '/dizeres', icon: MessageSquareQuote },
-  ].filter((item: SidebarItem) =>
-    item.visible !== undefined ? item.visible : isMenuVisible(item.key),
+  ].filter(
+    (item: SidebarItem) =>
+      // Pasta COMERCIAL: visível apenas para ADMINISTRADOR (0.0.804)
+      isAdmin && (item.visible !== undefined ? item.visible : isMenuVisible(item.key)),
   )
 
   const rawSenhasSubItems: SidebarItem[] = [
@@ -656,8 +661,10 @@ export default function Layout() {
       icon: Database,
       visible: isAdmin,
     },
-  ].filter((item: SidebarItem) =>
-    item.visible !== undefined ? item.visible : isMenuVisible(item.key),
+  ].filter(
+    (item: SidebarItem) =>
+      // Pasta SENHAS: visível apenas para ADMINISTRADOR (0.0.804)
+      isAdmin && (item.visible !== undefined ? item.visible : isMenuVisible(item.key)),
   )
 
   const rawFinanceiroConfigSubItems: SidebarItem[] = [
@@ -668,8 +675,10 @@ export default function Layout() {
       icon: Coins,
     },
     { key: 'bancos', name: 'Bancos', path: '/bancos', icon: Landmark },
-  ].filter((item: SidebarItem) =>
-    item.visible !== undefined ? item.visible : isMenuVisible(item.key),
+  ].filter(
+    (item: SidebarItem) =>
+      // Pasta FINANCEIRO (Configurações): visível apenas para ADMINISTRADOR (0.0.804)
+      isAdmin && (item.visible !== undefined ? item.visible : isMenuVisible(item.key)),
   )
 
   const comercialSubItems = applyCustomOrder(rawComercialSubItems, sidebarOrder.comercial)
@@ -1033,6 +1042,21 @@ export default function Layout() {
             mobileMenuOpen ? '!flex translate-x-0 shadow-2xl !w-[260px]' : '-translate-x-full'
           }`}
         >
+          {/* Conteúdo do menu (desktop + drawer mobile): as 4 pastas finais (Comercial,
+              Senhas, Financeiro > Configurações e Sistema) são admin-only e seus
+              blocos inteiros desaparecem para qualquer outro cargo (0.0.804) */}
+          {isMobileScreen && !isAdmin && (
+            <div className="px-3 pt-3">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wide bg-[#FDF0EE] dark:bg-[#2F1F1D] text-[#C76A5A] dark:text-[#E57373] border border-[#F2D9D3] dark:border-[#4A2F2A] transition-colors"
+              >
+                <ShieldAlert className="h-4 w-4 shrink-0" />
+                <span>ÁREAS ADMINISTRATIVAS RESTRITAS</span>
+              </button>
+            </div>
+          )}
           <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
             {/* Logo & Marca + Botão de recolher/expandir (Desktop) */}
             <div

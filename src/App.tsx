@@ -93,6 +93,7 @@ import RelatorioManutencao from '@/pages/relatorios/RelatorioManutencao'
 import RelatorioPatrimonio from '@/pages/relatorios/RelatorioPatrimonio'
 import { useLocation } from 'react-router-dom'
 import { RoleRouteGuard } from '@/components/RoleRouteGuard'
+import { AdminOnlyRouteGuard } from '@/components/AdminOnlyRouteGuard'
 import { SmartModuleRedirect } from '@/components/SmartModuleRedirect'
 
 function AppRoutes() {
@@ -523,63 +524,62 @@ function AppRoutes() {
                 </MessagingPermissionGate>
               }
             />
+            {/* As 4 pastas finais do menu (Comercial, Senhas, Financeiro > Configurações e Sistema)
+                ficam EXCLUSIVAS do ADMINISTRADOR — também na navegação direta por rota (0.0.804) */}
             <Route
               path="/bancos"
               element={
-                <RoleRouteGuard moduleKey="bancos" moduleName="BANCOS E CONTAS">
+                <AdminOnlyRouteGuard moduleName="BANCOS E CONTAS">
                   <Bancos />
-                </RoleRouteGuard>
+                </AdminOnlyRouteGuard>
               }
             />
             <Route
               path="/permissoes"
               element={
-                <RoleRouteGuard moduleKey="permissoes" moduleName="PERMISSÕES DE ACESSO">
+                <AdminOnlyRouteGuard moduleName="PERMISSÕES DE ACESSO">
                   <Permissoes />
-                </RoleRouteGuard>
+                </AdminOnlyRouteGuard>
               }
             />
             <Route
               path="/zerar-dados"
               element={
-                <RoleRouteGuard moduleKey="zerar_dados" moduleName="ZERAGEM DE DADOS">
+                <AdminOnlyRouteGuard moduleName="ZERAGEM DE DADOS">
                   <ZerarDados />
-                </RoleRouteGuard>
+                </AdminOnlyRouteGuard>
               }
             />
             <Route
               path="/dizeres"
               element={
-                <RoleRouteGuard moduleKey="dizeres" moduleName="NOTAS DO SISTEMA">
+                <AdminOnlyRouteGuard moduleName="NOTAS DO SISTEMA">
                   <Dizeres />
-                </RoleRouteGuard>
+                </AdminOnlyRouteGuard>
               }
             />
             <Route
               path="/grupos"
               element={
-                <RoleRouteGuard moduleKey="grupos" moduleName="GRUPOS">
+                <AdminOnlyRouteGuard moduleName="GRUPOS">
                   <Grupos />
-                </RoleRouteGuard>
+                </AdminOnlyRouteGuard>
               }
-            />{' '}
+            />
             <Route
               path="/credenciais-colaboradores"
               element={
-                <RoleRouteGuard
-                  moduleKey="credenciais_colaboradores"
-                  moduleName="CREDENCIAIS DE COLABORADORES"
-                >
+                <AdminOnlyRouteGuard moduleName="CREDENCIAIS DE COLABORADORES">
                   <CredenciaisColaboradores />
-                </RoleRouteGuard>
+                </AdminOnlyRouteGuard>
               }
             />
             <Route
               path="/alteracoes-sistema"
               element={
-                <RoleRouteGuard moduleKey="alteracoes_sistema" moduleName="ALTERAÇÕES DO SISTEMA">
+                <AdminOnlyRouteGuard moduleName="ALTERAÇÕES DO SISTEMA">
                   <AlteracoesSistema />
-                </RoleRouteGuard>
+                </AdminOnlyRouteGuard>
               }
             />
             <Route
