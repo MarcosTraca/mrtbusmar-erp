@@ -5,11 +5,14 @@ import { isUserAdmin } from '@/services/menuPermissions'
 import { getUserCanonicalRole, getRolePermissionsMap } from '@/services/rolePermissions'
 import { ShieldAlert, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useMessagingPermissionState } from '@/hooks/use-messaging-permission'
 
 interface RouteGuardProps {
   moduleKey: string
   moduleName: string
   children: React.ReactNode
+  /** Libera também quem tem permissão de ENVIO (ex.: Comercial em /producao/unidades). */
+  allowSenders?: boolean
 }
 
 // Limite de espera para a checagem de permissão: se a consulta não responder,
@@ -27,9 +30,15 @@ function withPermissionTimeout<T>(promise: Promise<T>, fallback: T): Promise<T> 
   })
 }
 
-export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardProps) {
+export function RoleRouteGuard({
+  moduleKey,
+  moduleName,
+  children,
+  allowSenders = false,
+}: RouteGuardProps) {
   const { user, isLoading } = useAuth()
   const location = useLocation()
+  const senders = useMessagingPermissionState(allowSenders)
   // SEGURANÇA (0.0.807): o conteúdo só pode ser MONTADO quando já existe decisão
   // explícita de permissão — o padrão "permitir por padrão" deixava, na troca de
   // rota, um instante do painel/página completa visível para cargos restritos
@@ -141,7 +150,9 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
 
   // Enquanto o cargo/permissão não foi resolvido, NUNCA monta o conteúdo da página.
   // Tela neutra (mesma assinatura visual anterior) — nada do módulo é renderizado.
-  if (isLoading || checking || isAllowed === null) {
+  const sendOk = Boolean(allowSenders && senders.allowed)
+  const waitingSenders = Boolean(allowSenders && !senders.resolved && isAllowed !== true)
+  if (isLoading || checking || isAllowed === null || waitingSenders) {
     return (
       <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase">
         VERIFICANDO PERMISSÃO DE ACESSO...
@@ -149,7 +160,7 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
     )
   }
 
-  if (!isAllowed) {
+  if (!isAllowed && !sendOk) {
     // Redireciona usuários da PRODUÇÃO para /producao/distribuicao, outros para /painel ou /login
     const fallbackPath = userRoleName === 'PRODUÇÃO' ? '/producao/distribuicao' : '/painel'
 

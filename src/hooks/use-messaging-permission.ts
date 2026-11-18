@@ -145,3 +145,16 @@ export function useAgentConfigPermissionState(): {
 } {
   return useDepartmentPermissionState(matchesAgentConfigDepartment, true)
 }
+
+/**
+ * Estado (com resolved) do gate LARGO de envio. Usado pelas rotas de DADOS BANCÁRIOS
+ * (/bancos) e LOCALIZAÇÃO (/producao/unidades) para liberar SOMENTE o acesso de envio
+ * ao Comercial/Financeiro/Gerência/Administrador — edição, exclusão e desativação
+ * continuam controladas pelas permissões da própria tela.
+ */
+export function useMessagingPermissionState(enabled = true): {
+  allowed: boolean
+  resolved: boolean
+} {
+  return useDepartmentPermissionState(matchesAllowedDepartment, enabled)
+}

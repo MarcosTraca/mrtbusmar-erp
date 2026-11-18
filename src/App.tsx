@@ -234,7 +234,11 @@ function AppRoutes() {
             <Route
               path="/producao/unidades"
               element={
-                <RoleRouteGuard moduleKey="producao_unidades" moduleName="PRODUÇÃO — UNIDADES">
+                <RoleRouteGuard
+                  moduleKey="producao_unidades"
+                  moduleName="PRODUÇÃO — UNIDADES"
+                  allowSenders
+                >
                   <ProducaoUnidades />
                 </RoleRouteGuard>
               }
@@ -529,7 +533,7 @@ function AppRoutes() {
             <Route
               path="/bancos"
               element={
-                <AdminOnlyRouteGuard moduleName="BANCOS E CONTAS">
+                <AdminOnlyRouteGuard moduleName="BANCOS E CONTAS" allowSenders>
                   <Bancos />
                 </AdminOnlyRouteGuard>
               }
