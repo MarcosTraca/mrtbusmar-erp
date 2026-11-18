@@ -35,6 +35,8 @@ import {
   ExternalLink,
   Factory,
   Truck,
+  Pencil,
+  Paperclip,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -78,6 +80,7 @@ import {
   formatOrderOfficialNumber,
   downloadOrderAttachment,
   getNextServiceOrderNumber,
+  parseOrderInternalComments,
 } from '@/services/serviceOrders'
 import {
   syncReceivablesFromServiceOrder,
@@ -512,6 +515,135 @@ export function OrdemServicoForm() {
   const [paymentModality, setPaymentModality] = useState<string>('')
   const [cardBrand, setCardBrand] = useState<string>('')
   const [notes, setNotes] = useState<string>('')
+
+  // [0.0.793] Toggles de impressão + comentários internos (espelho da proposta):
+  // observações técnicas SAEM na impressão por padrão (true); comentários internos
+  // NÃO saem por padrão (false). internal_comments grava via payload de salvar.
+  type OrderInternalComment = {
+    id: string
+    content: string
+    author_name: string
+    created_at: string
+    attachments?: OrderAttachmentItem[]
+  }
+  const [printObservacoes, setPrintObservacoes] = useState<boolean>(true)
+  const [printComentarios, setPrintComentarios] = useState<boolean>(false)
+  const [internalComments, setInternalComments] = useState<OrderInternalComment[]>([])
+  const [newCommentText, setNewCommentText] = useState('')
+  const [newCommentAttachments, setNewCommentAttachments] = useState<OrderAttachmentItem[]>([])
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
+  const [editingCommentText, setEditingCommentText] = useState('')
+  const [editingCommentAttachments, setEditingCommentAttachments] = useState<OrderAttachmentItem[]>(
+    [],
+  )
+  const commentFileInputRef = useRef<HTMLInputElement>(null)
+  const editCommentFileInputRef = useRef<HTMLInputElement>(null)
+
+  const readFilesAsCommentAttachments = (
+    files: FileList | null,
+  ): Promise<OrderAttachmentItem[]> => {
+    if (!files || files.length === 0) return Promise.resolve([])
+    return Promise.all(
+      Array.from(files).map(
+        (file) =>
+          new Promise<OrderAttachmentItem>((resolve) => {
+            const finish = (file_data: string) =>
+              resolve({
+                id: `catt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                name: file.name,
+                size: file.size,
+                category: 'others' as OrderAttachmentCategory,
+                uploadedAt: new Date().toISOString().slice(0, 10),
+                file_data,
+              })
+            const reader = new FileReader()
+            reader.onload = () => finish((reader.result as string) || '')
+            reader.onerror = () => finish('')
+            reader.readAsDataURL(file)
+          }),
+      ),
+    )
+  }
+
+  const handleNewCommentFiles = async (files: FileList | null) => {
+    const atts = await readFilesAsCommentAttachments(files)
+    setNewCommentAttachments((prev) => [...prev, ...atts])
+    if (commentFileInputRef.current) commentFileInputRef.current.value = ''
+  }
+
+  const handleEditCommentFiles = async (files: FileList | null) => {
+    const atts = await readFilesAsCommentAttachments(files)
+    setEditingCommentAttachments((prev) => [...prev, ...atts])
+    if (editCommentFileInputRef.current) editCommentFileInputRef.current.value = ''
+  }
+
+  const handleAddInternalComment = () => {
+    const text = newCommentText.trim()
+    if (!text) return
+    setInternalComments((prev) => [
+      ...prev,
+      {
+        id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        content: text,
+        author_name: user?.name || user?.email || 'Comercial',
+        created_at: new Date().toISOString(),
+        attachments: newCommentAttachments,
+      },
+    ])
+    setNewCommentText('')
+    setNewCommentAttachments([])
+    toast({
+      title: 'Comentário interno adicionado',
+      description: 'Salve a Ordem de Serviço para gravar o comentário definitivamente.',
+    })
+  }
+
+  const handleDeleteInternalComment = (commentId: string) => {
+    setInternalComments((prev) => prev.filter((c) => c.id !== commentId))
+  }
+
+  const startEditComment = (c: OrderInternalComment) => {
+    setEditingCommentId(c.id)
+    setEditingCommentText(c.content || '')
+    setEditingCommentAttachments(Array.isArray(c.attachments) ? [...c.attachments] : [])
+  }
+
+  const handleSaveEditComment = () => {
+    if (!editingCommentId) return
+    const text = editingCommentText.trim()
+    if (!text) return
+    setInternalComments((prev) =>
+      prev.map((c) =>
+        c.id === editingCommentId
+          ? { ...c, content: text, attachments: editingCommentAttachments }
+          : c,
+      ),
+    )
+    setEditingCommentId(null)
+    setEditingCommentText('')
+    setEditingCommentAttachments([])
+  }
+
+  const handleCancelEditComment = () => {
+    setEditingCommentId(null)
+    setEditingCommentText('')
+    setEditingCommentAttachments([])
+  }
+
+  const formatCommentDateTime = (iso?: string) => {
+    if (!iso) return '—'
+    try {
+      return new Date(iso).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    } catch {
+      return '—'
+    }
+  }
 
   // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
   // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
@@ -1821,6 +1953,11 @@ export function OrdemServicoForm() {
         isLinkedPropostaSemQuitacaoRef.current =
           Boolean((ord.ref_proposal_number || '').trim()) && !(loadedModality || '').trim()
         setNotes(ord.notes || '')
+        // [0.0.793] toggles de impressão + comentários internos (espelho da proposta):
+        // observações saem por padrão quando o campo não existe (OS antigas)
+        setPrintObservacoes(ord.print_observacoes !== false)
+        setPrintComentarios(ord.print_comentarios === true)
+        setInternalComments(parseOrderInternalComments(ord.internal_comments))
 
         // Resolve a proposta vinculada (id + número) para o botão ABRIR PS
         if (ord.ref_proposal_number && ord.ref_proposal_number.trim()) {
@@ -3201,6 +3338,10 @@ export function OrdemServicoForm() {
         payment_modalities: selectedQuitacaoFormas.map((f) => MODALITY_BY_FORMA[f] || f),
         card_brand: cardBrand,
         notes: notes.trim(),
+        // [0.0.793] toggles de impressão + comentários internos (service serializa o array)
+        print_observacoes: printObservacoes,
+        print_comentarios: printComentarios,
+        internal_comments: internalComments,
         // [0.0.774] name = descrição digitada pelo vendedor; tags ficam em serviceTypes
         items: items.map((it) => ({
           ...it,
@@ -3564,6 +3705,10 @@ export function OrdemServicoForm() {
         payment_modalities: selectedQuitacaoFormas.map((f) => MODALITY_BY_FORMA[f] || f),
         card_brand: cardBrand,
         notes: notes.trim(),
+        // [0.0.793] duplicação leva os toggles de impressão e os comentários internos
+        print_observacoes: printObservacoes,
+        print_comentarios: printComentarios,
+        internal_comments: internalComments,
         items: items.map((it, idx) => ({
           ...it,
           id: `item-${idx + 1}`,
@@ -3712,6 +3857,9 @@ export function OrdemServicoForm() {
       total: totalAmount,
       issue_date: issueDate,
       notes,
+      print_observacoes: printObservacoes,
+      print_comentarios: printComentarios,
+      internal_comments: internalComments,
       items,
       installments_data: installments,
       id: id || 'nova',
@@ -3797,6 +3945,9 @@ export function OrdemServicoForm() {
             frete_incluso_mercadoria: freteInclusoMercadoria,
             valor_transporte: valorTransporte,
             notes,
+            print_observacoes: printObservacoes,
+            print_comentarios: printComentarios,
+            internal_comments: internalComments,
             items,
             installments_data: installments,
             expand: { client: selectedClient },
@@ -7266,7 +7417,34 @@ export function OrdemServicoForm() {
                         </p>
                       </div>
                     </div>
-                    {renderSectionToggle(6)}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setPrintObservacoes((v) => !v)
+                        }}
+                        className={`h-8 px-3 rounded-lg text-[10px] font-bold uppercase inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                          printObservacoes
+                            ? 'bg-[#2070A0] border-[#2070A0] text-white hover:bg-[#185880]'
+                            : 'bg-white border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA]'
+                        }`}
+                        title={
+                          printObservacoes
+                            ? 'SAI NA IMPRESSÃO — clique para NÃO sair'
+                            : 'NÃO SAI NA IMPRESSÃO — clique para sair'
+                        }
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        SAIR NA IMPRESSÃO
+                        {printObservacoes ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <X className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      {renderSectionToggle(6)}
+                    </div>
                   </div>
 
                   {!isSectionCollapsed(6) && (
@@ -7282,6 +7460,270 @@ export function OrdemServicoForm() {
                         onChange={(e) => setNotes(e.target.value)}
                         className="rounded-xl border-[#DCE8D6] text-xs"
                       />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* CARD 8: COMENTÁRIOS INTERNOS — toggle SAIR NA IMPRESSÃO desmarcado por
+                  padrão (comentários internos só saem na impressão se o toggle for
+                  marcado); aceita anexos como na Proposta. Chave de colapso 10 (a 8 já é
+                  usada pelo bloco extra Terceirizado). */}
+              {!isProducaoUser && (
+                <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+                  <div
+                    className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between gap-2"
+                    onClick={handleSectionHeaderClick(10)}
+                  >
+                    <div className="flex items-start gap-2">
+                      <div>
+                        <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
+                          <MessageCircle className="h-5 w-5 text-[#5B8C51]" />
+                          8. COMENTÁRIOS INTERNOS
+                        </h2>
+                        <p className="text-xs text-[#6E7A68]">
+                          Anotações internas da equipe (não visíveis para o cliente)
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setPrintComentarios((v) => !v)
+                        }}
+                        className={`h-8 px-3 rounded-lg text-[10px] font-bold uppercase inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                          printComentarios
+                            ? 'bg-[#2070A0] border-[#2070A0] text-white hover:bg-[#185880]'
+                            : 'bg-white border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA]'
+                        }`}
+                        title={
+                          printComentarios
+                            ? 'SAI NA IMPRESSÃO — clique para NÃO sair'
+                            : 'NÃO SAI NA IMPRESSÃO — clique para sair'
+                        }
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        SAIR NA IMPRESSÃO
+                        {printComentarios ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <X className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      {renderSectionToggle(10)}
+                    </div>
+                  </div>
+
+                  {!isSectionCollapsed(10) && (
+                    <div className="space-y-3">
+                      {internalComments.length === 0 ? (
+                        <p className="text-[11px] text-[#6E7A68] italic py-2">
+                          Nenhum comentário interno registrado.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {internalComments.map((c) => (
+                            <div
+                              key={c.id}
+                              className="rounded-xl border border-[#DCE8D6] bg-[#F8FAF7] p-3 space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="text-[11px] font-bold text-[#22301E] truncate">
+                                    {c.author_name || '—'}
+                                  </span>
+                                  <span className="text-[10px] font-mono text-[#6E7A68] shrink-0">
+                                    {formatCommentDateTime(c.created_at)}
+                                  </span>
+                                </div>
+                                {editingCommentId !== c.id && (
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => startEditComment(c)}
+                                      className="text-[#2070A0] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
+                                      title="Editar comentário"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteInternalComment(c.id)}
+                                      className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
+                                      title="Excluir comentário"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+
+                              {editingCommentId === c.id ? (
+                                <div className="space-y-2">
+                                  <Textarea
+                                    rows={3}
+                                    value={editingCommentText}
+                                    onChange={(e) => setEditingCommentText(e.target.value)}
+                                    className="rounded-xl border-[#DCE8D6] text-xs bg-white"
+                                  />
+                                  {editingCommentAttachments.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {editingCommentAttachments.map((att) => (
+                                        <span
+                                          key={att.id}
+                                          className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#DCE8D6] px-2 py-1 text-[10px] font-mono"
+                                        >
+                                          <FileText className="h-3 w-3 text-[#6E7A68]" />
+                                          {att.name}
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setEditingCommentAttachments((prev) =>
+                                                prev.filter((a) => a.id !== att.id),
+                                              )
+                                            }
+                                            className="text-[#C76A5A] hover:text-[#9B3222]"
+                                            title="Remover anexo"
+                                          >
+                                            <X className="h-3 w-3" />
+                                          </button>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                  <input
+                                    ref={editCommentFileInputRef}
+                                    type="file"
+                                    multiple
+                                    className="hidden"
+                                    onChange={(e) => handleEditCommentFiles(e.target.files)}
+                                  />
+                                  <div className="flex items-center gap-2">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => editCommentFileInputRef.current?.click()}
+                                      className="h-8 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-[10px] font-bold inline-flex items-center gap-1"
+                                    >
+                                      <Paperclip className="h-3.5 w-3.5" /> ANEXAR
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      onClick={handleSaveEditComment}
+                                      className="h-8 rounded-lg bg-[#2E7D32] hover:bg-[#256428] text-white text-[10px] font-bold inline-flex items-center gap-1"
+                                    >
+                                      <Check className="h-3.5 w-3.5" /> SALVAR
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={handleCancelEditComment}
+                                      className="h-8 rounded-lg text-[10px] font-bold"
+                                    >
+                                      CANCELAR
+                                    </Button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <p className="text-xs text-[#22301E] whitespace-pre-wrap">
+                                    {c.content}
+                                  </p>
+                                  {Array.isArray(c.attachments) && c.attachments.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {c.attachments.map((att) => (
+                                        <span
+                                          key={att.id}
+                                          className="inline-flex items-center gap-1 rounded-lg bg-white border border-[#DCE8D6] px-2 py-1 text-[10px] font-mono"
+                                        >
+                                          <FileText className="h-3 w-3 text-[#6E7A68]" />
+                                          {att.name}
+                                          <button
+                                            type="button"
+                                            onClick={() => downloadOrderAttachment(att)}
+                                            className="text-[#3F6B37] hover:text-[#2E5028]"
+                                            title="Baixar anexo"
+                                          >
+                                            <Download className="h-3 w-3" />
+                                          </button>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Novo comentário interno */}
+                      <div className="space-y-2 rounded-xl border border-[#DCE8D6] bg-white p-3">
+                        <Textarea
+                          rows={2}
+                          placeholder="Escreva um comentário interno (autor e data são gravados automaticamente)..."
+                          value={newCommentText}
+                          onChange={(e) => setNewCommentText(e.target.value)}
+                          className="rounded-xl border-[#DCE8D6] text-xs"
+                        />
+                        {newCommentAttachments.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {newCommentAttachments.map((att) => (
+                              <span
+                                key={att.id}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6] px-2 py-1 text-[10px] font-mono"
+                              >
+                                <FileText className="h-3 w-3 text-[#6E7A68]" />
+                                {att.name}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setNewCommentAttachments((prev) =>
+                                      prev.filter((a) => a.id !== att.id),
+                                    )
+                                  }
+                                  className="text-[#C76A5A] hover:text-[#9B3222]"
+                                  title="Remover anexo"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <input
+                          ref={commentFileInputRef}
+                          type="file"
+                          multiple
+                          className="hidden"
+                          onChange={(e) => handleNewCommentFiles(e.target.files)}
+                        />
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => commentFileInputRef.current?.click()}
+                            className="h-8 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-[10px] font-bold inline-flex items-center gap-1"
+                          >
+                            <Paperclip className="h-3.5 w-3.5" /> ANEXAR ARQUIVO
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={!newCommentText.trim()}
+                            onClick={handleAddInternalComment}
+                            className="h-8 rounded-lg bg-[#2E7D32] hover:bg-[#256428] text-white text-[10px] font-bold inline-flex items-center gap-1"
+                          >
+                            <Plus className="h-3.5 w-3.5" /> ADICIONAR COMENTÁRIO
+                          </Button>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
