@@ -517,11 +517,7 @@ export function NotificationBell() {
 
   const handleDeleteAllNotifications = async () => {
     if (notifications.length === 0) return
-    if (
-      !window.confirm(
-        'APAGAR TODAS as mensagens do sino? Esta ação não pode ser desfeita.',
-      )
-    ) {
+    if (!window.confirm('APAGAR TODAS as mensagens do sino? Esta ação não pode ser desfeita.')) {
       return
     }
     setLoading(true)
@@ -878,10 +874,10 @@ export function NotificationBell() {
                     {notif.type !== 'proposal_approved' &&
                       notif.type !== 'proposal_rejected' &&
                       notif.type !== 'suggestion' && (
-                      <p className="text-[11px] text-[#556350] dark:text-[#9FB19B] mt-0.5 line-clamp-2 leading-relaxed uppercase">
-                        {notif.message.toUpperCase()}
-                      </p>
-                    )}
+                        <p className="text-[11px] text-[#556350] dark:text-[#9FB19B] mt-0.5 line-clamp-2 leading-relaxed uppercase">
+                          {notif.message.toUpperCase()}
+                        </p>
+                      )}
 
                     {notif.link && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-[var(--mrt-theme-primary)] mt-1.5 hover:underline">

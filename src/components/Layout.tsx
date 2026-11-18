@@ -539,6 +539,10 @@ export default function Layout() {
       path: '/sugestoes-ideias',
       icon: Lightbulb,
       visible: isMenuVisible('sugestoes_ideias'),
+      // [0.0.819] Badge com o NÚMERO de notificações de sugestões não lidas
+      // (ex.: as 2 ideias enviadas pelo comercial aparecem como "2")
+      badge: pendingBadges.sugestoes > 0 ? pendingBadges.sugestoes : undefined,
+      hasPending: pendingBadges.sugestoes > 0,
     },
   ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 

@@ -7,9 +7,11 @@ import { useRealtime } from '@/hooks/use-realtime'
 export interface PendingBadgesState {
   compras: number
   manutencao: number
+  sugestoes: number
   formatted: {
     compras?: string
     manutencao?: string
+    sugestoes?: string
   }
 }
 
@@ -21,35 +23,41 @@ function formatBadgeCount(count: number): string | undefined {
 
 /**
  * Hook centralizado para calcular o número de solicitações pendentes
- * para os módulos do menu lateral (Compras, Controle de Manutenção, etc.)
+ * para os módulos do menu lateral (Compras, Controle de Manutenção, Sugestões, etc.)
  *
  * Regras:
  * - FILIAL: vê apenas o que é destinado ou solicitado por sua filial
  * - MATRIZ / ADMINISTRADOR: vê todas as pendências
  * - Se o módulo estiver bloqueado para o cargo, o Layout não exibe o menu nem o badge
+ * - [0.0.819] SUGESTÕES E IDEIAS: contador de notificações do sino não lidas do
+ *   tipo 'suggestion' destinadas ao usuário (novas sugestões de outros usuários
+ *   e confirmações/respostas às suas) — mesmo critério de entrega do sino
  * - Atualização automática periódica (60s), via evento de foco/visibilidade e via Realtime
  */
 export function usePendingBadges(permissions?: {
   canViewCompras: boolean
   canViewManutencao: boolean
+  canViewSugestoes?: boolean
 }) {
   const { user } = useAuth()
   const isAdmin = isUserAdmin(user)
   const userUnidade: UserUnidade = user?.unidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
 
-  const [counts, setCounts] = useState<{ compras: number; manutencao: number }>({
+  const [counts, setCounts] = useState<{ compras: number; manutencao: number; sugestoes: number }>({
     compras: 0,
     manutencao: 0,
+    sugestoes: 0,
   })
 
   const canViewCompras = permissions ? permissions.canViewCompras : true
   const canViewManutencao = permissions ? permissions.canViewManutencao : true
+  const canViewSugestoes = permissions ? permissions.canViewSugestoes !== false : true
 
   const fetchBadges = useCallback(async () => {
     if (!user) return
 
     try {
-      const promises: [Promise<number>, Promise<number>] = [
+      const promises: [Promise<number>, Promise<number>, Promise<number>] = [
         // 1. COMPRAS: solicitações em status SOLICITADA
         (async () => {
           if (!canViewCompras) return 0
@@ -125,18 +133,35 @@ export function usePendingBadges(permissions?: {
             return 0
           }
         })(),
+
+        // 3. [0.0.819] SUGESTÕES E IDEIAS: notificações do sino não lidas do tipo
+        // 'suggestion' destinadas ao usuário logado (badge do menu lateral)
+        (async () => {
+          if (!canViewSugestoes) return 0
+          try {
+            const res = await pb.collection('notifications').getList(1, 1, {
+              filter: `type = 'suggestion' && target_user = '${user.id}' && read != true`,
+              fields: 'id',
+              requestKey: null,
+            })
+            return res.totalItems || 0
+          } catch {
+            return 0
+          }
+        })(),
       ]
 
-      const [comprasCount, manutencaoCount] = await Promise.all(promises)
+      const [comprasCount, manutencaoCount, sugestoesCount] = await Promise.all(promises)
 
       setCounts({
         compras: comprasCount,
         manutencao: manutencaoCount,
+        sugestoes: sugestoesCount,
       })
     } catch {
       /* ignore */
     }
-  }, [user, isAdmin, userUnidade, canViewCompras, canViewManutencao])
+  }, [user, isAdmin, userUnidade, canViewCompras, canViewManutencao, canViewSugestoes])
 
   // Busca inicial e ciclo a cada 60s
   useEffect(() => {
@@ -168,13 +193,16 @@ export function usePendingBadges(permissions?: {
   // Assinaturas realtime para atualizar os badges instantaneamente
   useRealtime('compras', () => fetchBadges(), Boolean(user && canViewCompras))
   useRealtime('maintenance_records', () => fetchBadges(), Boolean(user && canViewManutencao))
+  useRealtime('notifications', () => fetchBadges(), Boolean(user && canViewSugestoes))
 
   return {
     compras: counts.compras,
     manutencao: counts.manutencao,
+    sugestoes: counts.sugestoes,
     formatted: {
       compras: formatBadgeCount(counts.compras),
       manutencao: formatBadgeCount(counts.manutencao),
+      sugestoes: formatBadgeCount(counts.sugestoes),
     },
   }
 }
