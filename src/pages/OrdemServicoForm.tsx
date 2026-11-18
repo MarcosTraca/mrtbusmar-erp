@@ -353,6 +353,11 @@ export function OrdemServicoForm() {
 
   // Modal de notificação ao finalizar OS (quando status vira pronta ou entregue)
   const [finishNotificationModalOpen, setFinishNotificationModalOpen] = useState(false)
+  // 0.0.805: builders de envio são async (link rastreável) — URLs calculadas em effect, não no render
+  const [finishWhatsAppUrl, setFinishWhatsAppUrl] = useState<string | null>(null)
+  const [finishMailtoUrl, setFinishMailtoUrl] = useState<string | null>(null)
+  const [postSaveWhatsAppUrl, setPostSaveWhatsAppUrl] = useState<string | null>(null)
+  const [postSaveMailtoUrl, setPostSaveMailtoUrl] = useState<string | null>(null)
   const [notificationOrderRecord, setNotificationOrderRecord] = useState<ServiceOrderModel | null>(
     null,
   )
@@ -3003,7 +3008,8 @@ export function OrdemServicoForm() {
         .replace(/\{link\}/g, publicLink)
     } else {
       const term = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
-      message = `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Condição de Pagamento: *${term}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${sellerName}* · MRT Busmar Corte e Dobra` +
+      message =
+        `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Condição de Pagamento: *${term}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${sellerName}* · MRT Busmar Corte e Dobra` +
         (publicLink ? `\n\n🔗 Acompanhe sua OS: ${publicLink}` : '')
     }
 
@@ -3081,6 +3087,126 @@ export function OrdemServicoForm() {
       .then((rows) => setSendUnits(rows))
       .catch(() => null)
   }, [quickSendModalOpen])
+
+  // 0.0.805: builders de envio são async (link rastreável) — URLs da notificação de finalização
+  // calculadas em effect (fora do render), pois o modal é um IIFE síncrono.
+  useEffect(() => {
+    let cancelled = false
+    if (!finishNotificationModalOpen || !notificationOrderRecord) {
+      setFinishWhatsAppUrl(null)
+      setFinishMailtoUrl(null)
+      return
+    }
+    const client = selectedClient || notificationOrderRecord?.expand?.client
+    Promise.all([
+      buildOrderFinishedWhatsAppUrl(
+        notificationOrderRecord,
+        client,
+        user?.name || 'Equipe MRT Busmar',
+        customNotificationTemplate,
+      ),
+      buildOrderFinishedMailtoUrl(
+        notificationOrderRecord,
+        client,
+        user?.name || 'Equipe MRT Busmar',
+        customNotificationTemplate,
+      ),
+    ])
+      .then(([wa, mail]) => {
+        if (cancelled) return
+        setFinishWhatsAppUrl(wa ?? null)
+        setFinishMailtoUrl(mail ?? null)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFinishWhatsAppUrl(null)
+          setFinishMailtoUrl(null)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    finishNotificationModalOpen,
+    notificationOrderRecord,
+    selectedClient,
+    customNotificationTemplate,
+    user?.name,
+  ])
+
+  // 0.0.805: URLs do modal pós-salvar "Enviar a OS?" — também calculadas em effect.
+  useEffect(() => {
+    let cancelled = false
+    if (!postSaveSendModalOpen) {
+      setPostSaveWhatsAppUrl(null)
+      setPostSaveMailtoUrl(null)
+      return
+    }
+    const client = selectedClient || orderRecord?.expand?.client
+    const currentOrder: ServiceOrderModel = {
+      ...(orderRecord || ({} as any)),
+      number: officialNumber,
+      order_seq: orderSeq,
+      order_year: orderYear,
+      client: clientId,
+      status,
+      commercial_status: commercialStatus,
+      service_type: serviceType,
+      execution_deadline: executionDeadline,
+      total: totalAmount,
+      items,
+      notes,
+      // 0.0.735: nº da proposta vinculada vai para o corpo da mensagem
+      ref_proposal_number: refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
+      expand: { client },
+    } as any
+    Promise.all([
+      buildOrderFinishedWhatsAppUrl(
+        currentOrder,
+        client,
+        user?.name || 'Equipe MRT Busmar',
+        customNotificationTemplate,
+      ),
+      buildOrderFinishedMailtoUrl(
+        currentOrder,
+        client,
+        user?.name || 'Equipe MRT Busmar',
+        customNotificationTemplate,
+      ),
+    ])
+      .then(([wa, mail]) => {
+        if (cancelled) return
+        setPostSaveWhatsAppUrl(wa ?? null)
+        setPostSaveMailtoUrl(mail ?? null)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPostSaveWhatsAppUrl(null)
+          setPostSaveMailtoUrl(null)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+    orderRecord,
+    selectedClient,
+    officialNumber,
+    orderSeq,
+    orderYear,
+    clientId,
+    status,
+    commercialStatus,
+    serviceType,
+    executionDeadline,
+    totalAmount,
+    items,
+    notes,
+    refProposalNumber,
+    customNotificationTemplate,
+    user?.name,
+  ])
 
   // Abre o modal de envio rápido (destinatário livre) pré-preenchido com o cadastro
   const openQuickSend = () => {
@@ -4256,7 +4382,7 @@ export function OrdemServicoForm() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="rounded-2xl border-[#DCE8D6] w-48">
                   <DropdownMenuItem
-                    onClick={() => {
+                    onClick={async () => {
                       const client = selectedClient || orderRecord?.expand?.client
                       const currentOrder: ServiceOrderModel = {
                         ...(orderRecord || ({} as any)),
@@ -4277,7 +4403,7 @@ export function OrdemServicoForm() {
                         expand: { client },
                       } as any
 
-                     const url = await buildOrderFinishedWhatsAppUrl(
+                      const url = await buildOrderFinishedWhatsAppUrl(
                         currentOrder,
                         client,
                         user?.name || 'Equipe MRT Busmar',
@@ -4297,7 +4423,7 @@ export function OrdemServicoForm() {
                     <span>Reenviar WhatsApp</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={() => {
+                    onClick={async () => {
                       const client = selectedClient || orderRecord?.expand?.client
                       const currentOrder: ServiceOrderModel = {
                         ...(orderRecord || ({} as any)),
@@ -4317,7 +4443,7 @@ export function OrdemServicoForm() {
                           refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
                         expand: { client },
                       } as any
-                     const url = await buildOrderFinishedMailtoUrl(
+                      const url = await buildOrderFinishedMailtoUrl(
                         currentOrder,
                         client,
                         user?.name || 'Equipe MRT Busmar',
@@ -8340,24 +8466,9 @@ export function OrdemServicoForm() {
               client?.email,
             )
 
-            const [whatsappUrl, mailtoUrl] = await Promise.all([
-              notificationOrderRecord
-                ? buildOrderFinishedWhatsAppUrl(
-                    notificationOrderRecord,
-                    client,
-                    user?.name || 'Equipe MRT Busmar',
-                    customNotificationTemplate,
-                  )
-                : Promise.resolve(null),
-              notificationOrderRecord
-                ? buildOrderFinishedMailtoUrl(
-                    notificationOrderRecord,
-                    client,
-                    user?.name || 'Equipe MRT Busmar',
-                    customNotificationTemplate,
-                  )
-                : Promise.resolve(null),
-            ])
+            // 0.0.805: URLs calculadas em effect (builders async) — ver finishWhatsAppUrl/finishMailtoUrl
+            const whatsappUrl = finishWhatsAppUrl
+            const mailtoUrl = finishMailtoUrl
 
             return (
               <div className="space-y-4 py-2 text-xs">
@@ -8655,37 +8766,9 @@ export function OrdemServicoForm() {
           {(() => {
             const client = selectedClient || orderRecord?.expand?.client
             const clientName = client?.trade_name || client?.name || 'Cliente'
-            const currentOrder: ServiceOrderModel = {
-              ...(orderRecord || ({} as any)),
-              number: officialNumber,
-              order_seq: orderSeq,
-              order_year: orderYear,
-              client: clientId,
-              status,
-              commercial_status: commercialStatus,
-              service_type: serviceType,
-              execution_deadline: executionDeadline,
-              total: totalAmount,
-              items,
-              notes,
-              // 0.0.735: nº da proposta vinculada vai para o corpo da mensagem
-              ref_proposal_number:
-                refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
-              expand: { client },
-            } as any
-
-            const whatsappUrl = await buildOrderFinishedWhatsAppUrl(
-              currentOrder,
-              client,
-              user?.name || 'Equipe MRT Busmar',
-              customNotificationTemplate,
-            )
-            const mailtoUrl = await buildOrderFinishedMailtoUrl(
-              currentOrder,
-              client,
-              user?.name || 'Equipe MRT Busmar',
-              customNotificationTemplate,
-            )
+            // 0.0.805: URLs calculadas em effect (builders async) — ver postSaveWhatsAppUrl/postSaveMailtoUrl
+            const whatsappUrl = postSaveWhatsAppUrl
+            const mailtoUrl = postSaveMailtoUrl
 
             return (
               <div className="space-y-3 py-2 text-xs">

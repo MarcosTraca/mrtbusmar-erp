@@ -573,7 +573,7 @@ export default function OrdensServico() {
       /* intentionally ignored */
     }
 
-    const waUrl = buildOrderFinishedWhatsAppUrl(order, client, {
+    const waUrl = await buildOrderFinishedWhatsAppUrl(order, client, {
       collaboratorName,
       customTemplate,
       attachedFiles,
@@ -869,7 +869,7 @@ export default function OrdensServico() {
     }, 250)
   }
 
-  const dispatchEmailWithClient = (
+  const dispatchEmailWithClient = async (
     clientOption: EmailClientOption,
     order: ServiceOrderModel,
     attachedFiles?: ProposalAttachmentItem[],
@@ -884,7 +884,7 @@ export default function OrdensServico() {
       /* intentionally ignored */
     }
 
-    const mailtoUrl = buildOrderFinishedMailtoUrl(
+    const mailtoUrl = await buildOrderFinishedMailtoUrl(
       order,
       client,
       collaboratorName,
@@ -933,7 +933,7 @@ export default function OrdensServico() {
 
     const preferred = getPreferredEmailClient()
     if (preferred) {
-      dispatchEmailWithClient(preferred, order, attachedFiles)
+      await dispatchEmailWithClient(preferred, order, attachedFiles)
     } else {
       setPendingEmailOrder(order)
       setPendingEmailAttachments(attachedFiles || [])
@@ -2347,7 +2347,7 @@ export default function OrdensServico() {
             setPreferredEmailClient(clientOption)
           }
           if (pendingEmailOrder) {
-            dispatchEmailWithClient(clientOption, pendingEmailOrder, pendingEmailAttachments)
+            void dispatchEmailWithClient(clientOption, pendingEmailOrder, pendingEmailAttachments)
           }
           setPendingEmailOrder(null)
           setPendingEmailAttachments([])
