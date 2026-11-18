@@ -1386,6 +1386,7 @@ export default function ProducaoDistribuicao() {
         )
           return false
         if (statusFilter === 'EM PRODUÇÃO' && o.status !== 'em_producao') return false
+        if (statusFilter === 'RETRABALHO' && o.status !== 'retrabalho') return false
         if (statusFilter === 'PRONTAS' && o.status !== 'pronta') return false
         if (
           statusFilter === 'RETIRADAS' &&
@@ -2325,6 +2326,9 @@ export default function ProducaoDistribuicao() {
                 </SelectItem>
                 <SelectItem value="EM PRODUÇÃO" className="text-xs uppercase">
                   EM PRODUÇÃO
+                </SelectItem>
+                <SelectItem value="RETRABALHO" className="text-xs uppercase">
+                  RETRABALHO
                 </SelectItem>
                 <SelectItem value="PRONTAS" className="text-xs uppercase">
                   PRONTAS

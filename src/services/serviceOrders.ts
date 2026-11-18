@@ -14,6 +14,7 @@ export type ServiceOrderStatus =
   | 'em_producao'
   | 'aguardando_material'
   | 'pausada'
+  | 'retrabalho'
   | 'pronta'
   | 'entregue'
   | 'cancelada'

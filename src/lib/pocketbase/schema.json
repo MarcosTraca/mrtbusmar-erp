@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-18T13:09:06.061Z",
+  "generatedAt": "2026-11-18T14:03:18.385Z",
   "collections": [
     {
       "name": "users",
@@ -1484,22 +1484,6 @@
           "collectionRef": "clients"
         },
         {
-          "name": "status",
-          "type": "select",
-          "required": true,
-          "system": false,
-          "selectValues": [
-            "aberta",
-            "em producao",
-            "pronta",
-            "entregue",
-            "cancelada",
-            "Enviado a Produção",
-            "enviado_a_producao",
-            "enviado a producao"
-          ]
-        },
-        {
           "name": "items",
           "type": "json",
           "required": false,
@@ -1963,6 +1947,26 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "aberta",
+            "em producao",
+            "em_producao",
+            "Enviado a Produção",
+            "enviado_a_producao",
+            "enviado a producao",
+            "aguardando_material",
+            "pausada",
+            "pronta",
+            "entregue",
+            "cancelada",
+            "retrabalho"
+          ]
         }
       ],
       "indexes": [

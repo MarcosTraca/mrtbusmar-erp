@@ -169,6 +169,7 @@ export const RelatorioOrdensServico: React.FC = () => {
     { label: 'PENDENTE', value: 'PENDENTE' },
     { label: 'EM PRODUÇÃO', value: 'EM PRODUÇÃO' },
     { label: 'AGUARDANDO MATERIAL', value: 'AGUARDANDO MATERIAL' },
+    { label: 'RETRABALHO', value: 'RETRABALHO' },
     { label: 'PRONTA', value: 'PRONTA' },
     { label: 'ENTREGUE', value: 'ENTREGUE' },
     { label: 'RETIRADO', value: 'RETIRADO' },

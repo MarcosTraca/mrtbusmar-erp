@@ -797,6 +797,12 @@ export default function OrdensServico() {
             <Clock className="h-3 w-3" /> Pausada
           </span>
         )
+      case 'retrabalho':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]">
+            <RotateCw className="h-3 w-3" /> Retrabalho
+          </span>
+        )
       case 'pronta':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/50">
@@ -1196,6 +1202,9 @@ export default function OrdensServico() {
                     </SelectItem>
                     <SelectItem value="em producao" className="text-xs font-semibold uppercase">
                       EM PRODUÇÃO
+                    </SelectItem>
+                    <SelectItem value="retrabalho" className="text-xs font-semibold uppercase">
+                      RETRABALHO
                     </SelectItem>
                     <SelectItem value="pronta" className="text-xs font-semibold uppercase">
                       PRONTA

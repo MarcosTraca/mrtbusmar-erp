@@ -199,6 +199,7 @@ const SERVICE_ORDER_STATUSES = [
   { value: 'em_producao', label: 'EM PRODUÇÃO' },
   { value: 'aguardando_material', label: 'AGUARDANDO MATERIAL' },
   { value: 'pausada', label: 'PAUSADA' },
+  { value: 'retrabalho', label: 'RETRABALHO' },
   { value: 'pronta', label: 'PRONTA / FINALIZADA' },
   { value: 'entregue', label: 'ENTREGUE' },
   { value: 'cancelada', label: 'CANCELADA' },
@@ -221,6 +222,8 @@ function getProductionStatusSelectTriggerClass(status?: string): string {
       return `${base} bg-[#EA580C] hover:bg-[#C2410C]`
     case 'pausada':
       return `${base} bg-[#475569] hover:bg-[#334155]`
+    case 'retrabalho':
+      return `${base} bg-[#DC2626] hover:bg-[#B91C1C]`
     case 'pronta':
       return `${base} bg-[#15803D] hover:bg-[#166534]`
     case 'entregue':
