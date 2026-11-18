@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-18T16:34:17.347Z",
+  "generatedAt": "2026-11-18T17:16:45.732Z",
   "collections": [
     {
       "name": "users",
@@ -6897,6 +6897,18 @@
         },
         {
           "name": "can_export",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_send",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_deactivate",
           "type": "bool",
           "required": false,
           "system": false

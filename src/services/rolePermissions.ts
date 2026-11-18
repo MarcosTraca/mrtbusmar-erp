@@ -518,7 +518,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     crm_atividades: true,
     crm_pos_venda: true,
     producao_distribuicao: false,
-    producao_unidades: false,
+    producao_unidades: true, // COMERCIAL VÊ A LOCALIZAÇÃO DAS UNIDADES (SEM EDITAR)
     envios: true,
     transferencia_materiais: false,
     fornecedores: false,
@@ -556,6 +556,33 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     cost_categories: false,
     saude_financeira: false,
     relatorios: true,
+  },
+}
+
+/**
+ * Ações padrão por cargo/módulo aplicadas POR CIMA dos defaults e dos registros gravados.
+ * Regra do usuário: COMERCIAL vê e ENVIA/COMPARTILHA dados bancários (Bancos) e
+ * localização (Unidades), mas NÃO edita, NÃO exclui e NÃO desativa.
+ */
+export const ROLE_ACTION_OVERRIDES: Record<
+  string,
+  Record<string, Partial<RoleModulePermissionRules>>
+> = {
+  COMERCIAL: {
+    bancos: {
+      can_send: true,
+      can_edit: false,
+      can_delete: false,
+      can_deactivate: false,
+      can_add: false,
+    },
+    producao_unidades: {
+      can_send: true,
+      can_edit: false,
+      can_delete: false,
+      can_deactivate: false,
+      can_add: false,
+    },
   },
 }
 
@@ -647,7 +674,7 @@ export async function getRolePermissionsMap(role: string): Promise<Record<string
 }
 
 /**
- * Carrega a matriz detalhada com todas as ações (visualizar, adicionar, remover, editar, salvar, apenas do usuário)
+ * Carrega a matriz detalhada com todas as ações (visualizar, adicionar, remover, editar, salvar, enviar, desativar, apenas do usuário)
  */
 export async function getRoleDetailedPermissionsMap(
   role: string,
@@ -703,6 +730,16 @@ export async function getRoleDetailedPermissionsMap(
     }
   } catch (err) {
     console.warn('Erro ao ler role_permissions detalhadas:', err)
+  }
+
+  // Aplica as proteções fixas por cargo/módulo (ex.: COMERCIAL não edita/exclui/desativa em Bancos e Unidades)
+  const overrides = ROLE_ACTION_OVERRIDES[normRole]
+  if (overrides) {
+    for (const [modKey, rules] of Object.entries(overrides)) {
+      if (result[modKey]) {
+        result[modKey] = { ...result[modKey], ...rules }
+      }
+    }
   }
 
   return result

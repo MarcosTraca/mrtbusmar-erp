@@ -245,6 +245,8 @@ export function Permissoes() {
       can_save: false,
       can_print: false,
       can_export: false,
+      can_send: false,
+      can_deactivate: false,
       only_user: false,
     }
 
@@ -260,6 +262,8 @@ export function Permissoes() {
       updatedRules.can_save = false
       updatedRules.can_print = false
       updatedRules.can_export = false
+      updatedRules.can_send = false
+      updatedRules.can_deactivate = false
     }
 
     setSavingKey(`${moduleItem.key}-${ruleKey}`)
@@ -317,6 +321,8 @@ export function Permissoes() {
           can_save: true,
           can_print: true,
           can_export: true,
+          can_send: true,
+          can_deactivate: true,
           only_user: false,
         }
         await saveRolePermission(role, m.key, m.name, true, fullRules)
@@ -332,6 +338,8 @@ export function Permissoes() {
             can_save: true,
             can_print: true,
             can_export: true,
+            can_send: true,
+            can_deactivate: true,
             only_user: false,
           }
         }
@@ -367,6 +375,8 @@ export function Permissoes() {
           can_save: false,
           can_print: false,
           can_export: false,
+          can_send: false,
+          can_deactivate: false,
           only_user: false,
         }
         await saveRolePermission(role, m.key, m.name, false, fullRules)
@@ -382,6 +392,8 @@ export function Permissoes() {
             can_save: false,
             can_print: false,
             can_export: false,
+            can_send: false,
+            can_deactivate: false,
             only_user: false,
           }
         }
@@ -421,6 +433,8 @@ export function Permissoes() {
           can_save: can,
           can_print: can,
           can_export: can,
+          can_send: can,
+          can_deactivate: can,
           only_user: false,
         }
         await saveRolePermission(role, m.key, m.name, can, rules)
@@ -1059,6 +1073,9 @@ export function Permissoes() {
                         savingKey === `${item.key}-can_print` || savingKey === 'all'
                       const isBusyExport =
                         savingKey === `${item.key}-can_export` || savingKey === 'all'
+                      const isBusySend = savingKey === `${item.key}-can_send` || savingKey === 'all'
+                      const isBusyDeactivate =
+                        savingKey === `${item.key}-can_deactivate` || savingKey === 'all'
                       const isBusyOnlyUser =
                         savingKey === `${item.key}-only_user` || savingKey === 'all'
 
@@ -1264,6 +1281,46 @@ export function Permissoes() {
                                     handleUpdateRule(item, 'can_view_totals', c)
                                   }
                                   className="data-[state=checked]:bg-[#2070A0] scale-75 origin-right"
+                                />
+                              </div>
+                            )}
+
+                            {/* ENVIAR / COMPARTILHAR (Bancos: dados bancários; Unidades: localização) */}
+                            {(item.key === 'bancos' || item.key === 'producao_unidades') && (
+                              <div
+                                className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-bold transition-all ${
+                                  rules.can_send
+                                    ? 'bg-indigo-50 text-indigo-900 border-indigo-200'
+                                    : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                                }`}
+                              >
+                                <span>ENVIAR / COMPARTILHAR</span>
+                                <Switch
+                                  checked={Boolean(rules.can_send)}
+                                  disabled={isBusySend || !isVisible}
+                                  onCheckedChange={(c) => handleUpdateRule(item, 'can_send', c)}
+                                  className="data-[state=checked]:bg-indigo-600 scale-75 origin-right"
+                                />
+                              </div>
+                            )}
+
+                            {/* DESATIVAR (Bancos e Unidades) */}
+                            {(item.key === 'bancos' || item.key === 'producao_unidades') && (
+                              <div
+                                className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-bold transition-all ${
+                                  rules.can_deactivate
+                                    ? 'bg-orange-50 text-orange-900 border-orange-200'
+                                    : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                                }`}
+                              >
+                                <span>DESATIVAR</span>
+                                <Switch
+                                  checked={Boolean(rules.can_deactivate)}
+                                  disabled={isBusyDeactivate || !isVisible}
+                                  onCheckedChange={(c) =>
+                                    handleUpdateRule(item, 'can_deactivate', c)
+                                  }
+                                  className="data-[state=checked]:bg-orange-600 scale-75 origin-right"
                                 />
                               </div>
                             )}
