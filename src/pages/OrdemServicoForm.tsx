@@ -438,6 +438,9 @@ export function OrdemServicoForm() {
       responsavel?: string
       touched?: boolean
       tag_scopes?: Record<string, string>
+      // [0.0.783] espelho do tag_scopes preenchido pelo CADASTRO (não pelo default
+      // MATRIZ) — usado como fonte de exibição quando a tag não foi salva
+      tag_scopes_auto?: Record<string, string>
       tag_statuses?: Record<string, string>
       tag_deliveries?: Record<string, string>
     }>
@@ -683,6 +686,32 @@ export function OrdemServicoForm() {
     return []
   }
 
+  // [0.0.783] LOCAL (execução) do item derivado EXCLUSIVAMENTE do cadastro do tipo
+  // de serviço: primeira tag do item com execução definida no cadastro vence.
+  // MATRIZ só quando o item não tem tag vinculada ou a tag não está cadastrada.
+  const deriveItemScopeFromTags = (it: {
+    serviceTypes?: string[]
+    name?: string
+    description?: string
+  }): ProductionExecScope => {
+    const tags = getItemServiceTags(it as any)
+    for (const t of tags) {
+      const pt = productionTypesList.find(
+        (p) => p.name && p.name.trim().toUpperCase() === t.trim().toUpperCase(),
+      )
+      if (pt?.execution) return pt.execution
+    }
+    return 'MATRIZ' as ProductionExecScope
+  }
+
+  // [0.0.783] LOCAL (execução) de UMA tag pelo cadastro de tipos de serviço
+  const deriveTagScopeFromCadastro = (tagName: string): ProductionExecScope => {
+    const pt = productionTypesList.find(
+      (p) => p.name && p.name.trim().toUpperCase() === (tagName || '').trim().toUpperCase(),
+    )
+    return (pt?.execution || 'MATRIZ') as ProductionExecScope
+  }
+
   // Helper para alternar tipo de serviço em um item específico da OS.
   // [0.0.774] As tags ficam APENAS em serviceTypes — a descrição digitada pelo
   // vendedor nunca é sobrescrita pelas tags.
@@ -707,6 +736,30 @@ export function OrdemServicoForm() {
       cur.serviceTypes = updatedTypes
       copy[itemIndex] = cur
       return copy
+    })
+  }
+
+  // [0.0.783] NOVA tag vinculada ao item já nasce com o LOCAL do cadastro
+  // (production_types.execution) — nunca com MATRIZ automático.
+  const applyCadastroScopeToNewTag = (itemIndex: number, serviceName: string) => {
+    setOrderAllocations((prev) => {
+      const next = [...prev]
+      const cur = next[itemIndex]
+        ? { ...next[itemIndex] }
+        : {
+            service_order_item_id: items[itemIndex]?.id || `item-${itemIndex}`,
+            service_type:
+              items[itemIndex]?.name || items[itemIndex]?.description || `ITEM ${itemIndex + 1}`,
+            exec_scope: 'MATRIZ' as ProductionExecScope,
+            status: 'PENDENTE' as ProductionAllocationStatus,
+            touched: false,
+          }
+      cur.tag_scopes = { ...(cur.tag_scopes || {}) }
+      cur.tag_scopes[serviceName] = deriveTagScopeFromCadastro(serviceName)
+      cur.tag_scopes_auto = { ...(cur.tag_scopes_auto || {}) }
+      cur.tag_scopes_auto[serviceName] = deriveTagScopeFromCadastro(serviceName)
+      next[itemIndex] = cur
+      return next
     })
   }
 
@@ -1913,8 +1966,23 @@ export function OrdemServicoForm() {
               tag_scopes: parsedTags,
               tag_statuses: parsedStatuses,
               tag_deliveries: parsedDeliveries,
+              // [0.0.783] LOCAL por tag para as tags sem valor salvo: cadastro do
+              // tipo de serviço (nunca MATRIZ automático)
+              tag_scopes_auto: parsedTags,
             }
           })
+          // Preenche tags ausentes (tag_scopes_auto) pelo cadastro antes de setar o estado
+          for (const a of allocsMapped) {
+            const itemRef = itemsList.find((it: any) => (it.id || '') === a.service_order_item_id)
+            const tags = getItemServiceTags({
+              serviceTypes: itemRef?.serviceTypes,
+              name: itemRef?.name,
+              description: itemRef?.description,
+            } as any)
+            for (const tg of tags) {
+              if (!a.tag_scopes_auto[tg]) a.tag_scopes_auto[tg] = deriveTagScopeFromCadastro(tg)
+            }
+          }
           setOrderAllocations(allocsMapped)
         } catch (prodErr) {
           console.warn('Erro ao carregar unidades de produção:', prodErr)
@@ -2098,15 +2166,25 @@ export function OrdemServicoForm() {
             service_type: it.name || it.description || `ITEM ${idx + 1}`,
           }
         }
+        // [0.0.783] Alocação nova nasce com LOCAL derivado do cadastro do tipo de
+        // serviço (tag_scopes_auto) — MATRIZ só quando a tag não está cadastrada
+        const newTags = getItemServiceTags(it as any)
+        const newScopesAuto: Record<string, string> = {}
+        newTags.forEach((tg) => {
+          newScopesAuto[tg] = deriveTagScopeFromCadastro(tg)
+        })
+        const firstScope = (newScopesAuto[newTags[0]] || 'MATRIZ') as ProductionExecScope
         return {
           service_order_item_id: key,
           service_type: it.name || it.description || `ITEM ${idx + 1}`,
-          exec_scope: 'MATRIZ' as ProductionExecScope,
-          exec_unit: matrizU?.id,
+          exec_scope: firstScope,
+          exec_unit: firstScope === 'FILIAL' ? filialU?.id : matrizU?.id,
           delivery_unit: matrizU?.id,
           status: 'PENDENTE' as ProductionAllocationStatus,
           observacoes: '',
           touched: false,
+          tag_scopes: { ...newScopesAuto },
+          tag_scopes_auto: { ...newScopesAuto },
         }
       })
     })
@@ -5075,12 +5153,22 @@ export function OrdemServicoForm() {
                                                           >
                                                             <Checkbox
                                                               checked={isChecked}
-                                                              onCheckedChange={() =>
+                                                              onCheckedChange={() => {
+                                                                const willAdd = !isChecked
                                                                 handleToggleItemServiceType(
                                                                   index,
                                                                   svcName,
                                                                 )
-                                                              }
+                                                                if (willAdd) {
+                                                                  // [0.0.783] tag nova já
+                                                                  // nasce com o LOCAL do
+                                                                  // cadastro
+                                                                  applyCadastroScopeToNewTag(
+                                                                    index,
+                                                                    svcName,
+                                                                  )
+                                                                }
+                                                              }}
                                                               className="data-[state=checked]:bg-[#2070A0] data-[state=checked]:border-[#2070A0] shrink-0"
                                                             />
                                                             <span
@@ -5358,11 +5446,21 @@ export function OrdemServicoForm() {
                                                       pt.name.trim().toUpperCase() ===
                                                         svcName.trim().toUpperCase(),
                                                   )
+                                                  // [0.0.783] Precedência do LOCAL por tag:
+                                                  // 1) valor salvo/explícito por tag;
+                                                  // 2) cadastro do tipo de serviço;
+                                                  // 3) escopo do item; 4) MATRIZ.
+                                                  // O default MATRIZ (exec_scope quando
+                                                  // untouched) NUNCA vence o cadastro.
                                                   const tagScope =
                                                     (itemAlloc?.tag_scopes &&
                                                       itemAlloc.tag_scopes[svcName]) ||
-                                                    itemAlloc?.exec_scope ||
+                                                    (itemAlloc?.tag_scopes_auto &&
+                                                      itemAlloc.tag_scopes_auto[svcName]) ||
                                                     allocPt?.execution ||
+                                                    (itemAlloc?.touched
+                                                      ? itemAlloc?.exec_scope
+                                                      : undefined) ||
                                                     'MATRIZ'
                                                   const tagDelivery =
                                                     (itemAlloc?.tag_deliveries &&
