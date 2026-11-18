@@ -5771,7 +5771,7 @@ export default function PropostaForm() {
                                     ),
                                   )
                                   if (osList.length > 0) {
-                                    return ` referente à(s) ${osList.map((os) => `OS ${os}`).join(', ')}`
+                                    return ` referente à(s) ${osList.join(', ')}`
                                   }
                                   return ''
                                 })()}
@@ -5788,7 +5788,7 @@ export default function PropostaForm() {
                                           key={ent.id || idx}
                                           className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800 border border-red-300"
                                         >
-                                          {osNum ? `OS ${osNum}` : ent.description || 'DÉBITO'}:{' '}
+                                          {osNum || ent.description || 'DÉBITO'}:{' '}
                                           {formatCurrencyBRL(ent.amount)}
                                         </span>
                                       )
