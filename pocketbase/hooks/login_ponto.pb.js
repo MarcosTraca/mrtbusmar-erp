@@ -92,12 +92,30 @@ routerAdd('POST', '/backend/v1/mrt/login-registrar-ponto', (e) => {
     })
   }
 
-  // Localiza a ficha do colaborador pelo e-mail (sem PIN)
+  // Localiza a ficha do colaborador pelo e-mail (sem PIN); se a ficha não tiver
+  // e-mail (ou tiver e-mail diferente do login), cai no vínculo user_account,
+  // que é a referência canônica entre o login e a ficha (padrão do ERP).
   let seller = null
   try {
     seller = $app.findFirstRecordByFilter('sellers', `email = '${email}'`)
   } catch (_) {
     seller = null
+  }
+  if (!seller) {
+    try {
+      seller = $app.findFirstRecordByFilter('sellers', `user_account = '${authRecord.id}'`)
+    } catch (_) {
+      seller = null
+    }
+  }
+  if (!seller) {
+    try {
+      // Último recurso: e-mail da ficha igual ao do login SEM @domínio (parte local)
+      const localPart = email.split('@')[0]
+      seller = $app.findFirstRecordByFilter('sellers', `email ~ '${localPart}'`)
+    } catch (_) {
+      seller = null
+    }
   }
 
   // Sem ficha vinculada: resposta silenciosa (o front não mostra erro)
@@ -222,6 +240,26 @@ routerAdd('POST', '/backend/v1/mrt/login-registrar-ponto', (e) => {
       reason: 'COMPLETO',
       message: 'TODOS OS 4 REGISTROS DE PONTO DE HOJE JÁ FORAM PREENCHIDOS.',
     })
+  }
+
+  // ANTI-DUPLICIDADE (0.0.822): uma batida por evento, com janela de debounce de
+  // 10 minutos desde a última marcação (last_event_time). Evita que relogins /
+  // restaurações de sessão em sequência poluam os slots do dia (ex.: um login às
+  // 18:50 virar "VOLTA DO ALMOÇO" quando o expediente já tinha terminado).
+  const lastEventTime = trackingRecord
+    ? toSafeStr(trackingRecord.getString('last_event_time')).trim()
+    : ''
+  const lastEventMinutes = timeToMinutes(lastEventTime)
+  if (trackingRecord && lastEventMinutes !== null) {
+    const diffMinutes = nowMinutes - lastEventMinutes
+    if (diffMinutes >= 0 && diffMinutes < 10) {
+      return e.json(200, {
+        success: true,
+        registered: false,
+        reason: 'DEBOUNCE',
+        message: `PONTO JÁ REGISTRADO ÀS ${lastEventTime}. AGUARDE 10 MINUTOS PARA NOVA MARCAÇÃO.`,
+      })
+    }
   }
 
   // 1. ENTRADA: tolerância de até 4 minutos antes do início
