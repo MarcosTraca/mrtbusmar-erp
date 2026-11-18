@@ -219,6 +219,39 @@ export async function markNotificationAsRead(id: string): Promise<boolean> {
 }
 
 /**
+ * [0.0.819] Apaga UMA notificação do sino (ADMIN)
+ */
+export async function deleteNotification(id: string): Promise<boolean> {
+  try {
+    await pb.collection('notifications').delete(id)
+    return true
+  } catch (err) {
+    console.warn('Falha ao apagar notificação:', err)
+    return false
+  }
+}
+
+/**
+ * [0.0.819] Apaga TODAS as notificações do sino (ADMIN) — ids das notificações carregadas
+ */
+export async function deleteAllNotifications(ids: string[]): Promise<boolean> {
+  try {
+    await Promise.all(
+      ids.map((id) =>
+        pb
+          .collection('notifications')
+          .delete(id)
+          .catch(() => null),
+      ),
+    )
+    return true
+  } catch (err) {
+    console.warn('Falha ao apagar todas as notificações:', err)
+    return false
+  }
+}
+
+/**
  * Marca todas as notificações do usuário como lidas
  */
 export async function markAllNotificationsAsRead(ids: string[]): Promise<boolean> {

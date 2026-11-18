@@ -18,6 +18,7 @@ import {
   Volume2,
   VolumeX,
   Lightbulb,
+  Trash2,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -35,9 +36,12 @@ import {
   getNotifications,
   markNotificationAsRead,
   markAllNotificationsAsRead,
+  deleteNotification,
+  deleteAllNotifications,
   type NotificationModel,
 } from '@/services/notifications'
 import { getUserPreference, setUserPreference } from '@/services/userPreferences'
+import { isUserAdmin } from '@/services/menuPermissions'
 import pb from '@/lib/pocketbase/client'
 
 function playNotificationAudio(type: string) {
@@ -226,6 +230,8 @@ export function NotificationBell() {
   const sellerNameRef = useRef<string>('')
   const sellerIdRef = useRef<string>('')
   const isManagerOrAdminRef = useRef(false)
+  // [0.0.819] COMERCIAL também ouve o som de aprovação de PS (igual ao administrador)
+  const isComercialRef = useRef(false)
   // [0.0.797] Módulos com permissão do cargo PRODUÇÃO (filtro de notificações do sino)
   const [productionAllowedModules, setProductionAllowedModules] = useState<Set<string>>(new Set())
   const [isManagerOrAdminUser, setIsManagerOrAdminUser] = useState(false)
@@ -317,7 +323,10 @@ export function NotificationBell() {
     if (user) {
       getUserCanonicalRole(user)
         .then((r) => {
-          if (active) setUserRole(r)
+          if (active) {
+            setUserRole(r)
+            isComercialRef.current = r === 'COMERCIAL'
+          }
           // [0.0.797] Cargo PRODUÇÃO: carrega os módulos com permissão para o filtro do sino
           if (active && r === 'PRODUÇÃO') {
             getRolePermissionsMap('PRODUÇÃO')
@@ -334,7 +343,10 @@ export function NotificationBell() {
           }
         })
         .catch(() => {
-          if (active) setUserRole('ADMINISTRATIVO')
+          if (active) {
+            setUserRole('ADMINISTRATIVO')
+            isComercialRef.current = false
+          }
         })
     }
     return () => {
@@ -438,7 +450,11 @@ export function NotificationBell() {
 
                 if (isResponsibleSeller || isResponsibleLogged) {
                   playApprovalAudio()
-                } else if (isManagerOrAdminRef.current && !approvalSoundMutedRef.current) {
+                } else if (
+                  (isManagerOrAdminRef.current && !approvalSoundMutedRef.current) ||
+                  isComercialRef.current
+                ) {
+                  // [0.0.819] COMERCIAL ouve o som de aprovação de PS como o administrador
                   playApprovalAudio()
                 }
                 break
@@ -489,6 +505,30 @@ export function NotificationBell() {
       markNotificationAsRead(notif.id)
       setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)))
     }
+  }
+
+  // [0.0.819] ADMIN: apagar a notificação SELECIONADA e APAGAR TODAS as mensagens do sino
+  const isAdminBell = useMemo(() => isUserAdmin(user), [user])
+
+  const handleDeleteNotification = async (notif: NotificationModel) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== notif.id))
+    await deleteNotification(notif.id)
+  }
+
+  const handleDeleteAllNotifications = async () => {
+    if (notifications.length === 0) return
+    if (
+      !window.confirm(
+        'APAGAR TODAS as mensagens do sino? Esta ação não pode ser desfeita.',
+      )
+    ) {
+      return
+    }
+    setLoading(true)
+    const ids = notifications.map((n) => n.id)
+    setNotifications([])
+    await deleteAllNotifications(ids)
+    setLoading(false)
   }
 
   const getIcon = (type: string) => {
@@ -632,21 +672,40 @@ export function NotificationBell() {
               </span>
             )}
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleMarkAllRead}
-            disabled={loading || unreadCount === 0}
-            className="h-7 w-7 p-0 rounded-lg text-[var(--mrt-theme-primary)] hover:bg-white dark:hover:bg-[#20291F] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
-            title="MARCAR TODAS AS NOTIFICAÇÕES COMO LIDAS"
-            aria-label="MARCAR TODAS AS NOTIFICAÇÕES COMO LIDAS"
-          >
-            {loading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <CheckCheck className="h-3.5 w-3.5" />
+          <div className="flex items-center gap-1">
+            {isAdminBell && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleDeleteAllNotifications}
+                disabled={loading || notifications.length === 0}
+                className="h-7 w-7 p-0 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+                title="APAGAR TODAS AS MENSAGENS DO SINO"
+                aria-label="APAGAR TODAS AS MENSAGENS DO SINO"
+              >
+                {loading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+              </Button>
             )}
-          </Button>{' '}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleMarkAllRead}
+              disabled={loading || unreadCount === 0}
+              className="h-7 w-7 p-0 rounded-lg text-[var(--mrt-theme-primary)] hover:bg-white dark:hover:bg-[#20291F] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+              title="MARCAR TODAS AS NOTIFICAÇÕES COMO LIDAS"
+              aria-label="MARCAR TODAS AS NOTIFICAÇÕES COMO LIDAS"
+            >
+              {loading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CheckCheck className="h-3.5 w-3.5" />
+              )}
+            </Button>
+          </div>
         </div>
 
         <div className="max-h-[380px] overflow-y-auto divide-y divide-[var(--mrt-theme-border)]/40">
@@ -756,7 +815,69 @@ export function NotificationBell() {
                       </div>
                     )}
 
-                    {notif.type !== 'proposal_approved' && notif.type !== 'proposal_rejected' && (
+                    {notif.type === 'suggestion' &&
+                      String(notif.metadata?.kind || 'suggestion') === 'suggestion_answered' && (
+                        <div className="mt-1.5 p-2 rounded-lg bg-[#E5EFF6] dark:bg-[#14293A] border border-[#A7CCE1] dark:border-[#2A4A63] space-y-1">
+                          <span className="text-[9px] font-bold text-[#1B5E86] tracking-wider uppercase">
+                            RESPOSTA DA ADMINISTRAÇÃO À SUA SUGESTÃO
+                          </span>
+                          <p className="text-[11px] font-bold text-[#1B5E86] dark:text-[#7FB6D8] uppercase leading-tight line-clamp-2">
+                            {String(notif.metadata?.title || notif.title).toUpperCase()}
+                          </p>
+                          {notif.metadata?.status && (
+                            <span className="text-[10px] font-semibold text-[#2070A0] uppercase">
+                              STATUS: {String(notif.metadata.status).toUpperCase()}
+                            </span>
+                          )}
+                          {notif.metadata?.notes && (
+                            <p className="text-[10px] italic text-[#4A5D6E] dark:text-[#A3B8C8] line-clamp-2">
+                              “{String(notif.metadata.notes)}”
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                    {notif.type === 'suggestion' &&
+                      String(notif.metadata?.kind || 'suggestion') ===
+                        'suggestion_confirmation' && (
+                        <div className="mt-1.5 p-2 rounded-lg bg-[#EAF7EE] dark:bg-[#1C2C1E] border border-[#BDE8C7] dark:border-[#2A4D30] space-y-1">
+                          <span className="text-[9px] font-bold text-[#16A34A] tracking-wider uppercase">
+                            SUGESTÃO RECEBIDA — ESTAREMOS ANALISANDO
+                          </span>
+                          <p className="text-[11px] font-bold text-[#1B5E20] dark:text-[#A7E2AF] uppercase leading-tight line-clamp-2">
+                            {String(notif.metadata?.title || notif.title).toUpperCase()}
+                          </p>
+                        </div>
+                      )}
+
+                    {notif.type === 'suggestion' &&
+                      (String(notif.metadata?.kind || 'suggestion') === 'suggestion' ||
+                        !notif.metadata?.kind) && (
+                        <div className="mt-1.5 p-2 rounded-lg bg-[#FFF8E7] dark:bg-[#2A2313] border border-[#F0D9A0] dark:border-[#4A3E1E] space-y-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[9px] font-bold text-[#A66C06] tracking-wider uppercase">
+                              NOVA SUGESTÃO & IDEIA
+                            </span>
+                            {notif.metadata?.category && (
+                              <span className="text-[9px] font-semibold text-[#8A5A05] bg-white dark:bg-[#131D14] px-1.5 py-0.5 rounded border border-[#E3C88A] uppercase truncate max-w-[140px]">
+                                {String(notif.metadata.category).toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] font-bold text-[#7A4E05] dark:text-[#E8C268] uppercase leading-tight line-clamp-2">
+                            {String(notif.metadata?.title || notif.title).toUpperCase()}
+                          </p>
+                          {notif.metadata?.author_name && (
+                            <span className="text-[10px] text-[#A66C06] uppercase">
+                              ENVIADA POR {String(notif.metadata.author_name).toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                    {notif.type !== 'proposal_approved' &&
+                      notif.type !== 'proposal_rejected' &&
+                      notif.type !== 'suggestion' && (
                       <p className="text-[11px] text-[#556350] dark:text-[#9FB19B] mt-0.5 line-clamp-2 leading-relaxed uppercase">
                         {notif.message.toUpperCase()}
                       </p>
@@ -779,6 +900,22 @@ export function NotificationBell() {
                           : 'var(--mrt-theme-primary)',
                       }}
                     />
+                  )}
+
+                  {isAdminBell && (
+                    <button
+                      type="button"
+                      title="APAGAR ESTA NOTIFICAÇÃO"
+                      aria-label="APAGAR ESTA NOTIFICAÇÃO"
+                      className="shrink-0 mt-1 p-1.5 rounded-lg text-neutral-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        handleDeleteNotification(notif)
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   )}
                 </div>
               )
