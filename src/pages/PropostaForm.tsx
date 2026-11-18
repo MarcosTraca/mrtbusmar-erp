@@ -879,6 +879,9 @@ export default function PropostaForm() {
 
   // 6. Observações
   const [notes, setNotes] = useState('')
+  // [0.0.789] Toggles de impressão: Observações Técnicas sai por padrão; Comentários Internos não
+  const [printObservacoes, setPrintObservacoes] = useState<boolean>(true)
+  const [printComentarios, setPrintComentarios] = useState<boolean>(false)
   const [internalComments, setInternalComments] = useState<ProposalInternalComment[]>([])
   const [newCommentText, setNewCommentText] = useState('')
   const [newCommentAttachments, setNewCommentAttachments] = useState<CommentAttachmentItem[]>([])
@@ -1136,6 +1139,8 @@ export default function PropostaForm() {
             setVolumeItems(parseVolumeItemsList(prop.volume_items))
             setNotes(prop.notes || '')
             setInternalComments(parseProposalInternalComments(prop.internal_comments))
+            setPrintObservacoes(prop.print_observacoes !== false)
+            setPrintComentarios(prop.print_comentarios === true)
 
             // 3.1 Composição de Valores (padronizado com parseValueComposition)
             try {
@@ -2840,6 +2845,8 @@ export default function PropostaForm() {
         installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
         attachments_data: allAttachments,
         internal_comments: internalComments,
+        print_observacoes: printObservacoes,
+        print_comentarios: printComentarios,
         value_composition: {
           materialValue: totalMaterialSum,
           serviceValues: serviceCosts,
@@ -8508,12 +8515,24 @@ export default function PropostaForm() {
                 <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                   <div>
                     <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
-                      7. OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES)
+                      7. OBSERVAÇÕES TÉCNICAS &amp; PRODUÇÃO
                     </h2>
                     <p className="text-xs text-[#6E7A68] uppercase">
-                      INSTRUÇÕES COMPLEMENTARES IMPRESSAS E ANOTAÇÕES INTERNAS DA EQUIPE
+                      INSTRUÇÕES TÉCNICAS DE CORTE, ACABAMENTO E PRODUÇÃO
                     </p>
                   </div>
+                  <label className="flex items-center gap-1.5 cursor-pointer select-none shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={printObservacoes}
+                      onChange={(e) => setPrintObservacoes(e.target.checked)}
+                      disabled={effectiveReadOnly}
+                      className="h-4 w-4 accent-[#2070A0]"
+                    />
+                    <span className="text-[11px] font-bold text-[#2070A0] uppercase whitespace-nowrap">
+                      SAIR NA IMPRESSÃO
+                    </span>
+                  </label>
                   <Button
                     type="button"
                     variant="outline"
@@ -8550,8 +8569,52 @@ export default function PropostaForm() {
                         readOnly={effectiveReadOnly}
                       />
                     </div>
+                  </>
+                )}
+              </div>
 
-                    {/* SEÇÃO DE COMENTÁRIOS INTERNOS (NÃO IMPRESSOS / USO INTERNO DA EQUIPE) */}
+              {/* CARD 8: COMENTÁRIOS INTERNOS (NÃO SAEM NA IMPRESSÃO POR PADRÃO) */}
+              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
+                <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+                  <div>
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                      8. COMENTÁRIOS INTERNOS
+                    </h2>
+                    <p className="text-xs text-[#6E7A68] uppercase">
+                      ANOTAÇÕES EXCLUSIVAS DA EQUIPE — NÃO SAEM NA IMPRESSÃO POR PADRÃO
+                    </p>
+                  </div>
+                  <label className="flex items-center gap-1.5 cursor-pointer select-none shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={printComentarios}
+                      onChange={(e) => setPrintComentarios(e.target.checked)}
+                      disabled={effectiveReadOnly}
+                      className="h-4 w-4 accent-[#2070A0]"
+                    />
+                    <span className="text-[11px] font-bold text-[#2070A0] uppercase whitespace-nowrap">
+                      SAIR NA IMPRESSÃO
+                    </span>
+                  </label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => toggleSection(8)}
+                    className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                    title={collapsedSections[8] ? 'MAXIMIZAR SEÇÃO 8' : 'MINIMIZAR SEÇÃO 8'}
+                    aria-label={collapsedSections[8] ? 'MAXIMIZAR SEÇÃO 8' : 'MINIMIZAR SEÇÃO 8'}
+                  >
+                    {collapsedSections[8] ? (
+                      <ChevronDown className="h-4 w-4 text-[#2070A0]" />
+                    ) : (
+                      <ChevronUp className="h-4 w-4 text-[#2070A0]" />
+                    )}
+                  </Button>
+                </div>
+
+                {!collapsedSections[8] && (
+                  <>
                     <div className="p-4 sm:p-5 rounded-2xl bg-[#F6F8F5] border-2 border-dashed border-[#C5D9BE] space-y-4">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DCE8D6] pb-3">
                         <div className="flex items-center gap-2">
