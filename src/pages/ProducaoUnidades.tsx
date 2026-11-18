@@ -45,6 +45,7 @@ import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { LocationShareModal, buildUnitFullAddress } from '@/components/LocationShareModal'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { useModulePermission } from '@/hooks/use-module-permission'
 import {
   getProductionUnits,
   createProductionUnit,
@@ -58,6 +59,15 @@ import {
 export default function ProducaoUnidades() {
   const { toast } = useToast()
   const canSendMessages = useMessagingPermission()
+  // Permissões granulares da matriz de cargos (role_permissions): COMERCIAL envia
+  // localização, mas NÃO edita, NÃO exclui e NÃO desativa; ADMIN tem tudo.
+  const {
+    canAdd: canAddUnit,
+    canUpdate: canUpdateUnit,
+    canDelete: canDeleteUnit,
+    canDeactivate: canDeactivateUnit,
+  } = useModulePermission('producao_unidades')
+  const canSendLocation = canSendMessages || canDeactivateUnit || canUpdateUnit || canAddUnit
   const [units, setUnits] = useState<ProductionUnitModel[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
@@ -457,6 +467,7 @@ export default function ProducaoUnidades() {
 
                   {/* Ações do Card */}
                   <div className="pt-3 border-t border-[#E3EEF6] flex flex-wrap items-center gap-1.5">
+                    {canDeactivateUnit && (
                     <Button
                       type="button"
                       variant="outline"
@@ -472,6 +483,7 @@ export default function ProducaoUnidades() {
                       <Power className="h-3 w-3" />
                       {unit.ativo ? 'DESATIVAR' : 'ATIVAR'}
                     </Button>
+                    )}
 
                     {canSendMessages && (
                       <Button
@@ -499,6 +511,7 @@ export default function ProducaoUnidades() {
                       </Button>
                     )}
 
+                    {canUpdateUnit && (
                     <Button
                       type="button"
                       variant="outline"
@@ -510,7 +523,9 @@ export default function ProducaoUnidades() {
                       <Pencil className="h-3 w-3" />
                       EDITAR
                     </Button>
+                    )}
 
+                    {canDeleteUnit && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -519,6 +534,7 @@ export default function ProducaoUnidades() {
                         setUnitToDelete(unit)
                         setDeleteConfirmOpen(true)
                       }}
+>>>>>>>
                       className="h-8 w-8 p-0 rounded-xl text-[#C76A5A] hover:bg-[#FEE2E2] hover:text-[#B91C1C] shrink-0"
                       title="EXCLUIR UNIDADE"
                     >

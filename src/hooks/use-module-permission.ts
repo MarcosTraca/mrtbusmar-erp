@@ -33,6 +33,8 @@ export interface ModulePermissionCheck {
   canViewPaymentTerms: boolean
   canViewFiles: boolean
   canDeleteFiles: boolean
+  canSend: boolean
+  canDeactivate: boolean
   isAdmin: boolean
   isProductionRole: boolean
   canonicalRole: string | null
@@ -107,6 +109,8 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
       canViewPaymentTerms: true,
       canViewFiles: true,
       canDeleteFiles: true,
+      canSend: true,
+      canDeactivate: true,
       isAdmin: true,
       isProductionRole: false,
       canonicalRole: 'ADMINISTRADOR',
@@ -225,6 +229,14 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
         ? Boolean(mod.can_delete_files)
         : true
       : (permissions?.canDeleteFiles ?? true),
+    canSend:
+      currentRoleRules !== undefined && currentRoleRules !== null
+        ? Boolean(currentRoleRules.can_send)
+        : true,
+    canDeactivate:
+      currentRoleRules !== undefined && currentRoleRules !== null
+        ? Boolean(currentRoleRules.can_deactivate)
+        : true,
     isAdmin: false,
     isProductionRole,
     canonicalRole: currentRole,

@@ -1060,6 +1060,8 @@ export function Permissoes() {
                         can_save: false,
                         can_print: false,
                         can_export: false,
+                        can_send: false,
+                        can_deactivate: false,
                         only_user: false,
                       }
                       const isVisible = rules.can_view === true

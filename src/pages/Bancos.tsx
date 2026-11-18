@@ -96,8 +96,10 @@ function makeFallbackClient(displayName: string): ClientModel {
 export function Bancos() {
   const { toast } = useToast()
   const { user } = useAuth()
-  const { canAdd, canUpdate, canDelete, isAdmin } = useModulePermission('bancos')
+  const { canAdd, canUpdate, canDelete, canSend, isAdmin } = useModulePermission('bancos')
   const canSendMessages = useMessagingPermission()
+  // Envio de dados bancários: role rule can_send OU permissão de mensagens (ex.: COMERCIAL)
+  const canSendBankData = isAdmin || canSend || canSendMessages
 
   const [loading, setLoading] = useState(true)
   const [banks, setBanks] = useState<BankModel[]>([])
@@ -1042,7 +1044,7 @@ export function Bancos() {
                               />
                             )}
                           </Button>
-                          {canSendMessages && (
+                          {canSendBankData && (
                             <Button
                               type="button"
                               variant="ghost"
