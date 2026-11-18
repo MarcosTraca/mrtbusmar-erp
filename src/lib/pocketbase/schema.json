@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-18T14:03:18.385Z",
+  "generatedAt": "2026-11-18T14:44:57.729Z",
   "collections": [
     {
       "name": "users",
@@ -1967,12 +1967,25 @@
             "cancelada",
             "retrabalho"
           ]
+        },
+        {
+          "name": "share_token",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "read_at",
+          "type": "date",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_so_number ON service_orders (number)",
         "CREATE INDEX idx_so_client ON service_orders (client)",
-        "CREATE INDEX idx_so_status ON service_orders (status)"
+        "CREATE INDEX idx_so_status ON service_orders (status)",
+        "CREATE INDEX `idx_so_share_token` ON `service_orders` (share_token)"
       ]
     },
     {
@@ -3950,6 +3963,7 @@
             "proposal_sent_email",
             "order_sent_whatsapp",
             "order_sent_email",
+            "order_viewed",
             "system",
             "maintenance_request",
             "credit_analysis_requested",
