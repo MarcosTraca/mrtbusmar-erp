@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-18T15:04:01.817Z",
+  "generatedAt": "2026-11-18T15:16:31.637Z",
   "collections": [
     {
       "name": "users",
@@ -1977,6 +1977,18 @@
         {
           "name": "read_at",
           "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "viewed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "view_count",
+          "type": "number",
           "required": false,
           "system": false
         }

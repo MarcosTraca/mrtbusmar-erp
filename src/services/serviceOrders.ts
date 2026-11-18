@@ -1266,20 +1266,18 @@ export async function getPublicServiceOrderByToken(token: string): Promise<Servi
 }
 
 /**
- * Registra a visualização pública da OS: grava viewed_at (na 1ª) e
- * incrementa view_count. NUNCA toca no status comercial/produção.
+ * Registra a visualização pública da OS via hook server-side
+ * (POST /backend/v1/mrt/os-view/:token) — o updateRule de service_orders
+ * permanece fechado; a escrita acontece só no servidor, que também cria
+ * a notificação order_viewed para GERENTE/ADMIN na primeira visualização.
  */
-export async function registerServiceOrderView(
-  orderId: string,
-  current?: { viewed_at?: string; view_count?: number },
-): Promise<void> {
+export async function registerServiceOrderViewPublic(token: string): Promise<void> {
   try {
-    const payload: Record<string, any> = {
-      view_count: (Number(current?.view_count) || 0) + 1,
-    }
-    if (!current?.viewed_at) payload.viewed_at = new Date().toISOString()
-    await pb.collection('service_orders').update(orderId, payload)
+    await pb.send('/backend/v1/mrt/os-view/' + encodeURIComponent(token), {
+      method: 'POST',
+      body: {},
+    })
   } catch (err) {
-    console.warn('Falha ao registrar visualização da OS:', err)
+    console.warn('Falha ao registrar visualização pública da OS:', err)
   }
 }

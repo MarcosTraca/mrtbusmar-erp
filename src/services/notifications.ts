@@ -10,6 +10,7 @@ export type NotificationType =
   | 'proposal_sent_email'
   | 'order_sent_whatsapp'
   | 'order_sent_email'
+  | 'order_viewed'
   | 'credit_request'
   | 'credit_approved'
   | 'credit_rejected'

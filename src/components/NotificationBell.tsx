@@ -154,6 +154,7 @@ function getNotificationModuleKey(type: string): string {
       return 'propostas'
     case 'order_sent_whatsapp':
     case 'order_sent_email':
+    case 'order_viewed':
       return 'ordens_servico'
     case 'credit_request':
     case 'credit_approved':
@@ -504,6 +505,9 @@ export function NotificationBell() {
         return <XCircle className="h-4 w-4 text-[#DC2626] stroke-[2.5] shrink-0" />
       case 'proposal_viewed':
         return <Eye className="h-4 w-4 text-[var(--mrt-theme-primary)] shrink-0" />
+      // OS visualizada pelo cliente pelo link público (0.0.803)
+      case 'order_viewed':
+        return <Eye className="h-4 w-4 text-[#2070A0] shrink-0" />
       // NOVO CHAMADO EM CONTROLE DE MANUTENÇÃO (visual, sem som)
       case 'maintenance_request':
         return <Wrench className="h-4 w-4 text-[#2070A0] shrink-0" />
