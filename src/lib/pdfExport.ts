@@ -491,17 +491,7 @@ export async function exportProposalToPdf(
   currentY += 12
 
   // Cabeçalho da tabela
-  const tableY = currentY
   const rowHeight = 16
-  doc.drawRect({
-    x: marginX,
-    y: tableY,
-    width: contentWidth,
-    height: rowHeight,
-    fillColor: COLOR_BG_LIGHT,
-    strokeColor: COLOR_BORDER,
-    lineWidth: 0.5,
-  })
 
   // Colunas da tabela: VALOR UNITÁRIO e SUBTOTAL permanecem em ambas as variantes (COM e SEM VALORES).
   // Apenas os itens de serviço ficam sem R$ na variante SEM VALORES.
@@ -514,46 +504,62 @@ export async function exportProposalToPdf(
     total: marginX + 450,
   }
 
-  doc.drawText({
-    text: 'CÓDIGO',
-    x: colX.codigo,
-    y: tableY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
-  doc.drawText({
-    text: 'DESCRIÇÃO DOS SERVIÇOS / PEÇAS',
-    x: colX.desc,
-    y: tableY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
-  doc.drawText({
-    text: 'QTD',
-    x: colX.qtd,
-    y: tableY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
-  doc.drawText({
-    text: 'VALOR UNIT.',
-    x: colX.unit,
-    y: tableY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
-  doc.drawText({
-    text: 'SUBTOTAL',
-    x: colX.total,
-    y: tableY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
+  // 0.0.786: cabeçalho da tabela em função própria — reutilizado ao quebrar página
+  // para que as colunas (CÓDIGO/DESCRIÇÃO/QTD/VALOR UNIT./SUBTOTAL) reapareçam no
+  // topo de cada nova página.
+  const drawItemsTableHeader = () => {
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: rowHeight,
+      fillColor: COLOR_BG_LIGHT,
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'CÓDIGO',
+      x: colX.codigo,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'DESCRIÇÃO DOS SERVIÇOS / PEÇAS',
+      x: colX.desc,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'QTD',
+      x: colX.qtd,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'VALOR UNIT.',
+      x: colX.unit,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'SUBTOTAL',
+      x: colX.total,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+  }
+
+  drawItemsTableHeader()
 
   currentY += rowHeight
 
@@ -643,6 +649,9 @@ export async function exportProposalToPdf(
       if (currentY + itH > doc.pageHeight - 80) {
         doc.addPage()
         currentY = 36
+        // 0.0.786: o cabeçalho da tabela É redesenhado no topo da nova página
+        drawItemsTableHeader()
+        currentY += rowHeight
       }
 
       doc.drawRect({
@@ -1524,7 +1533,13 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   }
 
   // TOTAL DA OS
+  // 0.0.786: mesma guarda da proposta (0.0.785) — quando a tabela termina rente
+  // à margem inferior, a barra de total "trepava" no cabeçalho da página seguinte.
   const totalBarH = 22
+  if (currentY + totalBarH + 10 > doc.pageHeight - 60) {
+    doc.addPage()
+    currentY = 36
+  }
   doc.drawRect({
     x: marginX,
     y: currentY,

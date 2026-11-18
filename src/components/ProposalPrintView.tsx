@@ -390,9 +390,11 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 {client.neighborhood ? ` - ${client.neighborhood}` : ''}
               </p>
             )}
+            {/* 0.0.786: cidade/UF sem rótulo LOCAL — igual ao PDF exportado, que
+                junta cidade/UF à linha do endereço (LOCAL é o local de execução) */}
             {(client?.city || client?.state) && (
               <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                LOCAL: {client.city || 'RIO DE JANEIRO'} / {client.state || 'RJ'}
+                {client.city || 'RIO DE JANEIRO'} / {client.state || 'RJ'}
               </p>
             )}
             {(client?.phone || client?.whatsapp || client?.email) && (
