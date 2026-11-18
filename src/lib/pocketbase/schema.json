@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-18T12:30:20.884Z",
+  "generatedAt": "2026-11-18T13:09:06.061Z",
   "collections": [
     {
       "name": "users",
@@ -1955,6 +1955,12 @@
         {
           "name": "internal_comments",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "print_distribuicao",
+          "type": "bool",
           "required": false,
           "system": false
         }
