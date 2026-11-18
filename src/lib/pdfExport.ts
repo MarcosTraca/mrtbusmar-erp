@@ -154,7 +154,17 @@ export async function exportProposalToPdf(
   const filename = `PROPOSTA-${safeNumber}${suffix}.pdf`
 
   // 1. CABEÇALHO COM LOGO, DADOS DA EMPRESA E NÚMERO
-  const headerHeight = 65
+  // 0.0.784: ALTURA DINÂMICA — a razão social longa ("MRT BUSMAR IND. COM. E
+  // SERVICOS LTDA", PS 2/26) quebra em 2 linhas na fonte 13pt bold e a 2ª linha
+  // colidia com o slogan/endereço (texto trepando o cabeçalho). As linhas
+  // seguintes descem junto (nameExtra) e o cabeçalho cresce o necessário.
+  const rightBoxW = 145
+  const rightBoxX = marginX + contentWidth - rightBoxW
+  const textStartX = marginX + (logoObj ? 68 : 52)
+  const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+  const nameLineCount = wrapPdfText(legalName, rightBoxX - 6 - textStartX, 13, true, 3).length
+  const nameExtra = Math.max(0, nameLineCount - 1) * 15
+  const headerHeight = 65 + nameExtra
   doc.drawRect({
     x: marginX,
     y: currentY,
@@ -198,14 +208,7 @@ export async function exportProposalToPdf(
     })
   }
 
-  const textStartX = marginX + (logoObj ? 68 : 52)
-
-  // Bloco lateral direito: Número e Emissão (declarado antes p/ calcular a largura útil do nome)
-  const rightBoxW = 145
-  const rightBoxX = marginX + contentWidth - rightBoxW
-
-  // Nome da empresa (razão social longa quebra em linha sem trepar na largura)
-  const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+  // Nome da empresa (quebra já medida acima p/ altura do cabeçalho)
   drawTextWrapped(doc, legalName, {
     x: textStartX,
     y: currentY + 14,
@@ -214,14 +217,14 @@ export async function exportProposalToPdf(
     font: 'F2',
     color: COLOR_DARK,
     lineHeight: 15,
-    maxLines: 2,
+    maxLines: 3,
   })
 
   // Slogan
   doc.drawText({
     text: 'SOLUÇÃO EM CORTE E DOBRA',
     x: textStartX,
-    y: currentY + 26,
+    y: currentY + 26 + nameExtra,
     fontSize: 8.5,
     font: 'F1',
     color: COLOR_BLUE,
@@ -233,7 +236,7 @@ export async function exportProposalToPdf(
     doc.drawText({
       text: addr.slice(0, 85),
       x: textStartX,
-      y: currentY + 38,
+      y: currentY + 38 + nameExtra,
       fontSize: 7,
       font: 'F1',
       color: COLOR_MUTED,
@@ -254,7 +257,7 @@ export async function exportProposalToPdf(
     doc.drawText({
       text: contactLine.slice(0, 85),
       x: textStartX,
-      y: currentY + 48,
+      y: currentY + 48 + nameExtra,
       fontSize: 7,
       font: 'F1',
       color: COLOR_MUTED,
@@ -312,7 +315,22 @@ export async function exportProposalToPdf(
   currentY += 8
 
   // 2. DADOS DO CLIENTE & PARÂMETROS DA PROPOSTA
-  const clientBoxH = 70
+  // 0.0.784: LOCAL / REF. OS Nº / ORDEM DE COMPRA também no PDF (mesmos
+  // parâmetros do impresso ProposalPrintView) — PDF e impressão no MESMO PADRÃO.
+  const extraParamLines = [
+    proposal.local_execucao
+      ? `LOCAL: ${
+          proposal.local_execucao === 'Terceirizado' && proposal.fornecedor_terceirizado
+            ? `${proposal.local_execucao} (${proposal.fornecedor_terceirizado})`
+            : proposal.local_execucao
+        }`.toUpperCase()
+      : '',
+    proposal.ref_order_number ? `REF. OS Nº: ${proposal.ref_order_number}`.toUpperCase() : '',
+    proposal.purchase_order_number
+      ? `ORDEM DE COMPRA: ${proposal.purchase_order_number}`.toUpperCase()
+      : '',
+  ].filter(Boolean)
+  const clientBoxH = 70 + extraParamLines.length * 11
   doc.drawRect({
     x: marginX,
     y: currentY,
@@ -444,6 +462,20 @@ export async function exportProposalToPdf(
     font: 'F2',
     color: COLOR_DARK,
   })
+
+  // Linhas extras de parâmetros (LOCAL / REF. OS / ORDEM DE COMPRA)
+  let extraParamY = currentY + 69
+  for (const extraLine of extraParamLines) {
+    doc.drawText({
+      text: extraLine.slice(0, 48),
+      x: colRightX,
+      y: extraParamY,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+    extraParamY += 11
+  }
 
   currentY += clientBoxH + 10
 
@@ -998,7 +1030,15 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   const filename = `OS-${safeNumber}.pdf`
 
   // 1. CABEÇALHO
-  const headerHeight = 65
+  // 0.0.784: ALTURA DINÂMICA — razão social longa quebra em 2 linhas e a 2ª
+  // linha colidia com o slogan/endereço (texto trepando o cabeçalho).
+  const rightBoxW = 145
+  const rightBoxX = marginX + contentWidth - rightBoxW
+  const textStartX = marginX + (logoObj ? 68 : 52)
+  const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+  const nameLineCount = wrapPdfText(legalName, rightBoxX - 6 - textStartX, 13, true, 3).length
+  const nameExtra = Math.max(0, nameLineCount - 1) * 15
+  const headerHeight = 65 + nameExtra
   doc.drawRect({
     x: marginX,
     y: currentY,
@@ -1037,14 +1077,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     })
   }
 
-  const textStartX = marginX + (logoObj ? 68 : 52)
-
-  // Bloco lateral direito: OS e Data (declarado antes p/ calcular a largura útil do nome)
-  const rightBoxW = 145
-  const rightBoxX = marginX + contentWidth - rightBoxW
-
-  // Nome da empresa (razão social longa quebra em linha sem trepar na largura)
-  const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+  // Nome da empresa (quebra já medida acima p/ altura do cabeçalho)
   drawTextWrapped(doc, legalName, {
     x: textStartX,
     y: currentY + 14,
@@ -1053,13 +1086,13 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     font: 'F2',
     color: COLOR_DARK,
     lineHeight: 15,
-    maxLines: 2,
+    maxLines: 3,
   })
 
   doc.drawText({
     text: 'SOLUÇÃO EM CORTE E DOBRA',
     x: textStartX,
-    y: currentY + 26,
+    y: currentY + 26 + nameExtra,
     fontSize: 8.5,
     font: 'F1',
     color: COLOR_BLUE,
@@ -1070,7 +1103,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     doc.drawText({
       text: addr.slice(0, 85),
       x: textStartX,
-      y: currentY + 38,
+      y: currentY + 38 + nameExtra,
       fontSize: 7,
       font: 'F1',
       color: COLOR_MUTED,
@@ -1091,7 +1124,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     doc.drawText({
       text: contactLine.slice(0, 85),
       x: textStartX,
-      y: currentY + 48,
+      y: currentY + 48 + nameExtra,
       fontSize: 7,
       font: 'F1',
       color: COLOR_MUTED,
