@@ -527,6 +527,8 @@ export function OrdemServicoForm() {
     attachments?: OrderAttachmentItem[]
   }
   const [printObservacoes, setPrintObservacoes] = useState<boolean>(true)
+  // [0.0.800] SAIR NA DISTRIBUIÇÃO — desmarcado por padrão
+  const [printDistribuicao, setPrintDistribuicao] = useState<boolean>(false)
   const [printComentarios, setPrintComentarios] = useState<boolean>(false) // [0.0.794] default DESMARCADO — comentário interno só sai na impressão se o usuário marcar
   const [internalComments, setInternalComments] = useState<OrderInternalComment[]>([])
   const [newCommentText, setNewCommentText] = useState('')
@@ -1957,6 +1959,7 @@ export function OrdemServicoForm() {
         // observações saem por padrão quando o campo não existe (OS antigas)
         setPrintObservacoes(ord.print_observacoes !== false)
         setPrintComentarios(ord.print_comentarios === true ? true : false)
+        setPrintDistribuicao(ord.print_distribuicao === true)
         setInternalComments(parseOrderInternalComments(ord.internal_comments))
 
         // Resolve a proposta vinculada (id + número) para o botão ABRIR PS
@@ -2763,7 +2766,26 @@ export function OrdemServicoForm() {
     const files = e.target.files
     if (!files || files.length === 0) return
 
-    const fileList = Array.from(files)
+    let fileList = Array.from(files)
+    // [0.0.799] Limite de 10 anexos no bloco de desenhos
+    if (category === 'drawings') {
+      const freeSlots = Math.max(0, 10 - drawingsAttachments.length)
+      if (freeSlots === 0 || fileList.length > freeSlots) {
+        toast({
+          title: 'MÁXIMO DE 10 ANEXOS NESTE BLOCO',
+          description:
+            freeSlots === 0
+              ? 'Este bloco já possui 10 anexos. Remova um para incluir outro.'
+              : `Só é possível adicionar mais ${freeSlots} arquivo(s). Os excedentes não foram incluídos.`,
+          variant: 'destructive',
+        })
+        if (freeSlots === 0) {
+          e.target.value = ''
+          return
+        }
+        fileList = fileList.slice(0, freeSlots)
+      }
+    }
     // Ler cada arquivo como DataURL base64 para persistência correta byte-a-byte no payload
     Promise.all(
       fileList.map(
@@ -3341,6 +3363,8 @@ export function OrdemServicoForm() {
         // [0.0.793] toggles de impressão + comentários internos (service serializa o array)
         print_observacoes: printObservacoes,
         print_comentarios: printComentarios,
+        // [0.0.800] toggle SAIR NA DISTRIBUIÇÃO
+        print_distribuicao: printDistribuicao,
         internal_comments: internalComments,
         // [0.0.774] name = descrição digitada pelo vendedor; tags ficam em serviceTypes
         items: items.map((it) => ({
@@ -3711,6 +3735,8 @@ export function OrdemServicoForm() {
         // [0.0.793] duplicação leva os toggles de impressão e os comentários internos
         print_observacoes: printObservacoes,
         print_comentarios: printComentarios,
+        // [0.0.800] duplicação leva o toggle SAIR NA DISTRIBUIÇÃO
+        print_distribuicao: printDistribuicao,
         internal_comments: internalComments,
         items: items.map((it, idx) => ({
           ...it,
@@ -7441,6 +7467,31 @@ export function OrdemServicoForm() {
                         <Printer className="h-3.5 w-3.5" />
                         SAIR NA IMPRESSÃO
                         {printObservacoes ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <X className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setPrintDistribuicao((v) => !v)
+                        }}
+                        className={`h-8 px-3 rounded-lg text-[10px] font-bold uppercase inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                          printDistribuicao
+                            ? 'bg-[#2070A0] border-[#2070A0] text-white hover:bg-[#185880]'
+                            : 'bg-white border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA]'
+                        }`}
+                        title={
+                          printDistribuicao
+                            ? 'SAI NA DISTRIBUIÇÃO — clique para NÃO sair'
+                            : 'NÃO SAI NA DISTRIBUIÇÃO — clique para sair'
+                        }
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        SAIR NA DISTRIBUIÇÃO
+                        {printDistribuicao ? (
                           <Check className="h-3.5 w-3.5" />
                         ) : (
                           <X className="h-3.5 w-3.5" />

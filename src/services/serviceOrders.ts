@@ -72,6 +72,8 @@ export interface ServiceOrderModel extends RecordModel {
   internal_comments?: any[] | string
   print_observacoes?: boolean
   print_comentarios?: boolean
+  // [0.0.800] toggle SAIR NA DISTRIBUIÇÃO das observações técnicas & produção (default false)
+  print_distribuicao?: boolean
   authorization_status?: string
   commercial_status?: string
   order_responsible?: string

@@ -207,6 +207,9 @@ export default function ProducaoDistribuicao() {
   const attachmentPreviewUrl = previewAttachment?.file_data || ''
   // [0.0.797] OS selecionada não tem nenhum serviço destinado à unidade do usuário logado
   const [orderHasNoServicesForUserUnit, setOrderHasNoServicesForUserUnit] = useState(false)
+  // [0.0.800] Observações técnicas & produção, exibidas só com o toggle SAIR NA DISTRIBUIÇÃO marcado
+  const [orderPrintDistribuicao, setOrderPrintDistribuicao] = useState(false)
+  const [orderTechNotes, setOrderTechNotes] = useState('')
 
   // Resumo de contadores de status de produção
   const [stats, setStats] = useState({
@@ -613,11 +616,16 @@ export default function ProducaoDistribuicao() {
     setOrderSeller(resolvedSeller)
 
     // [0.0.797] Filtrar anexos DWG, DXF, PDF e IMAGENS (png/jpg/jpeg/webp/gif/svg/bmp)
+    // [0.0.800] Somente os anexos do bloco 'drawings' (Anexar desenhos DWG/DXF/PDF + IMG)
     const allAttachments = parseOrderAttachments(order.attachments_data)
     const drawingsAndDocs = allAttachments.filter(
-      (att) => isDocumentOrDrawingAttachment(att) || isImageAttachment(att),
+      (att) =>
+        att.category === 'drawings' &&
+        (isDocumentOrDrawingAttachment(att) || isImageAttachment(att)),
     )
     setOrderDrawingsAttachments(drawingsAndDocs)
+    setOrderPrintDistribuicao(order.print_distribuicao === true)
+    setOrderTechNotes(order.notes || '')
     setOrderHasNoServicesForUserUnit(false)
 
     try {
@@ -3183,6 +3191,16 @@ export default function ProducaoDistribuicao() {
                 )}
 
                 {/* Bloco dedicado: ANEXOS DA ORDEM DE SERVIÇO (DWG / DXF / PDF) */}
+                {orderPrintDistribuicao && !orderHasNoServicesForUserUnit && (
+                  <div className="mt-3.5 bg-white border border-[#DCE8D6] rounded-xl p-3 sm:p-4 shadow-2xs">
+                    <h3 className="font-bold text-xs text-[#1B5E86] uppercase pb-2 border-b border-[#E3EEF6]">
+                      OBSERVAÇÕES TÉCNICAS &amp; PRODUÇÃO
+                    </h3>
+                    <p className="pt-2.5 text-[11px] text-[#22301E] whitespace-pre-wrap">
+                      {orderTechNotes || 'SEM OBSERVAÇÕES'}
+                    </p>
+                  </div>
+                )}
                 <div className="mt-3.5 bg-white border border-[#DCE8D6] rounded-xl p-3 sm:p-4 shadow-2xs">
                   <div className="flex items-center justify-between pb-2 border-b border-[#E3EEF6]">
                     <div className="flex items-center gap-2">
