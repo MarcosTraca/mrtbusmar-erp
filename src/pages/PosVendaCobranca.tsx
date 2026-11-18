@@ -26,6 +26,9 @@ import { fetchBancoPrincipal, type BankInfo } from '@/services/posVendaBancos'
 import { buildMensagemPosVenda, buildMensagemCobranca, dataBR } from '@/services/posVendaMensagens'
 import { PosVendaSendModal } from '@/components/PosVendaSendModal'
 import { cn } from '@/lib/utils'
+import pb from '@/lib/pocketbase/client'
+import { collectClientRecipients, type ClientRecipientOption } from '@/lib/clientRecipients'
+import { type ClientModel } from '@/services/clients'
 
 interface SendState {
   open: boolean
@@ -57,6 +60,7 @@ export function PosVendaCobranca() {
   const [banco, setBanco] = useState<BankInfo | null>(null)
   const [send, setSend] = useState<SendState>(EMPTY_SEND)
   const [error, setError] = useState('')
+  const [sendContacts, setSendContacts] = useState<ClientRecipientOption[]>([])
 
   const nomeUsuario = formatDisplayName(user)
 
@@ -104,6 +108,19 @@ export function PosVendaCobranca() {
       mensagem,
       contexto: `${canal}:pós-venda OS ${os.number} — ${os.clientName}`,
     })
+    carregarContatosEnvio(os.clientId || '')
+  }
+
+  /** Busca o cadastro do cliente da pendência para os contatos do autopreenchimento. */
+  const carregarContatosEnvio = async (clientId: string) => {
+    setSendContacts([])
+    if (!clientId) return
+    try {
+      const c = await pb.collection('clients').getOne(clientId, { requestKey: null })
+      setSendContacts(collectClientRecipients(c as unknown as ClientModel))
+    } catch {
+      /* cliente removido — modal segue com campo livre editável */
+    }
   }
 
   const enviarCobranca = (t: TituloCobranca, canal: 'whatsapp' | 'email') => {
@@ -129,6 +146,7 @@ export function PosVendaCobranca() {
       mensagem,
       contexto: `${canal}:cobrança ${ref || t.descricao} — ${t.clientName}`,
     })
+    carregarContatosEnvio(t.clientId || '')
   }
 
   const totalPendencias = osList.length + vencidos.length + aVencer.length
@@ -328,6 +346,7 @@ export function PosVendaCobranca() {
         assunto={send.assunto}
         mensagem={send.mensagem}
         contexto={send.contexto}
+        clientRecipients={sendContacts}
       />
     </div>
   )

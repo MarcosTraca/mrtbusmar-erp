@@ -14,6 +14,7 @@ export const A_VENCER_DIAS = 3
 export interface PosVendaOS {
   id: string
   number: string
+  clientId: string
   clientName: string
   clientPhone: string
   clientWhatsapp: string
@@ -26,6 +27,7 @@ export interface PosVendaOS {
 export interface TituloCobranca {
   id: string
   descricao: string
+  clientId: string
   clientName: string
   clientPhone: string
   clientWhatsapp: string
@@ -127,6 +129,7 @@ export async function fetchOSAguardandoPosVenda(): Promise<PosVendaOS[]> {
     return {
       id: o.id,
       number: o.number || '',
+      clientId: o.client || '',
       clientName: c.name || 'Cliente',
       clientPhone: c.phone || '',
       clientWhatsapp: c.whatsapp || '',
@@ -155,6 +158,7 @@ export async function fetchTitulosAVencer(): Promise<TituloCobranca[]> {
     return {
       id: r.id,
       descricao: r.description || '',
+      clientId: r.client || '',
       clientName: c.name || 'Cliente',
       clientPhone: c.phone || '',
       clientWhatsapp: c.whatsapp || c.finance_whatsapp || '',
@@ -185,6 +189,7 @@ export async function fetchTitulosVencidos(): Promise<TituloCobranca[]> {
     return {
       id: r.id,
       descricao: r.description || '',
+      clientId: r.client || '',
       clientName: c.name || 'Cliente',
       clientPhone: c.phone || '',
       clientWhatsapp: c.whatsapp || c.finance_whatsapp || '',

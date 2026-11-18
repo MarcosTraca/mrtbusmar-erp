@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,14 @@ import { Button } from '@/components/ui/button'
 import { Navigation, Map, MessageCircle, MapPin, X, PencilLine } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { normalizeWaNumber, isValidWaNumber, formatWaDisplay } from '@/lib/recipientUtils'
+import {
+  collectClientRecipients,
+  getCadastroWhatsApp,
+  filterRecipientOptions,
+  type ClientRecipientOption,
+} from '@/lib/clientRecipients'
+import { ClientContactCombobox } from '@/components/ClientContactCombobox'
+import { type ClientModel } from '@/services/clients'
 
 export type MapsAppOption = 'waze' | 'google_maps'
 
@@ -35,6 +43,12 @@ interface LocationShareModalProps {
   onOpenChange: (open: boolean) => void
   unitName: string
   fullAddress: string
+  /**
+   * Cliente do cadastro (autopreenchimento 0.0.828): o WhatsApp de destino nasce
+   * com o WhatsApp do cadastro; com MAIS DE UM contato no canal WhatsApp aparece
+   * lista suspensa filtrável (nome/departamento). Campo sempre editável.
+   */
+  client?: ClientModel | null
 }
 
 /**
@@ -46,6 +60,7 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
   onOpenChange,
   unitName,
   fullAddress,
+  client = null,
 }) => {
   // Número de WhatsApp EDITÁVEL (pré-preenchido pelo chamador, digitável livremente)
   const [waPhone, setWaPhone] = useState('')
@@ -53,6 +68,38 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
   // APP ESCOLHIDO (usado no compartilhamento por WhatsApp pelo rodapé)
   const [chosenApp, setChosenApp] = useState<MapsAppOption>('google_maps')
   const hasWaDestination = Boolean(normalizeWaNumber(waPhone))
+
+  // ===== Lista suspensa de contatos do cliente (autopreenchimento por nome/departamento) =====
+  const waOptions = useMemo(
+    () =>
+      client ? collectClientRecipients(client).filter((o) => Boolean(o.whatsapp || o.phone)) : [],
+    [client],
+  )
+  const [contactTerm, setContactTerm] = useState('')
+  const [contactOpen, setContactOpen] = useState(false)
+  const [selectedContact, setSelectedContact] = useState<ClientRecipientOption | null>(null)
+
+  // Autopreenchimento: um único WhatsApp no cadastro → traz direto (sem lista);
+  // nenhum → campo vazio editável
+  useEffect(() => {
+    if (!open) return
+    const wa = getCadastroWhatsApp(client)
+    setWaPhoneTouched(true)
+    setWaPhone(wa ? formatWaDisplay(wa) : '')
+    setContactTerm('')
+    setContactOpen(false)
+    setSelectedContact(waOptions.length === 1 ? waOptions[0] : null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, client?.id])
+
+  /** Escolhe um contato da lista suspensa e preenche o destino. */
+  const handlePickContact = (opt: ClientRecipientOption) => {
+    setSelectedContact(opt)
+    setWaPhoneTouched(true)
+    setWaPhone(formatWaDisplay(opt.whatsapp || opt.phone || ''))
+    setContactTerm('')
+    setContactOpen(false)
+  }
 
   const openInNewTab = (url: string) => {
     window.open(url, '_blank', 'noopener,noreferrer')
@@ -137,6 +184,24 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
               placeholder="(21) 97993-0116 OU +55 21 97993-0116"
               className="h-9 rounded-xl border-[#DCE8D6] text-xs"
             />
+            {waOptions.length > 0 && (
+              <ClientContactCombobox
+                options={waOptions}
+                term={contactTerm}
+                open={contactOpen}
+                selected={selectedContact}
+                channelLabel="WhatsApp"
+                onTermChange={setContactTerm}
+                onOpenChange={setContactOpen}
+                onPick={handlePickContact}
+              />
+            )}
+            {selectedContact && (
+              <p className="text-[10px] font-semibold uppercase text-[#3F6B37]">
+                ENVIANDO PARA: {selectedContact.name}
+                {selectedContact.role ? ` — ${selectedContact.role}` : ''}
+              </p>
+            )}
             {waPhoneTouched && waPhone.trim() && !isValidWaNumber(waPhone) && (
               <p className="text-[10px] text-red-600 font-semibold uppercase">
                 NÚMERO INVÁLIDO: INFORME DDD + NÚMERO (DDI 55 OPCIONAL)

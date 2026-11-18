@@ -37,7 +37,7 @@ import {
   formatWaDisplay,
   normalizeWaNumber,
 } from '@/lib/recipientUtils'
-import { type ClientRecipientOption } from '@/lib/clientRecipients'
+import { filterRecipientOptions, type ClientRecipientOption } from '@/lib/clientRecipients'
 import { ClientContactCombobox } from '@/components/ClientContactCombobox'
 
 export type SendChannel = 'whatsapp' | 'email'

@@ -30,6 +30,7 @@ export interface PendenciaAgente {
   tipo: AgentTipo
   refId: string
   refLabel: string
+  clientId: string
   clientName: string
   template: AgentTemplate | null
   vars: Record<string, string>
@@ -91,6 +92,7 @@ function msgPosVenda(
     tipo: 'pos_venda',
     refId: os.id,
     refLabel: `OS Nº ${os.number} — ENTREGUE EM ${dataBR(os.deliveredAt)} (${os.diasDesdeEntrega} DIAS)`,
+    clientId: os.clientId || '',
     clientName: os.clientName,
     template: tpl,
     vars,
@@ -142,6 +144,7 @@ function msgTitulo(
       tipo === 'financeiro_vencido'
         ? `${ref ? ref + ' — ' : ''}VENCIDO EM ${dataBR(t.dueDate)} (${t.diasAtraso} DIAS DE ATRASO)`
         : `${ref ? ref + ' — ' : ''}A VENCER EM ${dataBR(t.dueDate)}`,
+    clientId: t.clientId || '',
     clientName: t.clientName,
     template: tpl,
     vars,

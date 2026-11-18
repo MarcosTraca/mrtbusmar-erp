@@ -24,6 +24,9 @@ import { PosVendaSendModal } from '@/components/PosVendaSendModal'
 import { fetchPendenciasAgente, type PendenciaAgente } from '@/services/agentMessages'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
 import { useSendItemPermission } from '@/hooks/useSendItemPermission'
+import pb from '@/lib/pocketbase/client'
+import { collectClientRecipients, type ClientRecipientOption } from '@/lib/clientRecipients'
+import { type ClientModel } from '@/services/clients'
 
 type Visao = 'todas' | 'pos_venda' | 'financeiro_a_vencer' | 'financeiro_vencido'
 
@@ -40,6 +43,20 @@ export function AgentMensagens() {
     canal: 'whatsapp' | 'email'
   } | null>(null)
   const [destEdit, setDestEdit] = useState<{ whatsapp: string; email: string } | null>(null)
+  // Contatos do cadastro do cliente da pendência aberta (autopreenchimento 0.0.828)
+  const [contactOptions, setContactOptions] = useState<ClientRecipientOption[]>([])
+
+  /** Busca o cadastro do cliente da pendência para os contatos do autopreenchimento. */
+  const carregarContatos = async (clientId: string) => {
+    setContactOptions([])
+    if (!clientId) return
+    try {
+      const c = await pb.collection('clients').getOne(clientId, { requestKey: null })
+      setContactOptions(collectClientRecipients(c as unknown as ClientModel))
+    } catch {
+      /* cliente removido — modal segue com campo livre editável */
+    }
+  }
 
   const carregar = useCallback(async () => {
     setLoading(true)
@@ -81,6 +98,7 @@ export function AgentMensagens() {
       destEdit?.[canal] ||
       (canal === 'whatsapp' ? p.vars['{WHATSAPP}'] || '' : p.vars['{EMAIL}'] || '')
     setModal({ pendencia: p, canal })
+    void carregarContatos(p.clientId)
   }
 
   const chips: {
@@ -274,6 +292,7 @@ export function AgentMensagens() {
           assunto={modal.pendencia.assunto}
           mensagem={modal.pendencia.mensagem}
           contexto={`${modal.canal}:${modal.pendencia.refId}`}
+          clientRecipients={contactOptions}
         />
       )}
     </div>

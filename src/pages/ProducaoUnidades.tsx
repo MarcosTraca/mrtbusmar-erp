@@ -760,6 +760,7 @@ export default function ProducaoUnidades() {
             ? buildUnitFullAddress(unitToShare.endereco, unitToShare.cidade, unitToShare.uf)
             : ''
         }
+        client={null}
       />
     </div>
   )
