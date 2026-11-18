@@ -15,6 +15,8 @@ export interface RolePermissionModel {
   can_print?: boolean
   can_export?: boolean
   can_view_totals?: boolean
+  can_send?: boolean
+  can_deactivate?: boolean
   only_user?: boolean
   created?: string
   updated?: string
@@ -29,6 +31,8 @@ export interface RoleModulePermissionRules {
   can_print: boolean
   can_export: boolean
   can_view_totals?: boolean
+  can_send: boolean
+  can_deactivate: boolean
   only_user: boolean
 }
 
@@ -235,6 +239,13 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     description: 'COMUNICAÇÃO E SUPORTE INTERNO ENTRE EQUIPES',
   },
   {
+    key: 'envios',
+    name: 'CENTRAL DE ENVIOS',
+    path: '/envios',
+    category: 'PRINCIPAL',
+    description: 'ENVIO DE PROPOSTAS, OS E LOCALIZAÇÃO POR WHATSAPP E E-MAIL',
+  },
+  {
     key: 'tipos_producao',
     name: 'TIPOS DE SERVIÇO',
     path: '/tipos-producao',
@@ -365,6 +376,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
   PRODUÇÃO: {
     painel: true,
     ponto_quiosque: true,
+    envios: false,
     crm_leads: false,
     crm_atividades: false,
     crm_pos_venda: false,
@@ -413,6 +425,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     crm_leads: false,
     crm_atividades: false,
     crm_pos_venda: false,
+    envios: true,
     producao_distribuicao: false,
     producao_unidades: false,
     transferencia_materiais: false,
@@ -458,6 +471,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     crm_leads: true,
     crm_atividades: true,
     crm_pos_venda: true,
+    envios: true,
     producao_distribuicao: true,
     producao_unidades: true,
     transferencia_materiais: false,
@@ -505,6 +519,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     crm_pos_venda: true,
     producao_distribuicao: false,
     producao_unidades: false,
+    envios: true,
     transferencia_materiais: false,
     fornecedores: false,
     patrimonio: false,
@@ -530,7 +545,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     grupos: false,
     formas_pagamento: false,
     condicao_faturamento: false,
-    bancos: false,
+    bancos: true,
     linhas_whatsapp: false,
     minha_empresa: false,
     dizeres: false,
@@ -654,6 +669,8 @@ export async function getRoleDetailedPermissionsMap(
       can_print: canViewDefault,
       can_export: canViewDefault,
       can_view_totals: normRole !== 'PRODUÇÃO',
+      can_send: canViewDefault,
+      can_deactivate: canViewDefault,
       only_user: false,
     }
   })
@@ -678,6 +695,8 @@ export async function getRoleDetailedPermissionsMap(
             rec.can_view_totals !== undefined
               ? Boolean(rec.can_view_totals)
               : normRole !== 'PRODUÇÃO',
+          can_send: rec.can_send !== undefined ? Boolean(rec.can_send) : canView,
+          can_deactivate: rec.can_deactivate !== undefined ? Boolean(rec.can_deactivate) : canView,
           only_user: Boolean(rec.only_user),
         }
       }
@@ -715,6 +734,8 @@ export async function saveRolePermission(
   if (extraRules?.can_export !== undefined) payload.can_export = extraRules.can_export
   if (extraRules?.can_view_totals !== undefined)
     payload.can_view_totals = extraRules.can_view_totals
+  if (extraRules?.can_send !== undefined) payload.can_send = extraRules.can_send
+  if (extraRules?.can_deactivate !== undefined) payload.can_deactivate = extraRules.can_deactivate
   if (extraRules?.only_user !== undefined) payload.only_user = extraRules.only_user
 
   try {
