@@ -1012,8 +1012,8 @@ export default function PropostasServico() {
                 <SelectItem value="Enviada" className="text-xs font-semibold uppercase">
                   ENVIADA
                 </SelectItem>
-                <SelectItem value="Lida" className="text-xs font-semibold uppercase">
-                  LIDA
+                <SelectItem value="Visualizada" className="text-xs font-semibold uppercase">
+                  VISUALIZADA
                 </SelectItem>
                 <SelectItem value="Aprovada" className="text-xs font-semibold uppercase">
                   APROVADA

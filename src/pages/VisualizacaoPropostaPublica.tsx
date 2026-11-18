@@ -105,7 +105,7 @@ export default function VisualizacaoPropostaPublica() {
           sessionStorage.setItem(sessionKey, 'true')
           const nowIso = new Date().toISOString()
           const currentComm = (prop.commercial_status || '').trim().toLowerCase()
-          // Nova etapa: "Lida" (apenas se estiver em "Enviada" ou "Enviada aguardando aprovação", nunca rebaixando status finais)
+          // Nova etapa: "Visualizada" (apenas se estiver em "Enviada" ou "Enviada aguardando aprovação", nunca rebaixando status finais)
           const isEnviada =
             currentComm === 'enviada' ||
             currentComm === 'enviada aguardando aprovação' ||
@@ -121,17 +121,17 @@ export default function VisualizacaoPropostaPublica() {
 
           if (isEnviada && !isFinal) {
             updateServiceProposal(prop.id, {
-              commercial_status: 'Lida',
+              commercial_status: 'Visualizada',
               read_at: prop.read_at || nowIso,
             })
               .then((up) => {
                 setProposal((prev) =>
                   prev
-                    ? { ...prev, commercial_status: 'Lida', read_at: up.read_at || nowIso }
+                    ? { ...prev, commercial_status: 'Visualizada', read_at: up.read_at || nowIso }
                     : prev,
                 )
               })
-              .catch((err) => console.warn('Erro ao atualizar status para Lida:', err))
+              .catch((err) => console.warn('Erro ao atualizar status para Visualizada:', err))
           } else if (!prop.read_at) {
             updateServiceProposal(prop.id, {
               read_at: nowIso,
@@ -140,7 +140,7 @@ export default function VisualizacaoPropostaPublica() {
 
           const clientName = prop.expand?.client?.name || 'Cliente'
           createNotification({
-            title: `Proposta ${officialNum} lida pelo cliente`,
+            title: `Proposta ${officialNum} visualizada pelo cliente`,
             message: `O cliente ${clientName} abriu a proposta pelo link compartilhável.`,
             type: 'proposal_viewed',
             service_proposal: prop.id,

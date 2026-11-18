@@ -15,12 +15,12 @@ export type CommercialStatusInput = Partial<CommercialStatusModel>
 
 /**
  * 7 Status Comerciais Canônicos oficiais do projeto MRT Busmar:
- * Em Digitação, Enviada, Lida, Aprovada, Não Aprovada, Vencida, Cancelada
+ * Em Digitação, Enviada, Visualizada (antiga "Lida"), Aprovada, Não Aprovada, Vencida, Cancelada
  */
 export const CANONICAL_COMMERCIAL_STATUSES = [
   'Em Digitação',
   'Enviada',
-  'Lida',
+  'Visualizada',
   'Aprovada',
   'Não Aprovada',
   'Vencida',
@@ -72,8 +72,8 @@ export function normalizeCommercialStatusName(raw?: string | null): string {
   ) {
     return 'Enviada'
   }
-  if (lower === 'lida' || lower === 'lido') {
-    return 'Lida'
+  if (lower === 'lida' || lower === 'lido' || lower === 'visualizada' || lower === 'visualizado') {
+    return 'Visualizada'
   }
   if (lower === 'vencido' || lower === 'vencida') {
     return 'Vencida'
@@ -137,6 +137,16 @@ export const COMMERCIAL_STATUS_PALETTE: Record<
     solidText: '#FFFFFF',
     badgeClass: 'bg-[#2563EB] text-white border-[#1D4ED8] font-bold',
     selectClass: 'bg-blue-50 border-blue-300 text-blue-900',
+  },
+  visualizada: {
+    bg: '#EEF2FF',
+    border: '#4338CA',
+    text: '#4338CA',
+    hex: '#6366F1',
+    solidBg: '#6366F1',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#6366F1] text-white border-[#4338CA] font-bold',
+    selectClass: 'bg-indigo-50 border-indigo-300 text-indigo-900',
   },
   lida: {
     bg: '#EEF2FF',
@@ -279,10 +289,11 @@ export function isProposalExpiredBusinessDays(proposal: {
     return { isExpired: false, businessDaysPassed: 0 }
   }
 
-  // Só verifica expiração se estiver em "enviada", "lida", "enviada aguardando aprovação" ou aguardando
+  // Só verifica expiração se estiver em "enviada", "visualizada", "enviada aguardando aprovação" ou aguardando
   const isWaiting =
     commStatus.includes('enviad') ||
     commStatus.includes('lida') ||
+    commStatus.includes('visualizada') ||
     commStatus.includes('aguardando') ||
     operStatus === 'enviada'
 
@@ -374,8 +385,8 @@ export function getCommercialStatusStyle(statusName?: string): {
   if (clean.includes('vencid')) {
     return COMMERCIAL_STATUS_PALETTE['vencida']
   }
-  if (clean.includes('lida')) {
-    return COMMERCIAL_STATUS_PALETTE['lida']
+  if (clean.includes('lida') || clean.includes('visualizada')) {
+    return COMMERCIAL_STATUS_PALETTE['visualizada']
   }
   if (clean.includes('enviad') || clean.includes('aguardando')) {
     return COMMERCIAL_STATUS_PALETTE['enviada']

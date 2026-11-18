@@ -5550,11 +5550,11 @@ export default function PropostaForm() {
                         </div>
                         {(() => {
                           const selStyle = getCommercialStatusStyle(commercialStatus)
-                          // Ordem canônica estrita: Em Digitação → Enviada → Lida → Aprovada → Não Aprovada → Vencida → Cancelada
+                          // Ordem canônica estrita: Em Digitação → Enviada → Visualizada → Aprovada → Não Aprovada → Vencida → Cancelada
                           const canonicalOrdered: CanonicalCommercialStatus[] = [
                             'Em Digitação',
                             'Enviada',
-                            'Lida',
+                            'Visualizada',
                             'Aprovada',
                             'Não Aprovada',
                             'Vencida',

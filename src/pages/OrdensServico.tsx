@@ -161,6 +161,8 @@ export default function OrdensServico() {
   // Filtros
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState<ServiceOrderStatus | 'all'>('all')
+  // [0.0.804] Filtro de rastreamento de visualização pelo cliente (link público da OS)
+  const [viewedFilter, setViewedFilter] = useState<'all' | 'viewed' | 'not_viewed'>('all')
   const [sellerFilter, setSellerFilter] = useState<string>('all')
   const [startDateFilter, setStartDateFilter] = useState<string>('')
   const [endDateFilter, setEndDateFilter] = useState<string>('')
@@ -519,7 +521,7 @@ export default function OrdensServico() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [search, statusFilter, sellerFilter, startDateFilter, endDateFilter])
+  }, [search, statusFilter, sellerFilter, startDateFilter, endDateFilter, viewedFilter])
 
   useEffect(() => {
     loadData()
@@ -542,8 +544,20 @@ export default function OrdensServico() {
   useRealtime('service_proposals', () => loadData())
   useRealtime('production_allocations', () => loadData())
 
-  const totalPages = Math.max(1, Math.ceil(orders.length / pageSize))
-  const paginatedOrders = orders.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  // [0.0.804] Ordena por visualização (mais recente primeiro) e aplica o filtro "Visualizada"
+  const isOrderViewed = (o: ServiceOrderModel) =>
+    Boolean((o as { viewed_at?: string | null }).viewed_at)
+
+  const filteredByViewed = useMemo(() => {
+    if (viewedFilter === 'all') return orders
+    return orders.filter((o) => (viewedFilter === 'viewed' ? isOrderViewed(o) : !isOrderViewed(o)))
+  }, [orders, viewedFilter])
+
+  const totalPages = Math.max(1, Math.ceil(filteredByViewed.length / pageSize))
+  const paginatedOrders = filteredByViewed.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  )
 
   const executeSendWhatsApp = async (
     order: ServiceOrderModel,
@@ -1132,6 +1146,7 @@ export default function OrdensServico() {
               FILTROS E PESQUISA
             </span>
             {(statusFilter !== 'all' ||
+              viewedFilter !== 'all' ||
               sellerFilter !== 'all' ||
               startDateFilter ||
               endDateFilter ||
@@ -1214,6 +1229,32 @@ export default function OrdensServico() {
                     </SelectItem>
                     <SelectItem value="cancelada" className="text-xs font-semibold uppercase">
                       CANCELADA
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* 2.1. VISUALIZADA PELO CLIENTE (rastreamento do link público — 0.0.804) */}
+              <div className="w-full lg:w-48 shrink-0">
+                <Select
+                  value={viewedFilter}
+                  onValueChange={(v: any) => setViewedFilter(v as 'all' | 'viewed' | 'not_viewed')}
+                >
+                  <SelectTrigger
+                    data-header-filter="true"
+                    className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase"
+                  >
+                    <SelectValue placeholder="VISUALIZAÇÃO" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144]">
+                    <SelectItem value="all" className="text-xs font-semibold uppercase">
+                      VISUALIZAÇÃO: TODAS
+                    </SelectItem>
+                    <SelectItem value="viewed" className="text-xs font-semibold uppercase">
+                      VISUALIZADA PELO CLIENTE
+                    </SelectItem>
+                    <SelectItem value="not_viewed" className="text-xs font-semibold uppercase">
+                      NÃO VISUALIZADA
                     </SelectItem>
                   </SelectContent>
                 </Select>
@@ -1786,6 +1827,19 @@ export default function OrdensServico() {
                       <td className="py-2.5 px-2 whitespace-nowrap">
                         <div className="flex flex-col gap-0.5 items-start">
                           {getStatusBadge(ord.status)}
+                          {isOrderViewed(ord) && (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-[#F0F7FB] text-[#2070A0] border border-[#2070A0]/40 whitespace-nowrap"
+                              title={
+                                ord.viewed_at
+                                  ? `VISUALIZADA PELO CLIENTE EM ${formatDate(ord.viewed_at)}`
+                                  : 'VISUALIZADA PELO CLIENTE'
+                              }
+                            >
+                              <Eye className="h-3 w-3 shrink-0" />
+                              VISUALIZADA
+                            </span>
+                          )}
                           {ord.authorization_status && (
                             <span
                               className="text-[9px] text-[#6E7A68] font-medium uppercase truncate max-w-[130px]"

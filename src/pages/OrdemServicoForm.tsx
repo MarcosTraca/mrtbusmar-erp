@@ -81,6 +81,7 @@ import {
   downloadOrderAttachment,
   getNextServiceOrderNumber,
   parseOrderInternalComments,
+  getOrderPublicUrl,
 } from '@/services/serviceOrders'
 import {
   syncReceivablesFromServiceOrder,
@@ -2950,14 +2951,27 @@ export function OrdemServicoForm() {
     }
   }
 
-  // Montador de links de notificação de OS concluída (WhatsApp e E-mail)
-  const buildOrderFinishedWhatsAppUrl = (
+  // Montadores de links de notificação de OS (WhatsApp e E-mail) — agora ASSÍNCRONOS:
+  // garantem o share_token da OS antes de montar o texto e injectam o link público
+  // rastreável (/os/<token>) no placeholder {link} e no rodapé das mensagens.
+  const resolveOrderPublicLink = async (order: ServiceOrderModel): Promise<string> => {
+    try {
+      const orderId = String((order as any)?.id || '').trim()
+      if (!orderId || orderId === 'novo') return ''
+      return await getOrderPublicUrl(orderId)
+    } catch (err) {
+      console.warn('Falha ao garantir share_token da OS para o link público:', err)
+      return ''
+    }
+  }
+
+  const buildOrderFinishedWhatsAppUrl = async (
     order: ServiceOrderModel,
     client: ClientModel | undefined,
     sellerName: string,
     customTemplate?: string,
     overridePhone?: string,
-  ): string | null => {
+  ): Promise<string | null> => {
     const rawPhone =
       overridePhone ||
       client?.purchase_whatsapp ||
@@ -2976,6 +2990,8 @@ export function OrdemServicoForm() {
     const firstItem =
       Array.isArray(order.items) && order.items.length > 0 ? order.items[0]?.name || '' : ''
 
+    const publicLink = await resolveOrderPublicLink(order)
+
     let message = ''
     if (customTemplate && customTemplate.trim()) {
       message = customTemplate
@@ -2984,21 +3000,23 @@ export function OrdemServicoForm() {
         .replace(/\{total\}/g, totalFormatted)
         .replace(/\{vendedor\}/g, sellerName)
         .replace(/\{item\}/g, firstItem)
+        .replace(/\{link\}/g, publicLink)
     } else {
       const term = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
-      message = `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Condição de Pagamento: *${term}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${sellerName}* · MRT Busmar Corte e Dobra`
+      message = `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Condição de Pagamento: *${term}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${sellerName}* · MRT Busmar Corte e Dobra` +
+        (publicLink ? `\n\n🔗 Acompanhe sua OS: ${publicLink}` : '')
     }
 
     return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
   }
 
-  const buildOrderFinishedMailtoUrl = (
+  const buildOrderFinishedMailtoUrl = async (
     order: ServiceOrderModel,
     client: ClientModel | undefined,
     sellerName: string,
     customTemplate?: string,
     overrideEmail?: string,
-  ): string | null => {
+  ): Promise<string | null> => {
     const email =
       overrideEmail ||
       client?.purchase_email ||
@@ -3012,9 +3030,23 @@ export function OrdemServicoForm() {
     const clientName = client?.trade_name || client?.name || 'Prezado(a) Cliente'
     const totalFormatted = formatCurrencyBRL(Number(order.total) || 0)
 
+    const publicLink = await resolveOrderPublicLink(order)
+
     const subject = `OS ${orderNum} Pronta / Finalizada — MRT Busmar Corte e Dobra`
     const term = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
-    const body = `Olá, ${clientName},\n\nSua Ordem de Serviço ${orderNum} foi concluída com sucesso na MRT Busmar Corte e Dobra RJ.\n\nResumo da Ordem de Serviço:\n- Número: ${orderNum}\n- Valor Total: ${totalFormatted}\n- Condição de Pagamento: ${term}\n- Status: Pronta / Finalizada\n\nSeus materiais estão liberados para faturamento e expedição.\n\nAtenciosamente,\n${sellerName}\nMRT Busmar Corte e Dobra RJ`
+    let body = `Olá, ${clientName},\n\nSua Ordem de Serviço ${orderNum} foi concluída com sucesso na MRT Busmar Corte e Dobra RJ.\n\nResumo da Ordem de Serviço:\n- Número: ${orderNum}\n- Valor Total: ${totalFormatted}\n- Condição de Pagamento: ${term}\n- Status: Pronta / Finalizada\n\nSeus materiais estão liberados para faturamento e expedição.`
+    if (customTemplate && customTemplate.trim()) {
+      body = customTemplate
+        .replace(/\{numero\}/g, orderNum)
+        .replace(/\{cliente\}/g, clientName)
+        .replace(/\{total\}/g, totalFormatted)
+        .replace(/\{vendedor\}/g, sellerName)
+        .replace(/\{link\}/g, publicLink)
+    }
+    body =
+      body +
+      (publicLink ? `\n\nAcompanhe sua OS pelo link: ${publicLink}` : '') +
+      `\n\nAtenciosamente,\n${sellerName}\nMRT Busmar Corte e Dobra RJ`
 
     return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
   }
@@ -3114,7 +3146,7 @@ export function OrdemServicoForm() {
     }
 
     if (channel === 'whatsapp') {
-      const base = buildOrderFinishedWhatsAppUrl(
+      const base = await buildOrderFinishedWhatsAppUrl(
         currentOrder,
         client,
         sellerName,
@@ -3150,7 +3182,7 @@ export function OrdemServicoForm() {
       return
     }
 
-    const baseMailto = buildOrderFinishedMailtoUrl(
+    const baseMailto = await buildOrderFinishedMailtoUrl(
       currentOrder,
       client,
       sellerName,
@@ -3159,10 +3191,10 @@ export function OrdemServicoForm() {
     )
     let mailto = baseMailto
     if (!includeProposal || hasExtras) {
-      const baseBody = decodeURIComponent(baseMailto.split('body=')[1] || '')
-      const baseSubject = decodeURIComponent(
-        (baseMailto.split('subject=')[1] || '').split('&body=')[0] || '',
-      )
+      const baseBody = baseMailto ? decodeURIComponent(baseMailto.split('body=')[1] || '') : ''
+      const baseSubject = baseMailto
+        ? decodeURIComponent((baseMailto.split('subject=')[1] || '').split('&body=')[0] || '')
+        : ''
       const { message } = composeFinalMessage(
         baseBody,
         sendExtras,
@@ -4245,7 +4277,7 @@ export function OrdemServicoForm() {
                         expand: { client },
                       } as any
 
-                      const url = buildOrderFinishedWhatsAppUrl(
+                     const url = await buildOrderFinishedWhatsAppUrl(
                         currentOrder,
                         client,
                         user?.name || 'Equipe MRT Busmar',
@@ -4285,7 +4317,7 @@ export function OrdemServicoForm() {
                           refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
                         expand: { client },
                       } as any
-                      const url = buildOrderFinishedMailtoUrl(
+                     const url = await buildOrderFinishedMailtoUrl(
                         currentOrder,
                         client,
                         user?.name || 'Equipe MRT Busmar',
@@ -8308,23 +8340,24 @@ export function OrdemServicoForm() {
               client?.email,
             )
 
-            const whatsappUrl = notificationOrderRecord
-              ? buildOrderFinishedWhatsAppUrl(
-                  notificationOrderRecord,
-                  client,
-                  user?.name || 'Equipe MRT Busmar',
-                  customNotificationTemplate,
-                )
-              : null
-
-            const mailtoUrl = notificationOrderRecord
-              ? buildOrderFinishedMailtoUrl(
-                  notificationOrderRecord,
-                  client,
-                  user?.name || 'Equipe MRT Busmar',
-                  customNotificationTemplate,
-                )
-              : null
+            const [whatsappUrl, mailtoUrl] = await Promise.all([
+              notificationOrderRecord
+                ? buildOrderFinishedWhatsAppUrl(
+                    notificationOrderRecord,
+                    client,
+                    user?.name || 'Equipe MRT Busmar',
+                    customNotificationTemplate,
+                  )
+                : Promise.resolve(null),
+              notificationOrderRecord
+                ? buildOrderFinishedMailtoUrl(
+                    notificationOrderRecord,
+                    client,
+                    user?.name || 'Equipe MRT Busmar',
+                    customNotificationTemplate,
+                  )
+                : Promise.resolve(null),
+            ])
 
             return (
               <div className="space-y-4 py-2 text-xs">
@@ -8641,13 +8674,13 @@ export function OrdemServicoForm() {
               expand: { client },
             } as any
 
-            const whatsappUrl = buildOrderFinishedWhatsAppUrl(
+            const whatsappUrl = await buildOrderFinishedWhatsAppUrl(
               currentOrder,
               client,
               user?.name || 'Equipe MRT Busmar',
               customNotificationTemplate,
             )
-            const mailtoUrl = buildOrderFinishedMailtoUrl(
+            const mailtoUrl = await buildOrderFinishedMailtoUrl(
               currentOrder,
               client,
               user?.name || 'Equipe MRT Busmar',
