@@ -527,7 +527,7 @@ export function OrdemServicoForm() {
     attachments?: OrderAttachmentItem[]
   }
   const [printObservacoes, setPrintObservacoes] = useState<boolean>(true)
-  const [printComentarios, setPrintComentarios] = useState<boolean>(false)
+  const [printComentarios, setPrintComentarios] = useState<boolean>(false) // [0.0.794] default DESMARCADO — comentário interno só sai na impressão se o usuário marcar
   const [internalComments, setInternalComments] = useState<OrderInternalComment[]>([])
   const [newCommentText, setNewCommentText] = useState('')
   const [newCommentAttachments, setNewCommentAttachments] = useState<OrderAttachmentItem[]>([])
@@ -1956,7 +1956,7 @@ export function OrdemServicoForm() {
         // [0.0.793] toggles de impressão + comentários internos (espelho da proposta):
         // observações saem por padrão quando o campo não existe (OS antigas)
         setPrintObservacoes(ord.print_observacoes !== false)
-        setPrintComentarios(ord.print_comentarios === true)
+        setPrintComentarios(ord.print_comentarios === true ? true : false)
         setInternalComments(parseOrderInternalComments(ord.internal_comments))
 
         // Resolve a proposta vinculada (id + número) para o botão ABRIR PS
