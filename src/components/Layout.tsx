@@ -262,6 +262,8 @@ export default function Layout() {
   const pendingBadges = usePendingBadges({
     canViewCompras: isMenuVisible('compras'),
     canViewManutencao: isMenuVisible('manutencao'),
+    // [0.0.819] Badge do item Sugestões & Ideias (notificações de sugestão não lidas)
+    canViewSugestoes: isMenuVisible('sugestoes_ideias'),
   })
 
   // Subitens da pasta CRM (Leads e Atividades)

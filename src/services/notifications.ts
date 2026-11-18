@@ -17,6 +17,7 @@ export type NotificationType =
   | 'credit_analysis_requested'
   | 'credit_analysis_completed'
   | 'credit_release_requested'
+  | 'suggestion'
   | 'system'
 
 export interface NotificationModel extends RecordModel {

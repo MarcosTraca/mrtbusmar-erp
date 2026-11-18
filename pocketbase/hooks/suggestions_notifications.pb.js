@@ -183,14 +183,13 @@ onRecordUpdate((e) => {
       return
     }
 
-    // Nome de quem respondeu (token de auth da requisição, quando disponível)
+    // Nome de quem respondeu (registro de auth da requisição, quando disponível)
     let respondedorNome = ''
     try {
-      const auth = $app.findAuthRecordByToken(
-        e.requestInfo().auth,
-        $app.findCollectionByNameOrId('users').authToken.duration,
-      )
-      if (auth) respondedorNome = String(auth.get('name') || '').trim()
+      const auth = e.requestInfo().auth
+      if (auth && auth.get) {
+        respondedorNome = String(auth.get('name') || '').trim()
+      }
     } catch (errAuth) {
       /* sem token — segue vazio */
     }
