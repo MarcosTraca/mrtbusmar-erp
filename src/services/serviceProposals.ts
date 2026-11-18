@@ -241,6 +241,9 @@ export interface ServiceProposalModel extends RecordModel {
   rejection_reason?: string
   client_response_ip?: string
   internal_comments?: ProposalInternalComment[] | string
+  // [0.0.790] destinos de impressão das seções 7 (OBSERVAÇÕES TÉCNICAS & PRODUÇÃO) e 8 (COMENTÁRIOS INTERNOS)
+  print_observacoes?: boolean
+  print_comentarios?: boolean
   value_composition?: ValueCompositionData | string
   notes?: string
   responsible?: string
@@ -1028,6 +1031,7 @@ export async function approveProposalByClient(
       const items = parseProposalItems(proposal.items, canonicalProductionTypes)
       const installments = parseProposalInstallments(proposal.installments_data)
       const attachments = parseProposalAttachments(proposal.attachments_data)
+      const internalComments = parseProposalInternalComments(proposal.internal_comments)
 
       const newOrder = await createServiceOrder({
         number: formattedOsNum,
@@ -1036,6 +1040,15 @@ export async function approveProposalByClient(
         client: proposal.client,
         status: 'Enviado a Produção',
         commercial_status: 'Aprovada',
+        internal_comments: internalComments,
+        print_observacoes:
+          typeof (proposal as any).print_observacoes === 'boolean'
+            ? (proposal as any).print_observacoes
+            : true,
+        print_comentarios:
+          typeof (proposal as any).print_comentarios === 'boolean'
+            ? (proposal as any).print_comentarios
+            : false,
         service_type: proposal.service_type || 'Corte e Dobra',
         description: `MRT BUSMAR - Prop. Serv nº ${officialProposalNumber} (Aprovada pelo cliente)`,
         ref_proposal_number: officialProposalNumber,
@@ -1302,6 +1315,7 @@ export async function createMirrorServiceOrder(
   const rawItems = parseProposalItems(proposal.items, canonicalProductionTypes)
   const installments = parseProposalInstallments(proposal.installments_data)
   const attachments = parseProposalAttachments(proposal.attachments_data)
+  const internalComments = parseProposalInternalComments(proposal.internal_comments)
   const valueComp = proposal.value_composition
     ? parseValueComposition(proposal.value_composition)
     : undefined
@@ -1396,6 +1410,12 @@ export async function createMirrorServiceOrder(
     total: proposal.total,
     installments_data: installments,
     attachments_data: attachments,
+    // [0.0.790] repassa comentários internos e toggles de impressão para a OS espelhada
+    internal_comments: internalComments,
+    print_observacoes:
+      typeof proposal.print_observacoes === 'boolean' ? proposal.print_observacoes : true,
+    print_comentarios:
+      typeof proposal.print_comentarios === 'boolean' ? proposal.print_comentarios : false,
     value_composition: valueComp,
     payment_term: proposal.payment_term,
     payment_modality: proposal.payment_modality,
@@ -2016,6 +2036,44 @@ export async function syncProposalToLinkedOrder(
       }
     }
 
+    // [0.0.790] sync de anexos, comentários internos e toggles de impressão (json estável)
+    if (sourceProposal.attachments_data !== undefined) {
+      const srcAttJson =
+        typeof sourceProposal.attachments_data === 'string'
+          ? sourceProposal.attachments_data
+          : JSON.stringify(parseProposalAttachments(sourceProposal.attachments_data))
+      const curAttJson =
+        typeof orderRec.attachments_data === 'string'
+          ? orderRec.attachments_data
+          : JSON.stringify(parseProposalAttachments(orderRec.attachments_data))
+      if (srcAttJson !== curAttJson) {
+        updatePayload.attachments_data = srcAttJson
+      }
+    }
+    if ((sourceProposal as any).internal_comments !== undefined) {
+      const srcCommJson = JSON.stringify(
+        parseProposalInternalComments((sourceProposal as any).internal_comments),
+      )
+      const curCommJson = JSON.stringify(
+        parseProposalInternalComments((orderRec as any).internal_comments),
+      )
+      if (srcCommJson !== curCommJson) {
+        updatePayload.internal_comments = srcCommJson
+      }
+    }
+    if (
+      typeof (sourceProposal as any).print_observacoes === 'boolean' &&
+      (sourceProposal as any).print_observacoes !== (orderRec as any).print_observacoes
+    ) {
+      updatePayload.print_observacoes = (sourceProposal as any).print_observacoes
+    }
+    if (
+      typeof (sourceProposal as any).print_comentarios === 'boolean' &&
+      (sourceProposal as any).print_comentarios !== (orderRec as any).print_comentarios
+    ) {
+      updatePayload.print_comentarios = (sourceProposal as any).print_comentarios
+    }
+
     // Se houver alteração real, aplica o update
     if (Object.keys(updatePayload).length > 0) {
       // Bloqueia re-sincronização reversa durante este ciclo
@@ -2484,6 +2542,38 @@ export async function syncOrderToLinkedProposal(
       if (srcInstJson !== currentInstJson) {
         updatePayload.installments_data = srcInstJson
       }
+    }
+
+    // [0.0.790] sync reverso de anexos, comentários internos e toggles de impressão (json estável)
+    if ((sourceOrder as any).attachments_data !== undefined) {
+      const srcAttJson = JSON.stringify(
+        parseProposalAttachments((sourceOrder as any).attachments_data),
+      )
+      const curAttJson = JSON.stringify(parseProposalAttachments(propRec.attachments_data))
+      if (srcAttJson !== curAttJson) {
+        updatePayload.attachments_data = srcAttJson
+      }
+    }
+    if ((sourceOrder as any).internal_comments !== undefined) {
+      const srcCommJson = JSON.stringify(
+        parseProposalInternalComments((sourceOrder as any).internal_comments),
+      )
+      const curCommJson = JSON.stringify(parseProposalInternalComments(propRec.internal_comments))
+      if (srcCommJson !== curCommJson) {
+        updatePayload.internal_comments = srcCommJson
+      }
+    }
+    if (
+      typeof (sourceOrder as any).print_observacoes === 'boolean' &&
+      (sourceOrder as any).print_observacoes !== (propRec as any).print_observacoes
+    ) {
+      updatePayload.print_observacoes = (sourceOrder as any).print_observacoes
+    }
+    if (
+      typeof (sourceOrder as any).print_comentarios === 'boolean' &&
+      (sourceOrder as any).print_comentarios !== (propRec as any).print_comentarios
+    ) {
+      updatePayload.print_comentarios = (sourceOrder as any).print_comentarios
     }
 
     if (Object.keys(updatePayload).length > 0) {

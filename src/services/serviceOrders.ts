@@ -68,6 +68,10 @@ export interface ServiceOrderModel extends RecordModel {
   card_brand?: string
   installments_data?: ProposalInstallment[] | string
   attachments_data?: ProposalAttachmentItem[] | string
+  // [0.0.790] comentários internos e toggles de impressão — espelho da proposta
+  internal_comments?: any[] | string
+  print_observacoes?: boolean
+  print_comentarios?: boolean
   authorization_status?: string
   commercial_status?: string
   order_responsible?: string
@@ -239,6 +243,24 @@ export function parseOrderItems(items: any, canonicalTypes?: string[]): ServiceO
 }
 
 export function parseOrderInstallments(data: any): ProposalInstallment[] {
+  if (!data) return []
+  if (Array.isArray(data)) return data
+  if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+/**
+ * [0.0.790] Converte o campo internal_comments da OS (string JSON ou array) em
+ * ProposalInternalComment[]. Importado aqui para evitar dependência circular em runtime.
+ */
+export function parseOrderInternalComments(data: any): any[] {
   if (!data) return []
   if (Array.isArray(data)) return data
   if (typeof data === 'string') {
@@ -567,6 +589,7 @@ export async function getServiceOrderById(id: string): Promise<ServiceOrderModel
     items: parseOrderItems(r.items),
     installments_data: parseOrderInstallments(r.installments_data),
     attachments_data: parseOrderAttachments(r.attachments_data),
+    internal_comments: parseOrderInternalComments((r as any).internal_comments),
   }
 }
 
@@ -647,6 +670,10 @@ export async function createServiceOrder(
   if (payload.attachments_data && typeof payload.attachments_data !== 'string') {
     payload.attachments_data = JSON.stringify(payload.attachments_data)
   }
+  // [0.0.790] comentários internos chegam como array (espelho da proposta) — serializa
+  if (payload.internal_comments && typeof payload.internal_comments !== 'string') {
+    payload.internal_comments = JSON.stringify(payload.internal_comments)
+  }
   if (payload.value_composition && typeof payload.value_composition !== 'string') {
     payload.value_composition = JSON.stringify(payload.value_composition)
   }
@@ -680,6 +707,10 @@ export async function updateServiceOrder(
   }
   if (payload.attachments_data && typeof payload.attachments_data !== 'string') {
     payload.attachments_data = JSON.stringify(payload.attachments_data)
+  }
+  // [0.0.790] comentários internos chegam como array (espelho da proposta) — serializa
+  if (payload.internal_comments && typeof payload.internal_comments !== 'string') {
+    payload.internal_comments = JSON.stringify(payload.internal_comments)
   }
   if (payload.value_composition && typeof payload.value_composition !== 'string') {
     payload.value_composition = JSON.stringify(payload.value_composition)

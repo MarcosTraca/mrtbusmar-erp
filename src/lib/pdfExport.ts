@@ -855,7 +855,9 @@ export async function exportProposalToPdf(
   currentY += payBoxH + 10
 
   // 5. OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES)
-  if (proposal.notes && proposal.notes.trim()) {
+  // [0.0.790] só sai na impressão se print_observacoes !== false (default: sai)
+  const showObservacoes = (proposal as any).print_observacoes !== false
+  if (showObservacoes && proposal.notes && proposal.notes.trim()) {
     const rawNotes = proposal.notes.trim().toUpperCase()
     // Quebra o texto em linhas de até ~85 caracteres para exibir observações completas
     const noteLines: string[] = []
@@ -965,6 +967,69 @@ export async function exportProposalToPdf(
         font: 'F1',
         color: COLOR_DARK,
       })
+      lineY += 11
+    }
+    currentY += boxH + 8
+  }
+
+  // 5.2. COMENTÁRIOS INTERNOS — [0.0.790] só sai na impressão se print_comentarios === true
+  const commentsList = parseProposalInternalComments((proposal as any).internal_comments)
+  const showComentarios = (proposal as any).print_comentarios === true
+  if (showComentarios && commentsList.length > 0) {
+    const commentLines: string[] = []
+    for (const c of commentsList) {
+      const header = `[${formatDate2Digits(c.date || c.created || '')} · ${(c.author || c.autor || '').toUpperCase()}]`
+      const text = `${header} ${(c.text || c.comment || '').trim().toUpperCase()}`
+      const words = text.split(/\s+/)
+      let curLine = ''
+      for (const w of words) {
+        if ((curLine + ' ' + w).trim().length <= 85) {
+          curLine = (curLine + ' ' + w).trim()
+        } else {
+          if (curLine) commentLines.push(curLine)
+          curLine = w
+        }
+      }
+      if (curLine) commentLines.push(curLine)
+      commentLines.push('')
+    }
+    if (commentLines.length > 0 && commentLines[commentLines.length - 1] === '') commentLines.pop()
+
+    const boxH = Math.max(38, 22 + commentLines.length * 11)
+
+    if (currentY + boxH > doc.pageHeight - 60) {
+      doc.addPage()
+      currentY = 36
+    }
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: boxH,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'COMENTÁRIOS INTERNOS',
+      x: marginX + 8,
+      y: currentY + 12,
+      fontSize: 8,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    let lineY = currentY + 24
+    for (const cLine of commentLines) {
+      if (cLine) {
+        doc.drawText({
+          text: cLine,
+          x: marginX + 8,
+          y: lineY,
+          fontSize: 7,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+      }
       lineY += 11
     }
     currentY += boxH + 8

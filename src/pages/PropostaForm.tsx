@@ -3387,6 +3387,9 @@ export default function PropostaForm() {
           printServiceValues,
         },
         notes: notes.trim(),
+        // [0.0.790] toggles de impressão das seções 7 e 8 (persistem na proposta)
+        print_observacoes: printObservacoes,
+        print_comentarios: printComentarios,
         responsible: user?.name || user?.email || 'Comercial',
       }
 
@@ -4149,6 +4152,11 @@ export default function PropostaForm() {
       notes,
       items,
       installments_data: installments,
+      // [0.0.790] anexos, comentários internos e toggles de impressão no PDF exportado
+      attachments_data: allAttachments,
+      internal_comments: internalComments,
+      print_observacoes: printObservacoes,
+      print_comentarios: printComentarios,
       id: id || 'nova',
       created: proposalRecord?.created || new Date().toISOString(),
       updated: new Date().toISOString(),
