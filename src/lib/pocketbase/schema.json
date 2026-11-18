@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-18T01:59:12.598Z",
+  "generatedAt": "2026-11-18T02:10:26.423Z",
   "collections": [
     {
       "name": "users",
@@ -1939,6 +1939,24 @@
           "type": "json",
           "required": false,
           "system": false
+        },
+        {
+          "name": "print_observacoes",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "print_comentarios",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "internal_comments",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -2518,6 +2536,18 @@
         {
           "name": "payment_modalities",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "print_observacoes",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "print_comentarios",
+          "type": "bool",
           "required": false,
           "system": false
         }
