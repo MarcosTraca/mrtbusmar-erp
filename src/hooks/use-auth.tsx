@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { RecordModel } from 'pocketbase'
 import pb from '@/lib/pocketbase/client'
 import { clearTabClosedMark, shouldRestoreStoredSession } from '@/lib/sessionGrace'
+import { registrarPontoLogin } from '@/services/timeTracking'
 import {
   checkCollaboratorSchedule,
   resolveEffectiveSchedule,
@@ -125,6 +126,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (shouldRestoreStoredSession(pb) && pb.authStore.isValid && pb.authStore.record) {
       setUser(normalizeUserRecord(pb.authStore.record))
       setToken(pb.authStore.token)
+
+      // PONTO AUTOMÁTICO NA RESTAURAÇÃO DE SESSÃO (0.0.823): com a carência de
+      // 10 min (sessionGrace), o colaborador "entra e sai" várias vezes sem passar
+      // pelo login por senha — que era o único gatilho do ponto automático. Ao
+      // reabrir o app com sessão válida, o ponto é registrado com as MESMAS regras
+      // do servidor (slot correta + debounce de 10 min no próprio hook recusa
+      // duplicidade recente). Silencioso e sem bloquear a hidratação da sessão.
+      void registrarPontoLogin()
     } else {
       setUser(null)
       setToken(null)

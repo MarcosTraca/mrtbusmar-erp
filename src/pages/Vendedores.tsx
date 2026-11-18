@@ -340,7 +340,9 @@ export default function Vendedores() {
   const [bulkLunchEnd, setBulkLunchEnd] = useState('13:00')
 
   // ================= ABA 5: CARTÃO DE PONTO =================
-  const [pontoMonth, setPontoMonth] = useState('2025-05')
+  // (0.0.823) Mês corrente por padrão: '2025-05' fixo fazia a aba abrir em
+  // maio/2025 e exibir "Nenhum apontamento no mês" mesmo com registros existentes.
+  const [pontoMonth, setPontoMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [pontoEntries, setPontoEntries] = useState<TimeTrackingModel[]>([])
   const [loadingPonto, setLoadingPonto] = useState(false)
   const [overtimeRequestsList, setOvertimeRequestsList] = useState<OvertimeRequestModel[]>([])
