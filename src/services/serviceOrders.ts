@@ -128,6 +128,11 @@ export interface ServiceOrderModel extends RecordModel {
   ref_proposal_number?: string
   value_composition?: any
 
+  // [0.0.802] Rastreamento público por link /os/<token>
+  share_token?: string
+  viewed_at?: string
+  view_count?: number
+
   requester_name?: string
   solicitante?: string
 
@@ -1178,4 +1183,103 @@ export function buildOrderFinishedMailtoUrl(
   return `mailto:${encodeURIComponent(targetEmail)}?subject=${encodeURIComponent(
     subject,
   )}&body=${encodeURIComponent(emailBody)}`
+}
+
+// =====================================================================
+// [0.0.802] Rastreamento público da OS por link (/os/<token>) — mesmo
+// padrão do share_token da proposta (token curto de 8 caracteres).
+// =====================================================================
+
+/** Gera token aleatório de 8 caracteres [a-z0-9] para o link público da OS */
+export function generateOrderShareToken(): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
+  let result = ''
+  for (let i = 0; i < 8; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length))
+  }
+  return result
+}
+
+/** Garante que a OS tenha share_token persistido e devolve o token */
+export async function ensureOrderShareToken(orderId: string): Promise<string> {
+  const order = await pb
+    .collection('service_orders')
+    .getOne<any>(orderId, { fields: 'id,share_token' })
+  const existing = String(order?.share_token || '').trim()
+  if (existing) return existing
+
+  let token = generateOrderShareToken()
+  try {
+    await pb
+      .collection('service_orders')
+      .getFirstListItem(`share_token = '${token}'`, { fields: 'id' })
+    // colisão improvável: gera outro
+    token = generateOrderShareToken()
+  } catch (_) {
+    /* token livre */
+  }
+  await pb.collection('service_orders').update(orderId, { share_token: token })
+  return token
+}
+
+/** URL pública de rastreamento a partir do token */
+export function getOrderPublicUrlFromToken(token?: string): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  if (!token) return ''
+  return `${origin}/os/${token}`
+}
+
+/**
+ * Busca a OS, garante o share_token (gera e persiste 8 chars se vazio)
+ * e devolve a URL pública {origin}/os/{token}
+ */
+export async function getOrderPublicUrl(orderId: string): Promise<string> {
+  const token = await ensureOrderShareToken(orderId)
+  return getOrderPublicUrlFromToken(token)
+}
+
+/**
+ * Busca OS pública pelo share_token (ou ID como fallback), sem auth.
+ * Comentários internos nunca são expostos no link público.
+ */
+export async function getPublicServiceOrderByToken(token: string): Promise<ServiceOrderModel> {
+  const cleanToken = token.replace(/'/g, "''").trim()
+  let record: ServiceOrderModel
+
+  try {
+    record = await pb
+      .collection('service_orders')
+      .getFirstListItem<ServiceOrderModel>(`share_token = '${cleanToken}'`, { expand: 'client' })
+  } catch (_) {
+    record = await pb.collection('service_orders').getOne<ServiceOrderModel>(cleanToken, {
+      expand: 'client',
+    })
+  }
+
+  return {
+    ...record,
+    items: parseOrderItems(record.items),
+    installments_data: parseOrderInstallments(record.installments_data),
+    attachments_data: parseOrderAttachments(record.attachments_data),
+    internal_comments: [],
+  } as ServiceOrderModel
+}
+
+/**
+ * Registra a visualização pública da OS: grava viewed_at (na 1ª) e
+ * incrementa view_count. NUNCA toca no status comercial/produção.
+ */
+export async function registerServiceOrderView(
+  orderId: string,
+  current?: { viewed_at?: string; view_count?: number },
+): Promise<void> {
+  try {
+    const payload: Record<string, any> = {
+      view_count: (Number(current?.view_count) || 0) + 1,
+    }
+    if (!current?.viewed_at) payload.viewed_at = new Date().toISOString()
+    await pb.collection('service_orders').update(orderId, payload)
+  } catch (err) {
+    console.warn('Falha ao registrar visualização da OS:', err)
+  }
 }
