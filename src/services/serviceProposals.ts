@@ -2831,6 +2831,27 @@ export async function getPublicServiceProposalByToken(
     })
   }
 
+  // 0.0.825: o expand do cliente falha silenciosamente para visitantes anônimos quando
+  // a regra de leitura da coleção clients exige autenticação — a página pública então
+  // caía no fallback "CLIENTE NÃO INFORMADO". Busca os dados via endpoint público do
+  // hook (só devolve dados mínimos para um share_token válido).
+  if (!record.expand?.client && (record as any).client) {
+    try {
+      const data = await pb.send<{ client: ClientModel | null }>(
+        `/backend/v1/mrt/proposal-client/${encodeURIComponent(cleanToken)}`,
+        { method: 'GET' },
+      )
+      if (data?.client) {
+        record = {
+          ...record,
+          expand: { ...(record.expand || {}), client: data.client },
+        }
+      }
+    } catch (_) {
+      // sem fallback adicional — mantém o comportamento anterior
+    }
+  }
+
   return {
     ...record,
     items: parseProposalItems(record.items),

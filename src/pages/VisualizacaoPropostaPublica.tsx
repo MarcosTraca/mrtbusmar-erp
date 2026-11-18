@@ -39,6 +39,10 @@ import { setOgMetaTags } from '@/lib/ogMetaTags'
 export default function VisualizacaoPropostaPublica() {
   const { token } = useParams<{ token: string }>()
   const [searchParams] = useSearchParams()
+  // 0.0.825: variante SEM VALORES do link público — query param ?valores=0
+  // (gerado junto do link de compartilhamento em getProposalShareUrl)
+  const [searchParams] = useSearchParams()
+  const hidePricesPublic = searchParams.get('valores') === '0'
   const [proposal, setProposal] = useState<ServiceProposalModel | null>(null)
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
   const [loading, setLoading] = useState(true)

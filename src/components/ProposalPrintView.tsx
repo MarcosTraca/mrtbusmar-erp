@@ -520,10 +520,10 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                           {formatQty(it.quantity)} {it.unit || 'UN'}
                         </td>
                         <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
-                          {formatBRL(it.unitPrice)}
+                          {hidePrices ? '—' : formatBRL(it.unitPrice)}
                         </td>
                         <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
-                          {formatBRL(it.subtotal)}
+                          {hidePrices ? '—' : formatBRL(it.subtotal)}
                         </td>
                       </tr>
                     ))
@@ -537,7 +537,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                   VALOR TOTAL DA PROPOSTA:
                 </span>
                 <span className="font-mono font-bold text-sm text-[#2E7D32]">
-                  {formatBRL(proposal.total)}
+                  {hidePrices ? '—' : formatBRL(proposal.total)}
                 </span>
               </div>
             </div>
@@ -636,7 +636,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                             </span>
                           </td>
                           <td className="py-1 px-2.5 text-right font-mono font-bold text-gray-900">
-                            {formatBRL(inst.amount)}
+                            {hidePrices ? '—' : formatBRL(inst.amount)}
                           </td>
                         </tr>
                       )
