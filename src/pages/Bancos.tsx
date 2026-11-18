@@ -1008,6 +1008,19 @@ export function Bancos() {
 
                     {/* Barra de Ações dentro do banner do card: Favoritar, Editar e Excluir (somente ícones) */}
                     <div className="flex items-center gap-1 self-end sm:self-start shrink-0 bg-[#F2F7FA] dark:bg-[#1B2838] p-1 rounded-xl border border-[#D6E3EE] dark:border-[#203144]">
+                      {canSendBankData && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openSendModal(bank)}
+                          className="h-8 w-8 p-0 rounded-lg text-[#1B5E86] dark:text-[#6DB8E8] hover:text-[#2070A0] hover:bg-white dark:hover:bg-[#141E2B] transition-colors flex items-center justify-center"
+                          title="ENVIAR DADOS BANCÁRIOS AO CLIENTE"
+                          aria-label="ENVIAR DADOS BANCÁRIOS AO CLIENTE"
+                        >
+                          <Send className="h-4 w-4" />
+                        </Button>
+                      )}
                       {(canUpdate || isAdmin) && (
                         <>
                           <Button
@@ -1044,19 +1057,6 @@ export function Bancos() {
                               />
                             )}
                           </Button>
-                          {canSendBankData && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => openSendModal(bank)}
-                              className="h-8 w-8 p-0 rounded-lg text-[#1B5E86] dark:text-[#6DB8E8] hover:text-[#2070A0] hover:bg-white dark:hover:bg-[#141E2B] transition-colors flex items-center justify-center"
-                              title="ENVIAR DADOS BANCÁRIOS AO CLIENTE"
-                              aria-label="ENVIAR DADOS BANCÁRIOS AO CLIENTE"
-                            >
-                              <Send className="h-4 w-4" />
-                            </Button>
-                          )}
                           <Button
                             type="button"
                             variant="ghost"

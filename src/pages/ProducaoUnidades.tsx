@@ -468,21 +468,21 @@ export default function ProducaoUnidades() {
                   {/* Ações do Card */}
                   <div className="pt-3 border-t border-[#E3EEF6] flex flex-wrap items-center gap-1.5">
                     {canDeactivateUnit && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleToggleAtivo(unit)}
-                      className={`h-8 px-2 rounded-xl text-[10px] font-semibold uppercase flex items-center gap-1 border shrink-0 ${
-                        unit.ativo
-                          ? 'border-[#D6E3EE] text-[#6E7A68] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
-                          : 'border-[#2070A0]/40 text-[#1B5E86] hover:bg-[#E3EEF6]'
-                      }`}
-                      title={unit.ativo ? 'DESATIVAR UNIDADE' : 'ATIVAR UNIDADE'}
-                    >
-                      <Power className="h-3 w-3" />
-                      {unit.ativo ? 'DESATIVAR' : 'ATIVAR'}
-                    </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleToggleAtivo(unit)}
+                        className={`h-8 px-2 rounded-xl text-[10px] font-semibold uppercase flex items-center gap-1 border shrink-0 ${
+                          unit.ativo
+                            ? 'border-[#D6E3EE] text-[#6E7A68] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
+                            : 'border-[#2070A0]/40 text-[#1B5E86] hover:bg-[#E3EEF6]'
+                        }`}
+                        title={unit.ativo ? 'DESATIVAR UNIDADE' : 'ATIVAR UNIDADE'}
+                      >
+                        <Power className="h-3 w-3" />
+                        {unit.ativo ? 'DESATIVAR' : 'ATIVAR'}
+                      </Button>
                     )}
 
                     {canSendMessages && (
@@ -512,34 +512,34 @@ export default function ProducaoUnidades() {
                     )}
 
                     {canUpdateUnit && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleOpenEdit(unit)}
-                      className="h-8 px-2 rounded-xl border-[#D6E3EE] text-[#1B5E86] hover:bg-[#E3EEF6] text-[10px] font-semibold uppercase flex items-center gap-1 shrink-0"
-                      title="EDITAR CADASTRO DA UNIDADE"
-                    >
-                      <Pencil className="h-3 w-3" />
-                      EDITAR
-                    </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleOpenEdit(unit)}
+                        className="h-8 px-2 rounded-xl border-[#D6E3EE] text-[#1B5E86] hover:bg-[#E3EEF6] text-[10px] font-semibold uppercase flex items-center gap-1 shrink-0"
+                        title="EDITAR CADASTRO DA UNIDADE"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        EDITAR
+                      </Button>
                     )}
 
                     {canDeleteUnit && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setUnitToDelete(unit)
-                        setDeleteConfirmOpen(true)
-                      }}
->>>>>>>
-                      className="h-8 w-8 p-0 rounded-xl text-[#C76A5A] hover:bg-[#FEE2E2] hover:text-[#B91C1C] shrink-0"
-                      title="EXCLUIR UNIDADE"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setUnitToDelete(unit)
+                          setDeleteConfirmOpen(true)
+                        }}
+                        className="h-8 w-8 p-0 rounded-xl text-[#C76A5A] hover:bg-[#FEE2E2] hover:text-[#B91C1C] shrink-0"
+                        title="EXCLUIR UNIDADE"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>

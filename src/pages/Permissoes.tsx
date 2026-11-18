@@ -56,6 +56,10 @@ import {
 } from '@/services/dashboardPermissions'
 import { getCollaborators, type CollaboratorModel } from '@/services/sellers'
 
+// Módulos que expõem as subpermissões ENVIAR/COMPARTILHAR e DESATIVAR na matriz
+// (regra do usuário: Bancos, Unidades, Envio e Financeiro — propostas e OS ficam de fora)
+const SEND_PERMISSION_MODULES = ['envios', 'bancos', 'producao_unidades', 'financeiro']
+
 export function Permissoes() {
   const { user } = useAuth()
   const { toast } = useToast()
@@ -264,6 +268,13 @@ export function Permissoes() {
       updatedRules.can_export = false
       updatedRules.can_send = false
       updatedRules.can_deactivate = false
+    }
+
+    // Ação sem VISUALIZAR não tem efeito prático (a tela nem carrega): impede
+    // gravar combinações incoerentes, como ENVIAR=true com VISUALIZAR=false —
+    // preservando as travas fixas do COMERCIAL (bancos/unidades).
+    if (ruleKey !== 'can_view' && nextValue && !updatedRules.can_view) {
+      return
     }
 
     setSavingKey(`${moduleItem.key}-${ruleKey}`)
@@ -1287,8 +1298,8 @@ export function Permissoes() {
                               </div>
                             )}
 
-                            {/* ENVIAR / COMPARTILHAR (Bancos: dados bancários; Unidades: localização) */}
-                            {(item.key === 'bancos' || item.key === 'producao_unidades') && (
+                            {/* ENVIAR / COMPARTILHAR (Bancos: dados bancários; Unidades: localização; Envios e Financeiro: envio de documentos) */}
+                            {SEND_PERMISSION_MODULES.includes(item.key) && (
                               <div
                                 className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-bold transition-all ${
                                   rules.can_send
@@ -1306,8 +1317,8 @@ export function Permissoes() {
                               </div>
                             )}
 
-                            {/* DESATIVAR (Bancos e Unidades) */}
-                            {(item.key === 'bancos' || item.key === 'producao_unidades') && (
+                            {/* DESATIVAR (Bancos, Unidades, Envios e Financeiro) */}
+                            {SEND_PERMISSION_MODULES.includes(item.key) && (
                               <div
                                 className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-bold transition-all ${
                                   rules.can_deactivate
