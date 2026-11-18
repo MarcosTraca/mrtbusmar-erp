@@ -200,7 +200,7 @@ import {
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
 import { composeFinalMessage, normalizeSendDocFormat, type SendExtras } from '@/lib/sendPayloads'
-import { getBanks, type BankModel } from '@/services/banks'
+import { getActiveBanks, type BankModel } from '@/services/banks'
 import {
   computePickupWindows,
   extractCompanyOperatingHours,
@@ -1008,7 +1008,7 @@ export default function PropostaForm() {
   >([])
   useEffect(() => {
     if (!quickSendModalOpen) return
-    getBanks()
+    getActiveBanks()
       .then((rows) => setQuickSendBanks(rows))
       .catch(() => null)
     getProductionUnits()

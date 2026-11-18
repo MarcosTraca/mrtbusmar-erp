@@ -161,7 +161,7 @@ import {
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
 import { composeFinalMessage, normalizeSendDocFormat, type SendExtras } from '@/lib/sendPayloads'
-import { getBanks, type BankModel } from '@/services/banks'
+import { getActiveBanks, type BankModel } from '@/services/banks'
 import {
   computePickupWindows,
   extractCompanyOperatingHours,
@@ -3080,7 +3080,7 @@ export function OrdemServicoForm() {
   // Carrega bancos e unidades (MATRIZ/FILIAL) para os blocos extras do ENVIAR
   useEffect(() => {
     if (!quickSendModalOpen) return
-    getBanks()
+    getActiveBanks()
       .then((rows) => setSendBanks(rows))
       .catch(() => null)
     getProductionUnits()

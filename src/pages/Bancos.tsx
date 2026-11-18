@@ -6,6 +6,8 @@ import {
   Upload,
   Edit2,
   Trash2,
+  PowerOff,
+  Power,
   Image as ImageIcon,
   Loader2,
   Check,
@@ -53,6 +55,7 @@ import {
   updateBank,
   deleteBank,
   setDefaultBank,
+  setBankActive,
   getBankLogoUrl,
   getBankPixQrUrl,
   type BankModel,
@@ -96,10 +99,13 @@ function makeFallbackClient(displayName: string): ClientModel {
 export function Bancos() {
   const { toast } = useToast()
   const { user } = useAuth()
-  const { canAdd, canUpdate, canDelete, canSend, isAdmin } = useModulePermission('bancos')
+  const { canAdd, canUpdate, canDelete, canSend, canDeactivate, isAdmin } =
+    useModulePermission('bancos')
   const canSendMessages = useMessagingPermission()
   // Envio de dados bancários: role rule can_send OU permissão de mensagens (ex.: COMERCIAL)
   const canSendBankData = isAdmin || canSend || canSendMessages
+  // Desativar/reativar: controlado pela coluna DESATIVAR da matriz /permissoes
+  const canToggleActive = isAdmin || canDeactivate
 
   const [loading, setLoading] = useState(true)
   const [banks, setBanks] = useState<BankModel[]>([])
@@ -130,6 +136,9 @@ export function Bancos() {
 
   // Estado para definir banco padrão a partir do card
   const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null)
+
+  // Estado para desativar/reativar banco a partir do card
+  const [togglingActiveId, setTogglingActiveId] = useState<string | null>(null)
 
   // ===== Tarefa 2: Envio de dados bancários ao cliente =====
   const [sendModalOpen, setSendModalOpen] = useState(false)
@@ -843,6 +852,40 @@ export function Bancos() {
     }
   }
 
+  // Ação rápida: desativar/reativar direto no card (soft disable)
+  const handleToggleActiveFromCard = async (bank: BankModel) => {
+    if (!canToggleActive) {
+      toast({
+        title: 'Permissão negada',
+        description: 'Você não tem permissão para desativar bancos.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const novoStatus = !bank.ativo
+    setTogglingActiveId(bank.id)
+    try {
+      await setBankActive(bank.id, novoStatus)
+      toast({
+        title: novoStatus ? 'Banco reativado!' : 'Banco desativado!',
+        description: novoStatus
+          ? `"${bank.name}" voltou a ficar disponível para seleção em envios.`
+          : `"${bank.name}" segue na listagem, mas não aparece mais nos seletores de envio.`,
+      })
+      await loadData(search)
+    } catch (err: any) {
+      console.error(err)
+      toast({
+        title: 'Erro ao alterar status do banco',
+        description: err?.message || 'Falha ao atualizar o status do banco.',
+        variant: 'destructive',
+      })
+    } finally {
+      setTogglingActiveId(null)
+    }
+  }
+
   const confirmDelete = (bank: BankModel) => {
     if (!canDelete && !isAdmin) {
       toast({
@@ -963,6 +1006,8 @@ export function Bancos() {
           {banks.map((bank) => {
             const logoUrl = getBankLogoUrl(bank)
             const isThisDefault = Boolean(bank.is_default)
+            // Bancos criados antes da migração do campo ativo: undefined = ativo
+            const isActive = bank.ativo !== false
             return (
               <div
                 key={bank.id}
@@ -974,7 +1019,11 @@ export function Bancos() {
               >
                 <div className="space-y-4">
                   {/* Banner interno do Card com Logo, Dados e Barra de Ações Bem Posicionada */}
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#D6E3EE]/70 dark:border-[#203144]">
+                  <div
+                    className={`flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#D6E3EE]/70 dark:border-[#203144] ${
+                      isActive ? '' : 'opacity-60'
+                    }`}
+                  >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <div className="h-14 w-14 rounded-2xl bg-[#F2F7FA] dark:bg-[#1B2838] border border-[#D6E3EE] dark:border-[#203144] flex items-center justify-center p-2 shrink-0 overflow-hidden shadow-2xs">
                         {logoUrl ? (
@@ -1002,12 +1051,49 @@ export function Bancos() {
                               <Star className="h-2.5 w-2.5 fill-current" /> PADRÃO
                             </Badge>
                           )}
+                          {!isActive && (
+                            <Badge className="bg-[#C76A5A] hover:bg-[#A85244] text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-2xs uppercase">
+                              <PowerOff className="h-2.5 w-2.5" /> INATIVO
+                            </Badge>
+                          )}
                         </div>
                       </div>
                     </div>
 
-                    {/* Barra de Ações dentro do banner do card: Favoritar, Editar e Excluir (somente ícones) */}
+                    {/* Barra de Ações dentro do banner do card: Desativar, Favoritar, Editar e Excluir (somente ícones) */}
                     <div className="flex items-center gap-1 self-end sm:self-start shrink-0 bg-[#F2F7FA] dark:bg-[#1B2838] p-1 rounded-xl border border-[#D6E3EE] dark:border-[#203144]">
+                      {canToggleActive && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={togglingActiveId === bank.id}
+                          onClick={() => handleToggleActiveFromCard(bank)}
+                          className={`h-8 w-8 p-0 rounded-lg transition-colors flex items-center justify-center ${
+                            isActive
+                              ? 'text-[#5A6D80] dark:text-[#8EABC0] hover:text-[#C76A5A] hover:bg-white dark:hover:bg-[#141E2B]'
+                              : 'text-[#2070A0] dark:text-[#6DB8E8] hover:bg-white dark:hover:bg-[#141E2B]'
+                          }`}
+                          title={
+                            isActive
+                              ? 'DESATIVAR BANCO (SAI DOS SELETORES DE ENVIO)'
+                              : 'REATIVAR BANCO'
+                          }
+                          aria-label={
+                            isActive
+                              ? 'DESATIVAR BANCO (SAI DOS SELETORES DE ENVIO)'
+                              : 'REATIVAR BANCO'
+                          }
+                        >
+                          {togglingActiveId === bank.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-current" />
+                          ) : isActive ? (
+                            <PowerOff className="h-4 w-4" />
+                          ) : (
+                            <Power className="h-4 w-4" />
+                          )}
+                        </Button>
+                      )}
                       {canSendBankData && (
                         <Button
                           type="button"

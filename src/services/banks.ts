@@ -13,6 +13,7 @@ export interface BankModel extends RecordModel {
   pix_key?: string
   pix_qrcode?: string
   is_default?: boolean
+  ativo?: boolean
 }
 
 export interface BankInput {
@@ -23,6 +24,7 @@ export interface BankInput {
   pix_key_type?: PixKeyType
   pix_key?: string
   is_default?: boolean
+  ativo?: boolean
 }
 
 export async function getBanks(search?: string): Promise<BankModel[]> {
@@ -39,6 +41,22 @@ export async function getBanks(search?: string): Promise<BankModel[]> {
     })
   } catch (err) {
     console.error('Erro ao buscar bancos:', err)
+    return []
+  }
+}
+
+/**
+ * Lista apenas os bancos ATIVOS — usada nos seletores de envio/escolha
+ * (proposta, OS), onde um banco desativado não deve aparecer.
+ */
+export async function getActiveBanks(): Promise<BankModel[]> {
+  try {
+    return await pb.collection('banks').getFullList<BankModel>({
+      filter: 'ativo = true',
+      sort: '-is_default,name',
+    })
+  } catch (err) {
+    console.error('Erro ao buscar bancos ativos:', err)
     return []
   }
 }
@@ -70,6 +88,7 @@ export async function createBank(
     if (data.pix_key_type) formData.append('pix_key_type', data.pix_key_type)
     if (data.pix_key) formData.append('pix_key', data.pix_key)
     if (data.is_default !== undefined) formData.append('is_default', String(data.is_default))
+    if (data.ativo !== undefined) formData.append('ativo', String(data.ativo))
     if (logoFile) formData.append('logo', logoFile)
     if (pixQrFile) formData.append('pix_qrcode', pixQrFile)
     return await pb.collection('banks').create<BankModel>(formData)
@@ -133,6 +152,14 @@ export async function unsetOtherDefaultBanks(excludeId?: string): Promise<void> 
 export async function setDefaultBank(id: string): Promise<BankModel> {
   await unsetOtherDefaultBanks(id)
   return await pb.collection('banks').update<BankModel>(id, { is_default: true })
+}
+
+/**
+ * Ativa ou desativa um banco (soft disable): o registro permanece na listagem
+ * com badge de status, mas sai dos seletores de envio (getActiveBanks).
+ */
+export async function setBankActive(id: string, ativo: boolean): Promise<BankModel> {
+  return await pb.collection('banks').update<BankModel>(id, { ativo })
 }
 
 export async function deleteBank(id: string): Promise<boolean> {
