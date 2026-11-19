@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-19T07:29:55.606Z",
+  "generatedAt": "2026-11-19T10:52:06.358Z",
   "collections": [
     {
       "name": "users",
@@ -8456,13 +8456,52 @@
       "name": "finance_fees_settings",
       "type": "base",
       "apiRules": {
-        "list": "",
-        "view": "",
-        "create": "",
-        "update": "",
-        "delete": ""
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
       },
-      "fields": [],
+      "fields": [
+        {
+          "name": "setting_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "multa_percent",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "juros_percent_month",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "updated_by",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
       "indexes": []
     }
   ]
