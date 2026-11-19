@@ -553,7 +553,44 @@
     box-sizing: border-box !important;
   }
 
-  /* Tabela mestre para repetição nativa de cabeçalho institucional em todas as folhas A4 */
+  /* ==========================================================================
+     CABEÇALHO DE CONTINUAÇÃO DA OS (0.0.855) — páginas 2+ da impressão
+     Os blocos .order-break-header são renderizados no TOPO do #os-print-area.
+     No fluxo (sem imprime) eles ficam display:none. Na impressão:
+     - o PRIMEIRO (.order-break-header-first) fica display:none: a página 1 tem
+       o cabeçalho institucional completo.
+     - cada cópia seguinte força break-before: page (nova folha) e aparece no
+       topo dessa folha: logo + "ORDEM DE SERVIÇO nº X — PÁG. N".
+     ATENÇÃO: display:none não pode ficar no wrapper de todos (esconderia as
+     cópias seguintes); a regra é por elemento, via :first-child.
+     ========================================================================== */
+  #os-print-area .order-break-header {
+    break-before: page !important;
+    page-break-before: always !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    display: block !important;
+  }
+
+  #os-print-area .order-break-header-first {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Item da OS não pode ser cortado no meio na quebra de página (células tb.) */
+  #os-print-area table tbody tr,
+  #os-print-area table tbody tr > td {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* thead da tabela de itens repete a cada folha quebrada */
+  #os-print-area table thead {
+    display: table-header-group !important;
+  }
+
+  /* ==========================================================================
+     Tabela mestre para repetição nativa de cabeçalho institucional em todas as folhas A4 */
   .report-print-table {
     width: 100% !important;
     max-width: 194mm !important;

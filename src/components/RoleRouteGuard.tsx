@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { isUserAdmin } from '@/services/menuPermissions'
 import { getUserCanonicalRole, getRolePermissionsMap } from '@/services/rolePermissions'
@@ -46,24 +46,30 @@ export function RoleRouteGuard({
   const [checking, setChecking] = useState(true)
   const [isAllowed, setIsAllowed] = useState<boolean | null>(null)
   const [userRoleName, setUserRoleName] = useState<string>('')
-  // REDE DE SEGURANÇA (0.0.829): se QUALQUER passo da decisão de permissão ficar
-  // pendente para sempre (rede parada, resposta perdida), o guard decide sozinho
-  // depois do prazo — liberar a rota (mesmo comportamento do ramo de erro) em vez
-  // de deixar o usuário eternamente em "VERIFICANDO PERMISSÃO DE ACESSO...".
+  // REDE DE SEGURANÇA (0.0.829, reforçada 0.0.855): se QUALQUER passo da decisão de
+  // permissão ficar pendente para sempre (rede parada, resposta perdida), o guard
+  // decide sozinho depois do prazo — liberar a rota (mesmo comportamento do ramo de
+  // erro) em vez de deixar o usuário eternamente em "VERIFICANDO PERMISSÃO DE ACESSO...".
   const [deadlineReached, setDeadlineReached] = useState(false)
   const [sendersDeadlineReached, setSendersDeadlineReached] = useState(false)
 
+  // Prazo GLOBAL, reiniciado a cada troca de rota (location.dependency): a rota
+  // /ordens-servico/:id ficava presa porque o timer era criado UMA VEZ (dependia
+  // só de [checking]) e, ao voltar a navigating, o vencimento antigo não rearmava.
+  // Agora cada nova navegação/rota tem seu próprio prazo de 8s.
   useEffect(() => {
-    if (!checking) return
+    setDeadlineReached(false)
     const t = setTimeout(() => setDeadlineReached(true), PERMISSION_CHECK_TIMEOUT_MS + 2000)
     return () => clearTimeout(t)
-  }, [checking])
+  }, [location.pathname, location.search, moduleKey])
 
+  // Prazo do gate de ENVIOS (allowSenders) — mesmo ciclo por rota.
   useEffect(() => {
     if (!allowSenders || senders.resolved) return
+    setSendersDeadlineReached(false)
     const t = setTimeout(() => setSendersDeadlineReached(true), PERMISSION_CHECK_TIMEOUT_MS)
     return () => clearTimeout(t)
-  }, [allowSenders, senders.resolved])
+  }, [allowSenders, senders.resolved, location.pathname, location.search, moduleKey])
 
   useEffect(() => {
     let active = true
@@ -170,7 +176,7 @@ export function RoleRouteGuard({
     return () => {
       active = false
     }
-  }, [user, isLoading, moduleKey])
+  }, [user, isLoading, moduleKey, location.pathname])
 
   // Enquanto o cargo/permissão não foi resolvido, NUNCA monta o conteúdo da página.
   // Tela neutra (mesma assinatura visual anterior) — nada do módulo é renderizado.

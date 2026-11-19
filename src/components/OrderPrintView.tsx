@@ -21,6 +21,7 @@ import {
   getCompanyLogoUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
+
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
 import pb from '@/lib/pocketbase/client'
 
@@ -180,12 +181,56 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     const companyWhatsApp = companyProfile?.whatsapp?.trim() || companyProfile?.phone?.trim() || ''
     const companyEmail = companyProfile?.email?.trim() || ''
 
+    // [0.0.855] Nº oficial normalizado para o cabeçalho de continuação das páginas 2+
+    const officialNumberText = String(officialNumber || '').trim()
+
+    // [0.0.855] Logotipo da empresa (mesma origem do cabeçalho da página 1)
+    const continuationLogoUrl = logoFailed ? null : getCompanyLogoUrl(companyProfile)
+
+    // [0.0.855] COMPONENTES DE QUEBRA — ficam FORA do fluxo do papel (display:none
+    // no fluxo, visíveis apenas quando o navegador os desloca para uma nova página).
+    // Cada cópia carrega o Nº da página (via CSS counter). Como <img> não herda
+    // conteúdo CSS, o Nº da página é renderizado num <span> irmão.
+    const orderBreakComponents = [2, 3, 4, 5, 6, 7, 8].map((pageNo) => (
+      <div
+        key={pageNo}
+        className={`order-break-header hidden print:block print:break-before-page mb-4 pb-1 border-b border-[#2070A0]/50 ${
+          pageNo === 2 ? 'order-break-header-first' : ''
+        }`}
+        data-order-break-page={pageNo}
+        style={pageNo === 2 ? undefined : { breakBefore: 'page' }}
+      >
+        <div className="flex items-center gap-2">
+          {continuationLogoUrl ? (
+            <img
+              src={continuationLogoUrl}
+              alt={companyProfile?.legal_name || 'MRT BUSMAR'}
+              className="h-7 w-14 object-contain bg-white shrink-0"
+              onError={(e) => {
+                ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+              }}
+            />
+          ) : (
+            <div className="h-7 w-7 rounded bg-[#2070A0] text-white flex items-center justify-center font-serif italic font-bold text-[11px] print:border print:border-black shrink-0">
+              MB
+            </div>
+          )}
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] whitespace-nowrap">
+            Ordem de Serviço nº {officialNumberText} — PÁG. {pageNo}
+          </span>
+        </div>
+      </div>
+    ))
+
     return (
       <div
         ref={ref}
         id="os-print-area"
         className="w-full bg-white text-gray-900 p-8 font-sans leading-relaxed text-xs print:p-6"
       >
+        {/* [0.0.855] Cabeçalhos de continuação (páginas 2+) — fora do fluxo do papel */}
+        <div className="hidden print:block">{orderBreakComponents}</div>
+
         {/* CABEÇALHO */}
         <div className="flex justify-between items-start border-b-2 border-[#2070A0] pb-3 mb-4">
           <div className="flex items-start gap-4 flex-1 min-w-0">
@@ -448,7 +493,11 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 </tr>
               ) : (
                 items.map((item, idx) => (
-                  <tr key={idx} className="border-b border-gray-300 align-middle">
+                  <tr
+                    key={idx}
+                    className="border-b border-gray-300 align-middle break-inside-avoid print:break-inside-avoid"
+                    style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+                  >
                     <td className="border border-gray-300 py-2 px-2 text-center text-gray-900 font-mono font-bold">
                       {formatZeroPad(idx + 1, 2)}
                     </td>
