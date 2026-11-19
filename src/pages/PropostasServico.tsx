@@ -1687,20 +1687,8 @@ export default function PropostasServico() {
                             </DropdownMenuContent>
                           </DropdownMenu>
 
-                          {/* Botão EXCLUIR PROPOSTA (Último ícone das ações) */}
-                          {(canDelete || isAdmin) && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => confirmDelete(prop)}
-                              className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] transition-colors flex items-center justify-center"
-                              title="EXCLUIR PROPOSTA"
-                              aria-label="EXCLUIR PROPOSTA"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
+                          {/* [0.0.842] Ícone de excluir removido das ações da lista —
+                              a exclusão continua disponível no cabeçalho/rodapé da PS */}
                         </div>
                       </td>
                     </tr>

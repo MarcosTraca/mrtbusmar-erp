@@ -72,6 +72,7 @@ import Compras from '@/pages/Compras'
 import CredenciaisColaboradores from '@/pages/CredenciaisColaboradores'
 import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
 import Bancos from '@/pages/Bancos'
+import TaxaJuros from '@/pages/TaxaJuros'
 import { Envios } from '@/pages/Envios'
 import { ConfigAgentes } from '@/pages/ConfigAgentes'
 import { AgentMensagens } from '@/pages/AgentMensagens'
@@ -535,6 +536,15 @@ function AppRoutes() {
               element={
                 <AdminOnlyRouteGuard moduleName="BANCOS E CONTAS" allowSenders>
                   <Bancos />
+                </AdminOnlyRouteGuard>
+              }
+            />
+            {/* [0.0.842] TAXA E JUROS — submenu Financeiro, abaixo de Bancos */}
+            <Route
+              path="/financeiro/taxa-juros"
+              element={
+                <AdminOnlyRouteGuard moduleName="TAXA E JUROS" allowSenders>
+                  <TaxaJuros />
                 </AdminOnlyRouteGuard>
               }
             />

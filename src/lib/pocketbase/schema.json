@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-19T04:38:33.117Z",
+  "generatedAt": "2026-11-19T05:15:21.727Z",
   "collections": [
     {
       "name": "users",
@@ -8451,6 +8451,19 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_send_permissions_user_item ON send_permissions (user_email, item)"
       ]
+    },
+    {
+      "name": "finance_fees_settings",
+      "type": "base",
+      "apiRules": {
+        "list": null,
+        "view": null,
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [],
+      "indexes": []
     }
   ]
 }

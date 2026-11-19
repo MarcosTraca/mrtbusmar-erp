@@ -760,8 +760,7 @@ export async function exportProposalToPdf(
   // do documento. Também repetimos o cabeçalho da tabela nas novas páginas.
   const totalBarH = 22
   if (currentY + totalBarH + 10 > doc.pageHeight - 60) {
-    doc.addPage()
-    currentY = 36
+    drawContinuationHeader()
   }
   doc.drawRect({
     x: marginX,
@@ -795,8 +794,7 @@ export async function exportProposalToPdf(
 
   // 4. CONDIÇÕES COMERCIAIS E PAGAMENTO & PARCELAS
   if (currentY + 90 > doc.pageHeight - 60) {
-    doc.addPage()
-    currentY = 36
+    drawContinuationHeader()
   }
 
   // 0.0.760: legado 'À VISTA' exibido como 'À VISTA INTEGRAL'
@@ -885,8 +883,7 @@ export async function exportProposalToPdf(
     const boxH = Math.max(38, 22 + noteLines.length * 11)
 
     if (currentY + boxH > doc.pageHeight - 60) {
-      doc.addPage()
-      currentY = 36
+      drawContinuationHeader()
     }
     doc.drawRect({
       x: marginX,
@@ -1046,8 +1043,7 @@ export async function exportProposalToPdf(
 
   // 6. CAMPO DE ASSINATURA
   if (currentY + 45 > doc.pageHeight - 40) {
-    doc.addPage()
-    currentY = 36
+    drawContinuationHeader()
   }
 
   const signLineY = currentY + 28
@@ -1119,6 +1115,73 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
 
   const safeNumber = (officialNum.replace(/[^a-zA-Z0-9_-]/g, '_') || 'OS').toUpperCase()
   const filename = `OS-${safeNumber}.pdf`
+
+  // [0.0.842] Paginação: contador de páginas + cabeçalho de continuação (págs 2+)
+  // com logo e "ORDEM DE SERVIÇO <nº> — PÁG. N", SEM dados do cliente/condições/prazos.
+  let pdfPageNum = 1
+  const drawContinuationHeader = () => {
+    pdfPageNum++
+    doc.addPage()
+    const contH = 50
+    doc.drawRect({ x: marginX, y: 24, width: contentWidth, height: contH, fillColor: [1, 1, 1] })
+    if (logoObj) {
+      const targetW = 40
+      const targetH = (logoObj.height / logoObj.width) * targetW
+      doc.drawImage({
+        x: marginX,
+        y: 26,
+        width: targetW,
+        height: Math.min(targetH, 36),
+        imgWidth: logoObj.width,
+        imgHeight: logoObj.height,
+        rgbBytes: logoObj.rgbBytes,
+      })
+    } else {
+      doc.drawRect({ x: marginX, y: 26, width: 32, height: 32, fillColor: COLOR_BLUE })
+      doc.drawText({
+        text: 'MB',
+        x: marginX + 8,
+        y: 47,
+        fontSize: 12,
+        font: 'F2',
+        color: [1, 1, 1],
+      })
+    }
+    const contTextX = marginX + (logoObj ? 48 : 40)
+    doc.drawText({
+      text: legalName,
+      x: contTextX,
+      y: 40,
+      fontSize: 11,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'SOLUÇÃO EM CORTE E DOBRA',
+      x: contTextX,
+      y: 51,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_BLUE,
+    })
+    doc.drawText({
+      text: `ORDEM DE SERVIÇO ${officialNum} — PÁG. ${pdfPageNum}`,
+      x: marginX + contentWidth - 205,
+      y: 40,
+      fontSize: 9.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawLine({
+      x1: marginX,
+      y1: 24 + contH,
+      x2: marginX + contentWidth,
+      y2: 24 + contH,
+      color: COLOR_BLUE,
+      lineWidth: 1.5,
+    })
+    currentY = 24 + contH + 10
+  }
 
   // 1. CABEÇALHO
   // 0.0.784: ALTURA DINÂMICA — razão social longa quebra em 2 linhas e a 2ª
@@ -1354,6 +1417,13 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     })
   }
 
+  // [0.0.842] NF cliente informada no formulário + campos do balão (para o balão)
+  const formInvoiceNum = (order as any).invoice_number || ''
+  const formInvoiceType = (order as any).invoice_type || ''
+  const balInvNum = String((order as any).invoice_client_number ?? '').trim()
+  const balInvType = String((order as any).invoice_client_type ?? '').trim()
+  const balInvCfop = String((order as any).invoice_client_cfop ?? '').trim()
+
   // Coluna Direita: Condições da OS
   const colRightX = marginX + halfW + 8
   doc.drawText({
@@ -1423,14 +1493,19 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     color: COLOR_DARK,
   })
 
-  // [0.0.837] Balão NF CLIENTE (beneficiamento/remessa) — só quando algo estiver preenchido
+  // [0.0.837/0.0.842] Balão NF CLIENTE (beneficiamento/remessa) — a linha
+  // "Nota Fiscal: X (tipo)" do formulário entra DENTRO do balão (pedido do usuário)
   const clientInvoiceLines: Array<[string, string]> = []
-  if ((order.invoice_client_number || '').trim())
-    clientInvoiceLines.push(['Nº DA NF CLIENTE', (order.invoice_client_number || '').trim()])
-  if ((order.invoice_client_type || '').trim())
-    clientInvoiceLines.push(['TIPO DE NF CLIENTE', (order.invoice_client_type || '').trim()])
-  if ((order.invoice_client_cfop || '').trim())
-    clientInvoiceLines.push(['CFOP', (order.invoice_client_cfop || '').trim()])
+  if (balInvNum) clientInvoiceLines.push(['Nº DA NF CLIENTE', balInvNum])
+  if (balInvType) clientInvoiceLines.push(['TIPO DE NF CLIENTE', balInvType])
+  if (balInvCfop) clientInvoiceLines.push(['CFOP', balInvCfop])
+  if (formInvoiceNum.trim())
+    clientInvoiceLines.push([
+      'NOTA FISCAL',
+      formInvoiceType.trim()
+        ? `${formInvoiceNum.trim()} (${formInvoiceType.trim()})`
+        : formInvoiceNum.trim(),
+    ])
   let balBottom = -1
   if (clientInvoiceLines.length > 0) {
     const balY = currentY + 70
@@ -1579,9 +1654,9 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       const totalVal = it.total_price ?? it.subtotal ?? unitVal * (it.quantity || 1)
       const itH = it.description ? 24 : 18
 
+      // [0.0.842] nunca corta item: se não couber inteiro, quebra a página antes
       if (currentY + itH > doc.pageHeight - 80) {
-        doc.addPage()
-        currentY = 36
+        drawContinuationHeader()
       }
 
       doc.drawRect({
@@ -1771,8 +1846,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   const showOrderObservacoes = (order as any).print_observacoes !== false
   if (showOrderObservacoes && order.notes && order.notes.trim()) {
     if (currentY + 45 > doc.pageHeight - 60) {
-      doc.addPage()
-      currentY = 36
+      drawContinuationHeader()
     }
     doc.drawRect({
       x: marginX,
@@ -1808,8 +1882,14 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   if (showOrderComentarios && orderCommentsList.length > 0) {
     const orderCommentLines: string[] = []
     for (const c of orderCommentsList) {
-      const header = `[${formatDate2Digits(c.date || c.created || '')} · ${(c.author || c.autor || '').toUpperCase()}]`
-      const text = `${header} ${(c.text || c.comment || '').trim().toUpperCase()}`
+      // [0.0.842] OrdemServicoForm grava {content, author_name, created_at} —
+      // ler esses campos (com fallback aos nomes antigos text/author/date).
+      const cAny = c as any
+      const commentText = String(cAny.content ?? cAny.text ?? cAny.comment ?? '').trim()
+      const commentAuthor = String(cAny.author_name ?? cAny.author ?? cAny.autor ?? '').trim()
+      const commentDate = String(cAny.created_at ?? cAny.date ?? cAny.created ?? '').trim()
+      const header = `[${formatDate2Digits(commentDate)} · ${commentAuthor.toUpperCase()}]`
+      const text = `${header} ${commentText.toUpperCase()}`
       const words = text.split(/\s+/)
       let curLine = ''
       for (const w of words) {
@@ -1868,8 +1948,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
 
   // 6. ASSINATURA
   if (currentY + 45 > doc.pageHeight - 40) {
-    doc.addPage()
-    currentY = 36
+    drawContinuationHeader()
   }
 
   const signLineY = currentY + 28
