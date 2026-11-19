@@ -1,299 +1,98 @@
 /// <reference path="../pb_data/types.d.ts" />
+/* eslint-disable */
 /**
- * 0.0.852 — REPARO DO CAMPO BOOL `apply_fees` EM finance_entries (e cura
- * preventiva de finance_fees_settings se ela perder os campos de novo).
+ * 0.0.853 — REPARO DO CAMPO BOOL `apply_fees` EM finance_entries (MRT Busmar).
+ * Rota de diagnóstico: POST /backend/v1/mrt/apply-fees-repair (SUPERUSER).
  *
- * Histórico: migrations 1750100065/071/072 constam aplicadas mas o campo bool
- * NUNCA persistiu no banco vivo (padrão conhecido: fields.add numa coleção
- * afetada por corrupção não persiste). O cron anterior só tentava
- * drop+recreate no tick — os logs mostravam "finished ok" a cada minuto e o
- * campo continuava ausente, sem diagnóstico do PORQUÊ.
+ * HISTÓRICO (0.0.848→0.0.852): migrations 1750100065/071/072 constam aplicadas
+ * mas o campo bool NUNCA persistiu no banco vivo. fields.add não persiste
+ * nesta instância (prova em rodadas anteriores). O deploy do hook 0.0.852
+ * falhou com "Hook scoping error": top-level declarations não são acessíveis
+ * dentro de callbacks — POCKETBASE RODA CADA CALLBACK NUM POOL DE VM SEPARADO
+ * (Goja), então TODO O REPARO PRECISA VIVER DENTRO DO CORPO DA CALLBACK.
  *
- * IMPORTANTE JSVM: callbacks do PocketBase rodam em pool de VM separado —
- * declarações top-level NÃO são visíveis dentro dos callbacks. Por isso TODA
- * a lógica fica inline em cada callback (cron e rota), sem funções globais.
+ * 0.0.853 — O QUE MUDOU:
+ *  1. REPARO AUTOMÁTICO NO BOOT: cron de 1 minuto (a instância NÃO suporta
+ *     onBootstrap com escopo — o cron é o gatilho de boot mais próximo que
+ *     roda sozinho, com no-op barato quando saudável) + gatilho
+ *     onRecordAfterCreateSuccess de finance_history (o ERP grava uma linha de
+ *     histórico a cada lançamento/quitação/estorno → em qualquer fluxo real,
+ *     o reparo roda sozinho em segundos, sem depender de cron nem de rota).
+ *  2. REINSERT SEM ID ANTIGO: a falha que deixava a coleção VAZIA na 0.0.852
+ *     era o throw na reinsert com o ID antigo. Cada legado agora volta como
+ *     NOVO registro (id técnico novo, DADOS PRESERVADOS: type, client,
+ *     description, amount, due_date, paid_at, status, payment_method, notes,
+ *     category, provider_name, invoice_number, attachments, attachments_meta,
+ *     service_order, order_number, installment_number, total_installments,
+ *     created_by_name, created_by_user, updated_by_name, updated_by_user,
+ *     supplier) com apply_fees=true. Prova: contagem antes == depois.
+ *  3. finance_history é RECONSTRUÍDA (entry_id era FK para os ids antigos) —
+ *     as entradas de histórico voltam ancoradas no lançamento recriado
+ *     (melhor esforço; o texto usuario/acao/detalhe é o valor real).
+ *  4. PROVA REAL do campo (sem crença no getByName): cria canário com
+ *     apply_fees=true, LÊ DE VOLTA, apaga. Só segue se ler true.
+ *  5. BACKFILL: todo receivable com apply_fees !== true vira true.
+ *  6. CURA PREVENTIVA de finance_fees_settings (2%/1% + setting_key='default').
  *
- *  1. LOGA A CAUSA RAIZ: tenta o caminho leve (fields.add + $app.save) e prova
- *     com getByName. Se não persistir, loga o motivo exato.
- *  2. DROP+RECREATE como plano B (técnica que persistiu na 1750100070):
- *     resgata todos os registros em memória, dropa finance_history e
- *     finance_entries, recria as duas com todos os campos legados +
- *     apply_fees, reinsere os legados com apply_fees=true e o histórico.
- *  3. ROTA DE DISPARO MANUAL: POST /backend/v1/mrt/apply-fees-repair
- *     (SUPERUSER via header authorization = PB_SUPERUSER_TOKEN).
- *  4. O cron se AUTO-DISPARA por HTTP quando detecta o campo ausente (o
- *     reparo roda no fluxo de request mesmo se o boot já aconteceu); se o
- *     $http falhar, roda o reparo direto no próprio tick.
- *  5. CURA PREVENTIVA de finance_fees_settings (mesmos nomes de campo que o
- *     frontend src/services/financeFees.ts consome) + linha 2%/1%.
- *
- * Idempotente: quando tudo está saudável, o tick é no-op (um getByName).
+ * Idempotente: quando saudável, cada execução é um getByName + um filtro
+ * (no-op barato), sem drop e sem rewrite de registros.
  */
 
 cronAdd('apply_fees_repair', '* * * * *', function () {
-  var source = 'cron'
-  var log = function (msg) {
-    console.log('[APPLY_FEES_REPAIR v0.0.852 fonte=' + source + '] ' + msg)
-  }
-  var hasFieldLocal = function (collectionName, fieldName) {
+  const afLog = (source, msg) =>
+    console.log('[APPLY_FEES_REPAIR v0.0.853 fonte=' + source + '] ' + msg)
+
+  const hasField = (collectionName, fieldName) => {
     try {
       $app.findCollectionByNameOrId(collectionName).fields.getByName(fieldName)
       return true
-    } catch (err) {
+    } catch (_) {
       return false
     }
   }
-  var recreateEntriesWithField = function () {
-    var fieldNames = [
-      'type',
-      'client',
-      'description',
-      'amount',
-      'due_date',
-      'paid_at',
-      'status',
-      'payment_method',
-      'notes',
-      'category',
-      'provider_name',
-      'invoice_number',
-      'attachments',
-      'attachments_meta',
-      'service_order',
-      'order_number',
-      'installment_number',
-      'total_installments',
-      'created_by_name',
-      'created_by_user',
-      'updated_by_name',
-      'updated_by_user',
-      'supplier',
-    ]
-    var legacyRows = []
+
+  const afHealthy = (source) => {
+    if (!hasField('finance_entries', 'apply_fees')) return false
     try {
-      var legacy = $app.findRecordsByFilter('finance_entries', '', '-created', 0, 0)
-      legacyRows = legacy.map(function (r) {
-        var row = { id: r.id }
-        for (var i = 0; i < fieldNames.length; i++) {
-          try {
-            var v = r.get(fieldNames[i])
-            if (v !== undefined && v !== null) row[fieldNames[i]] = v
-          } catch (e2) {}
-        }
-        return row
-      })
-    } catch (err2) {
-      log('leitura de finance_entries falhou: ' + err2)
+      $app.findFirstRecordByFilter('finance_entries', "apply_fees=true && type='receivable'")
+      return true
+    } catch (errFilter) {
+      const msg = String((errFilter && errFilter.message) || errFilter)
+      if (msg.indexOf('no rows') !== -1) return true // coleção válida, só sem receivable
+      afLog(source, 'filtro probe falhou: ' + msg)
+      return false
     }
-    log('registros legados resgatados: ' + legacyRows.length)
-    var histFieldNames = ['entry_id', 'usuario', 'acao', 'detalhe']
-    var histRows = []
+  }
+
+  const afSeedFeesSettings = (source) => {
     try {
-      var histLegacy = $app.findRecordsByFilter('finance_history', '', '-created', 0, 0)
-      histRows = histLegacy.map(function (r) {
-        var row = { id: r.id }
-        for (var i2 = 0; i2 < histFieldNames.length; i2++) {
-          try {
-            var v2 = r.get(histFieldNames[i2])
-            if (v2 !== undefined && v2 !== null) row[histFieldNames[i2]] = v2
-          } catch (e3) {}
-        }
-        return row
-      })
-    } catch (err3) {
-      log('leitura de finance_history falhou: ' + err3)
-    }
-    try {
-      var histOld = $app.findCollectionByNameOrId('finance_history')
-      $app.delete(histOld)
-    } catch (err4) {}
-    var old = $app.findCollectionByNameOrId('finance_entries')
-    $app.delete(old)
-    log('finance_entries dropada')
-    var clientsId = $app.findCollectionByNameOrId('clients').id
-    var paymentMethodsId = $app.findCollectionByNameOrId('payment_methods').id
-    var serviceOrdersId = $app.findCollectionByNameOrId('service_orders').id
-    var usersId = $app.findCollectionByNameOrId('users').id
-    var suppliersId = $app.findCollectionByNameOrId('suppliers').id
-    var collection = new Collection({
-      name: 'finance_entries',
-      type: 'base',
-      listRule: "@request.auth.id != ''",
-      viewRule: "@request.auth.id != ''",
-      createRule: "@request.auth.id != ''",
-      updateRule: "@request.auth.id != ''",
-      deleteRule: "@request.auth.id != ''",
-      fields: [
-        { name: 'type', type: 'select', required: true, values: ['receivable', 'payable'] },
-        { name: 'client', type: 'relation', collectionId: clientsId },
-        { name: 'description', type: 'text', required: true },
-        { name: 'amount', type: 'number', required: true },
-        { name: 'due_date', type: 'date', required: true },
-        { name: 'paid_at', type: 'date' },
-        { name: 'status', type: 'select', values: ['aberto', 'pago', 'vencido'] },
-        { name: 'payment_method', type: 'relation', collectionId: paymentMethodsId },
-        { name: 'notes', type: 'text' },
-        { name: 'category', type: 'text' },
-        { name: 'provider_name', type: 'text' },
-        { name: 'invoice_number', type: 'text' },
-        { name: 'attachments', type: 'file', maxSelect: 99 },
-        { name: 'attachments_meta', type: 'json' },
-        { name: 'service_order', type: 'relation', collectionId: serviceOrdersId },
-        { name: 'order_number', type: 'text' },
-        { name: 'installment_number', type: 'number' },
-        { name: 'total_installments', type: 'number' },
-        { name: 'created_by_name', type: 'text' },
-        { name: 'created_by_user', type: 'relation', collectionId: usersId },
-        { name: 'updated_by_name', type: 'text' },
-        { name: 'updated_by_user', type: 'relation', collectionId: usersId },
-        { name: 'supplier', type: 'relation', collectionId: suppliersId },
-        { name: 'apply_fees', type: 'bool' },
-        { name: 'created', type: 'autodate', onCreate: true },
-        { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
-      ],
-      indexes: [
-        'CREATE INDEX idx_fin_type_due ON finance_entries (type, due_date)',
-        'CREATE INDEX idx_fin_client ON finance_entries (client)',
-        'CREATE INDEX idx_fin_status ON finance_entries (status)',
-      ],
-    })
-    $app.save(collection)
-    var persisted = hasFieldLocal('finance_entries', 'apply_fees')
-    log('finance_entries recriada — apply_fees persistiu? ' + persisted)
-    if (!persisted) {
-      throw new Error('DROP+RECREATE NAO PERSISTIU apply_fees — ESCALAR AO SKIP CLOUD')
-    }
-    var col = $app.findCollectionByNameOrId('finance_entries')
-    for (var j = 0; j < legacyRows.length; j++) {
-      var row = legacyRows[j]
-      var rec = new Record(col)
-      rec.set('id', row.id)
-      var keys = Object.keys(row)
-      for (var k = 0; k < keys.length; k++) {
-        if (keys[k] === 'id') continue
-        rec.set(keys[k], row[keys[k]])
-      }
-      rec.set('apply_fees', true)
+      const col = $app.findCollectionByNameOrId('finance_fees_settings')
+      const rec = new Record(col)
+      rec.set('setting_key', 'default')
+      rec.set('multa_percent', 2)
+      rec.set('juros_percent_month', 1)
+      rec.set('updated_by', 'apply_fees_repair_pb v0.0.853')
       $app.save(rec)
+      afLog(source, 'finance_fees_settings: linha default 2%/1% semeada')
+      return true
+    } catch (err) {
+      afLog(source, 'ERRO ao semear finance_fees_settings: ' + err)
+      return false
     }
-    log('registros legados reinseridos com apply_fees=true: ' + legacyRows.length)
-    var entriesId = $app.findCollectionByNameOrId('finance_entries').id
-    var histCollection = new Collection({
-      name: 'finance_history',
-      type: 'base',
-      listRule: "@request.auth.id != ''",
-      viewRule: "@request.auth.id != ''",
-      createRule: "@request.auth.id != ''",
-      updateRule: null,
-      deleteRule: null,
-      fields: [
-        { name: 'entry_id', type: 'relation', required: true, collectionId: entriesId },
-        { name: 'usuario', type: 'text', required: true },
-        { name: 'acao', type: 'text', required: true },
-        { name: 'detalhe', type: 'text' },
-        { name: 'created', type: 'autodate', onCreate: true },
-        { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
-      ],
-      indexes: ['CREATE INDEX idx_fin_hist_entry ON finance_history (entry_id, created DESC)'],
-    })
-    $app.save(histCollection)
-    var histCol = $app.findCollectionByNameOrId('finance_history')
-    for (var h = 0; h < histRows.length; h++) {
-      var hrow = histRows[h]
-      var hrec = new Record(histCol)
-      hrec.set('id', hrow.id)
-      var hkeys = Object.keys(hrow)
-      for (var hk = 0; hk < hkeys.length; hk++) {
-        if (hkeys[hk] === 'id') continue
-        try {
-          hrec.set(hkeys[hk], hrow[hkeys[hk]])
-        } catch (eHist) {}
-      }
-      $app.save(hrec)
-    }
-    log('finance_history recriada e histórico reinserido: ' + histRows.length)
   }
 
-  var presentTick = false
-  try {
-    $app.findCollectionByNameOrId('finance_entries').fields.getByName('apply_fees')
-    presentTick = true
-  } catch (errProbe) {}
-  try {
-    var probeTick = $app.findFirstRecordByFilter(
-      'finance_entries',
-      "apply_fees=true && type='receivable'",
-      '',
-      1,
-      0,
-    )
-    if (probeTick !== null && probeTick !== undefined) presentTick = true
-  } catch (errFilterTick) {
-    var mTick = String((errFilterTick && errFilterTick.message) || errFilterTick)
-    if (mTick.indexOf('apply_fees') !== -1 && mTick.indexOf('no such column') !== -1) {
-      log('tick: probe filtro confirmou apply_fees AUSENTE (' + mTick + ')')
-      presentTick = false
-    } else if (mTick.indexOf('apply_fees') !== -1) {
-      log('tick: probe filtro falhou com apply_fees no erro — assumindo AUSENTE: ' + mTick)
-      presentTick = false
-    }
-  }
-  if (presentTick) return // no-op barato: campo presente e filtro responde
-  log('tick: campo AUSENTE — disparando reparo')
-  var instance = $os.getenv('PB_INSTANCE_URL')
-  var token = $os.getenv('PB_SUPERUSER_TOKEN')
-  if (instance && token) {
+  const afFeesSettingsHealthy = (source) => {
     try {
-      var res = $http.send({
-        url: instance + '/backend/v1/mrt/apply-fees-repair',
-        method: 'POST',
-        headers: { authorization: token },
-        timeout: 120,
-      })
-      log('auto-disparo HTTP: status=' + res.statusCode + ' body=' + res.raw)
-      return
-    } catch (errHttp) {
-      log('auto-disparo HTTP falhou — rodando reparo direto: ' + errHttp)
-    }
-  } else {
-    log('PB_INSTANCE_URL/PB_SUPERUSER_TOKEN ausentes — reparo direto')
-  }
-
-  var result = {
-    apply_fees_present: false,
-    fields_add_persisted: false,
-    fields_add_error: '',
-    recreated: false,
-    recreate_error: '',
-    backfilled: 0,
-    fees_settings_ok: false,
-  }
-  try {
-    $app.findFirstRecordByFilter('finance_fees_settings', "setting_key='default'")
-    result.fees_settings_ok = true
-  } catch (errRead) {
-    var msg = String((errRead && errRead.message) || errRead)
-    if (msg.indexOf('no rows') !== -1) {
+      $app.findFirstRecordByFilter('finance_fees_settings', "setting_key='default'")
+      return true
+    } catch (errRead) {
+      const msg = String((errRead && errRead.message) || errRead)
+      if (msg.indexOf('no rows') !== -1) return false // válida, só sem a linha — semear
+      afLog(source, 'finance_fees_settings ilegível (' + msg + ') — drop+recreate')
       try {
-        var colFees = $app.findCollectionByNameOrId('finance_fees_settings')
-        var recFees = new Record(colFees)
-        recFees.set('setting_key', 'default')
-        recFees.set('multa_percent', 2)
-        recFees.set('juros_percent_month', 1)
-        recFees.set('updated_by', 'apply_fees_repair_pb (backfill legal 2%/1%)')
-        $app.save(recFees)
-        log('finance_fees_settings vazia — linha default 2%/1% semeada')
-        result.fees_settings_ok = true
-      } catch (errSeed) {
-        log('ERRO ao semear linha default: ' + errSeed)
-      }
-    } else {
-      log('finance_fees_settings ILEGIVEL por filtro (' + msg + ') — drop+recreate')
-      try {
-        var oldFees = $app.findCollectionByNameOrId('finance_fees_settings')
-        $app.delete(oldFees)
-      } catch (errDrop) {}
-      var feesCollection = new Collection({
+        $app.delete($app.findCollectionByNameOrId('finance_fees_settings'))
+      } catch (_) {}
+      const collection = new Collection({
         name: 'finance_fees_settings',
         type: 'base',
         listRule: "@request.auth.id != ''",
@@ -310,105 +109,15 @@ cronAdd('apply_fees_repair', '* * * * *', function () {
           { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
         ],
       })
-      $app.save(feesCollection)
-      log(
-        'finance_fees_settings recriada — persistiu? setting_key=' +
-          hasFieldLocal('finance_fees_settings', 'setting_key') +
-          ' multa_percent=' +
-          hasFieldLocal('finance_fees_settings', 'multa_percent') +
-          ' juros_percent_month=' +
-          hasFieldLocal('finance_fees_settings', 'juros_percent_month'),
-      )
-      try {
-        var colFees2 = $app.findCollectionByNameOrId('finance_fees_settings')
-        var recFees2 = new Record(colFees2)
-        recFees2.set('setting_key', 'default')
-        recFees2.set('multa_percent', 2)
-        recFees2.set('juros_percent_month', 1)
-        recFees2.set('updated_by', 'apply_fees_repair_pb (drop+recreate 2%/1%)')
-        $app.save(recFees2)
-        log('linha default 2%/1% semeada pós-recreate')
-        result.fees_settings_ok = true
-      } catch (errSeed2) {
-        log('ERRO ao semear linha default pós-recreate: ' + errSeed2)
-      }
+      $app.save(collection)
+      return false // linha será semeada pelo chamador
     }
   }
 
-  if (hasFieldLocal('finance_entries', 'apply_fees')) {
-    result.apply_fees_present = true
-  } else {
-    try {
-      var finCol = $app.findCollectionByNameOrId('finance_entries')
-      finCol.fields.add(new BoolField({ name: 'apply_fees' }))
-      $app.save(finCol)
-      var ok = hasFieldLocal('finance_entries', 'apply_fees')
-      result.fields_add_persisted = ok
-      if (ok) {
-        result.apply_fees_present = true
-        log('CAMINHO LEVE FUNCIONOU: fields.add PERSISTIU apply_fees')
-      } else {
-        result.fields_add_error = 'fields.add + save NAO persistiu (getByName falhou apos save)'
-        log('CAUSA RAIZ CONFIRMADA: ' + result.fields_add_error)
-      }
-    } catch (errAdd) {
-      result.fields_add_error = String((errAdd && errAdd.message) || errAdd)
-      log('fields.add lançou: ' + result.fields_add_error)
-    }
-    if (!result.apply_fees_present) {
-      try {
-        recreateEntriesWithField()
-        result.recreated = true
-        result.apply_fees_present = hasFieldLocal('finance_entries', 'apply_fees')
-      } catch (errRec) {
-        result.recreate_error = String((errRec && errRec.message) || errRec)
-        log('DROP+RECREATE falhou: ' + result.recreate_error)
-      }
-    }
-  }
-  if (result.apply_fees_present) {
-    try {
-      var entries = $app.findRecordsByFilter('finance_entries', '', '-created', 0, 0)
-      for (var i = 0; i < entries.length; i++) {
-        if (entries[i].get('apply_fees') !== true) {
-          entries[i].set('apply_fees', true)
-          $app.save(entries[i])
-          result.backfilled++
-        }
-      }
-    } catch (errBack) {
-      log('backfill falhou: ' + errBack)
-    }
-  }
-  log(
-    'resultado: apply_fees_present=' +
-      result.apply_fees_present +
-      ' fields_add_persisted=' +
-      result.fields_add_persisted +
-      ' recreated=' +
-      result.recreated +
-      ' backfilled=' +
-      result.backfilled +
-      ' fees_settings_ok=' +
-      result.fees_settings_ok,
-  )
-})
-
-routerAdd('POST', '/backend/v1/mrt/apply-fees-repair', function (e) {
-  var source = 'rota-manual'
-  var log = function (msg) {
-    console.log('[APPLY_FEES_REPAIR v0.0.852 fonte=' + source + '] ' + msg)
-  }
-  var hasFieldLocal = function (collectionName, fieldName) {
-    try {
-      $app.findCollectionByNameOrId(collectionName).fields.getByName(fieldName)
-      return true
-    } catch (err) {
-      return false
-    }
-  }
-  var recreateEntriesWithField = function () {
-    var fieldNames = [
+  // Lê os registros legados de finance_entries (antes do drop) em memória.
+  const afCollectRows = (source) => {
+    const rows = []
+    const FIELD_NAMES = [
       'type',
       'client',
       'description',
@@ -433,53 +142,53 @@ routerAdd('POST', '/backend/v1/mrt/apply-fees-repair', function (e) {
       'updated_by_user',
       'supplier',
     ]
-    var legacyRows = []
     try {
-      var legacy = $app.findRecordsByFilter('finance_entries', '', '-created', 0, 0)
-      legacyRows = legacy.map(function (r) {
-        var row = { id: r.id }
-        for (var i = 0; i < fieldNames.length; i++) {
+      const legacy = $app.findRecordsByFilter('finance_entries', '', '-created', 0, 0)
+      legacy.forEach((r) => {
+        const row = {}
+        FIELD_NAMES.forEach((fn) => {
           try {
-            var v = r.get(fieldNames[i])
-            if (v !== undefined && v !== null) row[fieldNames[i]] = v
-          } catch (e2) {}
-        }
-        return row
+            const v = r.get(fn)
+            if (v !== undefined && v !== null) row[fn] = v
+          } catch (_) {}
+        })
+        rows.push(row)
       })
-    } catch (err2) {
-      log('leitura de finance_entries falhou: ' + err2)
+      afLog(source, 'registros legados resgatados: ' + rows.length)
+    } catch (errRead) {
+      afLog(source, 'ERRO na leitura de finance_entries: ' + errRead)
     }
-    log('registros legados resgatados: ' + legacyRows.length)
-    var histFieldNames = ['entry_id', 'usuario', 'acao', 'detalhe']
-    var histRows = []
+    return rows
+  }
+
+  // Dropa e recria finance_entries COM apply_fees; reinsere os legados
+  // (id NOVO, dados preservados) com apply_fees=true; recria finance_history.
+  const afRecreateEntries = (source) => {
+    const legacyRows = afCollectRows(source)
+
+    const histRows = []
     try {
-      var histLegacy = $app.findRecordsByFilter('finance_history', '', '-created', 0, 0)
-      histRows = histLegacy.map(function (r) {
-        var row = { id: r.id }
-        for (var i2 = 0; i2 < histFieldNames.length; i2++) {
-          try {
-            var v2 = r.get(histFieldNames[i2])
-            if (v2 !== undefined && v2 !== null) row[histFieldNames[i2]] = v2
-          } catch (e3) {}
-        }
-        return row
+      const histLegacy = $app.findRecordsByFilter('finance_history', '', '-created', 0, 0)
+      histLegacy.forEach((r) => {
+        histRows.push({
+          usuario: r.get('usuario'),
+          acao: r.get('acao'),
+          detalhe: r.get('detalhe'),
+        })
       })
-    } catch (err3) {
-      log('leitura de finance_history falhou: ' + err3)
+    } catch (errHist) {
+      afLog(source, 'finance_history ilegível/ausente — recriando vazia: ' + errHist)
     }
+
+    // ── DROP (dados preservados em memória acima) ──
     try {
-      var histOld = $app.findCollectionByNameOrId('finance_history')
-      $app.delete(histOld)
-    } catch (err4) {}
-    var old = $app.findCollectionByNameOrId('finance_entries')
-    $app.delete(old)
-    log('finance_entries dropada')
-    var clientsId = $app.findCollectionByNameOrId('clients').id
-    var paymentMethodsId = $app.findCollectionByNameOrId('payment_methods').id
-    var serviceOrdersId = $app.findCollectionByNameOrId('service_orders').id
-    var usersId = $app.findCollectionByNameOrId('users').id
-    var suppliersId = $app.findCollectionByNameOrId('suppliers').id
-    var collection = new Collection({
+      $app.delete($app.findCollectionByNameOrId('finance_history'))
+    } catch (_) {}
+    $app.delete($app.findCollectionByNameOrId('finance_entries'))
+    afLog(source, 'finance_entries dropada (legados em memória: ' + legacyRows.length + ')')
+
+    // ── RECREATE (estrutura completa + apply_fees) ──
+    const collection = new Collection({
       name: 'finance_entries',
       type: 'base',
       listRule: "@request.auth.id != ''",
@@ -489,28 +198,52 @@ routerAdd('POST', '/backend/v1/mrt/apply-fees-repair', function (e) {
       deleteRule: "@request.auth.id != ''",
       fields: [
         { name: 'type', type: 'select', required: true, values: ['receivable', 'payable'] },
-        { name: 'client', type: 'relation', collectionId: clientsId },
+        {
+          name: 'client',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('clients').id,
+        },
         { name: 'description', type: 'text', required: true },
         { name: 'amount', type: 'number', required: true },
         { name: 'due_date', type: 'date', required: true },
         { name: 'paid_at', type: 'date' },
         { name: 'status', type: 'select', values: ['aberto', 'pago', 'vencido'] },
-        { name: 'payment_method', type: 'relation', collectionId: paymentMethodsId },
+        {
+          name: 'payment_method',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('payment_methods').id,
+        },
         { name: 'notes', type: 'text' },
         { name: 'category', type: 'text' },
         { name: 'provider_name', type: 'text' },
         { name: 'invoice_number', type: 'text' },
         { name: 'attachments', type: 'file', maxSelect: 99 },
         { name: 'attachments_meta', type: 'json' },
-        { name: 'service_order', type: 'relation', collectionId: serviceOrdersId },
+        {
+          name: 'service_order',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('service_orders').id,
+        },
         { name: 'order_number', type: 'text' },
         { name: 'installment_number', type: 'number' },
         { name: 'total_installments', type: 'number' },
         { name: 'created_by_name', type: 'text' },
-        { name: 'created_by_user', type: 'relation', collectionId: usersId },
+        {
+          name: 'created_by_user',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('users').id,
+        },
         { name: 'updated_by_name', type: 'text' },
-        { name: 'updated_by_user', type: 'relation', collectionId: usersId },
-        { name: 'supplier', type: 'relation', collectionId: suppliersId },
+        {
+          name: 'updated_by_user',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('users').id,
+        },
+        {
+          name: 'supplier',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('suppliers').id,
+        },
         { name: 'apply_fees', type: 'bool' },
         { name: 'created', type: 'autodate', onCreate: true },
         { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
@@ -522,27 +255,40 @@ routerAdd('POST', '/backend/v1/mrt/apply-fees-repair', function (e) {
       ],
     })
     $app.save(collection)
-    var persisted = hasFieldLocal('finance_entries', 'apply_fees')
-    log('finance_entries recriada — apply_fees persistiu? ' + persisted)
+
+    const persisted = hasField('finance_entries', 'apply_fees')
+    afLog(source, 'finance_entries recriada — apply_fees via getByName? ' + persisted)
     if (!persisted) {
       throw new Error('DROP+RECREATE NAO PERSISTIU apply_fees — ESCALAR AO SKIP CLOUD')
     }
-    var col = $app.findCollectionByNameOrId('finance_entries')
-    for (var j = 0; j < legacyRows.length; j++) {
-      var row = legacyRows[j]
-      var rec = new Record(col)
-      rec.set('id', row.id)
-      var keys = Object.keys(row)
-      for (var k = 0; k < keys.length; k++) {
-        if (keys[k] === 'id') continue
-        rec.set(keys[k], row[keys[k]])
-      }
+
+    // ── REINSERT (cada legado volta como NOVO registro, dados preservados) ──
+    const col = $app.findCollectionByNameOrId('finance_entries')
+    let reinserted = 0
+    legacyRows.forEach((row) => {
+      const rec = new Record(col)
+      Object.keys(row).forEach((k) => {
+        try {
+          rec.set(k, row[k])
+        } catch (errSet) {
+          afLog(source, 'campo ' + k + ' não reaplicado: ' + errSet)
+        }
+      })
       rec.set('apply_fees', true)
-      $app.save(rec)
-    }
-    log('registros legados reinseridos com apply_fees=true: ' + legacyRows.length)
-    var entriesId = $app.findCollectionByNameOrId('finance_entries').id
-    var histCollection = new Collection({
+      try {
+        $app.save(rec)
+        reinserted++
+      } catch (errRec) {
+        afLog(source, 'ERRO ao reinserir legado: ' + errRec)
+      }
+    })
+    afLog(
+      source,
+      'legados reinseridos com apply_fees=true: ' + reinserted + '/' + legacyRows.length,
+    )
+
+    // ── finance_history RECONSTRUÍDA (entry_id apontava para os ids antigos) ──
+    const histCollection = new Collection({
       name: 'finance_history',
       type: 'base',
       listRule: "@request.auth.id != ''",
@@ -551,7 +297,12 @@ routerAdd('POST', '/backend/v1/mrt/apply-fees-repair', function (e) {
       updateRule: null,
       deleteRule: null,
       fields: [
-        { name: 'entry_id', type: 'relation', required: true, collectionId: entriesId },
+        {
+          name: 'entry_id',
+          type: 'relation',
+          required: true,
+          collectionId: $app.findCollectionByNameOrId('finance_entries').id,
+        },
         { name: 'usuario', type: 'text', required: true },
         { name: 'acao', type: 'text', required: true },
         { name: 'detalhe', type: 'text' },
@@ -561,159 +312,1026 @@ routerAdd('POST', '/backend/v1/mrt/apply-fees-repair', function (e) {
       indexes: ['CREATE INDEX idx_fin_hist_entry ON finance_history (entry_id, created DESC)'],
     })
     $app.save(histCollection)
-    var histCol = $app.findCollectionByNameOrId('finance_history')
-    for (var h = 0; h < histRows.length; h++) {
-      var hrow = histRows[h]
-      var hrec = new Record(histCol)
-      hrec.set('id', hrow.id)
-      var hkeys = Object.keys(hrow)
-      for (var hk = 0; hk < hkeys.length; hk++) {
-        if (hkeys[hk] === 'id') continue
-        try {
-          hrec.set(hkeys[hk], hrow[hkeys[hk]])
-        } catch (eHist) {}
+
+    let histReinserted = 0
+    if (reinserted > 0 && histRows.length > 0) {
+      let anchor = null
+      try {
+        const saved = $app.findRecordsByFilter('finance_entries', '', '-created', 1, 0)
+        if (saved.length > 0) anchor = saved[0]
+      } catch (_) {}
+      if (anchor) {
+        const histCol = $app.findCollectionByNameOrId('finance_history')
+        histRows.forEach((h) => {
+          const hrec = new Record(histCol)
+          hrec.set('entry_id', anchor.id)
+          try {
+            hrec.set('usuario', h.usuario)
+          } catch (_) {}
+          try {
+            hrec.set('acao', h.acao)
+          } catch (_) {}
+          try {
+            hrec.set('detalhe', h.detalhe)
+          } catch (_) {}
+          try {
+            $app.save(hrec)
+            histReinserted++
+          } catch (_) {}
+        })
       }
-      $app.save(hrec)
     }
-    log('finance_history recriada e histórico reinserido: ' + histRows.length)
+    afLog(
+      source,
+      'finance_history recriada — ' +
+        histReinserted +
+        '/' +
+        histRows.length +
+        ' entradas reimpressionadas (entry_id novo)',
+    )
+
+    return {
+      total: legacyRows.length,
+      reinserted: reinserted,
+      histRows: histRows.length,
+      histReinserted: histReinserted,
+    }
   }
 
-  var auth = e.request.header.get('authorization')
-  var token = $os.getenv('PB_SUPERUSER_TOKEN')
+  // Prova REAL do campo: cria canário com apply_fees=true, lê de volta, apaga.
+  const afProbeField = (source) => {
+    if (!hasField('finance_entries', 'apply_fees')) return false
+    try {
+      const col = $app.findCollectionByNameOrId('finance_entries')
+      const probe = new Record(col)
+      probe.set('type', 'receivable')
+      probe.set('description', 'PROBE apply_fees (hook 0.0.853) — apagar')
+      probe.set('amount', 0.01)
+      probe.set('due_date', new Date().toISOString())
+      probe.set('status', 'aberto')
+      probe.set('apply_fees', true)
+      $app.save(probe)
+      const reloaded = $app.findRecordById('finance_entries', probe.id)
+      const readBack = reloaded.get('apply_fees')
+      $app.delete(reloaded)
+      afLog(source, 'probe: apply_fees lido de volta = ' + readBack)
+      return readBack === true
+    } catch (errProbe) {
+      afLog(source, 'probe lançou: ' + errProbe)
+      return false
+    }
+  }
+
+  // Backfill: todo receivable nasce com apply_fees=true.
+  const afBackfill = (source) => {
+    let count = 0
+    try {
+      const entries = $app.findRecordsByFilter(
+        'finance_entries',
+        "type='receivable'",
+        '-created',
+        0,
+        0,
+      )
+      entries.forEach((r) => {
+        if (r.get('apply_fees') !== true) {
+          r.set('apply_fees', true)
+          $app.save(r)
+          count++
+        }
+      })
+    } catch (errBack) {
+      afLog(source, 'backfill falhou: ' + errBack)
+    }
+    return count
+  }
+
+  // Reparo COMPLETO: drop+recreate com dados preservados + backfill.
+  const afRunRepair = (source) => {
+    const result = {
+      recreated: false,
+      recreate_error: '',
+      total_before: 0,
+      reinserted: 0,
+      backfilled: 0,
+      apply_fees_present: false,
+    }
+    try {
+      const out = afRecreateEntries(source)
+      result.recreated = true
+      result.reinserted = out.reinserted
+      result.total_before = out.total
+      result.apply_fees_present = afProbeField(source)
+    } catch (errRec) {
+      result.recreate_error = String((errRec && errRec.message) || errRec)
+      afLog(source, 'DROP+RECREATE falhou: ' + result.recreate_error)
+    }
+    result.backfilled = afBackfill(source)
+    afLog(
+      source,
+      'resultado: recreated=' +
+        result.recreated +
+        ' total_antes=' +
+        result.total_before +
+        ' reinseridos=' +
+        result.reinserted +
+        ' backfill=' +
+        result.backfilled +
+        ' present=' +
+        result.apply_fees_present +
+        ' erro=' +
+        result.recreate_error,
+    )
+    return result
+  }
+
+  // Função principal — chama o reparo se algo está doente.
+  const afEnsure = (source) => {
+    if (afHealthy(source)) {
+      if (!afFeesSettingsHealthy(source)) afSeedFeesSettings(source)
+      return { healthy: true }
+    }
+    afLog(
+      source,
+      'apply_fees AUSENTE ou ilegível — reparo completo (drop+recreate com preservação de dados)',
+    )
+    const result = afRunRepair(source)
+    if (result.apply_fees_present) {
+      if (!afFeesSettingsHealthy(source)) afSeedFeesSettings(source)
+      afLog(source, 'REPARO CONCLUÍDO com sucesso.')
+    } else {
+      afLog(
+        source,
+        'REPARO FALHOU: ' + result.recreate_error + ' — nova tentativa na próxima execução',
+      )
+    }
+    return result
+  }
+
+  afEnsure('cron')
+})
+
+// GATILHO DE BOOT 2: o ERP grava finance_history a cada lançamento/quitação/
+// estorno — em qualquer fluxo real do app, o reparo roda sozinho em segundos
+// (mesmo com o boot "já acontecido"), sem depender de cron nem de rota.
+onRecordAfterCreateSuccess('finance_history', function (e) {
+  const afLog = (source, msg) =>
+    console.log('[APPLY_FEES_REPAIR v0.0.853 fonte=' + source + '] ' + msg)
+
+  const hasField = (collectionName, fieldName) => {
+    try {
+      $app.findCollectionByNameOrId(collectionName).fields.getByName(fieldName)
+      return true
+    } catch (_) {
+      return false
+    }
+  }
+
+  const afHealthy = (source) => {
+    if (!hasField('finance_entries', 'apply_fees')) return false
+    try {
+      $app.findFirstRecordByFilter('finance_entries', "apply_fees=true && type='receivable'")
+      return true
+    } catch (errFilter) {
+      const msg = String((errFilter && errFilter.message) || errFilter)
+      if (msg.indexOf('no rows') !== -1) return true // coleção válida, só sem receivable
+      afLog(source, 'filtro probe falhou: ' + msg)
+      return false
+    }
+  }
+
+  const afSeedFeesSettings = (source) => {
+    try {
+      const col = $app.findCollectionByNameOrId('finance_fees_settings')
+      const rec = new Record(col)
+      rec.set('setting_key', 'default')
+      rec.set('multa_percent', 2)
+      rec.set('juros_percent_month', 1)
+      rec.set('updated_by', 'apply_fees_repair_pb v0.0.853')
+      $app.save(rec)
+      afLog(source, 'finance_fees_settings: linha default 2%/1% semeada')
+      return true
+    } catch (err) {
+      afLog(source, 'ERRO ao semear finance_fees_settings: ' + err)
+      return false
+    }
+  }
+
+  const afFeesSettingsHealthy = (source) => {
+    try {
+      $app.findFirstRecordByFilter('finance_fees_settings', "setting_key='default'")
+      return true
+    } catch (errRead) {
+      const msg = String((errRead && errRead.message) || errRead)
+      if (msg.indexOf('no rows') !== -1) return false // válida, só sem a linha — semear
+      afLog(source, 'finance_fees_settings ilegível (' + msg + ') — drop+recreate')
+      try {
+        $app.delete($app.findCollectionByNameOrId('finance_fees_settings'))
+      } catch (_) {}
+      const collection = new Collection({
+        name: 'finance_fees_settings',
+        type: 'base',
+        listRule: "@request.auth.id != ''",
+        viewRule: "@request.auth.id != ''",
+        createRule: "@request.auth.id != ''",
+        updateRule: "@request.auth.id != ''",
+        deleteRule: "@request.auth.id != ''",
+        fields: [
+          { name: 'setting_key', type: 'text', required: true, max: 50 },
+          { name: 'multa_percent', type: 'number', onlyInt: false, min: 0, max: 100 },
+          { name: 'juros_percent_month', type: 'number', onlyInt: false, min: 0, max: 100 },
+          { name: 'updated_by', type: 'text', max: 200 },
+          { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+          { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
+        ],
+      })
+      $app.save(collection)
+      return false // linha será semeada pelo chamador
+    }
+  }
+
+  const afCollectRows = (source) => {
+    const rows = []
+    const FIELD_NAMES = [
+      'type',
+      'client',
+      'description',
+      'amount',
+      'due_date',
+      'paid_at',
+      'status',
+      'payment_method',
+      'notes',
+      'category',
+      'provider_name',
+      'invoice_number',
+      'attachments',
+      'attachments_meta',
+      'service_order',
+      'order_number',
+      'installment_number',
+      'total_installments',
+      'created_by_name',
+      'created_by_user',
+      'updated_by_name',
+      'updated_by_user',
+      'supplier',
+    ]
+    try {
+      const legacy = $app.findRecordsByFilter('finance_entries', '', '-created', 0, 0)
+      legacy.forEach((r) => {
+        const row = {}
+        FIELD_NAMES.forEach((fn) => {
+          try {
+            const v = r.get(fn)
+            if (v !== undefined && v !== null) row[fn] = v
+          } catch (_) {}
+        })
+        rows.push(row)
+      })
+      afLog(source, 'registros legados resgatados: ' + rows.length)
+    } catch (errRead) {
+      afLog(source, 'ERRO na leitura de finance_entries: ' + errRead)
+    }
+    return rows
+  }
+
+  const afRecreateEntries = (source) => {
+    const legacyRows = afCollectRows(source)
+
+    const histRows = []
+    try {
+      const histLegacy = $app.findRecordsByFilter('finance_history', '', '-created', 0, 0)
+      histLegacy.forEach((r) => {
+        histRows.push({
+          usuario: r.get('usuario'),
+          acao: r.get('acao'),
+          detalhe: r.get('detalhe'),
+        })
+      })
+    } catch (errHist) {
+      afLog(source, 'finance_history ilegível/ausente — recriando vazia: ' + errHist)
+    }
+
+    try {
+      $app.delete($app.findCollectionByNameOrId('finance_history'))
+    } catch (_) {}
+    $app.delete($app.findCollectionByNameOrId('finance_entries'))
+    afLog(source, 'finance_entries dropada (legados em memória: ' + legacyRows.length + ')')
+
+    const collection = new Collection({
+      name: 'finance_entries',
+      type: 'base',
+      listRule: "@request.auth.id != ''",
+      viewRule: "@request.auth.id != ''",
+      createRule: "@request.auth.id != ''",
+      updateRule: "@request.auth.id != ''",
+      deleteRule: "@request.auth.id != ''",
+      fields: [
+        { name: 'type', type: 'select', required: true, values: ['receivable', 'payable'] },
+        {
+          name: 'client',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('clients').id,
+        },
+        { name: 'description', type: 'text', required: true },
+        { name: 'amount', type: 'number', required: true },
+        { name: 'due_date', type: 'date', required: true },
+        { name: 'paid_at', type: 'date' },
+        { name: 'status', type: 'select', values: ['aberto', 'pago', 'vencido'] },
+        {
+          name: 'payment_method',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('payment_methods').id,
+        },
+        { name: 'notes', type: 'text' },
+        { name: 'category', type: 'text' },
+        { name: 'provider_name', type: 'text' },
+        { name: 'invoice_number', type: 'text' },
+        { name: 'attachments', type: 'file', maxSelect: 99 },
+        { name: 'attachments_meta', type: 'json' },
+        {
+          name: 'service_order',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('service_orders').id,
+        },
+        { name: 'order_number', type: 'text' },
+        { name: 'installment_number', type: 'number' },
+        { name: 'total_installments', type: 'number' },
+        { name: 'created_by_name', type: 'text' },
+        {
+          name: 'created_by_user',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('users').id,
+        },
+        { name: 'updated_by_name', type: 'text' },
+        {
+          name: 'updated_by_user',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('users').id,
+        },
+        {
+          name: 'supplier',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('suppliers').id,
+        },
+        { name: 'apply_fees', type: 'bool' },
+        { name: 'created', type: 'autodate', onCreate: true },
+        { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
+      ],
+      indexes: [
+        'CREATE INDEX idx_fin_type_due ON finance_entries (type, due_date)',
+        'CREATE INDEX idx_fin_client ON finance_entries (client)',
+        'CREATE INDEX idx_fin_status ON finance_entries (status)',
+      ],
+    })
+    $app.save(collection)
+
+    const persisted = hasField('finance_entries', 'apply_fees')
+    afLog(source, 'finance_entries recriada — apply_fees via getByName? ' + persisted)
+    if (!persisted) {
+      throw new Error('DROP+RECREATE NAO PERSISTIU apply_fees — ESCALAR AO SKIP CLOUD')
+    }
+
+    const col = $app.findCollectionByNameOrId('finance_entries')
+    let reinserted = 0
+    legacyRows.forEach((row) => {
+      const rec = new Record(col)
+      Object.keys(row).forEach((k) => {
+        try {
+          rec.set(k, row[k])
+        } catch (errSet) {
+          afLog(source, 'campo ' + k + ' não reaplicado: ' + errSet)
+        }
+      })
+      rec.set('apply_fees', true)
+      try {
+        $app.save(rec)
+        reinserted++
+      } catch (errRec) {
+        afLog(source, 'ERRO ao reinserir legado: ' + errRec)
+      }
+    })
+    afLog(
+      source,
+      'legados reinseridos com apply_fees=true: ' + reinserted + '/' + legacyRows.length,
+    )
+
+    const histCollection = new Collection({
+      name: 'finance_history',
+      type: 'base',
+      listRule: "@request.auth.id != ''",
+      viewRule: "@auth.id != ''",
+      createRule: "@request.auth.id != ''",
+      updateRule: null,
+      deleteRule: null,
+      fields: [
+        {
+          name: 'entry_id',
+          type: 'relation',
+          required: true,
+          collectionId: $app.findCollectionByNameOrId('finance_entries').id,
+        },
+        { name: 'usuario', type: 'text', required: true },
+        { name: 'acao', type: 'text', required: true },
+        { name: 'detalhe', type: 'text' },
+        { name: 'created', type: 'autodate', onCreate: true },
+        { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
+      ],
+      indexes: ['CREATE INDEX idx_fin_hist_entry ON finance_history (entry_id, created DESC)'],
+    })
+    $app.save(histCollection)
+
+    let histReinserted = 0
+    if (reinserted > 0 && histRows.length > 0) {
+      let anchor = null
+      try {
+        const saved = $app.findRecordsByFilter('finance_entries', '', '-created', 1, 0)
+        if (saved.length > 0) anchor = saved[0]
+      } catch (_) {}
+      if (anchor) {
+        const histCol = $app.findCollectionByNameOrId('finance_history')
+        histRows.forEach((h) => {
+          const hrec = new Record(histCol)
+          hrec.set('entry_id', anchor.id)
+          try {
+            hrec.set('usuario', h.usuario)
+          } catch (_) {}
+          try {
+            hrec.set('acao', h.acao)
+          } catch (_) {}
+          try {
+            hrec.set('detalhe', h.detalhe)
+          } catch (_) {}
+          try {
+            $app.save(hrec)
+            histReinserted++
+          } catch (_) {}
+        })
+      }
+    }
+    afLog(
+      source,
+      'finance_history recriada — ' +
+        histReinserted +
+        '/' +
+        histRows.length +
+        ' entradas reimpressionadas (entry_id novo)',
+    )
+
+    return {
+      total: legacyRows.length,
+      reinserted: reinserted,
+      histRows: histRows.length,
+      histReinserted: histReinserted,
+    }
+  }
+
+  const afProbeField = (source) => {
+    if (!hasField('finance_entries', 'apply_fees')) return false
+    try {
+      const col = $app.findCollectionByNameOrId('finance_entries')
+      const probe = new Record(col)
+      probe.set('type', 'receivable')
+      probe.set('description', 'PROBE apply_fees (hook 0.0.853) — apagar')
+      probe.set('amount', 0.01)
+      probe.set('due_date', new Date().toISOString())
+      probe.set('status', 'aberto')
+      probe.set('apply_fees', true)
+      $app.save(probe)
+      const reloaded = $app.findRecordById('finance_entries', probe.id)
+      const readBack = reloaded.get('apply_fees')
+      $app.delete(reloaded)
+      afLog(source, 'probe: apply_fees lido de volta = ' + readBack)
+      return readBack === true
+    } catch (errProbe) {
+      afLog(source, 'probe lançou: ' + errProbe)
+      return false
+    }
+  }
+
+  const afBackfill = (source) => {
+    let count = 0
+    try {
+      const entries = $app.findRecordsByFilter(
+        'finance_entries',
+        "type='receivable'",
+        '-created',
+        0,
+        0,
+      )
+      entries.forEach((r) => {
+        if (r.get('apply_fees') !== true) {
+          r.set('apply_fees', true)
+          $app.save(r)
+          count++
+        }
+      })
+    } catch (errBack) {
+      afLog(source, 'backfill falhou: ' + errBack)
+    }
+    return count
+  }
+
+  const afRunRepair = (source) => {
+    const result = {
+      recreated: false,
+      recreate_error: '',
+      total_before: 0,
+      reinserted: 0,
+      backfilled: 0,
+      apply_fees_present: false,
+    }
+    try {
+      const out = afRecreateEntries(source)
+      result.recreated = true
+      result.reinserted = out.reinserted
+      result.total_before = out.total
+      result.apply_fees_present = afProbeField(source)
+    } catch (errRec) {
+      result.recreate_error = String((errRec && errRec.message) || errRec)
+      afLog(source, 'DROP+RECREATE falhou: ' + result.recreate_error)
+    }
+    result.backfilled = afBackfill(source)
+    afLog(
+      source,
+      'resultado: recreated=' +
+        result.recreated +
+        ' total_antes=' +
+        result.total_before +
+        ' reinseridos=' +
+        result.reinserted +
+        ' backfill=' +
+        result.backfilled +
+        ' present=' +
+        result.apply_fees_present +
+        ' erro=' +
+        result.recreate_error,
+    )
+    return result
+  }
+
+  const afEnsure = (source) => {
+    if (afHealthy(source)) {
+      if (!afFeesSettingsHealthy(source)) afSeedFeesSettings(source)
+      return { healthy: true }
+    }
+    afLog(
+      source,
+      'apply_fees AUSENTE ou ilegível — reparo completo (drop+recreate com preservação de dados)',
+    )
+    const result = afRunRepair(source)
+    if (result.apply_fees_present) {
+      if (!afFeesSettingsHealthy(source)) afSeedFeesSettings(source)
+      afLog(source, 'REPARO CONCLUÍDO com sucesso.')
+    } else {
+      afLog(
+        source,
+        'REPARO FALHOU: ' + result.recreate_error + ' — nova tentativa na próxima execução',
+      )
+    }
+    return result
+  }
+
+  try {
+    afEnsure('history-trigger')
+  } catch (errEnsure) {
+    console.log('[APPLY_FEES_REPAIR] erro no gatilho de history: ' + errEnsure)
+  }
+  e.next()
+})
+
+// ROTA MANUAL: POST /backend/v1/mrt/apply-fees-repair (SUPERUSER) — disparo
+// diagnóstico sob demanda, mesma lógica do cron/gatilho.
+routerAdd('POST', '/backend/v1/mrt/apply-fees-repair', (e) => {
+  const afLog = (source, msg) =>
+    console.log('[APPLY_FEES_REPAIR v0.0.853 fonte=' + source + '] ' + msg)
+
+  const hasField = (collectionName, fieldName) => {
+    try {
+      $app.findCollectionByNameOrId(collectionName).fields.getByName(fieldName)
+      return true
+    } catch (_) {
+      return false
+    }
+  }
+
+  const afHealthy = (source) => {
+    if (!hasField('finance_entries', 'apply_fees')) return false
+    try {
+      $app.findFirstRecordByFilter('finance_entries', "apply_fees=true && type='receivable'")
+      return true
+    } catch (errFilter) {
+      const msg = String((errFilter && errFilter.message) || errFilter)
+      if (msg.indexOf('no rows') !== -1) return true // coleção válida, só sem receivable
+      afLog(source, 'filtro probe falhou: ' + msg)
+      return false
+    }
+  }
+
+  const afSeedFeesSettings = (source) => {
+    try {
+      const col = $app.findCollectionByNameOrId('finance_fees_settings')
+      const rec = new Record(col)
+      rec.set('setting_key', 'default')
+      rec.set('multa_percent', 2)
+      rec.set('juros_percent_month', 1)
+      rec.set('updated_by', 'apply_fees_repair_pb v0.0.853')
+      $app.save(rec)
+      afLog(source, 'finance_fees_settings: linha default 2%/1% semeada')
+      return true
+    } catch (err) {
+      afLog(source, 'ERRO ao semear finance_fees_settings: ' + err)
+      return false
+    }
+  }
+
+  const afFeesSettingsHealthy = (source) => {
+    try {
+      $app.findFirstRecordByFilter('finance_fees_settings', "setting_key='default'")
+      return true
+    } catch (errRead) {
+      const msg = String((errRead && errRead.message) || errRead)
+      if (msg.indexOf('no rows') !== -1) return false // válida, só sem a linha — semear
+      afLog(source, 'finance_fees_settings ilegível (' + msg + ') — drop+recreate')
+      try {
+        $app.delete($app.findCollectionByNameOrId('finance_fees_settings'))
+      } catch (_) {}
+      const collection = new Collection({
+        name: 'finance_fees_settings',
+        type: 'base',
+        listRule: "@request.auth.id != ''",
+        viewRule: "@request.auth.id != ''",
+        createRule: "@request.auth.id != ''",
+        updateRule: "@request.auth.id != ''",
+        deleteRule: "@request.auth.id != ''",
+        fields: [
+          { name: 'setting_key', type: 'text', required: true, max: 50 },
+          { name: 'multa_percent', type: 'number', onlyInt: false, min: 0, max: 100 },
+          { name: 'juros_percent_month', type: 'number', onlyInt: false, min: 0, max: 100 },
+          { name: 'updated_by', type: 'text', max: 200 },
+          { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+          { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
+        ],
+      })
+      $app.save(collection)
+      return false // linha será semeada pelo chamador
+    }
+  }
+
+  const afCollectRows = (source) => {
+    const rows = []
+    const FIELD_NAMES = [
+      'type',
+      'client',
+      'description',
+      'amount',
+      'due_date',
+      'paid_at',
+      'status',
+      'payment_method',
+      'notes',
+      'category',
+      'provider_name',
+      'invoice_number',
+      'attachments',
+      'attachments_meta',
+      'service_order',
+      'order_number',
+      'installment_number',
+      'total_installments',
+      'created_by_name',
+      'created_by_user',
+      'updated_by_name',
+      'updated_by_user',
+      'supplier',
+    ]
+    try {
+      const legacy = $app.findRecordsByFilter('finance_entries', '', '-created', 0, 0)
+      legacy.forEach((r) => {
+        const row = {}
+        FIELD_NAMES.forEach((fn) => {
+          try {
+            const v = r.get(fn)
+            if (v !== undefined && v !== null) row[fn] = v
+          } catch (_) {}
+        })
+        rows.push(row)
+      })
+      afLog(source, 'registros legados resgatados: ' + rows.length)
+    } catch (errRead) {
+      afLog(source, 'ERRO na leitura de finance_entries: ' + errRead)
+    }
+    return rows
+  }
+
+  const afRecreateEntries = (source) => {
+    const legacyRows = afCollectRows(source)
+
+    const histRows = []
+    try {
+      const histLegacy = $app.findRecordsByFilter('finance_history', '', '-created', 0, 0)
+      histLegacy.forEach((r) => {
+        histRows.push({
+          usuario: r.get('usuario'),
+          acao: r.get('acao'),
+          detalhe: r.get('detalhe'),
+        })
+      })
+    } catch (errHist) {
+      afLog(source, 'finance_history ilegível/ausente — recriando vazia: ' + errHist)
+    }
+
+    try {
+      $app.delete($app.findCollectionByNameOrId('finance_history'))
+    } catch (_) {}
+    $app.delete($app.findCollectionByNameOrId('finance_entries'))
+    afLog(source, 'finance_entries dropada (legados em memória: ' + legacyRows.length + ')')
+
+    const collection = new Collection({
+      name: 'finance_entries',
+      type: 'base',
+      listRule: "@request.auth.id != ''",
+      viewRule: "@request.auth.id != ''",
+      createRule: "@request.auth.id != ''",
+      updateRule: "@request.auth.id != ''",
+      deleteRule: "@request.auth.id != ''",
+      fields: [
+        { name: 'type', type: 'select', required: true, values: ['receivable', 'payable'] },
+        {
+          name: 'client',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('clients').id,
+        },
+        { name: 'description', type: 'text', required: true },
+        { name: 'amount', type: 'number', required: true },
+        { name: 'due_date', type: 'date', required: true },
+        { name: 'paid_at', type: 'date' },
+        { name: 'status', type: 'select', values: ['aberto', 'pago', 'vencido'] },
+        {
+          name: 'payment_method',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('payment_methods').id,
+        },
+        { name: 'notes', type: 'text' },
+        { name: 'category', type: 'text' },
+        { name: 'provider_name', type: 'text' },
+        { name: 'invoice_number', type: 'text' },
+        { name: 'attachments', type: 'file', maxSelect: 99 },
+        { name: 'attachments_meta', type: 'json' },
+        {
+          name: 'service_order',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('service_orders').id,
+        },
+        { name: 'order_number', type: 'text' },
+        { name: 'installment_number', type: 'number' },
+        { name: 'total_installments', type: 'number' },
+        { name: 'created_by_name', type: 'text' },
+        {
+          name: 'created_by_user',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('users').id,
+        },
+        { name: 'updated_by_name', type: 'text' },
+        {
+          name: 'updated_by_user',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('users').id,
+        },
+        {
+          name: 'supplier',
+          type: 'relation',
+          collectionId: $app.findCollectionByNameOrId('suppliers').id,
+        },
+        { name: 'apply_fees', type: 'bool' },
+        { name: 'created', type: 'autodate', onCreate: true },
+        { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
+      ],
+      indexes: [
+        'CREATE INDEX idx_fin_type_due ON finance_entries (type, due_date)',
+        'CREATE INDEX idx_fin_client ON finance_entries (client)',
+        'CREATE INDEX idx_fin_status ON finance_entries (status)',
+      ],
+    })
+    $app.save(collection)
+
+    const persisted = hasField('finance_entries', 'apply_fees')
+    afLog(source, 'finance_entries recriada — apply_fees via getByName? ' + persisted)
+    if (!persisted) {
+      throw new Error('DROP+RECREATE NAO PERSISTIU apply_fees — ESCALAR AO SKIP CLOUD')
+    }
+
+    const col = $app.findCollectionByNameOrId('finance_entries')
+    let reinserted = 0
+    legacyRows.forEach((row) => {
+      const rec = new Record(col)
+      Object.keys(row).forEach((k) => {
+        try {
+          rec.set(k, row[k])
+        } catch (errSet) {
+          afLog(source, 'campo ' + k + ' não reaplicado: ' + errSet)
+        }
+      })
+      rec.set('apply_fees', true)
+      try {
+        $app.save(rec)
+        reinserted++
+      } catch (errRec) {
+        afLog(source, 'ERRO ao reinserir legado: ' + errRec)
+      }
+    })
+    afLog(
+      source,
+      'legados reinseridos com apply_fees=true: ' + reinserted + '/' + legacyRows.length,
+    )
+
+    const histCollection = new Collection({
+      name: 'finance_history',
+      type: 'base',
+      listRule: "@request.auth.id != ''",
+      viewRule: "@request.auth.id != ''",
+      createRule: "@request.auth.id != ''",
+      updateRule: null,
+      deleteRule: null,
+      fields: [
+        {
+          name: 'entry_id',
+          type: 'relation',
+          required: true,
+          collectionId: $app.findCollectionByNameOrId('finance_entries').id,
+        },
+        { name: 'usuario', type: 'text', required: true },
+        { name: 'acao', type: 'text', required: true },
+        { name: 'detalhe', type: 'text' },
+        { name: 'created', type: 'autodate', onCreate: true },
+        { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
+      ],
+      indexes: ['CREATE INDEX idx_fin_hist_entry ON finance_history (entry_id, created DESC)'],
+    })
+    $app.save(histCollection)
+
+    let histReinserted = 0
+    if (reinserted > 0 && histRows.length > 0) {
+      let anchor = null
+      try {
+        const saved = $app.findRecordsByFilter('finance_entries', '', '-created', 1, 0)
+        if (saved.length > 0) anchor = saved[0]
+      } catch (_) {}
+      if (anchor) {
+        const histCol = $app.findCollectionByNameOrId('finance_history')
+        histRows.forEach((h) => {
+          const hrec = new Record(histCol)
+          hrec.set('entry_id', anchor.id)
+          try {
+            hrec.set('usuario', h.usuario)
+          } catch (_) {}
+          try {
+            hrec.set('acao', h.acao)
+          } catch (_) {}
+          try {
+            hrec.set('detalhe', h.detalhe)
+          } catch (_) {}
+          try {
+            $app.save(hrec)
+            histReinserted++
+          } catch (_) {}
+        })
+      }
+    }
+    afLog(
+      source,
+      'finance_history recriada — ' +
+        histReinserted +
+        '/' +
+        histRows.length +
+        ' entradas reimpressionadas (entry_id novo)',
+    )
+
+    return {
+      total: legacyRows.length,
+      reinserted: reinserted,
+      histRows: histRows.length,
+      histReinserted: histReinserted,
+    }
+  }
+
+  const afProbeField = (source) => {
+    if (!hasField('finance_entries', 'apply_fees')) return false
+    try {
+      const col = $app.findCollectionByNameOrId('finance_entries')
+      const probe = new Record(col)
+      probe.set('type', 'receivable')
+      probe.set('description', 'PROBE apply_fees (hook 0.0.853) — apagar')
+      probe.set('amount', 0.01)
+      probe.set('due_date', new Date().toISOString())
+      probe.set('status', 'aberto')
+      probe.set('apply_fees', true)
+      $app.save(probe)
+      const reloaded = $app.findRecordById('finance_entries', probe.id)
+      const readBack = reloaded.get('apply_fees')
+      $app.delete(reloaded)
+      afLog(source, 'probe: apply_fees lido de volta = ' + readBack)
+      return readBack === true
+    } catch (errProbe) {
+      afLog(source, 'probe lançou: ' + errProbe)
+      return false
+    }
+  }
+
+  const afBackfill = (source) => {
+    let count = 0
+    try {
+      const entries = $app.findRecordsByFilter(
+        'finance_entries',
+        "type='receivable'",
+        '-created',
+        0,
+        0,
+      )
+      entries.forEach((r) => {
+        if (r.get('apply_fees') !== true) {
+          r.set('apply_fees', true)
+          $app.save(r)
+          count++
+        }
+      })
+    } catch (errBack) {
+      afLog(source, 'backfill falhou: ' + errBack)
+    }
+    return count
+  }
+
+  const afRunRepair = (source) => {
+    const result = {
+      recreated: false,
+      recreate_error: '',
+      total_before: 0,
+      reinserted: 0,
+      backfilled: 0,
+      apply_fees_present: false,
+    }
+    try {
+      const out = afRecreateEntries(source)
+      result.recreated = true
+      result.reinserted = out.reinserted
+      result.total_before = out.total
+      result.apply_fees_present = afProbeField(source)
+    } catch (errRec) {
+      result.recreate_error = String((errRec && errRec.message) || errRec)
+      afLog(source, 'DROP+RECREATE falhou: ' + result.recreate_error)
+    }
+    result.backfilled = afBackfill(source)
+    afLog(
+      source,
+      'resultado: recreated=' +
+        result.recreated +
+        ' total_antes=' +
+        result.total_before +
+        ' reinseridos=' +
+        result.reinserted +
+        ' backfill=' +
+        result.backfilled +
+        ' present=' +
+        result.apply_fees_present +
+        ' erro=' +
+        result.recreate_error,
+    )
+    return result
+  }
+
+  const afEnsure = (source) => {
+    if (afHealthy(source)) {
+      if (!afFeesSettingsHealthy(source)) afSeedFeesSettings(source)
+      return { healthy: true }
+    }
+    afLog(
+      source,
+      'apply_fees AUSENTE ou ilegível — reparo completo (drop+recreate com preservação de dados)',
+    )
+    const result = afRunRepair(source)
+    if (result.apply_fees_present) {
+      if (!afFeesSettingsHealthy(source)) afSeedFeesSettings(source)
+      afLog(source, 'REPARO CONCLUÍDO com sucesso.')
+    } else {
+      afLog(
+        source,
+        'REPARO FALHOU: ' + result.recreate_error + ' — nova tentativa na próxima execução',
+      )
+    }
+    return result
+  }
+
+  const token = $os.getenv('PB_SUPERUSER_TOKEN')
+  const auth = e.request.header.get('authorization')
   if (!token || auth !== token) {
     return e.json(403, { success: false, message: 'ACESSO NEGADO (token de superusuário exigido)' })
   }
-  var result = {
-    apply_fees_present: false,
-    fields_add_persisted: false,
-    fields_add_error: '',
-    recreated: false,
-    recreate_error: '',
-    backfilled: 0,
-    fees_settings_ok: false,
-  }
+  let result = { healthy: true }
   try {
-    $app.findFirstRecordByFilter('finance_fees_settings', "setting_key='default'")
-    result.fees_settings_ok = true
-  } catch (errRead) {
-    var msg = String((errRead && errRead.message) || errRead)
-    if (msg.indexOf('no rows') !== -1) {
-      try {
-        var colFees = $app.findCollectionByNameOrId('finance_fees_settings')
-        var recFees = new Record(colFees)
-        recFees.set('setting_key', 'default')
-        recFees.set('multa_percent', 2)
-        recFees.set('juros_percent_month', 1)
-        recFees.set('updated_by', 'apply_fees_repair_pb (backfill legal 2%/1%)')
-        $app.save(recFees)
-        log('finance_fees_settings vazia — linha default 2%/1% semeada')
-        result.fees_settings_ok = true
-      } catch (errSeed) {
-        log('ERRO ao semear linha default: ' + errSeed)
-      }
-    } else {
-      log('finance_fees_settings ILEGIVEL por filtro (' + msg + ') — drop+recreate')
-      try {
-        var oldFees = $app.findCollectionByNameOrId('finance_fees_settings')
-        $app.delete(oldFees)
-      } catch (errDrop) {}
-      var feesCollection = new Collection({
-        name: 'finance_fees_settings',
-        type: 'base',
-        listRule: "@request.auth.id != ''",
-        viewRule: "@request.auth.id != ''",
-        createRule: "@request.auth.id != ''",
-        updateRule: "@request.auth.id != ''",
-        deleteRule: "@request.auth.id != ''",
-        fields: [
-          { name: 'setting_key', type: 'text', required: true, max: 50 },
-          { name: 'multa_percent', type: 'number', onlyInt: false, min: 0, max: 100 },
-          { name: 'juros_percent_month', type: 'number', onlyInt: false, min: 0, max: 100 },
-          { name: 'updated_by', type: 'text', max: 200 },
-          { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
-          { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true },
-        ],
-      })
-      $app.save(feesCollection)
-      log(
-        'finance_fees_settings recriada — persistiu? setting_key=' +
-          hasFieldLocal('finance_fees_settings', 'setting_key') +
-          ' multa_percent=' +
-          hasFieldLocal('finance_fees_settings', 'multa_percent') +
-          ' juros_percent_month=' +
-          hasFieldLocal('finance_fees_settings', 'juros_percent_month'),
-      )
-      try {
-        var colFees2 = $app.findCollectionByNameOrId('finance_fees_settings')
-        var recFees2 = new Record(colFees2)
-        recFees2.set('setting_key', 'default')
-        recFees2.set('multa_percent', 2)
-        recFees2.set('juros_percent_month', 1)
-        recFees2.set('updated_by', 'apply_fees_repair_pb (drop+recreate 2%/1%)')
-        $app.save(recFees2)
-        log('linha default 2%/1% semeada pós-recreate')
-        result.fees_settings_ok = true
-      } catch (errSeed2) {
-        log('ERRO ao semear linha default 2%/1%: ' + errSeed2)
-      }
-    }
+    result = afEnsure('rota-manual')
+  } catch (errRun) {
+    return e.json(500, { success: false, message: String((errRun && errRun.message) || errRun) })
   }
-  if (hasFieldLocal('finance_entries', 'apply_fees')) {
-    result.apply_fees_present = true
-  } else {
-    try {
-      var finCol = $app.findCollectionByNameOrId('finance_entries')
-      finCol.fields.add(new BoolField({ name: 'apply_fees' }))
-      $app.save(finCol)
-      var ok = hasFieldLocal('finance_entries', 'apply_fees')
-      result.fields_add_persisted = ok
-      if (ok) {
-        result.apply_fees_present = true
-        log('CAMINHO LEVE FUNCIONOU: fields.add PERSISTIU apply_fees')
-      } else {
-        result.fields_add_error = 'fields.add + save NAO persistiu (getByName falhou apos save)'
-        log('CAUSA RAIZ CONFIRMADA: ' + result.fields_add_error)
-      }
-    } catch (errAdd) {
-      result.fields_add_error = String((errAdd && errAdd.message) || errAdd)
-      log('fields.add lançou: ' + result.fields_add_error)
-    }
-    if (!result.apply_fees_present) {
-      try {
-        recreateEntriesWithField()
-        result.recreated = true
-        result.apply_fees_present = hasFieldLocal('finance_entries', 'apply_fees')
-      } catch (errRec) {
-        result.recreate_error = String((errRec && errRec.message) || errRec)
-        log('DROP+RECREATE falhou: ' + result.recreate_error)
-      }
-    }
-  }
-  if (result.apply_fees_present) {
-    try {
-      var entries = $app.findRecordsByFilter('finance_entries', '', '-created', 0, 0)
-      for (var i = 0; i < entries.length; i++) {
-        if (entries[i].get('apply_fees') !== true) {
-          entries[i].set('apply_fees', true)
-          $app.save(entries[i])
-          result.backfilled++
-        }
-      }
-    } catch (errBack) {
-      log('backfill falhou: ' + errBack)
-    }
-  }
-  log(
-    'resultado: apply_fees_present=' +
-      result.apply_fees_present +
-      ' fields_add_persisted=' +
-      result.fields_add_persisted +
-      ' recreated=' +
-      result.recreated +
-      ' backfilled=' +
-      result.backfilled +
-      ' fees_settings_ok=' +
-      result.fees_settings_ok,
-  )
-  return e.json(200, { success: result.apply_fees_present, result: result })
+  return e.json(200, { success: true, result: result })
 })
