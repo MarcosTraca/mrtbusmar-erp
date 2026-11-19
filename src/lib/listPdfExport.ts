@@ -295,6 +295,8 @@ export async function exportFilteredListToPdf<T>(opts: ListPdfOptions<T>): Promi
 /**
  * Impressão do resultado filtrado: abre janela nova com tabela HTML no
  * mesmo estilo dos impressos do app (azul #2070A0, caixa alta, zebra).
+ * [0.0.841] agora imprime com a LOGO da empresa (mesma do PDF), vinda do
+ * company_profile — aguarda o carregamento da imagem antes do window.print.
  */
 export function printFilteredList<T>(opts: {
   title: string
@@ -335,9 +337,23 @@ export function printFilteredList<T>(opts: {
 
   const now = formatDate2Digits(new Date().toISOString())
   const subtitle = opts.subtitle ? esc(opts.subtitle.toUpperCase()) : ''
-  const win = window.open('', '_blank', 'width=1200,height=800')
-  if (!win) return
-  win.document.write(`<!DOCTYPE html>
+
+  // [0.0.841] carrega a logo da empresa (mesma fonte do PDF exportado).
+  // A impressão só acontece depois da tentativa (com logo ou sem, nunca trava).
+  void (async () => {
+    let logoSrc: string | null = null
+    let legalName = 'MRT BUSMAR'
+    try {
+      const profile = await getCompanyProfile()
+      logoSrc = getCompanyLogoUrl(profile)
+      legalName = (profile?.legal_name || 'MRT BUSMAR').toUpperCase()
+    } catch {
+      logoSrc = null
+    }
+
+    const win = window.open('', '_blank', 'width=1200,height=800')
+    if (!win) return
+    win.document.write(`<!DOCTYPE html>
 <html lang="pt-BR" translate="no">
 <head>
   <meta charset="utf-8" />
@@ -362,8 +378,9 @@ export function printFilteredList<T>(opts: {
 </head>
 <body>
   <div class="brand">
+    ${logoSrc ? `<img src="${esc(logoSrc)}" alt="Logo" style="max-height:44px;max-width:130px;object-fit:contain;" />` : ''}
     <div>
-      <h1>MRT BUSMAR</h1>
+      <h1>${esc(legalName)}</h1>
       <h2>${esc(opts.title)}</h2>
       <div class="meta">${subtitle ? subtitle + ' &nbsp;·&nbsp; ' : ''}${opts.rows.length} REGISTRO(S) &nbsp;·&nbsp; EMITIDO EM ${now}</div>
     </div>
@@ -375,12 +392,41 @@ export function printFilteredList<T>(opts: {
   </table>
 </body>
 </html>`)
-  win.document.close()
-  win.focus()
-  // Aguarda o paint antes de chamar print (senão a janela sai em branco)
-  setTimeout(() => {
-    win.print()
-  }, 300)
+    win.document.close()
+    win.focus()
+    // Aguarda o paint E o carregamento da logo antes de chamar print
+    // (senão a janela sai em branco ou sem a logo)
+    const images = Array.from(win.document.images)
+    let printed = false
+    const doPrint = () => {
+      if (printed) return
+      printed = true
+      try {
+        win.focus()
+        win.print()
+      } catch {
+        /* janela pode ter sido fechada pelo usuário */
+      }
+    }
+    if (images.length === 0) {
+      setTimeout(doPrint, 300)
+      return
+    }
+    let pending = images.length
+    const settle = () => {
+      pending -= 1
+      if (pending <= 0) doPrint()
+    }
+    // fallback: imprime mesmo se a imagem demorar/quebrar
+    setTimeout(doPrint, 1500)
+    images.forEach((img) => {
+      if (img.complete) settle()
+      else {
+        img.onload = settle
+        img.onerror = settle
+      }
+    })
+  })()
 }
 
 /** Colunas padrão da lista de ORDENS DE SERVIÇO */
