@@ -1736,7 +1736,14 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       const it: ServiceOrderItem = rawItems[i]
       const unitVal = it.unit_price ?? it.unitPrice ?? 0
       const totalVal = it.total_price ?? it.subtotal ?? unitVal * (it.quantity || 1)
-      const itH = it.description ? 24 : 18
+      const rawDescForH = String(it.description || '').trim()
+      const hasRealDesc =
+        rawDescForH &&
+        rawDescForH.toLowerCase() !==
+          String(it.name || '')
+            .trim()
+            .toLowerCase()
+      const itH = hasRealDesc ? 24 : 18
 
       // [0.0.842] nunca corta item: se não couber inteiro, quebra a página antes
       // (o item inteiro vai para a próxima página, já sob o cabeçalho de continuação)
@@ -1781,9 +1788,14 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
         font: 'F2',
         color: COLOR_DARK,
       })
-      if (it.description && itH > 18) {
+      // [0.0.857] A sublinha da descrição SÓ entra quando é um texto real
+      // diferente do nome do item — antes, com o fallback legado
+      // (description = nome do item), "PERFIL ACO CARB" saía duplicado
+      // (nome na linha + sublinha cinza idêntica embaixo, como na PS)
+      const rawDesc = rawDescForH
+      if (hasRealDesc) {
         doc.drawText({
-          text: it.description.toUpperCase().slice(0, 52),
+          text: rawDesc.toUpperCase().slice(0, 52),
           x: colX.desc,
           y: currentY + 20,
           fontSize: 6.5,
@@ -1960,6 +1972,67 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       color: COLOR_DARK,
     })
     currentY += 46
+  }
+
+  // 5.1. NOTAS — [0.0.857] MESMO bloco "Padrão Impressos" da PROPOSTA (Dizeres):
+  // as 12 cláusulas saem idênticas no PDF da OS e no PDF da PS
+  let orderPrintDizeres = ''
+  try {
+    orderPrintDizeres = await getProposalPrintDizeres()
+  } catch {
+    orderPrintDizeres = ''
+  }
+
+  if (orderPrintDizeres && orderPrintDizeres.trim()) {
+    const rawDizeres = orderPrintDizeres.trim().toUpperCase()
+    const dizerLines: string[] = []
+    const words = rawDizeres.split(/\s+/)
+    let curLine = ''
+    for (const w of words) {
+      if ((curLine + ' ' + w).trim().length <= 85) {
+        curLine = (curLine + ' ' + w).trim()
+      } else {
+        if (curLine) dizerLines.push(curLine)
+        curLine = w
+      }
+    }
+    if (curLine) dizerLines.push(curLine)
+
+    const boxH = Math.max(38, 22 + dizerLines.length * 11)
+
+    if (currentY + boxH > doc.pageHeight - 60) {
+      drawContinuationHeader()
+    }
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: boxH,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'NOTAS',
+      x: marginX + 8,
+      y: currentY + 12,
+      fontSize: 8,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    let lineY = currentY + 24
+    for (const dLine of dizerLines) {
+      doc.drawText({
+        text: dLine,
+        x: marginX + 8,
+        y: lineY,
+        fontSize: 7,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      lineY += 11
+    }
+    currentY += boxH + 8
   }
 
   // 5.2. COMENTÁRIOS INTERNOS — [0.0.791] só sai na impressão se print_comentarios === true — mesmo gate da proposta

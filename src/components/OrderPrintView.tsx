@@ -7,6 +7,7 @@ import {
   formatZeroPad,
   formatInstallmentLabel,
 } from '@/lib/formatters'
+import { getProposalPrintDizeres } from '@/services/documentTexts'
 import {
   parseProposalItems,
   parseProposalInstallments,
@@ -114,6 +115,9 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     const [proposalComp, setProposalComp] = useState<ValueCompositionData | null>(null)
     // [0.0.781] LOCAL do serviço por tag (cadastro de Tipos de Serviço: campo LOCAL/Execução)
     const [tagLocalMap, setTagLocalMap] = useState<Record<string, string>>({})
+    // [0.0.857] Dizeres "Padrão Impressos" (bloco NOTAS) — MESMO bloco da PS,
+    // garantindo que OS e PS saiam com as 12 cláusulas idênticas
+    const [printDizeres, setPrintDizeres] = useState<string>('')
 
     useEffect(() => {
       const refNum = String(order.ref_proposal_number || '').trim()
@@ -167,6 +171,20 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         .catch(() => null)
     }, [])
 
+    // [0.0.857] Bloco NOTAS = MESMO texto "Padrão Impressos" usado pela PS
+    // (Dizeres, destino impressão/PDF) — paridade total OS/PS no PDF e na impressão
+    useEffect(() => {
+      let cancelled = false
+      getProposalPrintDizeres()
+        .then((txt) => {
+          if (!cancelled) setPrintDizeres(txt || '')
+        })
+        .catch(() => null)
+      return () => {
+        cancelled = true
+      }
+    }, [])
+
     const formattedDate = order.issue_date
       ? formatDate2Digits(order.issue_date)
       : formatDate2Digits(new Date())
@@ -181,45 +199,18 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     const companyWhatsApp = companyProfile?.whatsapp?.trim() || companyProfile?.phone?.trim() || ''
     const companyEmail = companyProfile?.email?.trim() || ''
 
-    // [0.0.855] Nº oficial normalizado para o cabeçalho de continuação das páginas 2+
-    const officialNumberText = String(officialNumber || '').trim()
-
-    // [0.0.855] Logotipo da empresa (mesma origem do cabeçalho da página 1)
-    const continuationLogoUrl = logoFailed ? null : getCompanyLogoUrl(companyProfile)
-
-    // [0.0.855] COMPONENTES DE QUEBRA — ficam FORA do fluxo do papel (display:none
-    // no fluxo, visíveis apenas quando o navegador os desloca para uma nova página).
-    // Cada cópia carrega o Nº da página (via CSS counter). Como <img> não herda
-    // conteúdo CSS, o Nº da página é renderizado num <span> irmão.
+    // [0.0.857] ÂNCORAS DE CONTINUAÇÃO (páginas 2+). Antes (0.0.855) cada cópia
+    // vinha com logo <img> no TOPO do fluxo e break-before: page — a primeira
+    // cópia empurrava TODO o conteúdo para a folha seguinte (folha 1 em branco,
+    // só cabeçalhos depois). Agora as âncoras são zero-height: o CSS de impressão
+    // (main.css) desenha o cabeçalho de continuação via ::after com o contador
+    // de página — nenhuma quebra acontece antes do conteúdo da folha 1.
     const orderBreakComponents = [2, 3, 4, 5, 6, 7, 8].map((pageNo) => (
       <div
         key={pageNo}
-        className={`order-break-header hidden print:block print:break-before-page mb-4 pb-1 border-b border-[#2070A0]/50 ${
-          pageNo === 2 ? 'order-break-header-first' : ''
-        }`}
+        className="order-break-header hidden print:block"
         data-order-break-page={pageNo}
-        style={pageNo === 2 ? undefined : { breakBefore: 'page' }}
-      >
-        <div className="flex items-center gap-2">
-          {continuationLogoUrl ? (
-            <img
-              src={continuationLogoUrl}
-              alt={companyProfile?.legal_name || 'MRT BUSMAR'}
-              className="h-7 w-14 object-contain bg-white shrink-0"
-              onError={(e) => {
-                ;(e.currentTarget as HTMLImageElement).style.display = 'none'
-              }}
-            />
-          ) : (
-            <div className="h-7 w-7 rounded bg-[#2070A0] text-white flex items-center justify-center font-serif italic font-bold text-[11px] print:border print:border-black shrink-0">
-              MB
-            </div>
-          )}
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] whitespace-nowrap">
-            Ordem de Serviço nº {officialNumberText} — PÁG. {pageNo}
-          </span>
-        </div>
-      </div>
+      />
     ))
 
     return (
@@ -228,7 +219,9 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         id="os-print-area"
         className="w-full bg-white text-gray-900 p-8 font-sans leading-relaxed text-xs print:p-6"
       >
-        {/* [0.0.855] Cabeçalhos de continuação (páginas 2+) — fora do fluxo do papel */}
+        {/* [0.0.857] Âncoras de continuação (páginas 2+): zero-height, desenhadas
+            pelo CSS de impressão via ::after — não ocupam fluxo e não criam a
+            quebra antes do conteúdo da folha 1 */}
         <div className="hidden print:block">{orderBreakComponents}</div>
 
         {/* CABEÇALHO */}
@@ -794,6 +787,19 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             </div>
           )
         })()}
+
+        {/* [0.0.857] NOTAS — MESMO bloco "Padrão Impressos" da PS (12 cláusulas),
+            garantindo paridade OS/PS no PDF e na impressão */}
+        {printDizeres && printDizeres.trim() && (
+          <div className="mb-6 border border-gray-200 rounded-lg p-3 bg-gray-50/30 break-inside-avoid">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1">
+              NOTAS
+            </div>
+            <p className="whitespace-pre-line text-gray-700 text-[10px] uppercase leading-relaxed">
+              {printDizeres.trim()}
+            </p>
+          </div>
+        )}
 
         {/* ASSINATURA NEUTRA */}
         <div className="pt-10 mt-8 border-t border-gray-300 text-center">
