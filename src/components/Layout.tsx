@@ -62,6 +62,7 @@ import {
   ShoppingCart,
   BarChart3,
   Coins,
+  Percent,
   FolderCog,
   Lock,
   Send,
@@ -681,6 +682,12 @@ export default function Layout() {
       icon: Coins,
     },
     { key: 'bancos', name: 'Bancos', path: '/bancos', icon: Landmark },
+    {
+      key: 'taxa_juros',
+      name: 'Taxa e Juros',
+      path: '/financeiro/taxa-juros',
+      icon: Percent,
+    },
   ].filter(
     (item: SidebarItem) =>
       // Pasta FINANCEIRO (Configurações): visível apenas para ADMINISTRADOR (0.0.804)

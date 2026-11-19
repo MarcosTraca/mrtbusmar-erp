@@ -284,6 +284,13 @@ export const MODULE_MENUS: ModuleDefinition[] = [
     description: 'Permite cadastrar e gerenciar bancos e contas para uso nos módulos financeiros.',
   },
   {
+    key: 'taxa_juros',
+    name: 'Taxa e Juros (Financeiro)',
+    path: '/financeiro/taxa-juros',
+    description:
+      'Permite configurar os percentuais de multa (mora) e juros ao mês aplicados às parcelas em atraso do contas a receber.',
+  },
+  {
     key: 'minha_empresa',
     name: 'Minha Empresa (Sistema)',
     path: '/minha-empresa',
@@ -374,6 +381,7 @@ export const APP_MENUS = [
     path: '/condicao-faturamento',
   },
   { key: 'bancos', name: 'Cadastro de Bancos (Sistema)', path: '/bancos' },
+  { key: 'taxa_juros', name: 'Taxa e Juros (Financeiro)', path: '/financeiro/taxa-juros' },
   { key: 'minha_empresa', name: 'Minha Empresa (Sistema)', path: '/minha-empresa' },
   { key: 'saude_financeira', name: 'Saúde Financeira (Financeiro)', path: '/saude-financeira' },
   { key: 'permissoes', name: 'Permissões de Acesso (Sistema)', path: '/permissoes' },
