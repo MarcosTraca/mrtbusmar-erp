@@ -235,6 +235,18 @@ export async function updateClient(
   if (payload.previous_sellers_history && typeof payload.previous_sellers_history !== 'string') {
     payload.previous_sellers_history = JSON.stringify(payload.previous_sellers_history)
   }
+  // Contatos estruturados (JSON): SEMPRE stringificar antes de qualquer caminho de envio.
+  // Sem isto, o caminho FormData faz String([{...}]) -> "[object Object]" e os blocos
+  // 3/4/5 do formulário (Compras, Financeiro, Contatos da Empresa) perdem os dados.
+  if (payload.company_contacts && typeof payload.company_contacts !== 'string') {
+    payload.company_contacts = JSON.stringify(payload.company_contacts)
+  }
+  if (payload.purchase_contacts && typeof payload.purchase_contacts !== 'string') {
+    payload.purchase_contacts = JSON.stringify(payload.purchase_contacts)
+  }
+  if (payload.finance_contacts && typeof payload.finance_contacts !== 'string') {
+    payload.finance_contacts = JSON.stringify(payload.finance_contacts)
+  }
 
   if (newFiles && newFiles.length > 0) {
     const formData = new FormData()
