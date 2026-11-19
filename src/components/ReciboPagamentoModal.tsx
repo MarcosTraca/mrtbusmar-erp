@@ -19,8 +19,10 @@ import {
   numberToWordsBRL,
 } from '@/lib/formatters'
 import type { FinanceEntryModel } from '@/services/finance'
+import type { ServiceOrderModel } from '@/services/serviceOrders'
 import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
 import { CompanyLogoImage } from '@/components/CompanyLogoImage'
+import { calcOverdueFees, type FinanceFeesSettings } from '@/services/financeFees'
 
 export interface ReciboPagamentoModalProps {
   open: boolean
@@ -28,6 +30,10 @@ export interface ReciboPagamentoModalProps {
   entry: FinanceEntryModel | null
   relatedEntries?: FinanceEntryModel[]
   paymentMethodName?: string
+  // [0.0.845] OS vinculada ao lançamento — fonte do balão NF CLIENTE (beneficiamento/remessa)
+  serviceOrder?: ServiceOrderModel | null
+  // [0.0.845] Percentuais de juros/mora da tela TAXA E JUROS (finance_fees_settings)
+  feesSettings?: Pick<FinanceFeesSettings, 'multa_percent' | 'juros_percent_month'>
 }
 
 export function ReciboPagamentoModal({
@@ -36,10 +42,14 @@ export function ReciboPagamentoModal({
   entry,
   relatedEntries = [],
   paymentMethodName = '',
+  serviceOrder = null,
+  feesSettings,
 }: ReciboPagamentoModalProps) {
   // Perfil da empresa carregado dinamicamente da coleção company_profile
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
   const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(true)
+  // [0.0.845] Toggle APLICAR JUROS do recibo — sempre marcado por padrão
+  const [aplicarJurosRecibo, setAplicarJurosRecibo] = useState<boolean>(true)
 
   useEffect(() => {
     let active = true
@@ -219,6 +229,36 @@ export function ReciboPagamentoModal({
       : formatDate2Digits(new Date())
 
   const numeroNF = activeInstallment?.invoice_number || entry.invoice_number || ''
+
+  // [0.0.845] Juros/mora do título (vencido) — dias em atraso, juros, mora e soma total.
+  // Toggle APLICAR JUROS marcado aplica; desmarcado cobra somente o valor da venda.
+  // (cálculo direto, sem hook: fica após o early-return `if (!entry) return null`)
+  const reciboFees = (() => {
+    if (!isReceivable) return null
+    const base = activeInstallment || entry
+    if (!base?.due_date || base.paid_at) return null
+    return calcOverdueFees(
+      { due_date: base.due_date.slice(0, 10), amount: Number(base.amount) || 0 },
+      feesSettings,
+    )
+  })()
+  const showFeesBox = Boolean(reciboFees && reciboFees.days > 0)
+  const valorComJuros =
+    showFeesBox && aplicarJurosRecibo && reciboFees ? reciboFees.total : valorRecibo
+  const valorImpresso = showFeesBox ? valorComJuros : valorRecibo
+  const valorExtensoImpresso = numberToWordsBRL(valorImpresso)
+
+  // [0.0.845] Balão NF CLIENTE — só com os 3 campos da OS preenchidos
+  const invoiceBalloon = serviceOrder
+    ? {
+        number: (serviceOrder.invoice_client_number || '').trim(),
+        type: (serviceOrder.invoice_client_type || '').trim(),
+        cfop: (serviceOrder.invoice_client_cfop || '').trim(),
+      }
+    : { number: '', type: '', cfop: '' }
+  const showInvoiceBalloon = Boolean(
+    invoiceBalloon.number && invoiceBalloon.type && invoiceBalloon.cfop,
+  )
 
   const formaPgto =
     paymentMethodName ||
@@ -488,6 +528,78 @@ export function ReciboPagamentoModal({
                 ) : null}
               </div>
 
+              {/* [0.0.845] JUROS E MORA + toggle APLICAR JUROS (recibo de contas a receber em atraso) */}
+              {showFeesBox && reciboFees && (
+                <div className="p-3 rounded-xl border border-[#FCE19D] bg-[#FFF8E6] dark:bg-[#332A18] dark:border-[#5C4A1E] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#A66C06] dark:text-[#FFD54F]">
+                      JUROS E MORA — TÍTULO EM ATRASO
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAplicarJurosRecibo((v) => !v)}
+                      className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-bold uppercase border transition-colors ${
+                        aplicarJurosRecibo
+                          ? 'bg-[#EDF4E9] border-[#8FB887] text-[#3F6B37] dark:bg-[#232F21] dark:border-[#3F6B37] dark:text-[#8FC982]'
+                          : 'bg-white border-[#DCE8D6] text-[#6E7A68] dark:bg-[#20271E] dark:border-[#2C3629] dark:text-[#9AAB96]'
+                      }`}
+                      title={
+                        aplicarJurosRecibo
+                          ? 'JUROS APLICADOS — CLIQUE PARA NÃO APLICAR'
+                          : 'JUROS NÃO APLICADOS — CLIQUE PARA APLICAR'
+                      }
+                    >
+                      <span
+                        className={`relative inline-block h-3.5 w-6 rounded-full transition-colors ${
+                          aplicarJurosRecibo ? 'bg-[#5B8C51]' : 'bg-[#C9D4C6] dark:bg-[#3A453A]'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white transition-all ${
+                            aplicarJurosRecibo ? 'left-3' : 'left-0.5'
+                          }`}
+                        />
+                      </span>
+                      APLICAR JUROS
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
+                    <div className="p-2 rounded-lg bg-white dark:bg-[#20271E] border border-[#FCE19D] dark:border-[#5C4A1E]">
+                      <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                        DIAS EM ATRASO
+                      </span>
+                      <span className="text-sm font-bold text-[#C62828] dark:text-[#EF9A9A]">
+                        {reciboFees.days} {reciboFees.days === 1 ? 'DIA' : 'DIAS'}
+                      </span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white dark:bg-[#20271E] border border-[#FCE19D] dark:border-[#5C4A1E]">
+                      <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                        JUROS (R$)
+                      </span>
+                      <span className="text-sm font-bold text-[#22301E] dark:text-white">
+                        {aplicarJurosRecibo ? formatCurrencyBRL(reciboFees.juros) : 'NÃO APLICADO'}
+                      </span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white dark:bg-[#20271E] border border-[#FCE19D] dark:border-[#5C4A1E]">
+                      <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                        MORA (R$)
+                      </span>
+                      <span className="text-sm font-bold text-[#22301E] dark:text-white">
+                        {aplicarJurosRecibo ? formatCurrencyBRL(reciboFees.mora) : 'NÃO APLICADO'}
+                      </span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white dark:bg-[#20271E] border border-[#FCE19D] dark:border-[#5C4A1E]">
+                      <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                        TOTAL (VENDA + JUROS + MORA)
+                      </span>
+                      <span className="text-sm font-bold text-[#C62828] dark:text-[#EF9A9A]">
+                        {formatCurrencyBRL(valorImpresso)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Badge de Valor em Destaque */}
               <div className="p-3 rounded-xl bg-[#EDF4E9] dark:bg-[#20291D] border border-[#8FB887]/50 flex items-center justify-between">
                 <div>
@@ -495,7 +607,7 @@ export function ReciboPagamentoModal({
                     VALOR DO RECIBO:
                   </span>
                   <span className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white">
-                    {formatCurrencyBRL(valorRecibo)}
+                    {formatCurrencyBRL(valorImpresso)}
                   </span>
                 </div>
                 <div className="text-right">
@@ -526,18 +638,53 @@ export function ReciboPagamentoModal({
                     <>
                       RECEBEMOS DE <strong>{partyName}</strong>
                       {partyDocument ? ` (CPF/CNPJ: ${partyDocument})` : ''} A IMPORTÂNCIA DE{' '}
-                      <strong>{formatCurrencyBRL(valorRecibo)}</strong> (
-                      <span className="font-semibold italic">{valorExtenso}</span>).
+                      <strong>{formatCurrencyBRL(valorImpresso)}</strong> (
+                      <span className="font-semibold italic">{valorExtensoImpresso}</span>).
                     </>
                   ) : (
                     <>
                       PAGAMOS A <strong>{partyName}</strong>
                       {partyDocument ? ` (CPF/CNPJ: ${partyDocument})` : ''} A IMPORTÂNCIA DE{' '}
-                      <strong>{formatCurrencyBRL(valorRecibo)}</strong> (
-                      <span className="font-semibold italic">{valorExtenso}</span>).
+                      <strong>{formatCurrencyBRL(valorImpresso)}</strong> (
+                      <span className="font-semibold italic">{valorExtensoImpresso}</span>).
                     </>
                   )}
                 </p>
+
+                {/* [0.0.845] Balão NF CLIENTE (BENEFICIAMENTO / REMESSA) — acima da condição de pagamento */}
+                {showInvoiceBalloon && (
+                  <div className="p-2.5 rounded-lg border-2 border-[#2070A0] bg-[#EFF5FA] space-y-1">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-[#2070A0] block">
+                      NF CLIENTE (BENEFICIAMENTO / REMESSA)
+                    </span>
+                    <div className="grid grid-cols-3 gap-2 font-mono">
+                      <div>
+                        <span className="text-[8px] font-bold uppercase text-gray-600 block">
+                          Nº DA NF CLIENTE
+                        </span>
+                        <span className="text-[10px] font-bold text-black">
+                          {invoiceBalloon.number}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[8px] font-bold uppercase text-gray-600 block">
+                          TIPO DE NF CLIENTE
+                        </span>
+                        <span className="text-[10px] font-bold text-black">
+                          {invoiceBalloon.type}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[8px] font-bold uppercase text-gray-600 block">
+                          CFOP
+                        </span>
+                        <span className="text-[10px] font-bold text-black">
+                          {invoiceBalloon.cfop}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#DCE8D6] dark:border-[#2C3629] text-[11px] font-mono">
                   <div>
@@ -680,8 +827,8 @@ export function ReciboPagamentoModal({
                       RECEBEMOS DE <strong>{partyName}</strong>
                       {partyDocument ? `, INSCRITO NO CPF/CNPJ SOB O N.º ${partyDocument}` : ''}
                       {partyAddress ? `, COM ENDEREÇO EM ${partyAddress}` : ''}, A QUANTIA DE{' '}
-                      <strong>{formatCurrencyBRL(valorRecibo)}</strong> (
-                      <strong>{valorExtenso}</strong>
+                      <strong>{formatCurrencyBRL(valorImpresso)}</strong> (
+                      <strong>{valorExtensoImpresso}</strong>
                       ).
                     </>
                   ) : (
@@ -689,12 +836,56 @@ export function ReciboPagamentoModal({
                       PAGAMOS A <strong>{partyName}</strong>
                       {partyDocument ? `, INSCRITO NO CPF/CNPJ SOB O N.º ${partyDocument}` : ''}
                       {partyAddress ? `, COM ENDEREÇO EM ${partyAddress}` : ''}, A QUANTIA DE{' '}
-                      <strong>{formatCurrencyBRL(valorRecibo)}</strong> (
-                      <strong>{valorExtenso}</strong>
+                      <strong>{formatCurrencyBRL(valorImpresso)}</strong> (
+                      <strong>{valorExtensoImpresso}</strong>
                       ).
                     </>
                   )}
                 </p>
+
+                {/* [0.0.845] Detalhe de juros/mora no recibo impresso */}
+                {showFeesBox && reciboFees && (
+                  <div className="border border-black rounded p-2 mb-1 font-mono text-[10px] uppercase">
+                    <p className="font-bold mb-1">JUROS E MORA — TÍTULO EM ATRASO</p>
+                    <div className="grid grid-cols-4 gap-2">
+                      <p>
+                        <strong>DIAS EM ATRASO:</strong> {reciboFees.days}
+                      </p>
+                      <p>
+                        <strong>JUROS (R$):</strong>{' '}
+                        {aplicarJurosRecibo ? formatCurrencyBRL(reciboFees.juros) : 'NÃO APLICADO'}
+                      </p>
+                      <p>
+                        <strong>MORA (R$):</strong>{' '}
+                        {aplicarJurosRecibo ? formatCurrencyBRL(reciboFees.mora) : 'NÃO APLICADO'}
+                      </p>
+                      <p>
+                        <strong>TOTAL (VENDA + JUROS + MORA):</strong>{' '}
+                        {formatCurrencyBRL(valorImpresso)}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* [0.0.845] Balão NF CLIENTE (BENEFICIAMENTO / REMESSA) — acima da condição de pagamento */}
+                {showInvoiceBalloon && (
+                  <div className="border-2 border-[#2070A0] rounded p-2 mb-1">
+                    <p className="text-[9px] font-bold uppercase tracking-wider text-[#2070A0] mb-1">
+                      NF CLIENTE (BENEFICIAMENTO / REMESSA)
+                    </p>
+                    <div className="grid grid-cols-3 gap-2 font-mono uppercase">
+                      <p className="text-[9px]">
+                        <strong>Nº DA NF CLIENTE:</strong> {invoiceBalloon.number}
+                      </p>
+                      <p className="text-[9px]">
+                        <strong>TIPO DE NF CLIENTE:</strong> {invoiceBalloon.type}
+                      </p>
+                      <p className="text-[9px]">
+                        <strong>CFOP:</strong> {invoiceBalloon.cfop}
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 <div className="border-t border-gray-400 pt-2 space-y-1 font-mono text-[11px] uppercase">
                   <p>

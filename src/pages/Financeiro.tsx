@@ -97,6 +97,7 @@ import {
 } from '@/services/serviceOrders'
 import { formatProposalOfficialNumber } from '@/services/serviceProposals'
 import { normalizeFinanceDescription } from '@/lib/financeDescription'
+import { calcOverdueFees, getFinanceFeesSettings } from '@/services/financeFees'
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import {
@@ -526,6 +527,59 @@ export default function Financeiro() {
     return serviceOrders.filter((so) => isOrderAuthorized(so))
   }, [serviceOrders])
 
+  // [0.0.845] Contas a receber: toggle APLICAR JUROS (SEMPRE marcado por padrão) e
+  // percentuais de juros/mora vindos da coleção finance_fees_settings (TAXA E JUROS).
+  const [aplicarJuros, setAplicarJuros] = useState<boolean>(true)
+  const [feesSettings, setFeesSettings] = useState<{
+    multa_percent: number
+    juros_percent_month: number
+  }>({ multa_percent: 2, juros_percent_month: 1 })
+
+  useEffect(() => {
+    let active = true
+    getFinanceFeesSettings()
+      .then((s) => {
+        if (active) {
+          setFeesSettings({
+            multa_percent: s.multa_percent,
+            juros_percent_month: s.juros_percent_month,
+          })
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // OS vinculada ao lançamento em edição/criação — fonte do balão NF CLIENTE
+  const editMatchedSo = useMemo(() => {
+    const soExpand = editingEntry?.expand?.service_order
+    return (
+      soExpand ||
+      (formServiceOrderId ? serviceOrders.find((so) => so.id === formServiceOrderId) : undefined) ||
+      (editingEntry?.service_order
+        ? serviceOrders.find((so) => so.id === editingEntry.service_order)
+        : undefined) ||
+      (formOrderNumber ? serviceOrders.find((so) => so.number === formOrderNumber) : undefined) ||
+      (editingEntry?.order_number
+        ? serviceOrders.find((so) => so.number === editingEntry.order_number)
+        : undefined)
+    )
+  }, [editingEntry, formServiceOrderId, formOrderNumber, serviceOrders])
+
+  // [0.0.845] Juros/mora do título em edição (vencido): dias, juros, mora e soma total
+  const editingFees = useMemo(() => {
+    if (!editingEntry || editingEntry.type !== 'receivable') return null
+    return calcOverdueFees(
+      {
+        due_date: (formDueDate || editingEntry.due_date || '').slice(0, 10),
+        amount: editingEntry.amount,
+      },
+      feesSettings,
+    )
+  }, [editingEntry, formDueDate, feesSettings])
+
   // Mês ativo dos cartões mensais: quando os filtros DE/ATÉ cobrem exatamente um
   // mês cheio (via chips ou manual), é aquele mês; caso contrário (filtro limpo
   // ou período personalizado), volta ao mês corrente. NUNCA renderiza os 12
@@ -713,6 +767,7 @@ export default function Financeiro() {
     setFormPaymentMethodId('')
     setFormNotes('')
     setFormServiceOrderId('')
+    setAplicarJuros(true)
     setFormOrderNumber('')
     setPendingFiles([])
     setExistingAttachments([])
@@ -767,6 +822,7 @@ export default function Financeiro() {
     setFormNotes(entry.notes || '')
     setFormServiceOrderId(entry.service_order || '')
     setFormOrderNumber(entry.order_number || '')
+    setAplicarJuros(true)
     setPendingFiles([])
     setExistingAttachments(entry.attachments || [])
     setExistingAttachmentsMeta((entry.attachments_meta as FinanceAttachmentMeta[]) || [])
@@ -3711,6 +3767,129 @@ export default function Financeiro() {
                 </div>
               </div>
 
+              {/* [0.0.845] JUROS E MORA (contas a receber em atraso) + toggle APLICAR JUROS */}
+              {formType === 'receivable' && editingFees && editingFees.days > 0 && !formPaidAt && (
+                <div className="p-3 rounded-xl border border-[#FCE19D] bg-[#FFF8E6] dark:bg-[#332A18] dark:border-[#5C4A1E] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#A66C06] dark:text-[#FFD54F]">
+                      JUROS E MORA — TÍTULO EM ATRASO
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAplicarJuros((v) => !v)}
+                      className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-bold uppercase border transition-colors ${
+                        aplicarJuros
+                          ? 'bg-[#EDF4E9] border-[#8FB887] text-[#3F6B37] dark:bg-[#232F21] dark:border-[#3F6B37] dark:text-[#8FC982]'
+                          : 'bg-white border-[#DCE8D6] text-[#6E7A68] dark:bg-[#20271E] dark:border-[#2C3629] dark:text-[#9AAB96]'
+                      }`}
+                      title={
+                        aplicarJuros
+                          ? 'JUROS APLICADOS — CLIQUE PARA NÃO APLICAR'
+                          : 'JUROS NÃO APLICADOS — CLIQUE PARA APLICAR'
+                      }
+                    >
+                      <span
+                        className={`relative inline-block h-3.5 w-6 rounded-full transition-colors ${
+                          aplicarJuros ? 'bg-[#5B8C51]' : 'bg-[#C9D4C6] dark:bg-[#3A453A]'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white transition-all ${
+                            aplicarJuros ? 'left-3' : 'left-0.5'
+                          }`}
+                        />
+                      </span>
+                      APLICAR JUROS
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
+                    <div className="p-2 rounded-lg bg-white dark:bg-[#20271E] border border-[#FCE19D] dark:border-[#5C4A1E]">
+                      <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                        DIAS EM ATRASO
+                      </span>
+                      <span className="text-sm font-bold text-[#C62828] dark:text-[#EF9A9A]">
+                        {editingFees.days} {editingFees.days === 1 ? 'DIA' : 'DIAS'}
+                      </span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white dark:bg-[#20271E] border border-[#FCE19D] dark:border-[#5C4A1E]">
+                      <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                        JUROS (R$)
+                      </span>
+                      <span className="text-sm font-bold text-[#22301E] dark:text-white">
+                        {aplicarJuros ? formatCurrencyBRL(editingFees.juros) : 'NÃO APLICADO'}
+                      </span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white dark:bg-[#20271E] border border-[#FCE19D] dark:border-[#5C4A1E]">
+                      <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                        MORA (R$)
+                      </span>
+                      <span className="text-sm font-bold text-[#22301E] dark:text-white">
+                        {aplicarJuros ? formatCurrencyBRL(editingFees.mora) : 'NÃO APLICADO'}
+                      </span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white dark:bg-[#20271E] border border-[#FCE19D] dark:border-[#5C4A1E]">
+                      <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                        TOTAL A PAGAR (VENDA + JUROS + MORA)
+                      </span>
+                      <span className="text-sm font-bold text-[#C62828] dark:text-[#EF9A9A]">
+                        {aplicarJuros
+                          ? formatCurrencyBRL(editingFees.total)
+                          : formatCurrencyBRL(
+                              editingFees.total - editingFees.juros - editingFees.mora,
+                            )}
+                      </span>
+                    </div>
+                  </div>
+
+                  {!aplicarJuros && (
+                    <p className="text-[10px] font-semibold uppercase text-[#A66C06] dark:text-[#FFD54F]">
+                      JUROS NÃO APLICADOS — COBRANDO SOMENTE O VALOR DA VENDA
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* [0.0.845] Balão NF CLIENTE (BENEFICIAMENTO / REMESSA) — dados da OS vinculada.
+                  Mesma regra do balão no PDF do lançamento e na impressão da OS:
+                  só aparece com os 3 campos da OS preenchidos. */}
+              {formType === 'receivable' &&
+                (editMatchedSo?.invoice_client_number || '').trim() &&
+                (editMatchedSo?.invoice_client_type || '').trim() &&
+                (editMatchedSo?.invoice_client_cfop || '').trim() && (
+                  <div className="p-3 rounded-xl border-2 border-[#2070A0] bg-[#EFF5FA] dark:bg-[#16222E] dark:border-[#64B5F6]/60 space-y-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] dark:text-[#64B5F6]">
+                      NF CLIENTE (BENEFICIAMENTO / REMESSA)
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono">
+                      <div>
+                        <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                          Nº DA NF CLIENTE
+                        </span>
+                        <span className="text-xs font-bold text-[#22301E] dark:text-white">
+                          {(editMatchedSo?.invoice_client_number || '').trim()}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                          TIPO DE NF CLIENTE
+                        </span>
+                        <span className="text-xs font-bold text-[#22301E] dark:text-white">
+                          {(editMatchedSo?.invoice_client_type || '').trim()}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96] block">
+                          CFOP
+                        </span>
+                        <span className="text-xs font-bold text-[#22301E] dark:text-white">
+                          {(editMatchedSo?.invoice_client_cfop || '').trim()}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
               {/* CONDIÇÃO DE PAGAMENTO (ITEM 2 DO PEDIDO) */}
               <div className="space-y-1.5">
                 <Label className="font-semibold text-[#22301E] dark:text-white">
@@ -4466,9 +4645,20 @@ export default function Financeiro() {
         onOpenChange={setReciboModalOpen}
         entry={reciboTargetEntry}
         relatedEntries={reciboRelatedEntries}
+        serviceOrder={
+          (reciboTargetEntry?.expand?.service_order as ServiceOrderModel | undefined) ||
+          (reciboTargetEntry?.service_order
+            ? serviceOrders.find((so) => so.id === reciboTargetEntry.service_order)
+            : undefined) ||
+          (reciboTargetEntry?.order_number
+            ? serviceOrders.find((so) => so.number === reciboTargetEntry.order_number)
+            : undefined) ||
+          null
+        }
         paymentMethodName={
           paymentMethods.find((pm) => pm.id === (reciboTargetEntry?.payment_method || ''))?.name
         }
+        feesSettings={feesSettings}
       />
 
       {/* Modal Enviar NF / XML / Boleto (documentos do Financeiro) */}
