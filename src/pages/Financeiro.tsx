@@ -1642,6 +1642,69 @@ export default function Financeiro() {
         formPaidAt ? formatDate2Digits(formPaidAt) : 'PENDENTE (SEM QUITAÇÃO)',
       )
 
+      // [0.0.838] Balão NF CLIENTE (beneficiamento/remessa) — dados da OS de origem.
+      // Aparece só quando a OS vinculada tem os 3 campos preenchidos (mesma regra
+      // do balão na impressão da OS: OrderPrintView.tsx).
+      const invNum = (matchedSo?.invoice_client_number || '').trim()
+      const invType = (matchedSo?.invoice_client_type || '').trim()
+      const invCfop = (matchedSo?.invoice_client_cfop || '').trim()
+      if (formType === 'receivable' && invNum && invType && invCfop) {
+        const balloonH = 42
+        doc.drawRect({
+          x: marginX,
+          y: currentY,
+          width: contentWidth,
+          height: balloonH,
+          fillColor: [0.937, 0.965, 0.98],
+          strokeColor: COLOR_BLUE,
+          lineWidth: 0.8,
+        })
+        doc.drawText({
+          text: 'NF CLIENTE (BENEFICIAMENTO / REMESSA)',
+          x: marginX + 8,
+          y: currentY + 10,
+          fontSize: 7,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        const colBal = contentWidth / 3
+        const balCells: Array<[string, string]> = [
+          ['Nº DA NF CLIENTE', invNum],
+          ['TIPO DE NF CLIENTE', invType],
+          ['CFOP', invCfop],
+        ]
+        balCells.forEach((cell, ci) => {
+          const cx = marginX + 8 + ci * colBal
+          doc.drawText({
+            text: cell[0],
+            x: cx,
+            y: currentY + 21,
+            fontSize: 6.5,
+            font: 'F2',
+            color: COLOR_MUTED,
+          })
+          doc.drawText({
+            text: cell[1].slice(0, 30),
+            x: cx,
+            y: currentY + 32,
+            fontSize: 8,
+            font: 'F1',
+            color: COLOR_DARK,
+          })
+          if (ci > 0) {
+            doc.drawLine({
+              x1: marginX + ci * colBal,
+              y1: currentY,
+              x2: marginX + ci * colBal,
+              y2: currentY + balloonH,
+              color: COLOR_BORDER,
+              lineWidth: 0.5,
+            })
+          }
+        })
+        currentY += balloonH
+      }
+
       drawInfoRow(
         'CONDIÇÃO DE PAGAMENTO:',
         paymentConditionStr,

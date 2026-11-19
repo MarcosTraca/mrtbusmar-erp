@@ -481,7 +481,9 @@ export async function exportProposalToPdf(
     extraParamY += 11
   }
 
-  currentY += clientBoxH + 10
+  // O balão pode ultrapassar a caixa do cliente (fica abaixo dela na coluna direita):
+  // a tabela de itens começa depois do mais baixo dos dois blocos
+  currentY = Math.max(currentY + clientBoxH, balBottom) + 10
 
   // 3. TABELA DE PRODUTOS E SERVIÇOS
   doc.drawText({
@@ -1426,15 +1428,18 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     clientInvoiceLines.push(['TIPO DE NF CLIENTE', (order.invoice_client_type || '').trim()])
   if ((order.invoice_client_cfop || '').trim())
     clientInvoiceLines.push(['CFOP', (order.invoice_client_cfop || '').trim()])
+  let balBottom = -1
   if (clientInvoiceLines.length > 0) {
     const balY = currentY + 70
     const balH = 18 + clientInvoiceLines.length * 11
+    const colRightW = halfW - 8
+    balBottom = balY + balH
     doc.drawRect({
       x: colRightX,
       y: balY,
       width: colRightW,
       height: balH,
-      fillColor: COLOR_BG_LIGHT2,
+      fillColor: COLOR_BG_LIGHT,
       strokeColor: COLOR_BLUE,
       lineWidth: 0.8,
     })
@@ -1458,7 +1463,9 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     })
   }
 
-  currentY += clientBoxH + 10
+  // O balão pode ultrapassar a caixa do cliente (fica abaixo dela na coluna direita):
+  // a tabela de itens começa depois do mais baixo dos dois blocos
+  currentY = Math.max(currentY + clientBoxH, balBottom) + 10
 
   // 3. TABELA DE ITENS DA OS
   doc.drawText({

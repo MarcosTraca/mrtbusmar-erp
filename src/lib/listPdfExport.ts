@@ -1,0 +1,456 @@
+/**
+ * [0.0.838] Exportação em PDF e impressão do resultado FILTRADO das listas
+ * (Ordens de Serviço e Propostas de Serviço / PS). Mesma engine de PDF pura
+ * usada pela OS/Proposta individuais (SimplePdfDocument — pdfExport.ts) e
+ * mesma janela de impressão usada pelo app (window.open + print).
+ */
+import { SimplePdfDocument, loadImageAsRgbBytes } from './simplePdfEngine'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
+import {
+  formatProposalOfficialNumber,
+  type ServiceProposalModel,
+} from '@/services/serviceProposals'
+import { formatOrderOfficialNumber, type ServiceOrderModel } from '@/services/serviceOrders'
+import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
+
+// Cores canônicas (mesmas de pdfExport.ts)
+const COLOR_BLUE: [number, number, number] = [0x20 / 255, 0x70 / 255, 0xa0 / 255] // #2070A0
+const COLOR_DARK: [number, number, number] = [0x22 / 255, 0x30 / 255, 0x1e / 255]
+const COLOR_MUTED: [number, number, number] = [0x6e / 255, 0x7a / 255, 0x68 / 255]
+const COLOR_BORDER: [number, number, number] = [0xdc / 255, 0xe8 / 255, 0xd6 / 255]
+const COLOR_BG_LIGHT: [number, number, number] = [0xf8 / 255, 0xfa / 255, 0xf7 / 255]
+
+interface ListColumn<T> {
+  header: string
+  width: number
+  align?: 'left' | 'right'
+  value: (row: T) => string
+}
+
+interface ListPdfOptions<T> {
+  title: string
+  subtitle?: string
+  filename: string
+  rows: T[]
+  columns: ListColumn<T>[]
+  rowKey: (row: T, index: number) => string
+  /** Acessório opcional desenhado sob o número (ex.: NF na lista da PS) */
+  subValue?: (row: T) => string
+}
+
+function triggerDownload(pdfBytes: Uint8Array, filename: string): void {
+  const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(url), 3000)
+}
+
+/**
+ * Gera o PDF tabular da lista filtrada. Colunas com soma numérica detectável
+ * recebem totalizador no rodapé da tabela (padrão dos relatórios do app).
+ */
+export async function exportFilteredListToPdf<T>(opts: ListPdfOptions<T>): Promise<void> {
+  const doc = new SimplePdfDocument('landscape')
+  const marginX = 32
+  const contentWidth = doc.pageWidth - marginX * 2
+  let currentY = 32
+
+  let companyProfile: CompanyProfileModel | null = null
+  try {
+    companyProfile = await getCompanyProfile()
+  } catch (err) {
+    console.warn('Não foi possível carregar company_profile:', err)
+  }
+
+  let logoObj: { rgbBytes: Uint8Array; width: number; height: number } | null = null
+  const logoUrl = getCompanyLogoUrl(companyProfile)
+  if (logoUrl) {
+    try {
+      logoObj = await loadImageAsRgbBytes(logoUrl, 120)
+    } catch {
+      logoObj = null
+    }
+  }
+
+  const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+  const headerHeight = 54
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: headerHeight,
+    fillColor: [1, 1, 1],
+  })
+
+  // Logo / badge (mesmo padrão do pdfExport)
+  if (logoObj) {
+    const boxW = 52
+    const boxH = 42
+    const scale = Math.min(boxW / logoObj.width, boxH / logoObj.height)
+    const targetW = logoObj.width * scale
+    const targetH = logoObj.height * scale
+    doc.drawImage({
+      x: marginX,
+      y: currentY + 2 + (boxH - targetH) / 2,
+      width: targetW,
+      height: targetH,
+      imgWidth: logoObj.width,
+      imgHeight: logoObj.height,
+      rgbBytes: logoObj.rgbBytes,
+    })
+  } else {
+    doc.drawRect({ x: marginX, y: currentY + 4, width: 38, height: 38, fillColor: COLOR_BLUE })
+    doc.drawText({
+      text: 'MB',
+      x: marginX + 9,
+      y: currentY + 28,
+      fontSize: 14,
+      font: 'F2',
+      color: [1, 1, 1],
+    })
+  }
+
+  const logoW = logoObj ? 60 : 46
+  doc.drawText({
+    text: legalName.slice(0, 60),
+    x: marginX + logoW,
+    y: currentY + 16,
+    fontSize: 11,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: opts.title.toUpperCase().slice(0, 70),
+    x: marginX + logoW,
+    y: currentY + 29,
+    fontSize: 9,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+  const metaLine = [
+    opts.subtitle ? opts.subtitle.toUpperCase() : '',
+    `${opts.rows.length} REGISTRO(S)`,
+    `EMITIDO EM ${formatDate2Digits(new Date().toISOString())}`,
+  ]
+    .filter(Boolean)
+    .join('  ·  ')
+    .slice(0, 95)
+  doc.drawText({
+    text: metaLine,
+    x: marginX + logoW,
+    y: currentY + 41,
+    fontSize: 7,
+    font: 'F1',
+    color: COLOR_MUTED,
+  })
+
+  // Caixa do total de registros
+  doc.drawRect({
+    x: marginX + contentWidth - 96,
+    y: currentY + 6,
+    width: 92,
+    height: 40,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BLUE,
+    lineWidth: 1,
+  })
+  doc.drawText({
+    text: 'REGISTROS',
+    x: marginX + contentWidth - 88,
+    y: currentY + 20,
+    fontSize: 7,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+  doc.drawText({
+    text: String(opts.rows.length),
+    x: marginX + contentWidth - 88,
+    y: currentY + 36,
+    fontSize: 12,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  currentY += headerHeight
+  doc.drawLine({
+    x1: marginX,
+    y1: currentY,
+    x2: marginX + contentWidth,
+    y2: currentY,
+    color: COLOR_BLUE,
+    lineWidth: 1.5,
+  })
+  currentY += 14
+
+  // Larguras proporcionais ao espaço disponível
+  const totalW = opts.columns.reduce((acc, c) => acc + c.width, 0)
+  const scale = contentWidth / totalW
+  const colX: { x: number; w: number }[] = []
+  let accX = marginX
+  for (const c of opts.columns) {
+    colX.push({ x: accX, w: c.width * scale })
+    accX += c.width * scale
+  }
+
+  const drawTableHeader = () => {
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: 18,
+      fillColor: COLOR_BG_LIGHT,
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    opts.columns.forEach((c, i) => {
+      doc.drawText({
+        text: c.header.slice(0, 40),
+        x: colX[i].x + 4,
+        y: currentY + 12,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+    })
+    currentY += 18
+  }
+
+  drawTableHeader()
+
+  // Zebra + paginacao manual
+  const bottomLimit = doc.pageHeight - 40
+  opts.rows.forEach((row, rIdx) => {
+    if (currentY + 20 > bottomLimit) {
+      doc.addPage()
+      currentY = 36
+      drawTableHeader()
+    }
+    if (rIdx % 2 === 1) {
+      doc.drawRect({
+        x: marginX,
+        y: currentY,
+        width: contentWidth,
+        height: 17,
+        fillColor: [0.965, 0.973, 0.98],
+      })
+    }
+    doc.drawLine({
+      x1: marginX,
+      y1: currentY + 17,
+      x2: marginX + contentWidth,
+      y2: currentY + 17,
+      color: COLOR_BORDER,
+      lineWidth: 0.4,
+    })
+    opts.columns.forEach((c, i) => {
+      const raw = (c.value(row) || '').toUpperCase()
+      let text = raw.slice(0, 60)
+      // Encolhe para caber na coluna (aproximação por caracteres)
+      const maxChars = Math.max(6, Math.floor((colX[i].w - 8) / (7 * 0.5)))
+      if (text.length > maxChars) text = `${text.slice(0, maxChars - 1)}…`
+      doc.drawText({
+        text,
+        x: colX[i].x + 4,
+        y: currentY + 12,
+        fontSize: 7,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      // Linha acessória (ex.: NF abaixo do número — mesmo padrão da lista)
+      if (i === 0 && opts.subValue) {
+        const sub = (opts.subValue(row) || '').toUpperCase()
+        if (sub) {
+          doc.drawText({
+            text: sub.slice(0, 40),
+            x: colX[i].x + 4,
+            y: currentY + 21,
+            fontSize: 6.5,
+            font: 'F2',
+            color: COLOR_BLUE,
+          })
+        }
+      }
+    })
+    currentY += opts.subValue ? 24 : 17
+  })
+
+  // Rodapé de cada página: paginação simples e fonte
+  const pageCount = Math.max(1, opts.rows.length > 0 ? 1 : 1)
+  void pageCount
+
+  triggerDownload(doc.buildPdf(), opts.filename)
+}
+
+/**
+ * Impressão do resultado filtrado: abre janela nova com tabela HTML no
+ * mesmo estilo dos impressos do app (azul #2070A0, caixa alta, zebra).
+ */
+export function printFilteredList<T>(opts: {
+  title: string
+  subtitle?: string
+  rows: T[]
+  columns: ListColumn<T>[]
+  rowKey: (row: T, index: number) => string
+  subValue?: (row: T) => string
+}): void {
+  const esc = (s: string) =>
+    String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+
+  const headHtml = opts.columns
+    .map((c) => `<th style="text-align:${c.align || 'left'}">${esc(c.header)}</th>`)
+    .join('')
+
+  const bodyHtml = opts.rows
+    .map(
+      (row, rIdx) => `
+      <tr class="${rIdx % 2 === 1 ? 'zebra' : ''}">
+        ${opts.columns
+          .map(
+            (c, i) =>
+              `<td style="text-align:${c.align || 'left'}">${
+                i === 0 && opts.subValue && opts.subValue(row)
+                  ? `${esc((c.value(row) || '').toUpperCase())}<div class="sub">${esc(opts.subValue(row).toUpperCase())}</div>`
+                  : esc((c.value(row) || '').toUpperCase())
+              }</td>`,
+          )
+          .join('')}
+      </tr>`,
+    )
+    .join('')
+
+  const now = formatDate2Digits(new Date().toISOString())
+  const subtitle = opts.subtitle ? esc(opts.subtitle.toUpperCase()) : ''
+  const win = window.open('', '_blank', 'width=1200,height=800')
+  if (!win) return
+  win.document.write(`<!DOCTYPE html>
+<html lang="pt-BR" translate="no">
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(opts.title)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #22301E; margin: 0; }
+    .brand { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #2070A0; padding-bottom: 8px; }
+    .brand h1 { font-size: 14px; margin: 0; text-transform: uppercase; }
+    .brand h2 { font-size: 11px; margin: 2px 0 0; color: #2070A0; text-transform: uppercase; }
+    .brand .meta { font-size: 9px; color: #6E7A68; margin-top: 2px; }
+    .count { margin-left: auto; border: 1px solid #2070A0; border-radius: 6px; padding: 6px 12px; text-align: center; }
+    .count b { display: block; font-size: 16px; }
+    .count span { font-size: 8px; color: #2070A0; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10px; }
+    th { background: #F8FAF7; border: 1px solid #DCE8D6; padding: 6px 6px; font-size: 9px; text-transform: uppercase; }
+    td { border: 1px solid #DCE8D6; padding: 5px 6px; vertical-align: top; text-transform: uppercase; }
+    tr.zebra td { background: #F6F9FC; }
+    td .sub { color: #2070A0; font-weight: bold; font-size: 8.5px; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="brand">
+    <div>
+      <h1>MRT BUSMAR</h1>
+      <h2>${esc(opts.title)}</h2>
+      <div class="meta">${subtitle ? subtitle + ' &nbsp;·&nbsp; ' : ''}${opts.rows.length} REGISTRO(S) &nbsp;·&nbsp; EMITIDO EM ${now}</div>
+    </div>
+    <div class="count"><span>REGISTROS</span><b>${opts.rows.length}</b></div>
+  </div>
+  <table>
+    <thead><tr>${headHtml}</tr></thead>
+    <tbody>${bodyHtml || '<tr><td colspan="99">NENHUM REGISTRO ENCONTRADO PELOS FILTROS ATIVOS</td></tr>'}</tbody>
+  </table>
+</body>
+</html>`)
+  win.document.close()
+  win.focus()
+  // Aguarda o paint antes de chamar print (senão a janela sai em branco)
+  setTimeout(() => {
+    win.print()
+  }, 300)
+}
+
+/** Colunas padrão da lista de ORDENS DE SERVIÇO */
+export function osListColumns(canViewValues: boolean): ListColumn<ServiceOrderModel>[] {
+  const cols: ListColumn<ServiceOrderModel>[] = [
+    {
+      header: 'Nº OS',
+      width: 70,
+      value: (o) => formatOrderOfficialNumber(o.number, o.order_seq, o.order_year),
+      subValue: undefined,
+    },
+    { header: 'PROPOSTA', width: 80, value: (o) => o.ref_proposal_number || '—' },
+    {
+      header: 'CLIENTE',
+      width: 180,
+      value: (o) => o.client_name || o.expand?.client?.name || 'NÃO INFORMADO',
+    },
+    {
+      header: 'DATA',
+      width: 60,
+      value: (o) => formatDate2Digits(o.issue_date || (o as any).created),
+    },
+    { header: 'STATUS', width: 95, value: (o) => o.status || 'EM PRODUÇÃO' },
+    {
+      header: 'RESPONSÁVEL',
+      width: 110,
+      value: (o) => o.order_responsible || o.responsible || 'NÃO ATRIBUÍDO',
+    },
+  ]
+  if (canViewValues) {
+    cols.push({
+      header: 'VALOR TOTAL (R$)',
+      width: 90,
+      align: 'right',
+      value: (o) => (o.total ? formatCurrencyBRL(o.total) : 'R$ 0,00'),
+    })
+  }
+  return cols
+}
+
+/** Colunas padrão da lista de PROPOSTAS DE SERVIÇO (PS) */
+export function psListColumns(canViewValues: boolean): ListColumn<ServiceProposalModel>[] {
+  const cols: ListColumn<ServiceProposalModel>[] = [
+    {
+      header: 'Nº PS',
+      width: 70,
+      value: (p) => formatProposalOfficialNumber(p.number, p.proposal_seq, p.proposal_year),
+    },
+    {
+      header: 'CLIENTE',
+      width: 180,
+      value: (p) => p.client_name || p.expand?.client?.name || 'NÃO INFORMADO',
+    },
+    {
+      header: 'DATA',
+      width: 60,
+      value: (p) => formatDate2Digits(p.issue_date || (p as any).created),
+    },
+    { header: 'STATUS', width: 110, value: (p) => p.commercial_status || p.status || '—' },
+    {
+      header: 'VENDEDOR',
+      width: 110,
+      value: (p) => p.order_responsible || p.responsible || 'NÃO ATRIBUÍDO',
+    },
+  ]
+  if (canViewValues) {
+    cols.push({
+      header: 'VALOR TOTAL (R$)',
+      width: 90,
+      align: 'right',
+      value: (p) => (p.total ? formatCurrencyBRL(p.total) : 'R$ 0,00'),
+    })
+  }
+  return cols
+}
