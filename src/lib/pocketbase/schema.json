@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-19T06:29:24.566Z",
+  "generatedAt": "2026-11-19T06:51:17.417Z",
   "collections": [
     {
       "name": "users",
@@ -8456,11 +8456,11 @@
       "name": "finance_fees_settings",
       "type": "base",
       "apiRules": {
-        "list": null,
-        "view": null,
-        "create": null,
-        "update": null,
-        "delete": null
+        "list": "",
+        "view": "",
+        "create": "",
+        "update": "",
+        "delete": ""
       },
       "fields": [],
       "indexes": []
