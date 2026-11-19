@@ -388,7 +388,6 @@ export function osListColumns(canViewValues: boolean): ListColumn<ServiceOrderMo
       header: 'Nº OS',
       width: 70,
       value: (o) => formatOrderOfficialNumber(o.number, o.order_seq, o.order_year),
-      subValue: undefined,
     },
     { header: 'PROPOSTA', width: 80, value: (o) => o.ref_proposal_number || '—' },
     {
