@@ -1634,15 +1634,6 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   currentY += 12
 
   const rowHeight = 16
-  doc.drawRect({
-    x: marginX,
-    y: currentY,
-    width: contentWidth,
-    height: rowHeight,
-    fillColor: COLOR_BG_LIGHT,
-    strokeColor: COLOR_BORDER,
-    lineWidth: 0.5,
-  })
 
   const colX = {
     item: marginX + 4,
@@ -1653,54 +1644,70 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     total: marginX + 445,
   }
 
-  doc.drawText({
-    text: 'ITEM',
-    x: colX.item,
-    y: currentY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
-  doc.drawText({
-    text: 'CÓDIGO',
-    x: colX.codigo,
-    y: currentY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
-  doc.drawText({
-    text: 'DESCRIÇÃO DOS SERVIÇOS / PEÇAS',
-    x: colX.desc,
-    y: currentY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
-  doc.drawText({
-    text: 'QTD',
-    x: colX.qtd,
-    y: currentY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
-  doc.drawText({
-    text: 'VALOR UNIT.',
-    x: colX.unit,
-    y: currentY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
-  doc.drawText({
-    text: 'SUBTOTAL',
-    x: colX.total,
-    y: currentY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
+  // 0.0.856: cabeçalho da tabela de itens em função própria — redesenhado no topo
+  // de cada nova página (após o cabeçalho de continuação), espelhando a proposta (0.0.786).
+  const drawOrderItemsTableHeader = () => {
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: rowHeight,
+      fillColor: COLOR_BG_LIGHT,
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+
+    doc.drawText({
+      text: 'ITEM',
+      x: colX.item,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'CÓDIGO',
+      x: colX.codigo,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'DESCRIÇÃO DOS SERVIÇOS / PEÇAS',
+      x: colX.desc,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'QTD',
+      x: colX.qtd,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'VALOR UNIT.',
+      x: colX.unit,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'SUBTOTAL',
+      x: colX.total,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+  }
+
+  drawOrderItemsTableHeader()
 
   currentY += rowHeight
 
@@ -1732,8 +1739,12 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       const itH = it.description ? 24 : 18
 
       // [0.0.842] nunca corta item: se não couber inteiro, quebra a página antes
+      // (o item inteiro vai para a próxima página, já sob o cabeçalho de continuação)
       if (currentY + itH > doc.pageHeight - 80) {
         drawContinuationHeader()
+        // 0.0.856: o cabeçalho da tabela É redesenhado no topo da nova página
+        drawOrderItemsTableHeader()
+        currentY += rowHeight
       }
 
       doc.drawRect({
@@ -1815,8 +1826,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   // à margem inferior, a barra de total "trepava" no cabeçalho da página seguinte.
   const totalBarH = 22
   if (currentY + totalBarH + 10 > doc.pageHeight - 60) {
-    doc.addPage()
-    currentY = 36
+    drawContinuationHeader()
   }
   doc.drawRect({
     x: marginX,
@@ -1848,10 +1858,9 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
 
   currentY += totalBarH + 10
 
-  // 4. CONDIÇÕES & PARCELAS
+  // 4. CONDIÇÕES & PARCELAS — 0.0.856: quebra com cabeçalho de continuação
   if (currentY + 90 > doc.pageHeight - 60) {
-    doc.addPage()
-    currentY = 36
+    drawContinuationHeader()
   }
 
   // 0.0.760: legado 'À VISTA' exibido como 'À VISTA INTEGRAL'
@@ -1994,8 +2003,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     const boxH = Math.max(38, 22 + orderCommentLines.length * 11)
 
     if (currentY + boxH > doc.pageHeight - 60) {
-      doc.addPage()
-      currentY = 36
+      drawContinuationHeader()
     }
     doc.drawRect({
       x: marginX,
