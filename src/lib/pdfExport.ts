@@ -1051,7 +1051,18 @@ export async function exportProposalToPdf(
   if (showComentarios && commentsList.length > 0) {
     const commentLines: string[] = []
     for (const c of commentsList) {
-      const header = `[${formatDate2Digits(c.created_at || '')} · ${(c.author_name || '').toUpperCase()}]`
+      // Nunca imprimir placeholders do tipo [-- · ---]: parte vazia simplesmente sai do header
+      const cDate = String(c.created_at || '').trim()
+      const cAuthor = String(c.author_name || '')
+        .trim()
+        .toUpperCase()
+      const datePart = cDate ? formatDate2Digits(cDate) : ''
+      const header =
+        datePart && cAuthor
+          ? `[${datePart} · ${cAuthor}]`
+          : datePart || cAuthor
+            ? `[${datePart || cAuthor}]`
+            : ''
       const text = `${header} ${(c.content || '').trim().toUpperCase()}`
       const words = text.split(/\s+/)
       let curLine = ''
@@ -1954,7 +1965,15 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       const commentText = String(cAny.content ?? cAny.text ?? cAny.comment ?? '').trim()
       const commentAuthor = String(cAny.author_name ?? cAny.author ?? cAny.autor ?? '').trim()
       const commentDate = String(cAny.created_at ?? cAny.date ?? cAny.created ?? '').trim()
-      const header = `[${formatDate2Digits(commentDate)} · ${commentAuthor.toUpperCase()}]`
+      // Nunca imprimir placeholders do tipo [-- · ---]: parte vazia simplesmente sai do header
+      const datePart = commentDate ? formatDate2Digits(commentDate) : ''
+      const authorPart = commentAuthor.toUpperCase()
+      const header =
+        datePart && authorPart
+          ? `[${datePart} · ${authorPart}]`
+          : datePart || authorPart
+            ? `[${datePart || authorPart}]`
+            : ''
       const text = `${header} ${commentText.toUpperCase()}`
       const words = text.split(/\s+/)
       let curLine = ''
