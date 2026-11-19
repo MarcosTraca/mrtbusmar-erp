@@ -357,6 +357,35 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                   {order.invoice_type || 'Beneficiamento'})
                 </p>
               )}
+              {/* [0.0.837] Balão NF CLIENTE (beneficiamento/remessa) — só quando algo estiver preenchido */}
+              {(order.invoice_client_number ||
+                order.invoice_client_type ||
+                order.invoice_client_cfop) && (
+                <div className="mt-2 rounded-lg border-2 border-dashed border-[#2070A0]/60 bg-[#EFF6FA] px-3 py-2">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-0.5">
+                    NF Cliente (Beneficiamento / Remessa)
+                  </div>
+                  <div className="text-[11px] text-gray-700 uppercase">
+                    {order.invoice_client_number && (
+                      <p>
+                        <span className="font-semibold">Nº da NF Cliente:</span>{' '}
+                        {order.invoice_client_number}
+                      </p>
+                    )}
+                    {order.invoice_client_type && (
+                      <p>
+                        <span className="font-semibold">Tipo de NF Cliente:</span>{' '}
+                        {order.invoice_client_type}
+                      </p>
+                    )}
+                    {order.invoice_client_cfop && (
+                      <p>
+                        <span className="font-semibold">CFOP:</span> {order.invoice_client_cfop}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
               <p className="text-gray-700">
                 <span className="font-semibold">Responsável:</span>{' '}
                 {order.order_responsible ||

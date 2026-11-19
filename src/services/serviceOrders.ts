@@ -81,6 +81,10 @@ export interface ServiceOrderModel extends RecordModel {
   purchase_order_number?: string
   invoice_number?: string
   invoice_type?: string
+  // [0.0.837] Dados fiscais informados PELO CLIENTE (beneficiamento/remessa)
+  invoice_client_number?: string
+  invoice_client_type?: string
+  invoice_client_cfop?: string
   frete?: 'FOB' | 'CIF' | 'TERCEIRIZADO' | string
   frete_tipo_terceirizado?: string
   frete_terceirizado_nome?: string

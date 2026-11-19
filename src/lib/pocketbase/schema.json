@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-19T02:04:31.733Z",
+  "generatedAt": "2026-11-19T02:39:47.035Z",
   "collections": [
     {
       "name": "users",
@@ -1989,6 +1989,24 @@
         {
           "name": "view_count",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "invoice_client_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "invoice_client_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "invoice_client_cfop",
+          "type": "text",
           "required": false,
           "system": false
         }

@@ -120,7 +120,6 @@ import {
 } from '@/services/productionTypes'
 import { getSellers, SellerModel } from '@/services/sellers'
 import {
-  INVOICE_TYPES,
   syncOrderToLinkedProposal,
   ProposalAttachmentCategory as OrderAttachmentCategory,
   ProposalAttachmentItem as OrderAttachmentItem,
@@ -491,6 +490,10 @@ export function OrdemServicoForm() {
   const [orderResponsible, setOrderResponsible] = useState<string>('')
   const [invoiceNumber, setInvoiceNumber] = useState<string>('')
   const [invoiceType, setInvoiceType] = useState<string>('NFS-e')
+  // [0.0.837] Dados fiscais informados PELO CLIENTE — texto livre, nascem em branco
+  const [invoiceClientNumber, setInvoiceClientNumber] = useState<string>('')
+  const [invoiceClientType, setInvoiceClientType] = useState<string>('')
+  const [invoiceClientCfop, setInvoiceClientCfop] = useState<string>('')
   const [frete, setFrete] = useState<
     'SEM FRETE' | 'FOB' | 'CIF' | 'CORREIOS' | 'MOTOBOY' | 'TERCEIRIZADO' | 'RETIRADA NA FILIAL'
   >('SEM FRETE')
@@ -1946,6 +1949,9 @@ export function OrdemServicoForm() {
         setOrderResponsible(ord.order_responsible || ord.responsible || '')
         setInvoiceNumber(ord.invoice_number || '')
         setInvoiceType(ord.invoice_type || 'NFS-e')
+        setInvoiceClientNumber(ord.invoice_client_number || '')
+        setInvoiceClientType(ord.invoice_client_type || '')
+        setInvoiceClientCfop(ord.invoice_client_cfop || '')
         setFrete((ord.frete as any) || 'SEM FRETE')
         setFreteTipoTerceirizado(ord.frete_tipo_terceirizado || 'Transportadora')
         setFreteTerceirizadoNome(ord.frete_terceirizado_nome || '')
@@ -3591,6 +3597,10 @@ export function OrdemServicoForm() {
         responsible: orderResponsible.trim(),
         invoice_number: invoiceNumber.trim(),
         invoice_type: invoiceType,
+        // [0.0.837] dados fiscais informados pelo cliente
+        invoice_client_number: invoiceClientNumber.trim(),
+        invoice_client_type: invoiceClientType.trim(),
+        invoice_client_cfop: invoiceClientCfop.trim(),
         frete,
         frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
         frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
@@ -3968,6 +3978,10 @@ export function OrdemServicoForm() {
         order_responsible: user?.name || user?.email || orderResponsible || '',
         invoice_number: '',
         invoice_type: invoiceType || 'NFS-e',
+        // [0.0.837] duplicação: campos do cliente nascem em branco na nova OS
+        invoice_client_number: '',
+        invoice_client_type: '',
+        invoice_client_cfop: '',
         frete,
         frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
         frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
@@ -4142,6 +4156,10 @@ export function OrdemServicoForm() {
       order_responsible: orderResponsible || user?.name || user?.email?.split('@')[0] || '',
       invoice_number: invoiceNumber,
       invoice_type: invoiceType,
+      // [0.0.837] dados fiscais do cliente vão para PDF/impressão
+      invoice_client_number: invoiceClientNumber,
+      invoice_client_type: invoiceClientType,
+      invoice_client_cfop: invoiceClientCfop,
       payment_term: paymentTerm,
       payment_modality: paymentModality,
       payment_modalities: selectedQuitacaoFormas,
@@ -4232,6 +4250,10 @@ export function OrdemServicoForm() {
             order_responsible: orderResponsible,
             invoice_number: invoiceNumber,
             invoice_type: invoiceType,
+            // [0.0.837] dados fiscais do cliente vão para a impressão
+            invoice_client_number: invoiceClientNumber,
+            invoice_client_type: invoiceClientType,
+            invoice_client_cfop: invoiceClientCfop,
             payment_term: paymentTerm,
             payment_modality: paymentModality,
             payment_modalities: selectedQuitacaoFormas.map((f) => MODALITY_BY_FORMA[f] || f),
@@ -5008,13 +5030,13 @@ export function OrdemServicoForm() {
                         </Select>
                       </div>
 
-                      {/* Número da Nota Fiscal */}
+                      {/* Número da Nota Fiscal (enviada pelo cliente) — 0.0.837 */}
                       <div className="space-y-1.5">
                         <Label
                           htmlFor="invoice_number"
                           className="text-xs font-semibold text-[#22301E] uppercase"
                         >
-                          NOTA FISCAL (Nº)
+                          NOTA FISCAL Nº (ENVIADA PELO CLIENTE)
                         </Label>
                         <Input
                           id="invoice_number"
@@ -5025,29 +5047,38 @@ export function OrdemServicoForm() {
                         />
                       </div>
 
-                      {/* Tipo de Nota Fiscal */}
+                      {/* Tipo de Nota (Cliente) — texto livre, nasce em branco (0.0.837) */}
                       <div className="space-y-1.5">
                         <Label
                           htmlFor="invoice_type"
                           className="text-xs font-semibold text-[#22301E] uppercase"
                         >
-                          TIPO DE NOTA
+                          TIPO DE NOTA (CLIENTE)
                         </Label>
-                        <Select value={invoiceType} onValueChange={setInvoiceType}>
-                          <SelectTrigger
-                            id="invoice_type"
-                            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="rounded-xl border-[#DCE8D6]">
-                            {INVOICE_TYPES.map((t) => (
-                              <SelectItem key={t} value={t} className="text-xs">
-                                {t}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <Input
+                          id="invoice_type"
+                          placeholder="EX: BENEFICIAMENTO / REMESSA"
+                          value={invoiceClientType}
+                          onChange={(e) => setInvoiceClientType(e.target.value.toUpperCase())}
+                          className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                        />
+                      </div>
+
+                      {/* CFOP — ao lado do Tipo de Nota (Cliente), texto livre (0.0.837) */}
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor="invoice_client_cfop"
+                          className="text-xs font-semibold text-[#22301E] uppercase"
+                        >
+                          CFOP
+                        </Label>
+                        <Input
+                          id="invoice_client_cfop"
+                          placeholder="EX: 5.949 / 6.949"
+                          value={invoiceClientCfop}
+                          onChange={(e) => setInvoiceClientCfop(e.target.value.toUpperCase())}
+                          className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                        />
                       </div>
                     </div>
                   )}

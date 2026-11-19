@@ -1418,6 +1418,46 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     color: COLOR_DARK,
   })
 
+  // [0.0.837] Balão NF CLIENTE (beneficiamento/remessa) — só quando algo estiver preenchido
+  const clientInvoiceLines: Array<[string, string]> = []
+  if ((order.invoice_client_number || '').trim())
+    clientInvoiceLines.push(['Nº DA NF CLIENTE', (order.invoice_client_number || '').trim()])
+  if ((order.invoice_client_type || '').trim())
+    clientInvoiceLines.push(['TIPO DE NF CLIENTE', (order.invoice_client_type || '').trim()])
+  if ((order.invoice_client_cfop || '').trim())
+    clientInvoiceLines.push(['CFOP', (order.invoice_client_cfop || '').trim()])
+  if (clientInvoiceLines.length > 0) {
+    const balY = currentY + 70
+    const balH = 18 + clientInvoiceLines.length * 11
+    doc.drawRect({
+      x: colRightX,
+      y: balY,
+      width: colRightW,
+      height: balH,
+      fillColor: COLOR_BG_LIGHT2,
+      strokeColor: COLOR_BLUE,
+      lineWidth: 0.8,
+    })
+    doc.drawText({
+      text: 'NF CLIENTE (BENEFICIAMENTO / REMESSA)',
+      x: colRightX + 6,
+      y: balY + 11,
+      fontSize: 7,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    clientInvoiceLines.forEach((line, li) => {
+      doc.drawText({
+        text: `${line[0]}: ${line[1]}`.slice(0, 55),
+        x: colRightX + 6,
+        y: balY + 24 + li * 11,
+        fontSize: 7.5,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+    })
+  }
+
   currentY += clientBoxH + 10
 
   // 3. TABELA DE ITENS DA OS
