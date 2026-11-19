@@ -131,6 +131,10 @@ export default function AnaliseCredito() {
   const [clientToDelete, setClientToDelete] = useState<ClientModel | null>(null)
   const [deletingAnalysis, setDeletingAnalysis] = useState(false)
 
+  // Limpeza total da lista de análises (exclusivo ADMINISTRADOR)
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false)
+  const [clearingAll, setClearingAll] = useState(false)
+
   // Histórico do cliente selecionado no modal
   const [clientHistory, setClientHistory] = useState<CreditAnalysisHistoryModel[]>([])
   const [loadingHistory, setLoadingHistory] = useState(false)
@@ -519,6 +523,57 @@ export default function AnaliseCredito() {
   // ADMINISTRADOR tem acesso total à análise de crédito (bypass do guard de rota)
   const isAdminUser = Boolean(user && isUserAdmin(user))
 
+  // LIMPAR ANÁLISES (ADMIN): retira TODOS os clientes da lista de análise de
+  // crédito de uma vez, limpando os campos de crédito de cada cadastro (mesma
+  // semântica da exclusão individual). Não apaga o cadastro do cliente.
+  const handleClearAllAnalyses = async () => {
+    if (!isAdminUser) return
+    if (clients.length === 0) return
+    setClearingAll(true)
+    try {
+      const results = await Promise.allSettled(
+        clients.map((c) =>
+          updateClient(c.id, {
+            credit_status: 'somente_a_vista',
+            credit_requested: false,
+            credit_requested_at: '',
+            credit_requested_by_name: '',
+            credit_requested_by_user: '',
+            credit_proposal_number: '',
+          }),
+        ),
+      )
+      const failed = results.filter((r) => r.status === 'rejected').length
+      const ok = results.length - failed
+
+      setClients([])
+      setClearConfirmOpen(false)
+
+      if (failed > 0) {
+        toast({
+          title: 'LIMPEZA PARCIAL',
+          description: `${ok} ANÁLISE(S) REMOVIDA(S). ${failed} REGISTRO(S) NÃO PUDERAM SER LIMPOS — TENTE NOVAMENTE.`,
+          variant: 'destructive',
+        })
+      } else {
+        toast({
+          title: 'ANÁLISES LIMPAS',
+          description: `TODAS AS ${ok} ANÁLISE(S) FORAM REMOVIDAS DA LISTA. A LISTA AGORA ESTÁ VAZIA.`,
+        })
+      }
+      fetchClients()
+    } catch (err: any) {
+      console.error('Erro ao limpar análises de crédito:', err)
+      toast({
+        title: 'ERRO AO LIMPAR',
+        description: (err?.message || 'NÃO FOI POSSÍVEL LIMPAR A LISTA DE ANÁLISES.').toUpperCase(),
+        variant: 'destructive',
+      })
+    } finally {
+      setClearingAll(false)
+    }
+  }
+
   return (
     <div className="space-y-6 pb-12">
       {/* Cabeçalho da Página — Padrão Azul MRT Busmar (#2070A0) */}
@@ -551,6 +606,23 @@ export default function AnaliseCredito() {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             ATUALIZAR
           </Button>
+
+          {/* LIMPAR ANÁLISES: exclusivo ADMINISTRADOR, oculto sem análises na lista */}
+          {isAdminUser && clients.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setClearConfirmOpen(true)}
+              disabled={loading || clearingAll}
+              className={`${HEADER_BTN_CLASS} !border-white !text-white hover:!bg-[rgba(255,255,255,0.12)]`}
+              style={HEADER_BTN_STYLE}
+              aria-label="LIMPAR ANÁLISES"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              LIMPAR ANÁLISES
+            </Button>
+          )}
 
           <Link to="/condicao-faturamento">
             <Button
@@ -1579,6 +1651,71 @@ export default function AnaliseCredito() {
                 LIBERAR FATURAMENTO
               </Button>
             )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL DE CONFIRMAÇÃO: LIMPAR TODAS AS ANÁLISES DA LISTA (ADMIN) */}
+      <Dialog
+        open={clearConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open && !clearingAll) setClearConfirmOpen(false)
+        }}
+      >
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#C76A5A] uppercase flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-[#C76A5A]" />
+              <span>LIMPAR TODAS AS ANÁLISES</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] pt-2 uppercase">
+              ESTA AÇÃO REMOVE <strong>TODAS AS {clients.length} ANÁLISE(S)</strong> DA LISTA DE
+              ANÁLISE DE CRÉDITO E NÃO TEM VOLTA. OS CADASTROS DOS CLIENTES SÃO MANTIDOS — APENAS OS
+              DADOS DE CRÉDITO/ANÁLISE DE CADA UM SÃO LIMPOS.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-3 text-xs bg-[#FDF2F0] p-3 rounded-2xl border border-[#F6C6C0] space-y-1.5 uppercase">
+            <div className="flex justify-between">
+              <span className="text-[#6E7A68]">REGISTROS NA LISTA:</span>
+              <strong className="text-[#C76A5A]">{clients.length}</strong>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#6E7A68]">RESPONSÁVEL:</span>
+              <strong className="text-[#22301E]">
+                {(user?.name || user?.email || 'ADMINISTRADOR').toUpperCase()}
+              </strong>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={clearingAll}
+              onClick={() => setClearConfirmOpen(false)}
+              className="rounded-xl border-[#DCE8D6] uppercase text-xs"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              disabled={clearingAll}
+              onClick={handleClearAllAnalyses}
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white uppercase text-xs font-bold flex items-center gap-1.5"
+            >
+              {clearingAll ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  LIMPANDO...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>SIM, LIMPAR TUDO</span>
+                </>
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
