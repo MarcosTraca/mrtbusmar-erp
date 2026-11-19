@@ -161,6 +161,7 @@ import {
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
 import { composeFinalMessage, normalizeSendDocFormat, type SendExtras } from '@/lib/sendPayloads'
+import { collectClientRecipients } from '@/lib/clientRecipients'
 import { getActiveBanks, type BankModel } from '@/services/banks'
 import {
   computePickupWindows,
@@ -3337,6 +3338,14 @@ export function OrdemServicoForm() {
     const extraBank = (extras?.bank as BankModel | undefined) || null
     const extraUnit = (extras?.unit as ProductionUnitModel | undefined) || null
     const includeProposal = extras?.includeProposal !== false
+    // Contato selecionado no modal (nome+cargo) para saudar pelo nome
+    const selectedContactName = extras?.contact?.name?.trim() || ''
+    const greeting = selectedContactName ? `Olá, ${selectedContactName},\n\n` : ''
+    const withGreeting = (msg: string) => {
+      if (!greeting) return msg
+      if (/^ol[áa],\s*/i.test(msg)) return msg.replace(/^ol[áa],\s*/i, greeting)
+      return `${greeting}${msg}`
+    }
     const sendExtras: SendExtras = {
       bank: extraBank,
       unit: extraUnit,
@@ -3375,9 +3384,9 @@ export function OrdemServicoForm() {
         recipient,
       )
       let url = base
-      if (!includeProposal || hasExtras) {
+      if (!includeProposal || hasExtras || greeting) {
         const { message } = composeFinalMessage(
-          base ? decodeURIComponent(base.split('text=')[1] || '') : '',
+          withGreeting(base ? decodeURIComponent(base.split('text=')[1] || '') : ''),
           sendExtras,
           client,
           'whatsapp',
@@ -3411,13 +3420,13 @@ export function OrdemServicoForm() {
       recipient,
     )
     let mailto = baseMailto
-    if (!includeProposal || hasExtras) {
+    if (!includeProposal || hasExtras || greeting) {
       const baseBody = baseMailto ? decodeURIComponent(baseMailto.split('body=')[1] || '') : ''
       const baseSubject = baseMailto
         ? decodeURIComponent((baseMailto.split('subject=')[1] || '').split('&body=')[0] || '')
         : ''
       const { message } = composeFinalMessage(
-        baseBody,
+        withGreeting(baseBody),
         sendExtras,
         client,
         'email',
@@ -9103,6 +9112,7 @@ export function OrdemServicoForm() {
           operatingHoursText={sendOperatingHoursText}
           pickupWindowsText={sendPickupWindows.map((w) => `${w.label}: das ${w.start} às ${w.end}`)}
           docFormat="link"
+          clientRecipients={quickSendClientRecipients}
           onSend={handleQuickSend}
         />
       )}

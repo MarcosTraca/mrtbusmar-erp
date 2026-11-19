@@ -71,8 +71,11 @@ export interface SendExtrasPayload {
   includeProposal?: boolean
   /** Horário de funcionamento (texto do cadastro /minha-empresa) */
   includeOperatingHours?: boolean
-  /** Horário de entrega/retirada calculado do turno do colaborador */
-  includePickupWindows?: boolean
+  /**
+   * Contato selecionado na lista suspensa (0.0.835): nome+cargo do contato do
+   * cadastro do cliente, para a mensagem saudar pelo nome ("Olá, {nome},").
+   */
+  contact?: { name: string; role?: string } | null
 }
 
 interface SendRecipientModalProps {
@@ -290,6 +293,9 @@ export function SendRecipientModal({
       includeProposal: enableExtras ? includeProposal : true,
       includeOperatingHours: includeOperatingHours && hasOperatingHours,
       includePickupWindows: includePickupWindows && hasPickupWindows,
+      contact: selectedContact
+        ? { name: selectedContact.name, role: selectedContact.role || '' }
+        : null,
     }
     if (channel === 'whatsapp') {
       const clean = normalizeWaNumber(phone.trim())
@@ -351,7 +357,6 @@ export function SendRecipientModal({
                 <MessageCircle className="h-4 w-4" />
                 {whatsappLabel}
               </button>
-              {/* (fecho do grid mantido abaixo) */}
               <button
                 type="button"
                 onClick={() => handleChannelChange('email')}
