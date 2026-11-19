@@ -709,11 +709,25 @@ export default function ClienteForm() {
         }
 
         if (parsedCompany.length > 0) {
-          setCompanyContactsList(parsedCompany)
+          // [0.0.832] Garante que o campo NOME nunca vem autopreenchido com o nome
+          // do cliente (razão social) — nome do contato deve nascer em branco.
+          setCompanyContactsList(
+            parsedCompany.map((contact) => {
+              const rawName = String(contact?.name || '').trim()
+              const isClientName =
+                rawName &&
+                rawName.toUpperCase() ===
+                  String(c.name || '')
+                    .trim()
+                    .toUpperCase()
+              return { ...contact, name: isClientName ? '' : rawName }
+            }),
+          )
         } else if (c.email || c.phone || c.whatsapp) {
           setCompanyContactsList([
             {
-              name: c.name || '',
+              // [0.0.832] nome em branco (antes autopreenchia com o nome do cliente)
+              name: '',
               role: '',
               whatsapp: c.whatsapp ? formatPhone(c.whatsapp) : '',
               phone: c.phone ? formatPhone(c.phone) : '',
@@ -1469,12 +1483,14 @@ export default function ClienteForm() {
           phone: effectiveFinancePhone,
         },
       ],
+      // [0.0.832] Contato genérico quando o bloco está todo vazio: NUNCA autopreencher
+      // name com o nome do cliente (razão social) — deve nascer em branco p/ preenchimento.
       company_contacts:
         cleanedCompanyContacts.length > 0
           ? cleanedCompanyContacts
           : [
               {
-                name: name.trim(),
+                name: '',
                 role: '',
                 whatsapp: effectiveCompanyWhatsapp,
                 phone: effectiveCompanyPhone,

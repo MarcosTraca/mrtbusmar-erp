@@ -343,7 +343,8 @@ export default function Login() {
           const isAdm = Boolean((pb.authStore.model as any)?.is_admin)
           if (!isAdm) {
             const collab = await findCollaboratorByEmail(cleanEmail)
-            const cargoNome = String(collab?.cargo || collab?.role || '').toUpperCase()
+            // [0.0.832] sellers não tem campo `cargo`: cargo canônico vem de `role`
+            const cargoNome = String(collab?.role || '').toUpperCase()
             const deptNome = String(collab?.department || '').toUpperCase()
             const isProducao =
               cargoNome.includes('PRODU') ||

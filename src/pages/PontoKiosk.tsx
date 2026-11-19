@@ -619,13 +619,14 @@ export function PontoKiosk() {
             </span>
           </div>
 
+          {/* [0.0.832] Botão destacado (azul institucional #2070A0) "ACESSAR SISTEMA" */}
           <div className="flex items-center gap-3">
             <Link
               to="/painel"
-              className="inline-flex items-center gap-1 text-[#2070A0] hover:text-[#1B5E86] font-bold uppercase"
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#2070A0] border border-white text-white text-xs font-bold uppercase shadow-md hover:bg-[#1B5E86] transition-colors"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>ACESSAR SISTEMA ADMINISTRATIVO</span>
+              <ArrowLeft className="h-4 w-4" />
+              <span>ACESSAR SISTEMA</span>
             </Link>
           </div>
         </div>
