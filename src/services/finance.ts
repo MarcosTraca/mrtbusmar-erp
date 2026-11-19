@@ -181,7 +181,9 @@ export async function getFinanceEntries(
     parts.push(`category = '${filters.category}'`)
   }
 
-  if (filters?.startDate) {
+  if (filters?.startDate && filters.startDate !== '0000-01-01') {
+    // [0.0.854] '0000-01-01' (sentinela do padrão "tudo até o mês corrente")
+    // não gera limite inferior — títulos vencidos de meses anteriores entram.
     parts.push(`due_date >= '${filters.startDate}'`)
   }
 

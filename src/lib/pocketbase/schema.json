@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-19T11:32:12.113Z",
+  "generatedAt": "2026-11-19T12:06:24.182Z",
   "collections": [
     {
       "name": "users",
@@ -1279,184 +1279,6 @@
       ],
       "indexes": [
         "CREATE INDEX idx_billing_release_history_client ON billing_release_history (client, created)"
-      ]
-    },
-    {
-      "name": "finance_entries",
-      "type": "base",
-      "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
-      },
-      "fields": [
-        {
-          "name": "type",
-          "type": "select",
-          "required": true,
-          "system": false,
-          "selectValues": ["receivable", "payable"]
-        },
-        {
-          "name": "client",
-          "type": "relation",
-          "required": false,
-          "system": false,
-          "collectionRef": "clients"
-        },
-        {
-          "name": "description",
-          "type": "text",
-          "required": true,
-          "system": false
-        },
-        {
-          "name": "amount",
-          "type": "number",
-          "required": true,
-          "system": false
-        },
-        {
-          "name": "due_date",
-          "type": "date",
-          "required": true,
-          "system": false
-        },
-        {
-          "name": "paid_at",
-          "type": "date",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "status",
-          "type": "select",
-          "required": false,
-          "system": false,
-          "selectValues": ["aberto", "pago", "vencido"]
-        },
-        {
-          "name": "payment_method",
-          "type": "relation",
-          "required": false,
-          "system": false,
-          "collectionRef": "payment_methods"
-        },
-        {
-          "name": "notes",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "created",
-          "type": "autodate",
-          "required": false,
-          "system": false,
-          "autodateTriggers": ["onCreate"]
-        },
-        {
-          "name": "updated",
-          "type": "autodate",
-          "required": false,
-          "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
-        },
-        {
-          "name": "category",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "provider_name",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "invoice_number",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "attachments",
-          "type": "file",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "attachments_meta",
-          "type": "json",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "service_order",
-          "type": "relation",
-          "required": false,
-          "system": false,
-          "collectionRef": "service_orders"
-        },
-        {
-          "name": "order_number",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "installment_number",
-          "type": "number",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "total_installments",
-          "type": "number",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "created_by_name",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "created_by_user",
-          "type": "relation",
-          "required": false,
-          "system": false,
-          "collectionRef": "users"
-        },
-        {
-          "name": "updated_by_name",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "updated_by_user",
-          "type": "relation",
-          "required": false,
-          "system": false,
-          "collectionRef": "users"
-        },
-        {
-          "name": "supplier",
-          "type": "relation",
-          "required": false,
-          "system": false,
-          "collectionRef": "suppliers"
-        }
-      ],
-      "indexes": [
-        "CREATE INDEX idx_fin_type_due ON finance_entries (type, due_date)",
-        "CREATE INDEX idx_fin_client ON finance_entries (client)",
-        "CREATE INDEX idx_fin_status ON finance_entries (status)"
       ]
     },
     {
@@ -6672,59 +6494,6 @@
       ]
     },
     {
-      "name": "finance_history",
-      "type": "base",
-      "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": null,
-        "delete": null
-      },
-      "fields": [
-        {
-          "name": "entry_id",
-          "type": "relation",
-          "required": true,
-          "system": false,
-          "collectionRef": "finance_entries"
-        },
-        {
-          "name": "usuario",
-          "type": "text",
-          "required": true,
-          "system": false
-        },
-        {
-          "name": "acao",
-          "type": "text",
-          "required": true,
-          "system": false
-        },
-        {
-          "name": "detalhe",
-          "type": "text",
-          "required": false,
-          "system": false
-        },
-        {
-          "name": "created",
-          "type": "autodate",
-          "required": false,
-          "system": false,
-          "autodateTriggers": ["onCreate"]
-        },
-        {
-          "name": "updated",
-          "type": "autodate",
-          "required": false,
-          "system": false,
-          "autodateTriggers": ["onCreate", "onUpdate"]
-        }
-      ],
-      "indexes": ["CREATE INDEX idx_fin_hist_entry ON finance_history (entry_id, created DESC)"]
-    },
-    {
       "name": "billing_conditions",
       "type": "base",
       "apiRules": {
@@ -8503,6 +8272,243 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "finance_entries",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["receivable", "payable"]
+        },
+        {
+          "name": "client",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "clients"
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "due_date",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "paid_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["aberto", "pago", "vencido"]
+        },
+        {
+          "name": "payment_method",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "payment_methods"
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "provider_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "invoice_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attachments",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attachments_meta",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "service_order",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "service_orders"
+        },
+        {
+          "name": "order_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "installment_number",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_installments",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "updated_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "updated_by_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "supplier",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "suppliers"
+        },
+        {
+          "name": "apply_fees",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_fin_type_due ON finance_entries (type, due_date)",
+        "CREATE INDEX idx_fin_client ON finance_entries (client)",
+        "CREATE INDEX idx_fin_status ON finance_entries (status)"
+      ]
+    },
+    {
+      "name": "finance_history",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "entry_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "finance_entries"
+        },
+        {
+          "name": "usuario",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "acao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "detalhe",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_fin_hist_entry ON finance_history (entry_id, created DESC)"]
     }
   ]
 }

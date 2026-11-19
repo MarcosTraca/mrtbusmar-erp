@@ -207,7 +207,10 @@ export default function Financeiro() {
   const [search, setSearch] = useState<string>(searchParams.get('search') || '')
   // Mês corrente selecionado POR PADRÃO: preenche os filtros de data já existentes
   const currentMonthChip = useMemo(() => buildLast12Months()[11], [])
-  const [startDateFilter, setStartDateFilter] = useState<string>(currentMonthChip.start)
+  // [0.0.854] Início do período em 0000-01-01: o padrão passa a ser "tudo ATÉ o
+  // mês corrente", para que títulos VENCIDOS (meses anteriores) apareçam na aba
+  // contas a receber com STATUS: TODOS / PENDENTES. O fim segue o mês corrente.
+  const [startDateFilter, setStartDateFilter] = useState<string>('0000-01-01')
   const [endDateFilter, setEndDateFilter] = useState<string>(currentMonthChip.end)
   const [monthChipsCleared, setMonthChipsCleared] = useState<boolean>(false)
 
@@ -597,7 +600,23 @@ export default function Financeiro() {
   // "SEM DATA" quando houver lançamentos sem vencimento, para nada se perder).
   const monthlyGroups = useMemo(() => {
     const all = groupFinanceEntriesByMonth(entries)
-    return all.filter((g) => g.key === activeMonthKey || g.key === 'SEM-DATA')
+    // [0.0.854] Lançamentos FORA do mês ativo (ex.: vencidos de meses anteriores,
+    // agora incluídos pela consulta com início em 0000-01-01) ganham cartão próprio
+    // ao final da listagem, em vez de serem descartados pelo filtro de mês —
+    // nada do resultado da consulta se perde na tela.
+    const outOfPeriod = all.filter(
+      (g) =>
+        g.key !== activeMonthKey &&
+        g.key !== 'SEM-DATA' &&
+        g.entries.some((e) => {
+          const mk = monthKeyOfDate(
+            (e.due_date || (e as any).issue_date || e.created || '').slice(0, 10),
+          )
+          return mk !== activeMonthKey
+        }),
+    )
+    const active = all.filter((g) => g.key === activeMonthKey || g.key === 'SEM-DATA')
+    return [...active, ...outOfPeriod]
   }, [entries, activeMonthKey])
 
   // IMPORTAÇÃO GMPE (0.0.725): chave de DUPLICIDADE contra o banco — descrição +
