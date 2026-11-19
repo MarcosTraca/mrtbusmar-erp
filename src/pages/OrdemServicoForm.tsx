@@ -1252,6 +1252,12 @@ export function OrdemServicoForm() {
   const selectedClient = clients.find((c) => c.id === clientId)
   const isCancelled = status === 'cancelada' || commercialStatus === 'Cancelada'
 
+  // Contatos do cadastro do cliente para o combobox do modal de envio (nome + cargo)
+  const quickSendClientRecipients = useMemo(
+    () => collectClientRecipients(selectedClient || orderRecord?.expand?.client),
+    [selectedClient, orderRecord?.expand?.client],
+  )
+
   // Controle de permissão de escrita/edição (bloqueio REAL por cargo)
   // Administrador NUNCA é bloqueado por permissões de cargo
   const isAllowedToSave = isAdmin

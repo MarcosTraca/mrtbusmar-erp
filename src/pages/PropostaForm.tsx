@@ -200,6 +200,7 @@ import {
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
 import { composeFinalMessage, normalizeSendDocFormat, type SendExtras } from '@/lib/sendPayloads'
+import { collectClientRecipients } from '@/lib/clientRecipients'
 import { getActiveBanks, type BankModel } from '@/services/banks'
 import {
   computePickupWindows,
@@ -1686,6 +1687,12 @@ export default function PropostaForm() {
 
   // Vincula número de OS se houver alguma ordem de serviço com o mesmo cliente ou selecionada
   const selectedClient = clients.find((c) => c.id === clientId)
+
+  // Contatos do cadastro do cliente para o combobox do modal de envio (nome + cargo)
+  const quickSendClientRecipients = useMemo(
+    () => collectClientRecipients(selectedClient || proposalRecord?.expand?.client),
+    [selectedClient, proposalRecord?.expand?.client],
+  )
 
   // AUTO-PREENCHIMENTO da Condição de Pagamento com o payment_term aprovado na
   // análise de crédito (gravado no cliente pelo Financeiro). Roda quando:
@@ -4447,6 +4454,14 @@ export default function PropostaForm() {
     const extraBank = (extras?.bank as BankModel | undefined) || null
     const extraUnit = (extras?.unit as ProductionUnitModel | undefined) || null
     const includeProposal = extras?.includeProposal !== false
+    // Contato selecionado no modal (nome+cargo) para saudar pelo nome
+    const selectedContactName = extras?.contact?.name?.trim() || ''
+    const greeting = selectedContactName ? `Olá, ${selectedContactName},\n\n` : ''
+    const withGreeting = (msg: string) => {
+      if (!greeting) return msg
+      if (/^ol[áa],\s*/i.test(msg)) return msg.replace(/^ol[áa],\s*/i, greeting)
+      return `${greeting}${msg}`
+    }
     const sendExtras: SendExtras = {
       bank: extraBank,
       unit: extraUnit,
@@ -4466,12 +4481,12 @@ export default function PropostaForm() {
         predeterminedNotes,
       })
       let waUrl = baseWaUrl
-      if (baseWaUrl && (!includeProposal || hasExtras)) {
+      if (baseWaUrl && (!includeProposal || hasExtras || greeting)) {
         // Recompõe a mensagem do WhatsApp com os blocos escolhidos no modal
         // (padrão idêntico ao envio rápido da OS em OrdemServicoForm)
         const baseMessage = decodeURIComponent(baseWaUrl.split('text=')[1] || '')
         const { message } = composeFinalMessage(
-          baseMessage,
+          withGreeting(baseMessage),
           sendExtras,
           selectedClient,
           'whatsapp',
@@ -4509,9 +4524,9 @@ export default function PropostaForm() {
     // Recompõe o corpo com os blocos escolhidos no modal
     // (padrão idêntico ao envio rápido da OS em OrdemServicoForm)
     let emailBody = body.replace(/\*/g, '')
-    if (!includeProposal || hasExtras) {
+    if (!includeProposal || hasExtras || greeting) {
       const { message } = composeFinalMessage(
-        emailBody,
+        withGreeting(emailBody),
         sendExtras,
         selectedClient,
         'email',
@@ -10341,6 +10356,7 @@ export default function PropostaForm() {
           pickupWindowsText={quickSendPickupWindows.map(
             (w) => `${w.label}: das ${w.start} às ${w.end}`,
           )}
+          clientRecipients={quickSendClientRecipients}
           docFormat="link"
           onSend={handleQuickSend}
         />

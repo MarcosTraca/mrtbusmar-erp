@@ -54,7 +54,8 @@ export const DEFAULT_SEND_DOC_FORMAT: SendDocFormat = 'link'
  * - unit: localização MATRIZ/FILIAL (links Waze/Maps)
  * - includeProposal: proposta/OS (LINK ou PDF) — marcado por padrão
  * - includeOperatingHours: horário de funcionamento do cadastro da empresa
- * - includePickupWindows: horário de entrega e retirada calculado do turno
+ * - includePickupWindows: horário de entrega e retirada calculado do turno (flag; as janelas em si
+ *   vêm de pickupWindowsText e viram extras.pickupWindows no formulário)
  *
  * Autopreenchimento (0.0.826): com clientRecipients preenchido, WhatsApp/e-mail
  * nascem com o contato do cadastro e, havendo MAIS DE UM contato (nome ou
@@ -71,6 +72,8 @@ export interface SendExtrasPayload {
   includeProposal?: boolean
   /** Horário de funcionamento (texto do cadastro /minha-empresa) */
   includeOperatingHours?: boolean
+  /** Horário de entrega/retirada do turno marcado no modal (flag; janelas via pickupWindowsText) */
+  includePickupWindows?: boolean
   /**
    * Contato selecionado na lista suspensa (0.0.835): nome+cargo do contato do
    * cadastro do cliente, para a mensagem saudar pelo nome ("Olá, {nome},").
