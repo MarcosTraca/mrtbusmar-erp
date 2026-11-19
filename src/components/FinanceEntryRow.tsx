@@ -17,8 +17,13 @@ import { formatOrderOfficialNumber } from '@/services/serviceOrders'
 import { formatProposalOfficialNumber } from '@/services/serviceProposals'
 import { FinanceEntryModel, FinanceAttachmentMeta } from '@/services/finance'
 import { normalizeFinanceDescription } from '@/lib/financeDescription'
+import { calcOverdueFees } from '@/services/financeFees'
 import { ServiceOrderModel } from '@/services/serviceOrders'
 import { ClientModel } from '@/services/clients'
+
+// [0.0.847] Percentuais legais (TAXA E JUROS) — mesmos defaults do serviço de
+// juros; a tela Financeiro busca os reais de finance_fees_settings para o modal.
+const ROW_FEES = { multa_percent: 2, juros_percent_month: 1 }
 
 export interface FinanceEntryRowProps {
   entry: FinanceEntryModel
@@ -262,17 +267,69 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
 
       {/* 4. Valor */}
       <td className="py-3 px-4 text-right font-semibold whitespace-nowrap text-xs">
-        <span
-          className={
-            isOverdue
-              ? 'text-[#C62828] dark:text-[#EF9A9A] font-bold'
-              : isPaid
-                ? 'text-[#2E7D32] dark:text-[#81C784]'
-                : 'text-[#22301E] dark:text-white'
-          }
-        >
-          {canViewValues ? formatBRL(entry.amount) : '—'}
-        </span>
+        {/* [0.0.847] Valor + juros + mora + dias em atraso NA MESMA LINHA, compactos:
+            "R$ 1.000,00 · J 12,34 · M 20,00 · 15d". whitespace-nowrap evita quebra
+            de linha; o título completo fica no tooltip. */}
+        {canViewValues &&
+          isReceivable &&
+          isOverdue &&
+          (() => {
+            const fees = calcOverdueFees(
+              { due_date: (entry.due_date || '').slice(0, 10), amount: entry.amount },
+              ROW_FEES,
+            )
+            if (!fees || fees.days <= 0) {
+              return (
+                <span
+                  className={
+                    isOverdue
+                      ? 'text-[#C62828] dark:text-[#EF9A9A] font-bold'
+                      : isPaid
+                        ? 'text-[#2E7D32] dark:text-[#81C784]'
+                        : 'text-[#22301E] dark:text-white'
+                  }
+                >
+                  {formatBRL(entry.amount)}
+                </span>
+              )
+            }
+            return (
+              <span
+                className="inline-flex items-baseline gap-1 whitespace-nowrap font-mono text-[11px]"
+                title={`TÍTULO EM ATRASO — ${fees.days} ${fees.days === 1 ? 'DIA' : 'DIAS'} · JUROS ${formatBRL(fees.juros)} · MORA ${formatBRL(fees.mora)} · TOTAL ${formatBRL(fees.total)}`}
+              >
+                <span
+                  className={
+                    isPaid
+                      ? 'text-[#2E7D32] dark:text-[#81C784]'
+                      : 'text-[#C62828] dark:text-[#EF9A9A] font-bold'
+                  }
+                >
+                  {formatBRL(entry.amount)}
+                </span>
+                <span className="font-bold text-[#A66C06] dark:text-[#FFD54F]">
+                  · J {formatBRL(fees.juros).replace('R$', '').trim()} · M{' '}
+                  {formatBRL(fees.mora).replace('R$', '').trim()} · {fees.days}d
+                </span>
+                <span className="hidden xl:inline font-bold text-[#C62828] dark:text-[#EF9A9A]">
+                  · T {formatBRL(fees.total).replace('R$', '').trim()}
+                </span>
+              </span>
+            )
+          })()}
+        {(!canViewValues || !isReceivable || !isOverdue) && (
+          <span
+            className={
+              isOverdue
+                ? 'text-[#C62828] dark:text-[#EF9A9A] font-bold'
+                : isPaid
+                  ? 'text-[#2E7D32] dark:text-[#81C784]'
+                  : 'text-[#22301E] dark:text-white'
+            }
+          >
+            {canViewValues ? formatBRL(entry.amount) : '—'}
+          </span>
+        )}
       </td>
 
       {/* 5. Responsável e Rastreabilidade */}

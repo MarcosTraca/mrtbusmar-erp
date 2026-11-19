@@ -822,7 +822,8 @@ export default function Financeiro() {
     setFormNotes(entry.notes || '')
     setFormServiceOrderId(entry.service_order || '')
     setFormOrderNumber(entry.order_number || '')
-    setAplicarJuros(true)
+    // [0.0.847] Restaura a escolha persistida do botão INCLUIR JUROS E MORA
+    setAplicarJuros(entry.apply_fees !== false)
     setPendingFiles([])
     setExistingAttachments(entry.attachments || [])
     setExistingAttachmentsMeta((entry.attachments_meta as FinanceAttachmentMeta[]) || [])
@@ -1057,6 +1058,8 @@ export default function Financeiro() {
         service_order: formServiceOrderId || undefined,
         order_number: formOrderNumber.trim() || undefined,
         attachments_meta: finalMeta,
+        // [0.0.847] Persiste a escolha do botão INCLUIR JUROS E MORA NO TOTAL A RECEBER
+        apply_fees: aplicarJuros,
       }
 
       const filesToUpload = pendingFiles.map((p) => p.file)
@@ -3799,7 +3802,7 @@ export default function Financeiro() {
                           }`}
                         />
                       </span>
-                      APLICAR JUROS
+                      INCLUIR JUROS E MORA NO TOTAL A RECEBER
                     </button>
                   </div>
 

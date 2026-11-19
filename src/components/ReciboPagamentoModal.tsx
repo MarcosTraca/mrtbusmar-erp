@@ -48,8 +48,16 @@ export function ReciboPagamentoModal({
   // Perfil da empresa carregado dinamicamente da coleção company_profile
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
   const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(true)
-  // [0.0.845] Toggle APLICAR JUROS do recibo — sempre marcado por padrão
+  // [0.0.847] Botão INCLUIR JUROS E MORA NO TOTAL A RECEBER do recibo —
+  // sempre marcado por padrão; desmarcado cobra somente o valor da venda.
   const [aplicarJurosRecibo, setAplicarJurosRecibo] = useState<boolean>(true)
+
+  // [0.0.847] Ao abrir o recibo, restaura a escolha persistida no lançamento
+  useEffect(() => {
+    if (open && entry) {
+      setAplicarJurosRecibo(entry.apply_fees !== false)
+    }
+  }, [open, entry])
 
   useEffect(() => {
     let active = true
@@ -560,7 +568,7 @@ export function ReciboPagamentoModal({
                           }`}
                         />
                       </span>
-                      APLICAR JUROS
+                      INCLUIR JUROS E MORA NO TOTAL A RECEBER
                     </button>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">

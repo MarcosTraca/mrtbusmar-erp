@@ -67,6 +67,10 @@ export interface FinanceEntryModel extends RecordModel {
   installment_number?: number
   total_installments?: number
 
+  // [0.0.847] Botão INCLUIR JUROS E MORA NO TOTAL A RECEBER — persistido no
+  // lançamento: true = total inclui juros + mora; false = só o valor da venda.
+  apply_fees?: boolean
+
   // Rastreabilidade Financeira (quem incluiu e quem alterou com data/hora)
   created_by_name?: string
   created_by_user?: string
