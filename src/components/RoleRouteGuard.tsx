@@ -46,6 +46,24 @@ export function RoleRouteGuard({
   const [checking, setChecking] = useState(true)
   const [isAllowed, setIsAllowed] = useState<boolean | null>(null)
   const [userRoleName, setUserRoleName] = useState<string>('')
+  // REDE DE SEGURANÇA (0.0.829): se QUALQUER passo da decisão de permissão ficar
+  // pendente para sempre (rede parada, resposta perdida), o guard decide sozinho
+  // depois do prazo — liberar a rota (mesmo comportamento do ramo de erro) em vez
+  // de deixar o usuário eternamente em "VERIFICANDO PERMISSÃO DE ACESSO...".
+  const [deadlineReached, setDeadlineReached] = useState(false)
+  const [sendersDeadlineReached, setSendersDeadlineReached] = useState(false)
+
+  useEffect(() => {
+    if (!checking) return
+    const t = setTimeout(() => setDeadlineReached(true), PERMISSION_CHECK_TIMEOUT_MS + 2000)
+    return () => clearTimeout(t)
+  }, [checking])
+
+  useEffect(() => {
+    if (!allowSenders || senders.resolved) return
+    const t = setTimeout(() => setSendersDeadlineReached(true), PERMISSION_CHECK_TIMEOUT_MS)
+    return () => clearTimeout(t)
+  }, [allowSenders, senders.resolved])
 
   useEffect(() => {
     let active = true
@@ -140,7 +158,13 @@ export function RoleRouteGuard({
     }
 
     if (!isLoading) {
-      checkPermission()
+      checkPermission().catch((err) => {
+        console.warn('RoleRouteGuard: erro inesperado na decisão de permissão:', err)
+        if (active) {
+          setIsAllowed(true)
+          setChecking(false)
+        }
+      })
     }
 
     return () => {
@@ -151,8 +175,12 @@ export function RoleRouteGuard({
   // Enquanto o cargo/permissão não foi resolvido, NUNCA monta o conteúdo da página.
   // Tela neutra (mesma assinatura visual anterior) — nada do módulo é renderizado.
   const sendOk = Boolean(allowSenders && senders.allowed)
-  const waitingSenders = Boolean(allowSenders && !senders.resolved && isAllowed !== true)
-  if (isLoading || checking || isAllowed === null || waitingSenders) {
+  const waitingSenders = Boolean(
+    allowSenders && !senders.resolved && !sendersDeadlineReached && isAllowed !== true,
+  )
+  // Prazo global estourado sem decisão → libera (nunca preso em carregando)
+  const deadlineForceAllow = deadlineReached && (checking || isAllowed === null)
+  if (!deadlineForceAllow && (isLoading || checking || isAllowed === null || waitingSenders)) {
     return (
       <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase">
         VERIFICANDO PERMISSÃO DE ACESSO...
