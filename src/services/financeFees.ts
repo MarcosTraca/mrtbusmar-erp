@@ -1,5 +1,5 @@
-import PocketBaseClient from '@/lib/pocketbase/client'
-import { getAuthStore } from '@/services/sellers'
+import pb from '@/lib/pocketbase/client'
+import { getCurrentAuthUserName } from './financeHistory'
 
 const COLLECTION = 'finance_fees_settings'
 
@@ -18,8 +18,7 @@ export interface FinanceFeesSettings {
  */
 export async function getFinanceFeesSettings(): Promise<FinanceFeesSettings> {
   try {
-    const rec =
-      await PocketBaseClient.collection(COLLECTION).getFirstListItem("setting_key='default'")
+    const rec = await pb.collection(COLLECTION).getFirstListItem("setting_key='default'")
     return {
       id: rec.id,
       multa_percent: Number(rec.get('multa_percent') ?? 2),
@@ -43,17 +42,15 @@ export async function saveFinanceFeesSettings(
   jurosPercentMonth: number,
   updatedBy: string,
 ): Promise<FinanceFeesSettings> {
-  const auth = getAuthStore()
   const payload = {
     setting_key: 'default',
     multa_percent: multaPercent,
     juros_percent_month: jurosPercentMonth,
-    updated_by: updatedBy || auth?.model?.name || auth?.model?.email || '',
+    updated_by: updatedBy || getCurrentAuthUserName() || '',
   }
   try {
-    const existing =
-      await PocketBaseClient.collection(COLLECTION).getFirstListItem("setting_key='default'")
-    const rec = await PocketBaseClient.collection(COLLECTION).update(existing.id, payload)
+    const existing = await pb.collection(COLLECTION).getFirstListItem("setting_key='default'")
+    const rec = await pb.collection(COLLECTION).update(existing.id, payload)
     return {
       id: rec.id,
       multa_percent: Number(rec.get('multa_percent') ?? multaPercent),
@@ -62,7 +59,7 @@ export async function saveFinanceFeesSettings(
       updated: String(rec.get('updated') ?? ''),
     }
   } catch {
-    const rec = await PocketBaseClient.collection(COLLECTION).create(payload)
+    const rec = await pb.collection(COLLECTION).create(payload)
     return {
       id: rec.id,
       multa_percent: Number(rec.get('multa_percent') ?? multaPercent),

@@ -155,6 +155,74 @@ export async function exportProposalToPdf(
   const suffix = hidePrices ? '-SEM_VALORES' : ''
   const filename = `PROPOSTA-${safeNumber}${suffix}.pdf`
 
+  // [0.0.843] Paginação da proposta: contador de páginas + cabeçalho de
+  // continuação (págs 2+) com logo/empresa e "PROPOSTA COMERCIAL <nº> — PÁG. N",
+  // SEM dados do cliente/condições/prazos.
+  let pdfPageNum = 1
+  const drawContinuationHeader = () => {
+    pdfPageNum++
+    doc.addPage()
+    const contH = 50
+    doc.drawRect({ x: marginX, y: 24, width: contentWidth, height: contH, fillColor: [1, 1, 1] })
+    if (logoObj) {
+      const targetW = 40
+      const targetH = (logoObj.height / logoObj.width) * targetW
+      doc.drawImage({
+        x: marginX,
+        y: 26,
+        width: targetW,
+        height: Math.min(targetH, 36),
+        imgWidth: logoObj.width,
+        imgHeight: logoObj.height,
+        rgbBytes: logoObj.rgbBytes,
+      })
+    } else {
+      doc.drawRect({ x: marginX, y: 26, width: 32, height: 32, fillColor: COLOR_BLUE })
+      doc.drawText({
+        text: 'MB',
+        x: marginX + 8,
+        y: 47,
+        fontSize: 12,
+        font: 'F2',
+        color: [1, 1, 1],
+      })
+    }
+    const contTextX = marginX + (logoObj ? 48 : 40)
+    doc.drawText({
+      text: legalName,
+      x: contTextX,
+      y: 40,
+      fontSize: 11,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'SOLUÇÃO EM CORTE E DOBRA',
+      x: contTextX,
+      y: 51,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_BLUE,
+    })
+    doc.drawText({
+      text: `PROPOSTA COMERCIAL ${officialNum} — PÁG. ${pdfPageNum}`,
+      x: marginX + contentWidth - 215,
+      y: 40,
+      fontSize: 9.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawLine({
+      x1: marginX,
+      y1: 24 + contH,
+      x2: marginX + contentWidth,
+      y2: 24 + contH,
+      color: COLOR_BLUE,
+      lineWidth: 1.5,
+    })
+    currentY = 24 + contH + 10
+  }
+
   // 1. CABEÇALHO COM LOGO, DADOS DA EMPRESA E NÚMERO
   // 0.0.784: ALTURA DINÂMICA — a razão social longa ("MRT BUSMAR IND. COM. E
   // SERVICOS LTDA", PS 2/26) quebra em 2 linhas na fonte 13pt bold e a 2ª linha
@@ -943,8 +1011,7 @@ export async function exportProposalToPdf(
     const boxH = Math.max(38, 22 + dizerLines.length * 11)
 
     if (currentY + boxH > doc.pageHeight - 60) {
-      doc.addPage()
-      currentY = 36
+      drawContinuationHeader()
     }
     doc.drawRect({
       x: marginX,
@@ -1004,8 +1071,7 @@ export async function exportProposalToPdf(
     const boxH = Math.max(38, 22 + commentLines.length * 11)
 
     if (currentY + boxH > doc.pageHeight - 60) {
-      doc.addPage()
-      currentY = 36
+      drawContinuationHeader()
     }
     doc.drawRect({
       x: marginX,
