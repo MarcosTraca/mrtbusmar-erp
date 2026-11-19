@@ -251,9 +251,11 @@ export function ReciboPagamentoModal({
     )
   })()
   const showFeesBox = Boolean(reciboFees && reciboFees.days > 0)
-  const valorComJuros =
+  // [0.0.848] Valor efetivo do recibo: com juros aplicados sai VENDA + JUROS + MORA
+  // (mesmos valores da tela do contas a receber — mesma fonte calcOverdueFees);
+  // com INCLUIR JUROS E MORA desmarcado sai APENAS o valor da venda, sem juros/mora.
+  const valorImpresso =
     showFeesBox && aplicarJurosRecibo && reciboFees ? reciboFees.total : valorRecibo
-  const valorImpresso = showFeesBox ? valorComJuros : valorRecibo
   const valorExtensoImpresso = numberToWordsBRL(valorImpresso)
 
   // [0.0.845] Balão NF CLIENTE — só com os 3 campos da OS preenchidos
@@ -334,7 +336,7 @@ export function ReciboPagamentoModal({
     const originalTitle = document.title
     const docPrefix = companyTradeName || companyLegalName || 'RECIBO'
     const tituloDoc =
-      `${docPrefix} - ${partyName} - ${formatCurrencyBRL(valorRecibo)}`.toUpperCase()
+      `${docPrefix} - ${partyName} - ${formatCurrencyBRL(valorImpresso)}`.toUpperCase()
     document.title = tituloDoc
     document.body.classList.add('printing-receipt')
 
@@ -819,11 +821,14 @@ export function ReciboPagamentoModal({
                 </h2>
               </div>
 
-              {/* Box de Valor em Destaque */}
+              {/* Box de Valor em Destaque — [0.0.848] imprime o MESMO valor da tela:
+                  com juros aplicados sai o TOTAL (venda + juros + mora) */}
               <div className="border-2 border-black p-3 mb-4 flex items-center justify-between">
-                <span className="text-xs font-bold uppercase">VALOR:</span>
+                <span className="text-xs font-bold uppercase">
+                  {showFeesBox && aplicarJurosRecibo ? 'VALOR TOTAL A RECEBER:' : 'VALOR:'}
+                </span>
                 <span className="font-mono text-xl font-black">
-                  {formatCurrencyBRL(valorRecibo)}
+                  {formatCurrencyBRL(valorImpresso)}
                 </span>
               </div>
 
@@ -851,8 +856,9 @@ export function ReciboPagamentoModal({
                   )}
                 </p>
 
-                {/* [0.0.845] Detalhe de juros/mora no recibo impresso */}
-                {showFeesBox && reciboFees && (
+                {/* [0.0.848] Detalhe de juros/mora no recibo impresso — só quando INCLUIR
+                    JUROS E MORA está marcado; desmarcado, sai apenas o valor da venda */}
+                {showFeesBox && reciboFees && aplicarJurosRecibo && (
                   <div className="border border-black rounded p-2 mb-1 font-mono text-[10px] uppercase">
                     <p className="font-bold mb-1">JUROS E MORA — TÍTULO EM ATRASO</p>
                     <div className="grid grid-cols-4 gap-2">

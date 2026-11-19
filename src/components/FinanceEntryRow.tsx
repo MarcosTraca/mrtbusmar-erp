@@ -17,13 +17,17 @@ import { formatOrderOfficialNumber } from '@/services/serviceOrders'
 import { formatProposalOfficialNumber } from '@/services/serviceProposals'
 import { FinanceEntryModel, FinanceAttachmentMeta } from '@/services/finance'
 import { normalizeFinanceDescription } from '@/lib/financeDescription'
-import { calcOverdueFees } from '@/services/financeFees'
+import { calcOverdueFees, type FinanceFeesSettings } from '@/services/financeFees'
 import { ServiceOrderModel } from '@/services/serviceOrders'
 import { ClientModel } from '@/services/clients'
 
-// [0.0.847] Percentuais legais (TAXA E JUROS) — mesmos defaults do serviço de
-// juros; a tela Financeiro busca os reais de finance_fees_settings para o modal.
-const ROW_FEES = { multa_percent: 2, juros_percent_month: 1 }
+// [0.0.847] Percentuais legais (TAXA E JUROS) — defaults enquanto os reais de
+// finance_fees_settings não chegam; [0.0.848] a tela Financeiro passa os reais
+// (feesSettings), garantindo que tela e recibo usem a MESMA fonte de cálculo.
+const ROW_FEES_DEFAULT: Pick<FinanceFeesSettings, 'multa_percent' | 'juros_percent_month'> = {
+  multa_percent: 2,
+  juros_percent_month: 1,
+}
 
 export interface FinanceEntryRowProps {
   entry: FinanceEntryModel
@@ -35,6 +39,8 @@ export interface FinanceEntryRowProps {
   canUpdate: boolean
   canDeleteEntries: boolean
   revertingQuotation: boolean
+  // [0.0.848] Percentuais reais de finance_fees_settings (mesma fonte do recibo)
+  feesSettings?: Pick<FinanceFeesSettings, 'multa_percent' | 'juros_percent_month'>
   formatDate: (d?: string) => string
   formatDateTime: (d?: string) => string
   formatBRL: (v: number) => string
@@ -56,6 +62,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
   canUpdate,
   canDeleteEntries,
   revertingQuotation,
+  feesSettings,
   formatDate,
   formatDateTime,
   formatBRL,
@@ -276,7 +283,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
           (() => {
             const fees = calcOverdueFees(
               { due_date: (entry.due_date || '').slice(0, 10), amount: entry.amount },
-              ROW_FEES,
+              feesSettings || ROW_FEES_DEFAULT,
             )
             if (!fees || fees.days <= 0) {
               return (

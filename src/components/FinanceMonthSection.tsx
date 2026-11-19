@@ -5,6 +5,7 @@ import { ServiceOrderModel } from '@/services/serviceOrders'
 import { ClientModel } from '@/services/clients'
 import { MonthFinancialGroup } from '@/lib/financeGrouping'
 import { FinanceEntryRow } from './FinanceEntryRow'
+import type { FinanceFeesSettings } from '@/services/financeFees'
 
 export interface MonthSectionProps {
   group: MonthFinancialGroup
@@ -26,6 +27,8 @@ export interface MonthSectionProps {
   handleOpenReceiptModal: (entry: FinanceEntryModel) => void
   handleDeleteEntryClick: (entry: FinanceEntryModel) => void
   handleOpenFiscalDocsModal?: (clientId?: string | null, entryId?: string | null) => void
+  // [0.0.848] Percentuais reais de finance_fees_settings (mesma fonte do recibo)
+  feesSettings?: Pick<FinanceFeesSettings, 'multa_percent' | 'juros_percent_month'>
 }
 
 export const MonthSection: React.FC<MonthSectionProps> = ({
@@ -48,6 +51,7 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
   handleOpenReceiptModal,
   handleDeleteEntryClick,
   handleOpenFiscalDocsModal,
+  feesSettings,
 }) => {
   const [collapsed, setCollapsed] = useState(false)
   const hasEntries = group.entries.length > 0
@@ -169,6 +173,7 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
                       handleOpenReceiptModal={handleOpenReceiptModal}
                       handleDeleteEntryClick={handleDeleteEntryClick}
                       handleOpenFiscalDocsModal={handleOpenFiscalDocsModal}
+                      feesSettings={feesSettings}
                     />
                   ))}
                 </tbody>

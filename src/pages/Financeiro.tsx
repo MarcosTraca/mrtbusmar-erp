@@ -3393,6 +3393,7 @@ export default function Financeiro() {
               handleOpenReceiptModal={handleOpenReceiptModal}
               handleDeleteEntryClick={confirmDelete}
               handleOpenFiscalDocsModal={handleOpenFiscalDocsModal}
+              feesSettings={feesSettings}
             />
           ))
         )}
