@@ -44,6 +44,20 @@ export interface ModulePermissionCheck {
 /**
  * Hook que resolve as permissões do usuário logado para um módulo específico ou retorna todas as permissões.
  */
+const PERMISSION_HOOK_TIMEOUT_MS = 8000
+
+/** Resolva sempre: se a consulta não responder em 8s, devolve o fallback
+ * (padrão 0.0.829 — decisão de permissão nunca fica pendurada). */
+function withPermissionTimeout<T>(promise: Promise<T>, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), PERMISSION_HOOK_TIMEOUT_MS)
+    promise
+      .then((value) => resolve(value))
+      .catch(() => resolve(fallback))
+      .finally(() => clearTimeout(timer))
+  })
+}
+
 export function useModulePermission(moduleKey?: string): ModulePermissionCheck & {
   permissions: ResolvedPermissions | null
   roleRules: RoleModulePermissionRules | null
@@ -62,13 +76,16 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
     setIsLoading(true)
     try {
       const [res, role] = await Promise.all([
-        resolveUserPermissions(user),
-        getUserCanonicalRole(user),
+        withPermissionTimeout(resolveUserPermissions(user), null),
+        withPermissionTimeout(getUserCanonicalRole(user), 'ADMINISTRATIVO'),
       ])
       setPermissions(res)
       setCurrentRole(role)
       if (role && role !== 'ADMINISTRADOR') {
-        const rules = await getRoleDetailedPermissionsMap(role)
+        const rules = await withPermissionTimeout(
+          getRoleDetailedPermissionsMap(role),
+          {} as Record<string, RoleModulePermissionRules>,
+        )
         setRoleRulesMap(rules)
       } else {
         setRoleRulesMap(null)
