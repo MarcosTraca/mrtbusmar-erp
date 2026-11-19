@@ -536,7 +536,9 @@ export default function AnaliseCredito() {
           updateClient(c.id, {
             credit_status: 'somente_a_vista',
             credit_requested: false,
-            credit_requested_at: '',
+            // 0.0.834: credit_requested_at é campo DATE — servidor rejeita string
+            // vazia; grava null (data nula) para limpar o registro.
+            credit_requested_at: null,
             credit_requested_by_name: '',
             credit_requested_by_user: '',
             credit_proposal_number: '',
