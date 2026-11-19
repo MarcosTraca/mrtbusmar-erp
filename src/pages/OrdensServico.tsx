@@ -114,6 +114,7 @@ import {
   summarizeAllocationRows,
 } from '@/lib/executionUnitStatus'
 import { exportOrderToPdf } from '@/lib/pdfExport'
+import { exportFilteredListToPdf, printFilteredList, osListColumns } from '@/lib/listPdfExport'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -446,6 +447,73 @@ export default function OrdensServico() {
     } finally {
       setExportingPdfId(null)
     }
+  }
+
+  // [0.0.840] Exportar PDF / Imprimir a LISTA FILTRADA atual (não a página) — ícones na barra de filtros
+  const handleExportFilteredListPdf = () => {
+    if (filteredByViewed.length === 0) {
+      toast({
+        title: 'NADA PARA EXPORTAR',
+        description: 'NENHUMA ORDEM DE SERVIÇO ENCONTRADA PELOS FILTROS ATIVOS.',
+        variant: 'destructive',
+      })
+      return
+    }
+    try {
+      exportFilteredListToPdf({
+        title: 'Lista de Ordens de Serviço',
+        filename: `LISTA_OS_${new Date().toISOString().slice(0, 10)}.pdf`,
+        rows: filteredByViewed,
+        columns: osListColumns(canViewValues),
+        rowKey: (o) => o.id,
+        subValue: (o) => {
+          const offNum = formatOrderOfficialNumber(o.number, o.order_seq, o.order_year)
+          const nfs =
+            invoiceNumbersByOrder[o.id] ||
+            invoiceNumbersByOrder[offNum.toLowerCase()] ||
+            invoiceNumbersByOrder[(o.number || '').trim().toLowerCase()] ||
+            []
+          return nfs.map((nf) => `NF Nº ${nf}`).join(' / ')
+        },
+      })
+      toast({
+        title: 'PDF EXPORTADO COM SUCESSO',
+        description: `${filteredByViewed.length} ORDEM(S) DA LISTA FILTRADA FORAM EXPORTADAS.`,
+      })
+    } catch (err: any) {
+      console.error('Erro ao exportar lista filtrada de OS para PDF:', err)
+      toast({
+        title: 'ERRO AO EXPORTAR PDF',
+        description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const handlePrintFilteredList = () => {
+    if (filteredByViewed.length === 0) {
+      toast({
+        title: 'NADA PARA IMPRIMIR',
+        description: 'NENHUMA ORDEM DE SERVIÇO ENCONTRADA PELOS FILTROS ATIVOS.',
+        variant: 'destructive',
+      })
+      return
+    }
+    printFilteredList({
+      title: 'Lista de Ordens de Serviço',
+      rows: filteredByViewed,
+      columns: osListColumns(canViewValues),
+      rowKey: (o) => o.id,
+      subValue: (o) => {
+        const offNum = formatOrderOfficialNumber(o.number, o.order_seq, o.order_year)
+        const nfs =
+          invoiceNumbersByOrder[o.id] ||
+          invoiceNumbersByOrder[offNum.toLowerCase()] ||
+          invoiceNumbersByOrder[(o.number || '').trim().toLowerCase()] ||
+          []
+        return nfs.map((nf) => `NF Nº ${nf}`).join(' / ')
+      },
+    })
   }
 
   // Modal Exclusão
@@ -1154,6 +1222,30 @@ export default function OrdensServico() {
               <span className="text-[10px] font-mono font-bold bg-white/20 text-white px-2 py-0.5 rounded-full uppercase border border-white/30">
                 FILTRO ATIVO
               </span>
+            )}
+
+            {/* [0.0.840] Exportar PDF / Imprimir a lista FILTRADA atual */}
+            {canExport && (
+              <button
+                type="button"
+                onClick={handleExportFilteredListPdf}
+                className="h-7 w-7 rounded-lg bg-white/15 hover:bg-white/30 border border-white/25 flex items-center justify-center transition-colors shrink-0"
+                title="EXPORTAR PDF DA LISTA FILTRADA"
+                aria-label="Exportar PDF da lista filtrada"
+              >
+                <FileDown className="h-3.5 w-3.5 text-white" />
+              </button>
+            )}
+            {canExport && (
+              <button
+                type="button"
+                onClick={handlePrintFilteredList}
+                className="h-7 w-7 rounded-lg bg-white/15 hover:bg-white/30 border border-white/25 flex items-center justify-center transition-colors shrink-0"
+                title="IMPRIMIR LISTA FILTRADA"
+                aria-label="Imprimir lista filtrada"
+              >
+                <Printer className="h-3.5 w-3.5 text-white" />
+              </button>
             )}
           </div>
 

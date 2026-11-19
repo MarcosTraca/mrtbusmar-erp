@@ -113,6 +113,8 @@ import { ExportDataButton } from '@/components/ExportDataButton'
 import { ImportDataModal } from '@/components/ImportDataModal'
 import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import { exportFilteredListToPdf, printFilteredList, psListColumns } from '@/lib/listPdfExport'
+import pb from '@/lib/pocketbase/client'
 
 export default function PropostasServico() {
   const { user } = useAuth()
@@ -412,6 +414,118 @@ export default function PropostasServico() {
 
   const totalPages = Math.max(1, Math.ceil(proposals.length / pageSize))
   const paginatedProposals = proposals.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+
+  // [0.0.840] Mapa de NFs de contas a receber por OS (mesma busca única da lista de OS)
+  const [invoiceNumbersByOrder, setInvoiceNumbersByOrder] = useState<Record<string, string[]>>({})
+  useEffect(() => {
+    let cancelled = false
+    const loadInvoiceNumbers = async () => {
+      try {
+        const list = await pb.collection('finance_entries').getFullList({
+          filter: `type = 'receivable' && invoice_number != ''`,
+          fields: 'id,service_order,order_number,invoice_number',
+        })
+        if (cancelled) return
+        const map: Record<string, string[]> = {}
+        for (const r of list as any[]) {
+          const keys = [String(r.service_order || '').trim(), String(r.order_number || '').trim()]
+            .filter(Boolean)
+            .map((k) => k.toLowerCase())
+          if (keys.length === 0) continue
+          const invoice = String(r.invoice_number || '').trim()
+          if (!invoice) continue
+          for (const key of keys) {
+            map[key] = map[key] || []
+            if (!map[key].includes(invoice)) map[key].push(invoice)
+          }
+        }
+        setInvoiceNumbersByOrder(map)
+      } catch (err) {
+        console.warn('Erro ao carregar NFs das OSs (propostas):', err)
+      }
+    }
+    loadInvoiceNumbers()
+    return () => {
+      cancelled = true
+    }
+  }, [proposals])
+
+  // [0.0.840] Exportar PDF / Imprimir a LISTA FILTRADA atual (não a página) — ícones na barra de filtros
+  const handleExportFilteredListPdf = () => {
+    if (proposals.length === 0) {
+      toast({
+        title: 'NADA PARA EXPORTAR',
+        description: 'NENHUMA PROPOSTA ENCONTRADA PELOS FILTROS ATIVOS.',
+        variant: 'destructive',
+      })
+      return
+    }
+    try {
+      exportFilteredListToPdf({
+        title: 'Lista de Propostas de Serviço',
+        filename: `LISTA_PS_${new Date().toISOString().slice(0, 10)}.pdf`,
+        rows: proposals,
+        columns: psListColumns(canViewValues),
+        rowKey: (p) => p.id,
+        subValue: (p) => {
+          const ord = serviceOrdersList.find(
+            (o) =>
+              (o.ref_proposal_number || '').trim() ===
+                formatProposalOfficialNumber(p.number, p.proposal_seq, p.proposal_year) ||
+              (o.ref_proposal_number || '').trim() === (p.number || '').trim(),
+          )
+          const nfs = ord
+            ? invoiceNumbersByOrder[ord.id] ||
+              invoiceNumbersByOrder[(ord.number || '').trim().toLowerCase()] ||
+              []
+            : []
+          return nfs.map((nf) => `NF Nº ${nf}`).join(' / ')
+        },
+      })
+      toast({
+        title: 'PDF EXPORTADO COM SUCESSO',
+        description: `${proposals.length} PROPOSTA(S) DA LISTA FILTRADA FORAM EXPORTADAS.`,
+      })
+    } catch (err: any) {
+      console.error('Erro ao exportar lista filtrada de PS para PDF:', err)
+      toast({
+        title: 'ERRO AO EXPORTAR PDF',
+        description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const handlePrintFilteredList = () => {
+    if (proposals.length === 0) {
+      toast({
+        title: 'NADA PARA IMPRIMIR',
+        description: 'NENHUMA PROPOSTA ENCONTRADA PELOS FILTROS ATIVOS.',
+        variant: 'destructive',
+      })
+      return
+    }
+    printFilteredList({
+      title: 'Lista de Propostas de Serviço',
+      rows: proposals,
+      columns: psListColumns(canViewValues),
+      rowKey: (p) => p.id,
+      subValue: (p) => {
+        const ord = serviceOrdersList.find(
+          (o) =>
+            (o.ref_proposal_number || '').trim() ===
+              formatProposalOfficialNumber(p.number, p.proposal_seq, p.proposal_year) ||
+            (o.ref_proposal_number || '').trim() === (p.number || '').trim(),
+        )
+        const nfs = ord
+          ? invoiceNumbersByOrder[ord.id] ||
+            invoiceNumbersByOrder[(ord.number || '').trim().toLowerCase()] ||
+            []
+          : []
+        return nfs.map((nf) => `NF Nº ${nf}`).join(' / ')
+      },
+    })
+  }
 
   const executeSendWhatsApp = async (
     proposal: ServiceProposalModel,
@@ -1099,6 +1213,32 @@ export default function PropostasServico() {
               </button>
             )}
           </div>
+
+          {/* [0.0.840] Exportar PDF / Imprimir a lista FILTRADA atual (mesma posição da lista de OS) */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {canExport && (
+              <button
+                type="button"
+                onClick={handleExportFilteredListPdf}
+                className="h-7 w-7 rounded-lg bg-white/15 hover:bg-white/30 border border-white/25 flex items-center justify-center transition-colors shrink-0"
+                title="EXPORTAR PDF DA LISTA FILTRADA"
+                aria-label="Exportar PDF da lista filtrada"
+              >
+                <FileDown className="h-3.5 w-3.5 text-white" />
+              </button>
+            )}
+            {canExport && (
+              <button
+                type="button"
+                onClick={handlePrintFilteredList}
+                className="h-7 w-7 rounded-lg bg-white/15 hover:bg-white/30 border border-white/25 flex items-center justify-center transition-colors shrink-0"
+                title="IMPRIMIR LISTA FILTRADA"
+                aria-label="Imprimir lista filtrada"
+              >
+                <Printer className="h-3.5 w-3.5 text-white" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Indicador de Filtro de Período Ativo */}
@@ -1278,6 +1418,31 @@ export default function PropostasServico() {
                           }
 
                           return <span className="text-[#6E7A68] font-mono text-xs">—</span>
+                        })()}
+
+                        {/* [0.0.840] NF nº X (azul) quando a OS vinculada tem NF no contas a receber — mesmo padrão da lista de OS */}
+                        {(() => {
+                          const nfs = matchedOrder
+                            ? invoiceNumbersByOrder[matchedOrder.id] ||
+                              invoiceNumbersByOrder[
+                                (matchedOrder.number || '').trim().toLowerCase()
+                              ] ||
+                              []
+                            : []
+                          if (nfs.length === 0) return null
+                          return (
+                            <div className="mt-1 flex flex-col gap-0.5">
+                              {nfs.map((nf) => (
+                                <span
+                                  key={nf}
+                                  className="font-mono font-bold text-[10px] text-[#2070A0] uppercase whitespace-nowrap"
+                                  title={`NOTA FISCAL Nº ${nf} (CONTAS A RECEBER DA OS DESTA PROPOSTA)`}
+                                >
+                                  NF Nº {nf}
+                                </span>
+                              ))}
+                            </div>
+                          )
                         })()}
                       </td>
 

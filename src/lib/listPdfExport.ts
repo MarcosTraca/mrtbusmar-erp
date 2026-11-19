@@ -29,6 +29,8 @@ interface ListColumn<T> {
   width: number
   align?: 'left' | 'right'
   value: (row: T) => string
+  /** Linha acessória desenhada abaixo do valor (ex.: NF abaixo do nº da proposta) */
+  subValue?: (row: T) => string | null | undefined
 }
 
 interface ListPdfOptions<T> {

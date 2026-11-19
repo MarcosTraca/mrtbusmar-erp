@@ -332,6 +332,9 @@ export async function exportProposalToPdf(
       ? `ORDEM DE COMPRA: ${proposal.purchase_order_number}`.toUpperCase()
       : '',
   ].filter(Boolean)
+  // [0.0.840] balão NF cliente não existe no PDF da proposta; declarado para o
+  // cálculo do currentY abaixo (mesma fórmula do PDF da OS, onde o balão existe).
+  let balBottom = -1
   const clientBoxH = 70 + extraParamLines.length * 11
   doc.drawRect({
     x: marginX,
