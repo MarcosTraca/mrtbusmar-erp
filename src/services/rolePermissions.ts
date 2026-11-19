@@ -645,6 +645,7 @@ export async function getUserCanonicalRole(
       filter: `email = '${email}' || user_account = '${user.id}'`,
       expand: 'department',
       limit: 1,
+      requestKey: null,
     })
 
     if (list.length > 0) {

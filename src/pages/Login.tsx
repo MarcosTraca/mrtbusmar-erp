@@ -335,7 +335,29 @@ export default function Login() {
           title: 'Bem-vindo(a)!',
           description: 'Acesso realizado com sucesso.',
         })
-        const from = (location.state as any)?.from?.pathname || '/painel'
+        // [0.0.831] FLUXO DE ENTRADA POR CARGO: todos os colaboradores vão para
+        // o /painel; somente PRODUÇÃO cai primeiro na tela do PIN do ponto
+        // (kiosque) e, após bater o ponto, segue AUTOMATICAMENTE para o /painel.
+        let from = (location.state as any)?.from?.pathname || '/painel'
+        try {
+          const isAdm = Boolean((pb.authStore.model as any)?.is_admin)
+          if (!isAdm) {
+            const collab = await findCollaboratorByEmail(cleanEmail)
+            const cargoNome = String(collab?.cargo || collab?.role || '').toUpperCase()
+            const deptNome = String(collab?.department || '').toUpperCase()
+            const isProducao =
+              cargoNome.includes('PRODU') ||
+              deptNome === 'PRODUÇÃO' ||
+              deptNome === 'PRODUCAO' ||
+              deptNome.includes('PRODU')
+            if (isProducao) {
+              sessionStorage.setItem('mrt_pos_login_ponto', '1')
+              from = '/ponto'
+            }
+          }
+        } catch {
+          // fallback silencioso: segue para /painel
+        }
         // Transição limpa de sessão: garante que guards, tema e rotas inicializem
         // com o estado completo de autenticação hidratado, eliminando tela branca pós-login.
         try {

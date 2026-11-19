@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   Clock,
   Building2,
@@ -39,6 +39,7 @@ import { toast } from '@/hooks/use-toast'
 const STORAGE_KIOSK_UNIDADE_KEY = 'mrt_ponto_kiosk_unidade'
 
 export function PontoKiosk() {
+  const navigate = useNavigate()
   const [unidade, setUnidade] = useState<'MATRIZ' | 'FILIAL'>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KIOSK_UNIDADE_KEY)
@@ -195,11 +196,22 @@ export function PontoKiosk() {
         description: res.message,
       })
 
+      // [0.0.831] Fluxo pós-login do PRODUÇÃO: se o colaborador logou e caiu
+      // aqui pelo fluxo "PIN primeiro, painel depois", a batida confirmada
+      // redireciona AUTOMATICAMENTE para o /painel após o feedback curto.
+      const redirectToPainel =
+        typeof sessionStorage !== 'undefined' &&
+        sessionStorage.getItem('mrt_pos_login_ponto') === '1'
+
       // Limpa e fecha modal após curto feedback
       setTimeout(() => {
         setSelectedCollab(null)
         setPinDigits('')
         loadKioskData()
+        if (redirectToPainel) {
+          sessionStorage.removeItem('mrt_pos_login_ponto')
+          navigate('/painel', { replace: true })
+        }
       }, 1800)
     } catch (err: any) {
       const nowTimeStr = nowClock.toLocaleTimeString('pt-BR', {

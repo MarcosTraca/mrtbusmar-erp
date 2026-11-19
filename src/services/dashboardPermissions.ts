@@ -4,6 +4,28 @@ import { isUserAdmin } from '@/services/menuPermissions'
 import { getUserCanonicalRole } from '@/services/rolePermissions'
 
 /**
+ * Prazo máximo para resolver as permissões do Painel Geral.
+ * Consultas penduradas (broken pipe) não podem deixar o /painel preso em carregando.
+ */
+const DASHBOARD_PERMISSIONS_TIMEOUT_MS = 8000
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('TIMEOUT_PERMISSOES_PAINEL')), ms)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (err) => {
+        clearTimeout(timer)
+        reject(err)
+      },
+    )
+  })
+}
+
+/**
  * Definição das seções reais que compõem o Painel Geral (/painel)
  */
 export interface DashboardCardDefinition {
@@ -176,6 +198,7 @@ export async function getRoleDashboardPermissions(role: string): Promise<Record<
       .collection('dashboard_permissions')
       .getFullList<DashboardPermissionRecord>({
         filter: `target_type = 'role' && role = '${normRole}'`,
+        requestKey: null,
       })
 
     if (list.length > 0) {
@@ -204,6 +227,7 @@ export async function getAdminDashboardMode(): Promise<{
       .collection('dashboard_permissions')
       .getFullList<DashboardPermissionRecord>({
         filter: `target_type = 'role' && role = 'ADMINISTRADOR'`,
+        requestKey: null,
       })
 
     if (list.length === 0) {
@@ -286,6 +310,7 @@ export async function getUserDashboardPermissions(
       .collection('dashboard_permissions')
       .getFullList<DashboardPermissionRecord>({
         filter,
+        requestKey: null,
       })
 
     if (list.length > 0) {
@@ -472,18 +497,7 @@ export async function listCollaboratorsWithCustomDashboardConfig(): Promise<{
   return { collaboratorIds, userIds }
 }
 
-/**
- * Resolve as permissões finais do Painel Geral para o usuário logado:
- * Regra:
- * 1. ADMINISTRADOR: verifica se configurou modo "TUDO" (padrão) ou "MÓDULOS".
- *    Se "TUDO", vê todas as seções.
- *    Se "MÓDULOS", respeita a seleção gravada para o cargo ADMINISTRADOR.
- *    A ROTA /painel nunca é bloqueada para o Administrador.
- * 2. Se o usuário tem configuração individual (target_type = 'user'), sobrepõe totalmente
- * 3. Se não tem configuração individual, herda do cargo (target_type = 'role')
- * 4. Se o cargo não tem registros salvos, padrão = ver tudo (para não quebrar)
- */
-export async function resolveUserDashboardPermissions(user: User | null | undefined): Promise<{
+async function resolveUserDashboardPermissionsInternal(user: User | null | undefined): Promise<{
   visibleCards: Record<string, boolean>
   isCustomized: boolean
   role: string
@@ -528,6 +542,7 @@ export async function resolveUserDashboardPermissions(user: User | null | undefi
     const collabList = await pb.collection('sellers').getFullList({
       filter: `email = '${email}' || user_account = '${user.id}'`,
       limit: 1,
+      requestKey: null,
     })
     if (collabList.length > 0) {
       collaboratorId = collabList[0].id
@@ -552,5 +567,38 @@ export async function resolveUserDashboardPermissions(user: User | null | undefi
     visibleCards: rolePermissions,
     isCustomized: false,
     role,
+  }
+}
+
+/**
+ * Resolve as permissões finais do Painel Geral para o usuário logado.
+ * Envolve a resolução interna com prazo máximo (timeout): se as consultas ao backend
+ * pendurarem (broken pipe), cai no padrão (todas as seções) — o /painel SEMPRE monta.
+ */
+export async function resolveUserDashboardPermissions(user: User | null | undefined): Promise<{
+  visibleCards: Record<string, boolean>
+  isCustomized: boolean
+  role: string
+  adminMode?: 'tudo' | 'modulos'
+}> {
+  const fallback = {
+    visibleCards: getDefaultRoleDashboardPermissions(),
+    isCustomized: false,
+    role: 'ADMINISTRADOR',
+    adminMode: 'tudo' as const,
+  }
+  if (!user) return fallback
+
+  try {
+    return await withTimeout(
+      resolveUserDashboardPermissionsInternal(user),
+      DASHBOARD_PERMISSIONS_TIMEOUT_MS,
+    )
+  } catch (err) {
+    console.warn(
+      'Permissões do painel não resolveram a tempo; usando padrão (todas as seções):',
+      err,
+    )
+    return fallback
   }
 }

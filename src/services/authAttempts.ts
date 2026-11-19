@@ -203,6 +203,8 @@ export async function findCollaboratorByEmail(email: string): Promise<{
   phone?: string
   whatsapp?: string
   email: string
+  role?: string
+  department?: string
 } | null> {
   const cleanEmail = normalizeEmail(email)
   if (!cleanEmail) return null
@@ -210,6 +212,7 @@ export async function findCollaboratorByEmail(email: string): Promise<{
   try {
     const list = await pb.collection('sellers').getList(1, 1, {
       filter: `email ~ '${cleanEmail}'`,
+      requestKey: null,
     })
     if (list.items.length > 0) {
       const col = list.items[0]
@@ -219,6 +222,8 @@ export async function findCollaboratorByEmail(email: string): Promise<{
         phone: col.phone,
         whatsapp: col.whatsapp,
         email: col.email || cleanEmail,
+        role: (col as any).role,
+        department: (col as any).department,
       }
     }
   } catch (err) {

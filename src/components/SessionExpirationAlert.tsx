@@ -88,22 +88,22 @@ export function SessionExpirationAlert() {
   return (
     <Dialog open={sessionWarning.active} onOpenChange={() => {}}>
       <DialogContent
-        className="max-w-md bg-white dark:bg-neutral-900 border-2 border-red-500 shadow-2xl rounded-3xl p-6 sm:p-7 text-center [&>button]:hidden z-[100]"
+        className="max-w-lg sm:max-w-2xl bg-white dark:bg-neutral-900 border-2 border-red-500 shadow-2xl rounded-3xl p-4 sm:p-5 text-center [&>button]:hidden z-[100]"
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <DialogHeader className="flex flex-col items-center text-center space-y-3">
-          <div className="h-16 w-16 rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 border-2 border-red-300 dark:border-red-800 flex items-center justify-center animate-bounce shadow-md">
-            <AlertTriangle className="h-8 w-8 text-red-600 dark:text-red-400" />
+        <DialogHeader className="flex flex-col items-center text-center space-y-2">
+          <div className="h-12 w-12 rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 border-2 border-red-300 dark:border-red-800 flex items-center justify-center animate-bounce shadow-md">
+            <AlertTriangle className="h-6 w-6 text-red-600 dark:text-red-400" />
           </div>
 
-          <DialogTitle className="text-xl sm:text-2xl font-extrabold uppercase tracking-wide text-neutral-900 dark:text-neutral-100 font-serif">
+          <DialogTitle className="text-lg sm:text-xl font-extrabold uppercase tracking-wide text-neutral-900 dark:text-neutral-100 font-serif">
             {isSchedule
               ? 'ALERTA: FIM DE EXPEDIENTE!'
               : 'ALERTA: BLOQUEIO DE TELA POR INATIVIDADE!'}
           </DialogTitle>
 
-          <DialogDescription className="text-xs sm:text-sm font-semibold uppercase text-neutral-600 dark:text-neutral-300 leading-relaxed max-w-sm">
+          <DialogDescription className="text-[11px] sm:text-xs font-semibold uppercase text-neutral-600 dark:text-neutral-300 leading-snug">
             {isSchedule
               ? 'SEU HORÁRIO DE EXPEDIENTE PERMITIDO ESTÁ CHEGANDO AO FIM (COM A TOLERÂNCIA DE 4 MINUTOS). SALVE SUAS TAREFAS ANTES DE SER DESCONECTADO.'
               : 'NENHUMA ATIVIDADE RECENTE FOI DETECTADA. PARA SUA SEGURANÇA, SUA TELA SERÁ BLOQUEADA AUTOMATICAMENTE. O DESBLOQUEIO OCORRE COM SUA SENHA.'}
@@ -111,24 +111,24 @@ export function SessionExpirationAlert() {
         </DialogHeader>
 
         {/* CONTADOR REGRESSIVO EM DESTAQUE */}
-        <div className="my-5 p-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 flex flex-col items-center justify-center gap-1.5 shadow-inner">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-red-700 dark:text-red-300">
+        <div className="my-2.5 py-2.5 px-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 flex flex-col items-center justify-center gap-1 shadow-inner">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-red-700 dark:text-red-300">
             {isSchedule
               ? 'TEMPO RESTANTE PARA O ENCERRAMENTO DA SESSÃO:'
               : 'TEMPO RESTANTE PARA O BLOQUEIO DA TELA:'}
           </span>
-          <div className="inline-flex items-center gap-2 font-mono font-black text-3xl sm:text-4xl text-red-600 dark:text-red-400 tracking-wider">
-            <Clock className="h-7 w-7 text-red-600 dark:text-red-400 animate-pulse" />
+          <div className="inline-flex items-center gap-2 font-mono font-black text-2xl sm:text-3xl text-red-600 dark:text-red-400 tracking-wider">
+            <Clock className="h-6 w-6 text-red-600 dark:text-red-400 animate-pulse" />
             <span>{timeFormatted}</span>
           </div>
         </div>
 
         {/* BOTÕES DE AÇÃO DO USUÁRIO */}
-        <div className="flex flex-col sm:flex-row gap-3 pt-2">
+        <div className="flex flex-col sm:flex-row gap-2 pt-1">
           <Button
             type="button"
             onClick={handleContinueSession}
-            className="flex-1 h-12 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-sky-950/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="flex-1 h-11 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-sky-950/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <Play className="h-4 w-4 fill-current" />
             <span>CONTINUAR SESSÃO</span>
@@ -139,7 +139,7 @@ export function SessionExpirationAlert() {
               type="button"
               variant="outline"
               onClick={handleActionNow}
-              className="flex-1 h-12 rounded-xl border-red-300 dark:border-red-800 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 font-bold text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="flex-1 h-11 rounded-xl border-red-300 dark:border-red-800 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
               <span>ENCERRAR AGORA</span>
@@ -149,7 +149,7 @@ export function SessionExpirationAlert() {
               type="button"
               variant="outline"
               onClick={handleActionNow}
-              className="flex-1 h-12 rounded-xl border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/50 font-bold text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="flex-1 h-11 rounded-xl border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/50 font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <Lock className="h-4 w-4" />
               <span>BLOQUEAR AGORA</span>
@@ -159,7 +159,7 @@ export function SessionExpirationAlert() {
 
         {/* Opção secundária para quem quiser deslogar de vez no caso de inatividade */}
         {!isSchedule && (
-          <div className="pt-3 text-center">
+          <div className="pt-2 text-center">
             <button
               type="button"
               onClick={handleLogoutReal}

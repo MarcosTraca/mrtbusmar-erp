@@ -1201,6 +1201,9 @@ export function OrdemServicoForm() {
   const isInstallmentsManuallyEditedRef = useRef<boolean>(false)
   const lastPaymentTermRef = useRef<string>('')
   const lastTotalAmountRef = useRef<number>(0)
+  // [0.0.831] total aplicado na última geração automática de parcelas: permite
+  // REDESmembrar quando o valor muda sem trocar a condição (sem sobrescrever edição manual)
+  const lastAutoInstallmentsTotalRef = useRef<number>(0)
 
   // [0.0.761] Forma de quitação múltipla (OS nova): chips marcáveis combináveis
   const [selectedQuitacaoFormas, setSelectedQuitacaoFormas] = useState<string[]>([])
@@ -1730,8 +1733,9 @@ export function OrdemServicoForm() {
 
     // À vista (condição cadastrada sem parcelas OU nome contendo "VISTA" sem parcelas):
     // sem parcelas, quitação à vista
+    // [0.0.831] condição com DIVISÃO SINAL+RETIRADA (permite_dividir) também gera parcelas
     const pmHasInstallments = pm
-      ? Number(pm.installments) > 1
+      ? Number(pm.installments) > 1 || Boolean(pm.permite_dividir)
       : upper.includes('DIAS') || upper.includes('PARCELA') || upper.includes('/')
     const isCashCondition = !pmHasInstallments
 
@@ -1740,11 +1744,20 @@ export function OrdemServicoForm() {
       isInstallmentsManuallyEditedRef.current = false
       lastPaymentTermRef.current = t
     }
+    // [0.0.831] total mudou desde a última geração automática: redistribui as
+    // parcelas (a soma deve bater com o novo total), sem tocar em edição manual
+    const totalChangedSinceAuto =
+      lastAutoInstallmentsTotalRef.current > 0 &&
+      Math.abs(lastAutoInstallmentsTotalRef.current - totalNum) >= 0.01
+    if (totalChangedSinceAuto) {
+      isInstallmentsManuallyEditedRef.current = false
+    }
 
     if (isCashCondition) {
       setInstallments([])
       setRawInstallmentInputs({})
       setFocusedInstallmentIndex(null)
+      markAutoInstallments(0)
       return
     }
 
@@ -1753,11 +1766,58 @@ export function OrdemServicoForm() {
     // Valor total ainda não definido: sem base para dividir
     if (totalNum <= 0) return
 
+    // [0.0.831] DIVISÃO SINAL+RETIRADA (à vista com divisão): 2 parcelas — SINAL na
+    // emissão e RETIRADA no intervalo cadastrado, somando exatamente o total (igual
+    // à proposta, applyPaymentMethodInstallments caso 1).
+    if (pm && pm.permite_dividir) {
+      const divided = calculateDividedCashAmounts(totalNum, pm)
+      const gruposQuitacao = resolveQuitacaoPorParcela(t, paymentMethodsList)
+      const formaSinal = gruposQuitacao.avista[0] || 'Boleto Bancário'
+      const formaRetirada = gruposQuitacao.faturado[0] || formaSinal
+      const baseDate = issueDate ? new Date(`${issueDate}T12:00:00`) : new Date()
+      const offsets = calculateInstallmentDayOffsets({
+        installments: 2,
+        intervalo_dias: pm.intervalo_dias,
+        tipo_intervalo: pm.tipo_intervalo,
+        intervalos_custom: pm.intervalos_custom,
+      })
+      const dueDates = calculateDueDatePreviews(baseDate, offsets)
+      const due1 = dueDates[0]
+        ? dueDates[0].toISOString().slice(0, 10)
+        : baseDate.toISOString().slice(0, 10)
+      const due2 = dueDates[1] ? dueDates[1].toISOString().slice(0, 10) : due1
+      setInstallments([
+        {
+          parcela: 1,
+          vencimento: due1,
+          valor: divided.sinalAmount,
+          forma_pagamento: formaSinal,
+          documento_numero: '',
+          observacao: `SINAL (${divided.percent}%)`,
+        },
+        {
+          parcela: 2,
+          vencimento: due2,
+          valor: divided.restanteAmount,
+          forma_pagamento: formaRetirada,
+          documento_numero: '',
+          observacao: 'RETIRADA (NA RETIRADA)',
+        },
+      ])
+      setRawInstallmentInputs({})
+      setFocusedInstallmentIndex(null)
+      markAutoInstallments(totalNum)
+      return
+    }
+
     let dayOffsets: number[] = []
     let labels: string[] = []
     const pmCount = pm ? Math.max(1, Number(pm.installments) || 1) : 0
     if (pm && pmCount > 1) {
-      dayOffsets = calculateInstallmentDayOffsets(pm, new Date(issueDate + 'T12:00:00'))
+      // [0.0.831] data base com fallback: issueDate vazio gerava Invalid Date
+      // (vencimentos "NaN-NaN-NaN") e travava o desmembramento
+      const baseMulti = issueDate ? new Date(`${issueDate}T12:00:00`) : new Date()
+      dayOffsets = calculateInstallmentDayOffsets(pm, baseMulti)
       labels = dayOffsets.map((_, i) => getInstallmentLabel(pm, i))
     } else {
       // Condição fora do cadastro ("50% sinal + 50% faturado 10 dd" digitada à mão):
@@ -1768,6 +1828,8 @@ export function OrdemServicoForm() {
     }
     if (dayOffsets.length === 0) return
 
+    // [0.0.831] última parcela carrega o resto exato — a soma das parcelas
+    // SEMPRE bate com o total (centavos não se perdem no arredondamento)
     const per = Math.floor((totalNum / dayOffsets.length) * 100) / 100
     const next = dayOffsets.map((offset, i) => ({
       parcela: i + 1,
@@ -1783,7 +1845,25 @@ export function OrdemServicoForm() {
     setInstallments(next)
     setRawInstallmentInputs({})
     setFocusedInstallmentIndex(null)
+    markAutoInstallments(totalNum)
   }
+
+  const markAutoInstallments = (totalApplied: number) => {
+    lastAutoInstallmentsTotalRef.current = totalApplied
+  }
+
+  // [0.0.831] Desmembramento de parcelas também quando a condição chega por
+  // AUTO-PREENCHIMENTO (condição aprovada do cliente / análise de crédito /
+  // proposta): reage à mudança da condição sem depender do clique no select.
+  // Declarado ANTES do efeito da parcela única à vista (que roda depois e
+  // prevalece no à vista integral, mantendo o comportamento atual).
+  useEffect(() => {
+    if (isEditing) return
+    const t = (paymentTerm || '').trim()
+    if (!t) return
+    applyConditionInstallments(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paymentTerm, paymentMethodsList, totalAmount, issueDate, isEditing])
 
   // [0.0.765] Sincroniza os chips quando a condição chega (auto-preenchimento da
   // análise de crédito OU condição herdada da proposta ao abrir a OS). Em EDIÇÃO
@@ -2352,6 +2432,21 @@ export function OrdemServicoForm() {
 
     const lower = paymentTerm.trim().toLowerCase()
     const isCash = lower.includes('vista') || lower === '0'
+
+    // [0.0.831] Condição com divisão sinal+retirada ou múltiplas parcelas cadastradas:
+    // as parcelas JÁ foram geradas por applyConditionInstallments — este efeito não
+    // sobrescreve com parcela única (era a causa do "não desmembra as parcelas").
+    const matchingPmEffect = paymentMethodsList.find(
+      (p) => (p.name || '').trim().toUpperCase() === paymentTerm.trim().toUpperCase(),
+    )
+    if (
+      matchingPmEffect &&
+      (matchingPmEffect.permite_dividir || Number(matchingPmEffect.installments) > 1)
+    ) {
+      lastPaymentTermRef.current = paymentTerm
+      lastTotalAmountRef.current = totalAmount
+      return
+    }
 
     // Quando o termo NÃO for à vista, retorna sem mexer nas parcelas manuais
     if (!isCash) {
