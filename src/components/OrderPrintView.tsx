@@ -199,31 +199,18 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     const companyWhatsApp = companyProfile?.whatsapp?.trim() || companyProfile?.phone?.trim() || ''
     const companyEmail = companyProfile?.email?.trim() || ''
 
-    // [0.0.857] ÂNCORAS DE CONTINUAÇÃO (páginas 2+). Antes (0.0.855) cada cópia
-    // vinha com logo <img> no TOPO do fluxo e break-before: page — a primeira
-    // cópia empurrava TODO o conteúdo para a folha seguinte (folha 1 em branco,
-    // só cabeçalhos depois). Agora as âncoras são zero-height: o CSS de impressão
-    // (main.css) desenha o cabeçalho de continuação via ::after com o contador
-    // de página — nenhuma quebra acontece antes do conteúdo da folha 1.
-    const orderBreakComponents = [2, 3, 4, 5, 6, 7, 8].map((pageNo) => (
-      <div
-        key={pageNo}
-        className="order-break-header hidden print:block"
-        data-order-break-page={pageNo}
-      />
-    ))
-
+    // [0.0.865] CABEÇALHO DE CONTINUAÇÃO (páginas 2+) NÃO é mais renderizado
+    // aqui: sai do @page margin boxes (src/lib/orderPrintPageRule.ts), instalado
+    // pelos disparos de impressão (OrdemServicoForm.handlePrint e
+    // OrdensServico.handlePrintOrderFromList). Elementos de quebra no fluxo
+    // criavam as folhas em branco da 0.0.857 (regressão). Este componente
+    // renderiza APENAS conteúdo — a folha 1 abre com o cabeçalho completo.
     return (
       <div
         ref={ref}
         id="os-print-area"
         className="w-full bg-white text-gray-900 p-8 font-sans leading-relaxed text-xs print:p-6"
       >
-        {/* [0.0.857] Âncoras de continuação (páginas 2+): zero-height, desenhadas
-            pelo CSS de impressão via ::after — não ocupam fluxo e não criam a
-            quebra antes do conteúdo da folha 1 */}
-        <div className="hidden print:block">{orderBreakComponents}</div>
-
         {/* CABEÇALHO */}
         <div className="flex justify-between items-start border-b-2 border-[#2070A0] pb-3 mb-4">
           <div className="flex items-start gap-4 flex-1 min-w-0">

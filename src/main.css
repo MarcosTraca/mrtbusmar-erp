@@ -263,6 +263,16 @@
   @page {
     size: A4 portrait;
     margin: 8mm 8mm 10mm 8mm;
+    /* [0.0.865] Cabeçalho de continuação: desenhado PELO NAVEGADOR na margem
+       de cada folha 2+ (@top-left logo, @top-right título + PÁG. N com
+       counter(page) real). Folha 1 suprimida em @page :first. Injetado na
+       sessão de impressão da OS por src/lib/orderPrintPageRule.ts. */
+    @top-left {
+      content: '';
+    }
+    @top-right {
+      content: '';
+    }
   }
 
   /* Preserva configuração de etiquetas térmicas.
@@ -554,77 +564,17 @@
   }
 
   /* ==========================================================================
-     CABEÇALHO DE CONTINUAÇÃO DA OS (0.0.856/0.0.857) — páginas 2+
-     CORREÇÃO DA REGRESSÃO "FOLHA 1 EM BRANCO": as cópias .order-break-header
-     ficavam NO TOPO do fluxo com break-before: page — cada uma empurrava o
-     conteúdo real para a folha seguinte (folha 1 quase vazia, só cabeçalhos).
-     Regra determinística agora:
-     - a PÁGINA 1 NUNCA recebe quebra: o cabeçalho institucional completo
-       (logo + cliente + itens) começa direto no topo da folha 1.
-     - cada cópia de continuação vira ÂNCORA ZERO-HEIGHT posicionada no topo
-       de sua folha: break-before: page SEM fluxo (height: 0), e o cabeçalho
-       de continuação em si é renderizado por ::after (posicionado no topo),
-       então ele NÃO empurra o conteúdo da folha — só identifica a página.
-     - conteúdo real (itens etc.) mantém break-inside: avoid (nunca cortado
-       ao meio), mas SEM break-before — nada cria folha em branco.
+     CABEÇALHO DE CONTINUAÇÃO DA OS (0.0.865) — páginas 2+
+     REGRESSÃO "8 FOLHAS EM BRANCO" (0.0.857): as âncoras de quebra ficavam no
+     fluxo com break-before: page (7 consecutivas no topo = 8 folhas vazias).
+     O cabeçalho de continuação agora é PAGE MARGIN BOX (@top-left/@top-right
+     dentro de @page), injetado por src/lib/orderPrintPageRule.ts na sessão de
+     impressão e suprimido em @page :first — desenhado PELO NAVEGADOR na
+     margem de cada folha 2+, com counter(page) real. Nenhum elemento de
+     quebra existe no fluxo: folha 1 abre direto no cabeçalho completo.
      ========================================================================== */
-  #os-print-area .order-break-header {
-    /* Âncora de quebra: ocupa altura zero e NÃO entra no fluxo visível */
-    display: block !important;
-    height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    break-inside: auto !important;
-    page-break-inside: auto !important;
-    break-before: page !important;
-    page-break-before: always !important;
-    break-after: avoid !important;
-    page-break-after: avoid !important;
-    color: transparent !important;
-    font-size: 0 !important;
-    line-height: 0 !important;
-    overflow: visible !important;
-  }
 
-  /* Filhos HTML (logo/img/texto) ficam invisíveis: o cabeçalho visível da
-     continuação é desenhado via ::after, na altura zero do topo da folha */
-  #os-print-area .order-break-header > * {
-    display: none !important;
-  }
-
-  #os-print-area .order-break-header::after {
-    content: 'ORDEM DE SERVIÇO — CONTINUAÇÃO';
-    display: block;
-    height: auto;
-    margin: 0 0 8pt 0;
-    padding: 4pt 0 4pt 0;
-    border-bottom: 0.6pt solid #2070a0;
-    color: #2070a0;
-    font-family: 'Segoe UI', Arial, sans-serif;
-    font-size: 8pt;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    overflow: hidden;
-  }
-
-  /* Nº da página da continuação via contador CSS (img não herda content) */
-  #os-print-area {
-    counter-reset: os-page 1;
-  }
-
-  #os-print-area .order-break-header::after {
-    counter-increment: os-page;
-  }
-
-  #os-print-area .order-break-header[data-order-break-page='2']::after {
-    content: 'ORDEM DE SERVIÇO — CONTINUAÇÃO';
-  }
-
-  /* Item da OS não pode ser cortado no meio na quebra de página (células tb.)
-     — SEM break-before em conteúdo: nada cria folha em branco */
+  /* Item da OS não pode ser cortado no meio na quebra de página (células tb.) */
   #os-print-area table tbody tr,
   #os-print-area table tbody tr > td {
     break-inside: avoid !important;

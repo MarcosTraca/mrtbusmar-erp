@@ -198,6 +198,7 @@ import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
 import ExportDataButton from '@/components/ExportDataButton'
 import type { ExportColumn } from '@/lib/exportUtils'
 import { HEADER_BTN_SOLID_CLASS, HEADER_BTN_SOLID_STYLE } from '@/lib/headerActionStyles'
+import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/orderPrintPageRule'
 
 // Padrão de status da Ordem de Serviço
 const SERVICE_ORDER_STATUSES = [
@@ -4294,8 +4295,19 @@ export function OrdemServicoForm() {
   const handlePrint = (hidePrices: boolean) => {
     setPrintHidePrices(hidePrices)
     setPostPrintDialogOpen(false)
+
+    // [0.0.865] Cabeçalho de continuação (páginas 2+) via @page margin boxes —
+    // instalado na sessão de impressão (logo vem de company_profile), removido
+    // 1s após o afterprint
+    installOrderPrintPageRule({ orderLabel: officialNumber === 'OS-NOVA' ? '' : officialNumber })
+    const cleanup = () => uninstallOrderPrintPageRule()
+
     setTimeout(() => {
-      window.print()
+      try {
+        window.print()
+      } finally {
+        setTimeout(cleanup, 1000)
+      }
       if (!hidePrices) {
         setTimeout(() => {
           setPostPrintDialogOpen(true)

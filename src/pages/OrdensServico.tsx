@@ -107,6 +107,7 @@ import pb from '@/lib/pocketbase/client'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { getAllocations, type ProductionAllocationModel } from '@/services/production'
 import { OrderPrintView } from '@/components/OrderPrintView'
+import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/orderPrintPageRule'
 import { ExecutionUnitStatusBadges } from '@/components/ExecutionUnitStatusBadges'
 import {
   EXECUTION_READY_LABEL,
@@ -921,12 +922,19 @@ export default function OrdensServico() {
     const officialNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
     document.title = `Ordem de Serviço ${officialNum}`
 
+    // [0.0.865] Cabeçalho de continuação (páginas 2+) via @page margin boxes —
+    // instalado na sessão de impressão (logo vem de company_profile), removido
+    // 1s após o afterprint
+    installOrderPrintPageRule({ orderLabel: officialNum })
+    const cleanup = () => uninstallOrderPrintPageRule()
+
     setTimeout(() => {
       try {
         window.print()
       } finally {
         setTimeout(() => {
           document.title = originalTitle
+          cleanup()
         }, 1000)
       }
       if (!hidePrices) {
