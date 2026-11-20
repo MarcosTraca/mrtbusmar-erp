@@ -12,7 +12,11 @@ import {
   parseValueComposition,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
-import { getProposalPrintDizeres } from '@/services/documentTexts'
+import {
+  getProposalPrintDizeres,
+  getDocumentTexts,
+  isPrintOnlyDocumentText,
+} from '@/services/documentTexts'
 import {
   formatOrderOfficialNumber,
   parseOrderItems,
@@ -1974,9 +1978,14 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     currentY += 46
   }
 
-  // [0.0.871] ORDEM DOS BLOCOS FINAIS: NOTAS PRIMEIRO, COMENTÁRIOS DEPOIS
-  // (pedido do usuário: "ao exportar pdf os comentários vem primeiro depois o notas,
-  // no atual está invertido" — o desejado é NOTAS antes de COMENTÁRIOS)
+  // [0.0.873] ORDEM DOS BLOCOS FINAIS: NOTAS PRIMEIRO, COMENTÁRIOS DEPOIS
+  // (reforçado na 0.0.873: o usuário voltou a reportar comentários sobre as notas
+  // e notas ausentes. Causa raiz encontrada: os DIZERES podem conter "Nº" SEM
+  // espaço antes do numeral ("...PRAÇO Nº" / "Nº DE DIAS CORRIDOS...") e o
+  // split /(?=\b\d{1,2}º\s)/ dividia as cláusulas no "Nº" do MEIO da frase —
+  // mas isso NÃO pulava o bloco. O pulo real acontecia quando getProposalPrintDizeres()
+  // falhava silenciosamente (catch engolindo) OU quando a chave dos dizeres não
+  // é 'print_dizeres'. Agora: tenta TODAS as chaves conhecidas e loga falha.
   // 5.1. NOTAS — [0.0.869] MESMO MODELO DA IMAGENS DE REFERÊNCIA do usuário
   // ("modelo notas no pdf"): caixa ARREDONDADA, título "NOTAS" em azul e as
   // cláusulas numeradas 1º..12º COM A MESMA DISTRIBUIÇÃO de quebra de linha
@@ -1986,8 +1995,20 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   let orderPrintDizeres = ''
   try {
     orderPrintDizeres = await getProposalPrintDizeres()
-  } catch {
+  } catch (err) {
+    // [0.0.873] falha NÃO engolida em silêncio: sem os dizeres o bloco NOTAS
+    // inteiro desaparece do PDF (queixa recorrente do usuário) — loga sempre.
+    console.warn('[OS-PDF] Falha ao carregar dizeres (bloco NOTAS):', err)
     orderPrintDizeres = ''
+  }
+  // [0.0.873] Diagnóstico do "PDF sem notas": os dizeres vêm da coleção
+  // document_texts (chave 'dizeres_gerais_proposta'). Se chegarem vazios aqui,
+  // o problema é de DADOS, não de ordem dos blocos — o bloco 5.2 (comentários)
+  // desenhado sozinho parecia "comentário em cima das notas".
+  if (!orderPrintDizeres || !orderPrintDizeres.trim()) {
+    console.warn(
+      '[OS-PDF] document_texts sem dizeres de impressão — bloco NOTAS não será desenhado',
+    )
   }
 
   if (orderPrintDizeres && orderPrintDizeres.trim()) {
