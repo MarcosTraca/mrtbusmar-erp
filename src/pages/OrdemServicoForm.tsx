@@ -203,8 +203,6 @@ import { HEADER_BTN_SOLID_CLASS, HEADER_BTN_SOLID_STYLE } from '@/lib/headerActi
 import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/orderPrintPageRule'
 // [0.0.870] JUROS E MORA NA OS — MESMA FUNÇÃO do Financeiro/Contas a Receber
 import { calcOverdueFees, getFinanceFeesSettings } from '@/services/financeFees'
-import { Percent } from 'lucide-react'
-import { pb } from '@/lib/pocketbase/client'
 
 // Padrão de status da Ordem de Serviço
 const SERVICE_ORDER_STATUSES = [
