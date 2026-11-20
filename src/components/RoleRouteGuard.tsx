@@ -224,7 +224,12 @@ export function RoleRouteGuard({
     )
   }
 
-  if (!isAllowed && !sendOk) {
+  /* [0.0.876] Negação FIRME: isAllowed === false bloqueia. null = ainda
+     verificando — quando o prazo incondicional de 8s força a liberação
+     (mountForceAllow), isAllowed segue null; tratar null como negação
+     prendia /ordens-servico/:id em "ACESSO NÃO AUTORIZADO" com o conteúdo
+     nunca montado. */
+  if (isAllowed === false && !sendOk) {
     // Redireciona usuários da PRODUÇÃO para /producao/distribuicao, outros para /painel ou /login
     const fallbackPath = userRoleName === 'PRODUÇÃO' ? '/producao/distribuicao' : '/painel'
 
