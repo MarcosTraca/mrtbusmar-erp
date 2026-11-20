@@ -50,14 +50,31 @@ export function getBankPixQrUrlSafe(bank: BankModel | null | undefined): string 
   }
 }
 
-/** Nome de exibição do destinatário (aceita cliente "livre" fora do cadastro). */
+/** Nome de exibição do destinatário em LETRAS MISTAS (como está no cadastro). */
 export function recipientDisplayName(client: ClientModel | null | undefined): string {
   const anyCli = client as any
-  return (
-    String(anyCli?.trade_name || anyCli?.name || 'CLIENTE')
-      .trim()
-      .toUpperCase() || 'CLIENTE'
-  )
+  return String(anyCli?.trade_name || anyCli?.name || '').trim() || 'Cliente'
+}
+
+/**
+ * Nome para a saudação: contato selecionado no modal > cliente do cadastro.
+ * Nunca devolve o literal "Cliente" — sem nome, a saudação sai genérica ("Olá!").
+ */
+export function greetingName(
+  client: ClientModel | null | undefined,
+  contactName?: string | null,
+): string {
+  const name = String(contactName || '').trim() || recipientDisplayName(client)
+  return name && name.toLowerCase() !== 'cliente' ? name : ''
+}
+
+/** Linha de saudação com o nome REAL do destinatário ("Olá, Nome!" ou "Olá!"). */
+export function buildGreeting(
+  client: ClientModel | null | undefined,
+  contactName?: string | null,
+): string {
+  const name = greetingName(client, contactName)
+  return name ? `Olá, ${name}!` : 'Olá!'
 }
 
 /**
@@ -69,19 +86,19 @@ export function buildBankExtrasMessage(
   client: ClientModel | null | undefined,
   channel: 'whatsapp' | 'email',
   signature: string,
+  contactName?: string | null,
 ): string {
   const cleanKey = String(bank.pix_key || '').trim()
   const cleanAgency = String(bank.agency || '').trim()
   const cleanAccount = String(bank.account || '').trim()
   const bankNumber = String(bank.bank_number || '').trim()
-  const clientName = recipientDisplayName(client)
 
   let msg = ''
   msg +=
     channel === 'whatsapp'
       ? '*DADOS BANCÁRIOS PARA PAGAMENTO*\n\n'
       : 'DADOS BANCÁRIOS PARA PAGAMENTO\n\n'
-  msg += `Olá, ${clientName}!\n\nSeguem os dados bancários da MRT Busmar para pagamento:\n\n`
+  msg += `${buildGreeting(client, contactName)}\n\nSeguem os dados bancários da MRT Busmar para pagamento:\n\n`
   msg += `*Banco:* ${bank.name}${bankNumber ? ` (${bankNumber})` : ''}\n`
   if (cleanAgency) msg += `*Agência:* ${cleanAgency}\n`
   if (cleanAccount) msg += `*Conta:* ${cleanAccount}\n`
@@ -123,8 +140,8 @@ export function buildLocationExtrasMessage(
   unit: ProductionUnitModel,
   client: ClientModel | null | undefined,
   signature: string,
+  contactName?: string | null,
 ): string {
-  const clientName = recipientDisplayName(client)
   const unitName = String(unit.nome || unit.tipo || '')
     .trim()
     .toUpperCase()
@@ -133,7 +150,7 @@ export function buildLocationExtrasMessage(
 
   let msg = ''
   msg += '*LOCALIZAÇÃO MRT BUSMAR*\n\n'
-  msg += `Olá, ${clientName}!\n\n`
+  msg += `${buildGreeting(client, contactName)}\n\n`
   msg += `Seguem os links de localização da unidade ${unitName}:\n\n`
   if (String(unit.endereco || '').trim()) {
     msg += `*Endereço:* ${buildUnitAddressQuery(unit)}\n\n`
@@ -150,13 +167,13 @@ export function buildOperatingHoursExtrasMessage(
   client: ClientModel | null | undefined,
   channel: 'whatsapp' | 'email',
   signature: string,
+  contactName?: string | null,
 ): string {
-  const clientName = recipientDisplayName(client)
   const text = String(operatingHoursText || '').trim()
 
   let msg = ''
   msg += channel === 'whatsapp' ? '*HORÁRIO DE FUNCIONAMENTO*\n\n' : 'HORÁRIO DE FUNCIONAMENTO\n\n'
-  msg += `Olá, ${clientName}!\n\n`
+  msg += `${buildGreeting(client, contactName)}\n\n`
   msg += `Nosso horário de funcionamento:\n\n${text}\n`
   msg += `\nQualquer dúvida, estamos à disposição.\n\nAtenciosamente,\n${signature}`
   return channel === 'whatsapp' ? msg : msg.replace(/\*/g, '')
@@ -171,8 +188,8 @@ export function buildPickupWindowsExtrasMessage(
   client: ClientModel | null | undefined,
   channel: 'whatsapp' | 'email',
   signature: string,
+  contactName?: string | null,
 ): string {
-  const clientName = recipientDisplayName(client)
   const list = (windows || []).filter((w) => w && w.start && w.end)
 
   let msg = ''
@@ -180,7 +197,7 @@ export function buildPickupWindowsExtrasMessage(
     channel === 'whatsapp'
       ? '*HORÁRIOS PARA ENTREGA E RETIRADA*\n\n'
       : 'HORÁRIOS PARA ENTREGA E RETIRADA\n\n'
-  msg += `Olá, ${clientName}!\n\n`
+  msg += `${buildGreeting(client, contactName)}\n\n`
   msg += `Horários disponíveis para entrega e retirada de materiais:\n\n`
   if (list.length > 0) {
     for (const w of list) {
@@ -205,6 +222,7 @@ export function composeFinalMessage(
   client: ClientModel | null | undefined,
   channel: 'whatsapp' | 'email',
   signature: string,
+  contactName?: string | null,
 ): { message: string; extras: string[] } {
   const blocks: string[] = []
   const includeProposal = extras.includeProposal !== false
@@ -216,12 +234,12 @@ export function composeFinalMessage(
 
   if (extras.bank) {
     blocks.push('DADOS BANCÁRIOS/PIX')
-    const block = buildBankExtrasMessage(extras.bank, client, channel, signature)
+    const block = buildBankExtrasMessage(extras.bank, client, channel, signature, contactName)
     final = final ? `${final}\n\n${block}` : block
   }
   if (extras.unit) {
     blocks.push('LOCALIZAÇÃO MATRIZ/FILIAL')
-    const block = buildLocationExtrasMessage(extras.unit, client, signature)
+    const block = buildLocationExtrasMessage(extras.unit, client, signature, contactName)
     final = final ? `${final}\n\n${block}` : block
   }
   if (extras.operatingHoursText && String(extras.operatingHoursText).trim()) {
@@ -231,12 +249,19 @@ export function composeFinalMessage(
       client,
       channel,
       signature,
+      contactName,
     )
     final = final ? `${final}\n\n${block}` : block
   }
   if (extras.pickupWindows && extras.pickupWindows.length > 0) {
     blocks.push('HORÁRIOS DE ENTREGA/RETIRADA')
-    const block = buildPickupWindowsExtrasMessage(extras.pickupWindows, client, channel, signature)
+    const block = buildPickupWindowsExtrasMessage(
+      extras.pickupWindows,
+      client,
+      channel,
+      signature,
+      contactName,
+    )
     final = final ? `${final}\n\n${block}` : block
   }
 
