@@ -14,6 +14,17 @@ import { APP_VERSION } from '@/version'
  * - Detectada versão publicada MAIS NOVA: UM reload automático único, marcado em
  *   sessionStorage (chave por versão publicada) — sem loop de reload; só
  *   recarrega de novo se a versão publicada mudar OUTRA vez.
+ *
+ * [0.0.878] Brecha do cache de DOCUMENTO fechada: `location.reload()` podia ser
+ * atendido pela entrada em cache de disco do index.html (a resposta volta VELHA),
+ * o marcador sessionStorage já estava gravado e o usuário ficava preso na versão
+ * velha para sempre — relato "nada mudou do que solicitei". Antes do reload,
+ * fazemos fetch da própria URL com cache:'reload' (parâmetro ?cachebust= para
+ * não colar numa entrada 'no-store' pré-existente), o que força a revalidação na
+ * rede e ATUALIZA a entrada em cache com o documento fresco; o reload logo depois
+ * então recebe o index.html NOVO. Sem o parâmetro, o fetch com cache:'reload'
+ * usaria a URL / exata e a resposta fresca sobrescreveria a entrada errada
+ * (chave ?t=... do fallback), não a entrada raiz do documento.
  */
 
 export const BUILD_ID_KEY = 'mrt_build_refresh_version'
@@ -75,6 +86,25 @@ export function isPublishedVersionNewer(published: string, running: string): boo
 }
 
 /**
+ * [0.0.878] Bypass de cache do DOCUMENTO antes do reload: fetch da própria URL
+ * com cache:'reload' força o navegador a revalidar o documento na rede e
+ * ATUALIZA a entrada em cache com a resposta fresca — o `location.reload()`
+ * chamado em seguida então é atendido pelo documento NOVO, não pela cópia velha
+ * de disco. Sempre resolve (o reload acontece mesmo se o fetch falhar/offline).
+ */
+export function forceDocumentRevalidation(): Promise<void> {
+  return new Promise<void>((resolve) => {
+    try {
+      fetch(`/?cachebust=${Date.now()}`, { cache: 'reload' })
+        .then(() => resolve())
+        .catch(() => resolve())
+    } catch {
+      resolve()
+    }
+  })
+}
+
+/**
  * Compara e, se houver versão publicada mais nova, dispara o reload único.
  * Retorna 'reloading' quando o reload disparou, 'updated' se já está em dia,
  * 'unknown' se não foi possível determinar (sem rede / sem version.txt).
@@ -92,6 +122,7 @@ export function checkForUpdate(): Promise<'reloading' | 'updated' | 'unknown'> {
     } catch {
       /* sessionStorage indisponível — reload único mesmo assim */
     }
+    await forceDocumentRevalidation()
     window.location.reload()
     return 'reloading'
   })()

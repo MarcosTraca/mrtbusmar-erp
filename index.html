@@ -35,11 +35,15 @@
     <!-- [0.0.858] Detector de build obsoleto: versão publicada exposta no HTML
          (estático — sempre fresco na rede). O bundle em execução compara com a
          própria versão (src/version.ts) e recarrega UMA vez se estiver velho. -->
-    <meta name="app-version" content="0.0.877" />
+    <meta name="app-version" content="0.0.878" />
     <!-- [0.0.859] version.txt estático (mesma versão) — é a fonte principal do
          detector de build obsoleto (src/lib/buildVersion.ts), lida com
          cache:'no-store' para sempre refletir o deploy publicado. -->
     <link rel="preload" as="fetch" href="/version.txt" crossorigin />
+    <!-- [0.0.878] O servidor envia cache-control SEM no-store para o documento
+         (apenas os headers <meta> acima, que o Chrome ignora). Sem este header,
+         o reload podia receber o PRÓPRIO index.html do cache de disco e o
+         usuário ficava preso na versão velha para sempre (relato 0.0.877). -->
     <!-- Open Graph / Redes Sociais -->
     <meta property="og:title" content="MRT Busmar ERP" />
     <meta
@@ -66,7 +70,7 @@
          recarrega duas vezes seguidas para a mesma versão. */
       (function () {
         var KEY = 'mrt_build_refresh_version'
-      var running = '0.0.877'
+      var running = '0.0.878'
         try {
           var meta = document.querySelector('meta[name="app-version"]')
           if (meta && meta.getAttribute('content')) running = meta.getAttribute('content').trim()
@@ -83,6 +87,22 @@
           }
           return false
         }
+        /* [0.0.878] Bypass de cache do DOCUMENTO: o reload pode ser atendido pela
+           entrada em cache de disco do index.html (o servidor não manda no-store
+           para o documento), devolvendo a PÁGINA VELHA — e o anti-loop por
+           sessionStorage deixava o usuário preso nela para sempre (relato
+           "nada mudou"). A via sólida: fetch da própria URL com cache:'reload'
+           ANTES do reload — força o navegador a revalidar o documento na rede e
+           ATUALIZA a entrada em cache com a resposta fresca; o reload imediatamente
+           depois então recebe o index.html NOVO do cache já atualizado.
+           Se o fetch falhar (offline), recarrega do mesmo jeito — melhor tentar. */
+        function forceDocumentRevalidation(done) {
+          try {
+            fetch('/?cachebust=' + Date.now(), { cache: 'reload' })
+              .then(function () { done() })
+              .catch(function () { done() })
+          } catch (e) { done() }
+        }
         function check() {
           var ctrl = new AbortController()
           var timer = setTimeout(function () { ctrl.abort() }, 8000)
@@ -97,7 +117,7 @@
                 sessionStorage.setItem(KEY, published)
               } catch (e) { /* sessionStorage indisponível — reload único mesmo assim */ }
               if (document.hidden) return // espera o próximo tick/foco — não derruba em segundo plano
-              window.location.reload()
+              forceDocumentRevalidation(function () { window.location.reload() })
             })
             .catch(function () { clearTimeout(timer) })
         }
