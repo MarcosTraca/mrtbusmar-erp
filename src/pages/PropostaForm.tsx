@@ -199,7 +199,12 @@ import {
   SendChannel,
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
-import { composeFinalMessage, normalizeSendDocFormat, type SendExtras } from '@/lib/sendPayloads'
+import {
+  applyCanonicalGreeting,
+  composeFinalMessage,
+  normalizeSendDocFormat,
+  type SendExtras,
+} from '@/lib/sendPayloads'
 import { collectClientRecipients } from '@/lib/clientRecipients'
 import { getActiveBanks, type BankModel } from '@/services/banks'
 import {
@@ -4454,14 +4459,12 @@ export default function PropostaForm() {
     const extraBank = (extras?.bank as BankModel | undefined) || null
     const extraUnit = (extras?.unit as ProductionUnitModel | undefined) || null
     const includeProposal = extras?.includeProposal !== false
-    // Contato selecionado no modal (nome+cargo) para saudar pelo nome
+    // [0.0.862] Contato selecionado no modal (extras.contact) vai para a saudação
+    // canônica (buildGreeting) — mesma fonte usada pelos blocos extras.
     const selectedContactName = extras?.contact?.name?.trim() || ''
-    const greeting = selectedContactName ? `Olá, ${selectedContactName},\n\n` : ''
-    const withGreeting = (msg: string) => {
-      if (!greeting) return msg
-      if (/^ol[áa],\s*/i.test(msg)) return msg.replace(/^ol[áa],\s*/i, greeting)
-      return `${greeting}${msg}`
-    }
+    const greeting = Boolean(selectedContactName)
+    const withGreeting = (msg: string) =>
+      applyCanonicalGreeting(msg, selectedClient, selectedContactName)
     const sendExtras: SendExtras = {
       bank: extraBank,
       unit: extraUnit,
@@ -4491,6 +4494,7 @@ export default function PropostaForm() {
           selectedClient,
           'whatsapp',
           collaboratorSignature,
+          selectedContactName,
         )
         waUrl = `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`
       }
@@ -4531,6 +4535,7 @@ export default function PropostaForm() {
         selectedClient,
         'email',
         collaboratorSignature,
+        selectedContactName,
       )
       emailBody = message
     }
@@ -4600,7 +4605,8 @@ export default function PropostaForm() {
       selectedClient?.email ||
       ''
 
-    // Remove asteriscos para formato texto limpo de e-mail
+    // Remove asteriscos para formato texto limpo de e-mail; o envio clássico
+    // (sem modal de destinatário) mantém o corpo como já vem do builder.
     const emailBody = body.replace(/\*/g, '')
 
     // Registra envio/impressão com atualização para "Enviada aguardando aprovação" (se não for final)

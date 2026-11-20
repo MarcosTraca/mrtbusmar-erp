@@ -78,6 +78,28 @@ export function buildGreeting(
 }
 
 /**
+ * [0.0.862] Garante UMA saudação no topo do corpo base (proposta/OS):
+ * - Se o corpo já começa com qualquer saudação "Olá..." (com ou sem asteriscos/
+ *   nome), ela é SUBSTITUÍDA pela saudação canônica buildGreeting(client, contact).
+ * - Se não tem, a saudação canônica é prefixada.
+ * Evita "Olá, Contato,\n\nOlá, *Cliente*!" — a saudação sai sempre correta.
+ */
+export function applyCanonicalGreeting(
+  baseMessage: string,
+  client: ClientModel | null | undefined,
+  contactName?: string | null,
+): string {
+  const greeting = buildGreeting(client, contactName)
+  const msg = String(baseMessage || '')
+  // Saudação existente no topo: "Olá, *Nome*!" / "Olá, Nome," / "Olá!" etc.
+  const headMatch = msg.match(/^\s*ol[áa]\s*[,:!]?\s*[^\n]*\n+/i)
+  if (headMatch) {
+    return greeting + msg.slice(headMatch[0].length).replace(/^\s*\n+/, '\n\n')
+  }
+  return msg ? `${greeting}\n\n${msg}` : greeting
+}
+
+/**
  * Mensagem de dados bancários/PIX — mesmo formato do envio em /bancos.
  * channel 'whatsapp' mantém asteriscos; 'email' remove.
  */

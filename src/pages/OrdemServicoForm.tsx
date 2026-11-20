@@ -159,7 +159,12 @@ import {
   SendChannel,
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
-import { composeFinalMessage, normalizeSendDocFormat, type SendExtras } from '@/lib/sendPayloads'
+import {
+  applyCanonicalGreeting,
+  composeFinalMessage,
+  normalizeSendDocFormat,
+  type SendExtras,
+} from '@/lib/sendPayloads'
 import { collectClientRecipients } from '@/lib/clientRecipients'
 import { getActiveBanks, type BankModel } from '@/services/banks'
 import {
@@ -3350,14 +3355,11 @@ export function OrdemServicoForm() {
     const extraBank = (extras?.bank as BankModel | undefined) || null
     const extraUnit = (extras?.unit as ProductionUnitModel | undefined) || null
     const includeProposal = extras?.includeProposal !== false
-    // Contato selecionado no modal (nome+cargo) para saudar pelo nome
+    // [0.0.862] Contato selecionado no modal (extras.contact) vai para a saudação
+    // canônica (buildGreeting) — mesma fonte usada pelos blocos extras.
     const selectedContactName = extras?.contact?.name?.trim() || ''
-    const greeting = selectedContactName ? `Olá, ${selectedContactName},\n\n` : ''
-    const withGreeting = (msg: string) => {
-      if (!greeting) return msg
-      if (/^ol[áa],\s*/i.test(msg)) return msg.replace(/^ol[áa],\s*/i, greeting)
-      return `${greeting}${msg}`
-    }
+    const greeting = Boolean(selectedContactName)
+    const withGreeting = (msg: string) => applyCanonicalGreeting(msg, client, selectedContactName)
     const sendExtras: SendExtras = {
       bank: extraBank,
       unit: extraUnit,
@@ -3403,6 +3405,7 @@ export function OrdemServicoForm() {
           client,
           'whatsapp',
           collaboratorSignature,
+          selectedContactName,
         )
         url = `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`
       }
@@ -3443,6 +3446,7 @@ export function OrdemServicoForm() {
         client,
         'email',
         collaboratorSignature,
+        selectedContactName,
       )
       mailto = `mailto:${recipient}?subject=${encodeURIComponent(baseSubject || 'ORDEM DE SERVIÇO MRT BUSMAR')}&body=${encodeURIComponent(message)}`
     }

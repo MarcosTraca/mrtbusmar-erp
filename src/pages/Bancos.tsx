@@ -82,6 +82,7 @@ import {
 } from '@/lib/clientRecipients'
 import { ClientContactCombobox } from '@/components/ClientContactCombobox'
 import { getLoggedCollaboratorSignature } from '@/services/documentTexts'
+import { buildGreeting } from '@/lib/sendPayloads'
 import {
   EmailClientChoiceModal,
   getPreferredEmailClient,
@@ -507,14 +508,16 @@ export function Bancos() {
     const cleanAgency = (bank.agency || '').trim()
     const cleanAccount = (bank.account || '').trim()
     const bankNumber = (bank.bank_number || '').trim()
-    const clientName = client.trade_name || client.name || 'CLIENTE'
+    // [0.0.862] Saudação com o nome do CONTATO escolhido no modal (sendRecipientName);
+    // sem contato, cai no nome do cliente e, sem nenhum, sai "Olá!" — nunca 'CLIENTE'.
+    const contactName = client.id ? sendRecipientName : ''
 
     let msg = ''
     msg +=
       channel === 'whatsapp'
         ? '*DADOS BANCÁRIOS PARA PAGAMENTO*\n\n'
         : 'DADOS BANCÁRIOS PARA PAGAMENTO\n\n'
-    msg += `Olá, ${clientName}!\n\nSeguem os dados bancários da MRT Busmar para pagamento:\n\n`
+    msg += `${buildGreeting(client, contactName)}\n\nSeguem os dados bancários da MRT Busmar para pagamento:\n\n`
     msg += `*Banco:* ${bank.name}${bankNumber ? ` (${bankNumber})` : ''}\n`
     if (cleanAgency) msg += `*Agência:* ${cleanAgency}\n`
     if (cleanAccount) msg += `*Conta:* ${cleanAccount}\n`
@@ -2025,7 +2028,14 @@ export function Bancos() {
                     id: '',
                     name: sendRecipientName.trim() || 'CLIENTE',
                   } as unknown as ClientModel)
-                const preview = buildBankDataMessage(sendBank, selectedClient, sendChannel)
+                // [0.0.862] Pré-visualização saúda pelo CONTATO escolhido (não pelo nome digitado)
+                const previewClient = selectedClient.id
+                  ? selectedClient
+                  : ({
+                      ...selectedClient,
+                      name: sendRecipientName.trim() || selectedClient.name,
+                    } as unknown as ClientModel)
+                const preview = buildBankDataMessage(sendBank, previewClient, sendChannel)
                 if (preview !== sendingPreview) {
                   // Atualiza sem disparar re-render infinito (setState durante render controlado)
                   setTimeout(() => setSendingPreview(preview), 0)

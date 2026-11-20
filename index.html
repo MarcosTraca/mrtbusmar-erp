@@ -8,6 +8,11 @@
     <meta name="google" content="notranslate" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- [0.0.862] NUNCA servir este documento de cache sem revalidar — é ele que
+         puxa o bundle; index.html velho em cache = app velho preso no guard. -->
+    <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="pragma" content="no-cache" />
+    <meta http-equiv="expires" content="0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
     <link
@@ -30,7 +35,7 @@
     <!-- [0.0.858] Detector de build obsoleto: versão publicada exposta no HTML
          (estático — sempre fresco na rede). O bundle em execução compara com a
          própria versão (src/version.ts) e recarrega UMA vez se estiver velho. -->
-    <meta name="app-version" content="0.0.859" />
+    <meta name="app-version" content="0.0.862" />
     <!-- [0.0.859] version.txt estático (mesma versão) — é a fonte principal do
          detector de build obsoleto (src/lib/buildVersion.ts), lida com
          cache:'no-store' para sempre refletir o deploy publicado. -->
@@ -51,6 +56,60 @@
     <meta property="og:image:alt" content="MRT Busmar — Corte e Dobra de Chapas" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://mrt-busmar-app-344b9.goskip.app/og-image.jpeg" />
+    <script>
+      /* [0.0.862] Auto-refresh INLINE (fora do bundle): roda mesmo quando o
+         index.html/bundle em cache é antigo — a "ratoeira" que mantinha o usuário
+         na versão velha. A cada carregamento e a cada ~30s busca /version.txt com
+         cache:'no-store'; se a versão publicada for MAIS NOVA que a versão desta
+         página (meta app-version), grava o marcador e dispara UM único
+         location.reload(). Anti-loop: sessionStorage por versão publicada — nunca
+         recarrega duas vezes seguidas para a mesma versão. */
+      (function () {
+        var KEY = 'mrt_build_refresh_version'
+        var running = '0.0.862'
+        try {
+          var meta = document.querySelector('meta[name="app-version"]')
+          if (meta && meta.getAttribute('content')) running = meta.getAttribute('content').trim()
+        } catch (e) {}
+        function newer(p, r) {
+          p = String(p || '').trim().replace(/^v/i, '')
+          r = String(r || '').trim().replace(/^v/i, '')
+          if (!p || !r || p === r) return false
+          var a = p.split('.'), b = r.split('.')
+          for (var i = 0; i < Math.max(a.length, b.length); i++) {
+            var x = parseInt(a[i], 10) || 0, y = parseInt(b[i], 10) || 0
+            if (x > y) return true
+            if (x < y) return false
+          }
+          return false
+        }
+        function check() {
+          var ctrl = new AbortController()
+          var timer = setTimeout(function () { ctrl.abort() }, 8000)
+          fetch('/version.txt?t=' + Date.now(), { cache: 'no-store', signal: ctrl.signal })
+            .then(function (res) { return res.ok ? res.text() : '' })
+            .then(function (txt) {
+              clearTimeout(timer)
+              var published = String(txt || '').trim()
+              if (!published || !newer(published, running)) return
+              try {
+                if (sessionStorage.getItem(KEY) === published) return
+                sessionStorage.setItem(KEY, published)
+              } catch (e) { /* sessionStorage indisponível — reload único mesmo assim */ }
+              if (document.hidden) return // espera o próximo tick/foco — não derruba em segundo plano
+              window.location.reload()
+            })
+            .catch(function () { clearTimeout(timer) })
+        }
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', check)
+        } else {
+          check()
+        }
+        setInterval(function () { if (!document.hidden) check() }, 30000)
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) check() })
+      })();
+    </script>
   </head>
 
   <body>
