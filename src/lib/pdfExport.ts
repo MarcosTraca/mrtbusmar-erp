@@ -1974,6 +1974,9 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     currentY += 46
   }
 
+  // [0.0.871] ORDEM DOS BLOCOS FINAIS: NOTAS PRIMEIRO, COMENTÁRIOS DEPOIS
+  // (pedido do usuário: "ao exportar pdf os comentários vem primeiro depois o notas,
+  // no atual está invertido" — o desejado é NOTAS antes de COMENTÁRIOS)
   // 5.1. NOTAS — [0.0.869] MESMO MODELO DA IMAGENS DE REFERÊNCIA do usuário
   // ("modelo notas no pdf"): caixa ARREDONDADA, título "NOTAS" em azul e as
   // cláusulas numeradas 1º..12º COM A MESMA DISTRIBUIÇÃO de quebra de linha

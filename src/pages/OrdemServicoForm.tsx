@@ -86,6 +86,7 @@ import {
 import {
   syncReceivablesFromServiceOrder,
   cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
   getOrderReceivablesSummary,
   OrderReceivablesSummary,
   getClientCreditBalance,
@@ -499,7 +500,10 @@ export function OrdemServicoForm() {
     getFinanceFeesSettings()
       .then((f) => {
         if (isCurrent) {
-          setOrderFeesSettings({ multa_percent: f.multa_percent, juros_percent_month: f.juros_percent_month })
+          setOrderFeesSettings({
+            multa_percent: f.multa_percent,
+            juros_percent_month: f.juros_percent_month,
+          })
         }
       })
       .catch(() => null)
@@ -1310,13 +1314,14 @@ export function OrdemServicoForm() {
   const canUpdate = effectiveReadOnly ? false : isAdmin || (rawCanUpdate && canEdit && canSave)
   const canDelete = effectiveReadOnly ? false : isAdmin || rawCanDelete
 
- // [0.0.870] Fechamento consolidado de juros+mora sobre as parcelas VENCIDAS
+  // [0.0.870] Fechamento consolidado de juros+mora sobre as parcelas VENCIDAS
   // (usa EXATAMENTE calcOverdueFees, a mesma função do Financeiro — nada de recálculo paralelo)
   const orderOverdueFees = useMemo(() => {
     const fees = orderFeesSettings || { multa_percent: 2, juros_percent_month: 1 }
     let juros = 0
     let mora = 0
     let dias = 0
+    let count = 0
     for (const ent of receivablesSummary?.entries || []) {
       if (ent.type !== 'receivable' || ent.status === 'pago') continue
       const f = calcOverdueFees(
@@ -1327,9 +1332,49 @@ export function OrdemServicoForm() {
       juros += f.juros
       mora += f.mora
       dias = Math.max(dias, f.days)
+      count += 1
     }
-    return { juros, mora, dias, total: juros + mora, hasOverdue: dias > 0 }
+    return {
+      juros,
+      mora,
+      dias,
+      total: juros + mora,
+      hasOverdue: dias > 0,
+      count,
+      base: count > 0 ? (receivablesSummary?.overdueTotal ?? 0) : 0,
+    }
   }, [receivablesSummary, orderFeesSettings])
+
+  // [0.0.871] Toggle "INCLUIR JUROS E MORA NO TOTAL A RECEBER" — persiste por título em
+  // apply_fees (mesmo campo do Financeiro). Marcado por padrão (true).
+  const handleToggleApplyFees = async (checked: boolean) => {
+    setApplyFeesToTotal(checked)
+    if (!receivablesSummary?.entries?.length) return
+    const targets = receivablesSummary.entries.filter(
+      (ent: FinanceEntryModel) => ent.type === 'receivable' && ent.status !== 'pago' && ent.id,
+    )
+    if (targets.length === 0) return
+    try {
+      await Promise.all(
+        targets.map((ent: FinanceEntryModel) =>
+          updateFinanceEntry(ent.id, { apply_fees: checked }),
+        ),
+      )
+      if (id || officialNumber) {
+        try {
+          const summary = await getOrderReceivablesSummary(
+            id || undefined,
+            officialNumber && officialNumber !== 'OS-NOVA' ? officialNumber : undefined,
+          )
+          setReceivablesSummary(summary)
+        } catch (sumErr) {
+          console.warn('Erro ao recarregar resumo de contas a receber:', sumErr)
+        }
+      }
+    } catch (feeErr) {
+      console.error('Erro ao persistir apply_fees nas parcelas da OS:', feeErr)
+    }
+  }
 
   // Resumo de crédito do cliente para exibição no card de identificação (TAREFA B)
   const [clientCreditInfo, setClientCreditInfo] = useState<ClientCreditBalanceSummary | null>(null)
@@ -4324,32 +4369,28 @@ export function OrdemServicoForm() {
     setExportingPdf(true)
     try {
       await exportOrderToPdf(currentOrder)
+      // [0.0.871] toast de sucesso SOMENTE após window.print() retornar —
+      // disparado antes, o balão entra na composição de impressão e sai no papel
+      await new Promise<void>((resolve) => {
+        try {
+          window.print()
+        } finally {
+          resolve()
+        }
+      })
       toast({
         title: 'PDF EXPORTADO COM SUCESSO',
         description: `O ARQUIVO OS-${officialNumber.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}.PDF FOI BAIXADO.`,
       })
-      } catch (err: any) {
-        console.error('Erro ao exportar OS para PDF:', err)
-        toast({
-          title: 'ERRO AO EXPORTAR PDF',
-          description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
-          variant: 'destructive',
-        })
-      } finally {
-        setExportingPdf(false)
-      }
-    } else {
+    } catch (err: any) {
+      console.error('Erro ao exportar OS para PDF:', err)
+      toast({
+        title: 'ERRO AO EXPORTAR PDF',
+        description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
+        variant: 'destructive',
+      })
+    } finally {
       setExportingPdf(false)
-      try {
-        await exportOrderToPdf(currentOrder)
-      } catch (err: any) {
-        console.error('Erro ao exportar OS para PDF:', err)
-        toast({
-          title: 'ERRO AO EXPORTAR PDF',
-          description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
-          variant: 'destructive',
-        })
-      }
     }
   }
 
@@ -7540,100 +7581,149 @@ export function OrdemServicoForm() {
                             SALVE A OS PARA GERAR AS CONTAS A RECEBER
                           </div>
                         ) : (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                            {/* TOTAL DA OS */}
-                            <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
-                                TOTAL DA OS
-                              </span>
-                              <div className="text-base sm:text-lg font-mono font-bold text-[#22301E] dark:text-[#E2ECD8]">
-                                {formatCurrencyBRL(
-                                  receivablesSummary?.totalAmount ??
-                                    (receivablesSummary as any)?.totalOrder ??
-                                    totalAmount,
-                                )}
-                              </div>
-                              <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
-                                {receivablesSummary?.totalInstallments ?? installments.length}{' '}
-                                {(receivablesSummary?.totalInstallments ?? installments.length) ===
-                                1
-                                  ? 'PARCELA'
-                                  : 'PARCELAS'}
-                              </div>
-                            </div>
-
-                            {/* PARCELAS PAGAS */}
-                            <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
-                                PARCELAS PAGAS
-                              </span>
-                              <div className="text-base sm:text-lg font-mono font-bold text-[#2E7D32]">
-                                {formatCurrencyBRL(receivablesSummary?.paidTotal ?? 0)}
-                              </div>
-                              <div className="text-[10px] font-mono text-[#2E7D32] uppercase">
-                                {receivablesSummary?.paidCount ?? 0}{' '}
-                                {(receivablesSummary?.paidCount ?? 0) === 1
-                                  ? 'QUITADA'
-                                  : 'QUITADAS'}
-                              </div>
-                            </div>
-
-                            {/* PARCELAS EM ABERTO */}
-                            <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
-                                PARCELAS EM ABERTO
-                              </span>
-                              <div className="text-base sm:text-lg font-mono font-bold text-[#3F6B37] dark:text-[#8FB887]">
-                                {formatCurrencyBRL(receivablesSummary?.openTotal ?? 0)}
-                              </div>
-                              <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
-                                {receivablesSummary?.openCount ?? 0}{' '}
-                                {(receivablesSummary?.openCount ?? 0) === 1
-                                  ? 'EM ABERTO'
-                                  : 'EM ABERTO'}
-                              </div>
-                            </div>
-
-                            {/* PARCELAS VENCIDAS */}
+                          <>
+                            {/* [0.0.871] JUROS E MORA — linha compacta + toggle INCLUIR NO TOTAL
+                              (usa calcOverdueFees, mesma função do Financeiro) */}
                             <div
-                              className={`p-4 rounded-2xl border space-y-1 ${
-                                (receivablesSummary?.overdueCount ?? 0) > 0
+                              className={`p-4 rounded-2xl border space-y-3 ${
+                                orderOverdueFees.hasOverdue
                                   ? 'bg-[#FDF0EE] dark:bg-[#2C1816] border-[#F6C6C0] dark:border-[#5A2420]'
                                   : 'bg-[#F8FAF7] dark:bg-[#1A2118] border-[#DCE8D6] dark:border-[#2C3629]'
                               }`}
                             >
-                              <span
-                                className={`text-[10px] font-bold uppercase tracking-wider ${
-                                  (receivablesSummary?.overdueCount ?? 0) > 0
-                                    ? 'text-[#C76A5A]'
-                                    : 'text-[#6E7A68] dark:text-[#8E9D88]'
-                                }`}
-                              >
-                                PARCELAS VENCIDAS
-                              </span>
-                              <div
-                                className={`text-base sm:text-lg font-mono font-bold ${
-                                  (receivablesSummary?.overdueCount ?? 0) > 0
-                                    ? 'text-[#C76A5A]'
-                                    : 'text-[#22301E] dark:text-[#E2ECD8]'
-                                }`}
-                              >
-                                {formatCurrencyBRL(receivablesSummary?.overdueTotal ?? 0)}
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span
+                                  className={`text-[10px] font-bold uppercase tracking-wider ${
+                                    orderOverdueFees.hasOverdue
+                                      ? 'text-[#C76A5A]'
+                                      : 'text-[#6E7A68] dark:text-[#8E9D88]'
+                                  }`}
+                                >
+                                  JUROS E MORA
+                                </span>
+                                {orderOverdueFees.hasOverdue && (
+                                  <span className="text-[10px] font-mono uppercase text-[#C76A5A] font-semibold">
+                                    J {formatCurrencyBRL(orderOverdueFees.juros)} ·{' '}
+                                    {orderOverdueFees.dias} D · M{' '}
+                                    {formatCurrencyBRL(orderOverdueFees.mora)}
+                                  </span>
+                                )}
                               </div>
+                              {orderOverdueFees.hasOverdue ? (
+                                <label className="flex items-center gap-2 cursor-pointer select-none">
+                                  <input
+                                    type="checkbox"
+                                    className="h-4 w-4 accent-[#C76A5A]"
+                                    checked={applyFeesToTotal}
+                                    onChange={(e) => handleToggleApplyFees(e.target.checked)}
+                                  />
+                                  <span className="text-[11px] font-bold uppercase text-[#C76A5A]">
+                                    INCLUIR JUROS E MORA NO TOTAL A RECEBER
+                                  </span>
+                                </label>
+                              ) : (
+                                <div className="text-[11px] uppercase text-[#6E7A68] dark:text-[#8E9D88]">
+                                  NENHUMA PARCELA VENCIDA
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                              {/* TOTAL DA OS */}
+                              <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                                  TOTAL A RECEBER
+                                </span>
+                                <div className="text-base sm:text-lg font-mono font-bold text-[#22301E] dark:text-[#E2ECD8]">
+                                  {formatCurrencyBRL(
+                                    (receivablesSummary?.totalAmount ??
+                                      (receivablesSummary as any)?.totalOrder ??
+                                      totalAmount) +
+                                      (applyFeesToTotal ? orderOverdueFees.total : 0),
+                                  )}
+                                </div>
+                                <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
+                                  {receivablesSummary?.totalInstallments ?? installments.length}{' '}
+                                  {(receivablesSummary?.totalInstallments ??
+                                    installments.length) === 1
+                                    ? 'PARCELA'
+                                    : 'PARCELAS'}
+                                </div>
+                              </div>
+
+                              {/* PARCELAS PAGAS */}
+                              <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                                  PARCELAS PAGAS
+                                </span>
+                                <div className="text-base sm:text-lg font-mono font-bold text-[#2E7D32]">
+                                  {formatCurrencyBRL(receivablesSummary?.paidTotal ?? 0)}
+                                </div>
+                                <div className="text-[10px] font-mono text-[#2E7D32] uppercase">
+                                  {receivablesSummary?.paidCount ?? 0}{' '}
+                                  {(receivablesSummary?.paidCount ?? 0) === 1
+                                    ? 'QUITADA'
+                                    : 'QUITADAS'}
+                                </div>
+                              </div>
+
+                              {/* PARCELAS EM ABERTO */}
+                              <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                                  PARCELAS EM ABERTO
+                                </span>
+                                <div className="text-base sm:text-lg font-mono font-bold text-[#3F6B37] dark:text-[#8FB887]">
+                                  {formatCurrencyBRL(receivablesSummary?.openTotal ?? 0)}
+                                </div>
+                                <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
+                                  {receivablesSummary?.openCount ?? 0}{' '}
+                                  {(receivablesSummary?.openCount ?? 0) === 1
+                                    ? 'EM ABERTO'
+                                    : 'EM ABERTO'}
+                                </div>
+                              </div>
+
+                              {/* PARCELAS VENCIDAS */}
                               <div
-                                className={`text-[10px] font-mono uppercase ${
+                                className={`p-4 rounded-2xl border space-y-1 ${
                                   (receivablesSummary?.overdueCount ?? 0) > 0
-                                    ? 'text-[#C76A5A] font-semibold'
-                                    : 'text-[#6E7A68] dark:text-[#8E9D88]'
+                                    ? 'bg-[#FDF0EE] dark:bg-[#2C1816] border-[#F6C6C0] dark:border-[#5A2420]'
+                                    : 'bg-[#F8FAF7] dark:bg-[#1A2118] border-[#DCE8D6] dark:border-[#2C3629]'
                                 }`}
                               >
-                                {receivablesSummary?.overdueCount ?? 0}{' '}
-                                {(receivablesSummary?.overdueCount ?? 0) === 1
-                                  ? 'VENCIDA'
-                                  : 'VENCIDAS'}
+                                <span
+                                  className={`text-[10px] font-bold uppercase tracking-wider ${
+                                    (receivablesSummary?.overdueCount ?? 0) > 0
+                                      ? 'text-[#C76A5A]'
+                                      : 'text-[#6E7A68] dark:text-[#8E9D88]'
+                                  }`}
+                                >
+                                  PARCELAS VENCIDAS
+                                </span>
+                                <div
+                                  className={`text-base sm:text-lg font-mono font-bold ${
+                                    (receivablesSummary?.overdueCount ?? 0) > 0
+                                      ? 'text-[#C76A5A]'
+                                      : 'text-[#22301E] dark:text-[#E2ECD8]'
+                                  }`}
+                                >
+                                  {formatCurrencyBRL(receivablesSummary?.overdueTotal ?? 0)}
+                                </div>
+                                <div
+                                  className={`text-[10px] font-mono uppercase ${
+                                    (receivablesSummary?.overdueCount ?? 0) > 0
+                                      ? 'text-[#C76A5A] font-semibold'
+                                      : 'text-[#6E7A68] dark:text-[#8E9D88]'
+                                  }`}
+                                >
+                                  {receivablesSummary?.overdueCount ?? 0}{' '}
+                                  {(receivablesSummary?.overdueCount ?? 0) === 1
+                                    ? 'VENCIDA'
+                                    : 'VENCIDAS'}
+                                </div>
                               </div>
                             </div>
-                          </div>
+                          </>
                         )}
                       </div>
                     )}
