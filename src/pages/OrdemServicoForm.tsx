@@ -309,7 +309,11 @@ export function OrdemServicoForm() {
 
   // Redireciona se não puder visualizar
   useEffect(() => {
-    if (!canView) {
+    // [0.0.863] PENTE FINO: o hook pode nascer com decisão indefinida (null) enquanto
+    // resolve permissões — nunca redirecionar com decisão pendente, senão a rota
+    // pisca "Acesso Restrito" antes da decisão real. Só age com decisão FIRM de
+    // falta de acesso (timeoutForceAllow do guard já protege o caminho oposto).
+    if (canView === false) {
       toast({
         title: 'Acesso Restrito',
         description: 'Você não tem permissão para acessar Ordens de Serviço.',
@@ -1936,7 +1940,16 @@ export function OrdemServicoForm() {
     async function loadOrder() {
       setLoading(true)
       try {
-        const ord = await getServiceOrderById(id!)
+        // [0.0.863] PENTE FINO: timeout finito (8s) na busca principal da OS.
+        // Rede parada/resposta perdida não pode deixar o formulário preso no
+        // estado de carregamento — vence o prazo, cai no catch (toast + volta
+        // para a lista) e o finally libera a tela.
+        const ord = await Promise.race([
+          getServiceOrderById(id!),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('Tempo esgotado ao carregar a OS (8s).')), 8000),
+          ),
+        ])
         setOrderRecord(ord)
 
         setOfficialNumber(formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year))
@@ -2005,9 +2018,26 @@ export function OrdemServicoForm() {
         let loadedCardBrand = ord.card_brand || ''
         if (!loadedTerm && ord.ref_proposal_number && ord.ref_proposal_number.trim()) {
           try {
-            const linked = await findOrderLinkedProposal(id!, ord.ref_proposal_number)
+            // [0.0.863] timeout finito nas duas buscas da proposta (herança de condição)
+            const linked = await Promise.race([
+              findOrderLinkedProposal(id!, ord.ref_proposal_number),
+              new Promise<never>((_, reject) =>
+                setTimeout(
+                  () => reject(new Error('Tempo esgotado ao localizar proposta vinculada.')),
+                  8000,
+                ),
+              ),
+            ])
             if (linked?.id) {
-              const linkedProp = await getServiceProposalById(linked.id)
+              const linkedProp = await Promise.race([
+                getServiceProposalById(linked.id),
+                new Promise<never>((_, reject) =>
+                  setTimeout(
+                    () => reject(new Error('Tempo esgotado ao carregar proposta vinculada.')),
+                    8000,
+                  ),
+                ),
+              ])
               if ((linkedProp?.payment_term || '').trim()) {
                 loadedTerm = (linkedProp.payment_term || '').trim()
                 loadedModality = loadedModality || linkedProp?.payment_modality || ''
@@ -2090,7 +2120,16 @@ export function OrdemServicoForm() {
             : null
         if (ord.ref_proposal_id) {
           try {
-            const linkedProp = await getServiceProposalById(ord.ref_proposal_id)
+            // [0.0.863] timeout finito: proposta vinculada grande/rede lenta não segura o loadOrder
+            const linkedProp = await Promise.race([
+              getServiceProposalById(ord.ref_proposal_id),
+              new Promise<never>((_, reject) =>
+                setTimeout(
+                  () => reject(new Error('Tempo esgotado ao carregar proposta vinculada.')),
+                  8000,
+                ),
+              ),
+            ])
             const propComp = parseValueComposition(linkedProp.value_composition)
             const propItemsComp =
               propComp && Array.isArray(propComp.itemsComposition)
@@ -2165,9 +2204,22 @@ export function OrdemServicoForm() {
 
         // Unidades de Produção e Alocações existentes
         try {
+          // [0.0.863] timeout finito (8s): alocar produção/unidades é complementar —
+          // rede parada não pode segurar o carregamento do formulário (cai no catch
+          // abaixo, que mantém a OS aberta com os dados principais já carregados).
           const [loadedUnits, loadedAllocs] = await Promise.all([
-            getProductionUnits({ somenteAtivos: false }),
-            getAllocationsByOrder(id!),
+            Promise.race([
+              getProductionUnits({ somenteAtivos: false }),
+              new Promise<never>((_, reject) =>
+                setTimeout(() => reject(new Error('Tempo esgotado ao carregar unidades.')), 8000),
+              ),
+            ]),
+            Promise.race([
+              getAllocationsByOrder(id!),
+              new Promise<never>((_, reject) =>
+                setTimeout(() => reject(new Error('Tempo esgotado ao carregar alocações.')), 8000),
+              ),
+            ]),
           ])
           setProductionUnitsList(loadedUnits)
 
@@ -2309,7 +2361,14 @@ export function OrdemServicoForm() {
     if (!orderId && !orderNum) return
     setLoadingReceivablesSummary(true)
     try {
-      const summary = await getOrderReceivablesSummary(orderId, orderNum)
+      // [0.0.863] timeout finito (8s): resumo é informativo — sem regressão de
+      // juros/mora, só proteção contra rede parada que travava o spinner.
+      const summary = await Promise.race([
+        getOrderReceivablesSummary(orderId, orderNum),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Tempo esgotado ao carregar contas a receber.')), 8000),
+        ),
+      ])
       setReceivablesSummary(summary)
     } catch (err) {
       console.warn('Erro ao carregar resumo de contas da OS:', err)
@@ -2324,7 +2383,16 @@ export function OrdemServicoForm() {
     setFiscalDocsOpen(true)
     setFiscalDocsLoading(true)
     try {
-      const entriesList = await getReceivablesByServiceOrder(id, officialNumber)
+      // [0.0.863] timeout finito (8s): modal fiscal nunca fica com loading eterno
+      const entriesList = await Promise.race([
+        getReceivablesByServiceOrder(id, officialNumber),
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error('Tempo esgotado ao carregar lançamentos fiscais.')),
+            8000,
+          ),
+        ),
+      ])
       setFiscalDocsEntries(entriesList)
       const docsClientId = entriesList.find((e) => e.client)?.client || clientId || null
       if (docsClientId) {
@@ -2347,7 +2415,13 @@ export function OrdemServicoForm() {
     if (!orderId || orderId === 'nova' || orderId === 'novo') return
     setLoadingHistory(true)
     try {
-      const records = await getOrderHistory(orderId)
+      // [0.0.863] timeout finito (8s): histórico é complementar — rede parada não trava o spinner
+      const records = await Promise.race([
+        getOrderHistory(orderId),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Tempo esgotado ao carregar histórico.')), 8000),
+        ),
+      ])
       setOrderHistoryList(records)
     } catch (err) {
       console.warn('Erro ao carregar histórico da OS:', err)
@@ -2361,7 +2435,13 @@ export function OrdemServicoForm() {
     if (!orderId || orderId === 'nova' || orderId === 'novo') return
     setLoadingPosVenda(true)
     try {
-      const records = await getCrmPosVendaList({ orderId })
+      // [0.0.863] timeout finito (8s) — mesma proteção das demais cargas complementares
+      const records = await Promise.race([
+        getCrmPosVendaList({ orderId }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Tempo esgotado ao carregar pós-venda.')), 8000),
+        ),
+      ])
       setOrderPosVendaList(records)
     } catch (err) {
       console.warn('Erro ao carregar registros de pós-venda da OS:', err)
