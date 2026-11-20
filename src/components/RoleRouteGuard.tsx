@@ -52,6 +52,29 @@ export function RoleRouteGuard({
   // erro) em vez de deixar o usuário eternamente em "VERIFICANDO PERMISSÃO DE ACESSO...".
   const [deadlineReached, setDeadlineReached] = useState(false)
   const [sendersDeadlineReached, setSendersDeadlineReached] = useState(false)
+  // REDE FINAL (0.0.867): prazo INCONDICIONAL contando da MONTAGEM do guard.
+  // O prazo por rota (acima) rearma a cada troca de pathname/search — e a própria
+  // página da OS muda a URL em vida do guard (navigate(replace) ao salvar, query
+  // do layout), o que fazia /ordens-servico/:id nunca vencer o prazo e ficar
+  // presa em "VERIFICANDO PERMISSÃO DE ACESSO...". Este timer NÃO rearma por
+  // navegação: uma vez montado o guard, em 8s a rota libera se (e somente se)
+  // não houver decisão FIRM de negação — bloqueio real (isAllowed === false)
+  // continua valendo mesmo após o prazo.
+  const [mountDeadlineReached, setMountDeadlineReached] = useState(false)
+  useEffect(() => {
+    setMountDeadlineReached(false)
+    const t = setTimeout(() => setMountDeadlineReached(true), PERMISSION_CHECK_TIMEOUT_MS)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // Efeito de segurança adicional: se qualquer espera ainda existir quando o
+  // prazo de montagem vencer, força os dois Estados de espera a liberar.
+  useEffect(() => {
+    if (!mountDeadlineReached) return
+    if (checking) setChecking(false)
+    if (isAllowed === null) setIsAllowed(true)
+    if (sendersDeadlineReached === false) setSendersDeadlineReached(true)
+  }, [mountDeadlineReached, checking, isAllowed, sendersDeadlineReached])
 
   // Prazo GLOBAL, reiniciado a cada troca de rota (location.dependency): a rota
   // /ordens-servico/:id ficava presa porque o timer era criado UMA VEZ (dependia
@@ -186,7 +209,14 @@ export function RoleRouteGuard({
   )
   // Prazo global estourado sem decisão → libera (nunca preso em carregando)
   const deadlineForceAllow = deadlineReached && (checking || isAllowed === null)
-  if (!deadlineForceAllow && (isLoading || checking || isAllowed === null || waitingSenders)) {
+  // Prazo DE MONTAGEM estourado sem decisão FIRM de negação → libera também.
+  // isAllowed === false só sobrescreve depois (acima), mantendo o bloqueio real.
+  const mountForceAllow = mountDeadlineReached && (checking || isAllowed === null)
+  if (
+    !deadlineForceAllow &&
+    !mountForceAllow &&
+    (isLoading || checking || isAllowed === null || waitingSenders)
+  ) {
     return (
       <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase">
         VERIFICANDO PERMISSÃO DE ACESSO...
