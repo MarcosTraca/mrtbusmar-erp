@@ -595,7 +595,7 @@
      orderPrintPageRule).
      ========================================================================== */
   #os-print-area[data-os-print-fill='true'] {
-    min-height: 279mm !important;
+    min-height: 276mm !important;
     display: flex !important;
     flex-direction: column !important;
   }

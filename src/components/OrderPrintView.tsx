@@ -456,8 +456,11 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             </div>
           </div>
 
-          {/* TABELA DE ITENS */}
-          <div className="mb-5 break-inside-avoid">
+          {/* [0.0.874] TABELA DE ITENS — sem break-inside-avoid no wrapper: ele tornava
+             a tabela INTEIRA inquebrável e, com vários itens, a folha 1 saía só com o
+             cabeçalho e a tabela inteira pulava para a folha 2. As linhas <tr> já têm
+             break-inside-avoid, então cada item continua sem ser cortado ao meio. */}
+          <div className="mb-5">
             <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1.5 flex justify-between items-center border-b border-gray-300 pb-1">
               <span>ITENS E SERVIÇOS DISCRIMINADOS</span>
               <span className="text-gray-500 text-[9px] font-normal font-mono">

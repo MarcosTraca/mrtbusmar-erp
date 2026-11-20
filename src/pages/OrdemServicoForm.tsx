@@ -8790,7 +8790,9 @@ export function OrdemServicoForm() {
 
       {/* DIÁLOGO PÓS-IMPRESSÃO: "Deseja imprimir sem valor em seguida?" */}
       <Dialog open={postPrintDialogOpen} onOpenChange={setPostPrintDialogOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+        {/* [0.0.874] Diálogo ampliado (max-w-xl) + break-words na descrição para
+            não gerar barra de rolagem horizontal nem cortar o texto. */}
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-xl break-words">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
               <Printer className="h-5 w-5 text-[#5B8C51]" />
