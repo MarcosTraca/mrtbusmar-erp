@@ -595,7 +595,11 @@
      orderPrintPageRule).
      ========================================================================== */
   #os-print-area[data-os-print-fill='true'] {
-    min-height: 276mm !important;
+    /* [0.0.875] 276mm encostava o rodapé no limite exato da área útil: qualquer
+       fração de mm de arredondamento do motor de impressão criava uma FOLHA 2
+       fantasma (só cabeçalho de continuação + rodapé) em OS de 1 item.
+       272mm deixa folga de ~4mm e mantém o layout preenchido. */
+    min-height: 272mm !important;
     display: flex !important;
     flex-direction: column !important;
   }
@@ -619,6 +623,12 @@
      o download era capturado no papel. Nenhum toast/overlay/notificação
      flutuante pode existir na folha — em impressão TODOS são removidos.
      ========================================================================== */
+  /* [0.0.875] O contêiner REAL dos toasts shadcn/radix é um <ol> com
+     data-radix-toast-viewport (o seletor antigo [data-radix-toast] NUNCA
+     casava — o atributo real é data-radix-toast-viewport), por isso o balão
+     "PDF EXPORTADO COM SUCESSO" continuava saindo no papel. */
+  ol[data-radix-toast-viewport],
+  li[data-radix-toast],
   section[aria-label*='Notifications'],
   section[aria-label*='notifications'],
   [data-sonner-toast],
@@ -1920,4 +1930,19 @@ select optgroup {
 }
 .proposal-blue-theme [class*='border-[#BBF7D0]'] {
   border-color: #a5cbe3 !important;
+}
+
+/* [0.0.875] TOAST NUNCA SAI NO PAPEL — o balão "PDF EXPORTADO COM SUCESSO"
+   apareceu impresso quando o usuário exportava o PDF e imprimia logo em
+   seguida: o toast do shadcn (radix ToastPrimitives) continua MONTADO no DOM
+   (viewport <ol data-radix-toast-viewport> + <li> por toast), fora de
+   .print-content-area — seletores por classe não alcançam o container real.
+   Esconder por ATRIBUTO cobre qualquer montagem atual ou futura. */
+@media print {
+  ol[data-radix-toast-viewport],
+  ol[data-radix-toast-viewport] li,
+  section[aria-label*='otification'],
+  section[aria-label*='otificação'] {
+    display: none !important;
+  }
 }
