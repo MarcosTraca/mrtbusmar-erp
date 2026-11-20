@@ -135,24 +135,9 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     const [proposalComp, setProposalComp] = useState<ValueCompositionData | null>(null)
     // [0.0.781] LOCAL do serviço por tag (cadastro de Tipos de Serviço: campo LOCAL/Execução)
     const [tagLocalMap, setTagLocalMap] = useState<Record<string, string>>({})
-    // [0.0.857/0.0.866] Dizeres "Padrão Impressos" (bloco NOTAS) — MESMO bloco
-    // da PS, garantindo que OS e PS saiam com as cláusulas idênticas. Começa
-    // com o valor pré-buscado pelo warm-up do módulo (impressão pela LISTA
-    // monta o componente e imprime ~250ms depois — sem valor inicial o bloco
-    // não entraria no papel).
-    const [printDizeres, setPrintDizeres] = useState<string>(printDizeresModuleValue)
-
-    useEffect(() => {
-      let cancelled = false
-      ensurePrintDizeres()
-        .then((txt) => {
-          if (!cancelled) setPrintDizeres(txt || '')
-        })
-        .catch(() => null)
-      return () => {
-        cancelled = true
-      }
-    }, [])
+    // [0.0.868] O bloco NOTAS NÃO é mais renderizado na IMPRESSÃO HTML — o
+    // usuário pediu: notas saem APENAS no PDF. O warm-up do módulo
+    // (ensurePrintDizeres acima) permanece para o exportador de PDF.
 
     useEffect(() => {
       const refNum = String(order.ref_proposal_number || '').trim()
@@ -233,11 +218,11 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         className="w-full bg-white text-gray-900 p-8 font-sans leading-relaxed text-xs print:p-6"
         data-os-print-fill="true"
       >
-        {/* [0.0.866] CORPO em flex-col para preencher a área útil da folha (a raiz
-          ganha min-height apenas em @media print, via main.css): o spacer fica
-          ENTRE o conteúdo (tabela de itens) e o rodapé (valores + NOTAS +
-          assinatura), que fica ANCORADO AO RODAPÉ da última folha. Ecrã:
-          idêntico ao anterior (spacer com altura 0 fora de @media print). */}
+        {/* [0.0.866/0.0.868] CORPO em flex-col para preencher a área útil da folha (a raiz
+  ganha min-height apenas em @media print, via main.css): o spacer fica
+  ENTRE o conteúdo (tabela de itens) e o rodapé (valores + assinatura),
+  que fica ANCORADO AO RODAPÉ da última folha. Ecrã: idêntico ao anterior
+  (spacer com altura 0 fora de @media print). NOTAS não saem mais aqui. */}
         <div className="os-print-body flex flex-col">
           {/* CABEÇALHO */}
           <div className="flex justify-between items-start border-b-2 border-[#2070A0] pb-3 mb-4">
@@ -718,10 +703,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             ponto desce e fica ancorado ao rodapé da folha, igual à referência. */}
           <div className="os-print-fill-spacer" aria-hidden="true" />
 
-          {/* [0.0.866] RODAPÉ DA FOLHA — valores, parcelamento, observações, NOTAS e
+          {/* [0.0.866/0.0.868] RODAPÉ DA FOLHA — valores, parcelamento, observações e
             assinatura. Vem depois do spacer: desce com a diferença e encosta no
             rodapé da área útil da folha 1 (fluxo normal — sem quebras forçadas,
-            sem folhas em branco). */}
+            sem folhas em branco). NOTAS saem apenas no PDF (pdfExport.ts). */}
           <div className="os-print-tail">
             {/* PARCELAMENTO / FATURAMENTO (exibido tanto com valor quanto sem valor se houver parcelas configuradas) */}
             {!hidePaymentTerms &&
@@ -830,18 +815,8 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               )
             })()}
 
-            {/* [0.0.857] NOTAS — MESMO bloco "Padrão Impressos" da PS (12 cláusulas),
-            garantindo paridade OS/PS no PDF e na impressão */}
-            {printDizeres && printDizeres.trim() && (
-              <div className="mb-6 border border-gray-200 rounded-lg p-3 bg-gray-50/30 break-inside-avoid">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1">
-                  NOTAS
-                </div>
-                <p className="whitespace-pre-line text-gray-700 text-[10px] uppercase leading-relaxed">
-                  {printDizeres.trim()}
-                </p>
-              </div>
-            )}
+            {/* [0.0.868] NOTAS removidas da IMPRESSÃO HTML — saem APENAS no PDF
+            (src/lib/pdfExport.ts desenha o bloco "NOTAS" com as cláusulas). */}
 
             {/* ASSINATURA NEUTRA — [0.0.866] já está no rodapé da folha (rodapé ancorado
             após o espaçador); margem externa grande não é mais necessária */}

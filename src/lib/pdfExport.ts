@@ -1974,8 +1974,12 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     currentY += 46
   }
 
-  // 5.1. NOTAS — [0.0.857] MESMO bloco "Padrão Impressos" da PROPOSTA (Dizeres):
-  // as 12 cláusulas saem idênticas no PDF da OS e no PDF da PS
+  // 5.1. NOTAS — [0.0.869] MESMO MODELO DA IMAGENS DE REFERÊNCIA do usuário
+  // ("modelo notas no pdf"): caixa ARREDONDADA, título "NOTAS" em azul e as
+  // cláusulas numeradas 1º..12º COM A MESMA DISTRIBUIÇÃO de quebra de linha
+  // do modelo (cada cláusula numerada começa em NOVA LINHA; dentro da
+  // cláusula a quebra é por largura ~97 chars @ fontSize 7 — mais largo que
+  // as antigas ~85 globais, batendo com a referência).
   let orderPrintDizeres = ''
   try {
     orderPrintDizeres = await getProposalPrintDizeres()
@@ -1985,25 +1989,34 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
 
   if (orderPrintDizeres && orderPrintDizeres.trim()) {
     const rawDizeres = orderPrintDizeres.trim().toUpperCase()
+    // Cláusulas: corta ANTES de "Nº " (1º..12º) — cada uma começa nova linha
+    const clauses = rawDizeres
+      .split(/(?=\b\d{1,2}º\s)/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+
     const dizerLines: string[] = []
-    const words = rawDizeres.split(/\s+/)
-    let curLine = ''
-    for (const w of words) {
-      if ((curLine + ' ' + w).trim().length <= 85) {
-        curLine = (curLine + ' ' + w).trim()
-      } else {
-        if (curLine) dizerLines.push(curLine)
-        curLine = w
+    for (const clause of clauses) {
+      const words = clause.split(/\s+/)
+      let curLine = ''
+      for (const w of words) {
+        if ((curLine + ' ' + w).trim().length <= 97) {
+          curLine = (curLine + ' ' + w).trim()
+        } else {
+          if (curLine) dizerLines.push(curLine)
+          curLine = w
+        }
       }
+      if (curLine) dizerLines.push(curLine)
     }
-    if (curLine) dizerLines.push(curLine)
 
     const boxH = Math.max(38, 22 + dizerLines.length * 11)
 
     if (currentY + boxH > doc.pageHeight - 60) {
       drawContinuationHeader()
     }
-    doc.drawRect({
+    // [0.0.869] Caixa ARREDONDADA (mesmo desenho do bloco NOTAS da referência)
+    doc.drawRoundedRect({
       x: marginX,
       y: currentY,
       width: contentWidth,
@@ -2011,6 +2024,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       fillColor: [1, 1, 1],
       strokeColor: COLOR_BORDER,
       lineWidth: 0.5,
+      radius: 8,
     })
     doc.drawText({
       text: 'NOTAS',

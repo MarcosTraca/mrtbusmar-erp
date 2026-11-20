@@ -21,6 +21,8 @@ interface RectShape {
   fillColor?: [number, number, number]
   strokeColor?: [number, number, number]
   lineWidth?: number
+  /** [0.0.869] Raio dos cantos em pontos — desenha a caixa com cantos arredondados (modelo NOTAS do PDF da OS). */
+  radius?: number
 }
 
 interface LineShape {
@@ -81,6 +83,13 @@ export class SimplePdfDocument {
   public drawRect(r: RectShape): void {
     if (this.currentPageIndex >= 0) {
       this.pages[this.currentPageIndex].rects.push(r)
+    }
+  }
+
+  /** [0.0.869] Caixa com cantos arredondados (curvas Bézier), mesmo traço de drawRect. */
+  public drawRoundedRect(r: Omit<RectShape, 'radius'> & { radius?: number }): void {
+    if (this.currentPageIndex >= 0) {
+      this.pages[this.currentPageIndex].rects.push({ ...r, radius: r.radius ?? 6 })
     }
   }
 
@@ -315,9 +324,30 @@ export class SimplePdfDocument {
         if (r.lineWidth) {
           stream += `${r.lineWidth.toFixed(2)} w\n`
         }
-        stream += `${r.x.toFixed(2)} ${pdfY.toFixed(2)} ${r.width.toFixed(2)} ${r.height.toFixed(
-          2,
-        )} re\n`
+        if (r.radius && r.radius > 0) {
+          // [0.0.869] Cantos arredondados via curvas Bézier (k = constante do círculo),
+          // sentido horário em coordenadas PDF (y cresce para cima).
+          const rad = Math.min(r.radius, r.width / 2, r.height / 2)
+          const k = rad * 0.5523
+          const L = r.x
+          const R = r.x + r.width
+          const B = pdfY
+          const T = pdfY + r.height
+          stream += `${(L + rad).toFixed(2)} ${B.toFixed(2)} m\n`
+          stream += `${(R - rad).toFixed(2)} ${B.toFixed(2)} l\n`
+          stream += `${(R - rad + k).toFixed(2)} ${B.toFixed(2)} ${R.toFixed(2)} ${(B + rad - k).toFixed(2)} ${R.toFixed(2)} ${(B + rad).toFixed(2)} c\n`
+          stream += `${R.toFixed(2)} ${(T - rad).toFixed(2)} l\n`
+          stream += `${R.toFixed(2)} ${(T - rad + k).toFixed(2)} ${(R - rad + k).toFixed(2)} ${T.toFixed(2)} ${(R - rad).toFixed(2)} ${T.toFixed(2)} c\n`
+          stream += `${(L + rad).toFixed(2)} ${T.toFixed(2)} l\n`
+          stream += `${(L + rad - k).toFixed(2)} ${T.toFixed(2)} ${L.toFixed(2)} ${(T - rad + k).toFixed(2)} ${L.toFixed(2)} ${(T - rad).toFixed(2)} c\n`
+          stream += `${L.toFixed(2)} ${(B + rad).toFixed(2)} l\n`
+          stream += `${L.toFixed(2)} ${(B + rad - k).toFixed(2)} ${(L + rad - k).toFixed(2)} ${B.toFixed(2)} ${(L + rad).toFixed(2)} ${B.toFixed(2)} c\n`
+          stream += `h\n`
+        } else {
+          stream += `${r.x.toFixed(2)} ${pdfY.toFixed(2)} ${r.width.toFixed(2)} ${r.height.toFixed(
+            2,
+          )} re\n`
+        }
         if (r.fillColor && r.strokeColor) {
           stream += `B\n`
         } else if (r.fillColor) {

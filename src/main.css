@@ -81,13 +81,13 @@
     --primary-foreground: 0 0% 100%;
 
     --secondary: 212 30% 18%;
-    --secondary-foreground: 210 25% 92%;
+    --secondary-foreground: 211 35% 16%;
 
     --muted: 212 25% 20%;
     --muted-foreground: 210 15% 65%;
 
     --accent: 212 32% 19%;
-    --accent-foreground: 202 75% 75%;
+    --accent-foreground: 212 75% 75%;
 
     --destructive: 8 55% 50%;
     --destructive-foreground: 0 0% 100%;
@@ -101,8 +101,8 @@
     --sidebar-primary: 202 67% 48%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 212 32% 19%;
-    --sidebar-accent-foreground: 202 75% 75%;
-    --sidebar-border: 212 28% 20%;
+    --sidebar-accent-foreground: 212 75% 75%;
+    --sidebar-border: 212 28% 22%;
     --sidebar-ring: 202 67% 48%;
   }
 
@@ -586,12 +586,13 @@
      valores. A raiz da impressão da OS ganha min-height = área útil da folha
      (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
      (.os-print-fill-spacer) absorve a sobra ENTRE o conteúdo (tabela de itens)
-     e o rodapé (.os-print-tail = valores/parcelas/observações/NOTAS/assinatura),
-     que desce e fica ANCORADO AO RODAPÉ da folha. Fora de @media print as
-     regras abaixo não existem: nada muda na tela.
-     IMPORTANTE: a raiz NÃO tem altura EXATA nem quebra forçada — o conteúdo
-     flui normalmente para as folhas 2+ (sem folhas em branco; cabeçalho de
-     continuação continua saindo do @page margin boxes de orderPrintPageRule).
+     e o rodapé (.os-print-tail = valores/parcelas/observações/assinatura —
+     [0.0.868] NOTAS saem APENAS no PDF), que desce e fica ANCORADO AO RODAPÉ
+     da folha. Fora de @media print as regras abaixo não existem: nada muda na
+     tela. IMPORTANTE: a raiz NÃO tem altura EXATA nem quebra forçada — o
+     conteúdo flui normalmente para as folhas 2+ (sem folhas em branco;
+     cabeçalho de continuação continua saindo do @page margin boxes de
+     orderPrintPageRule).
      ========================================================================== */
   #os-print-area[data-os-print-fill='true'] {
     min-height: 279mm !important;
@@ -608,6 +609,34 @@
   #os-print-area[data-os-print-fill='true'] .os-print-fill-spacer {
     flex: 1 1 48px !important;
     min-height: 0 !important;
+  }
+
+  /* ==========================================================================
+     TOASTS/OVERLAYS FORA DO PAPEL (0.0.868)
+     O toast "PDF EXPORTADO COM SUCESSO — O ARQUIVO ... FOI BAIXADO." aparecia
+     IMPRESSO NO MEIO DA FOLHA na pré-visualização do navegador: o usuário
+     clicava em IMPRIMIR/PDF e, durante o window.print(), o toast montado após
+     o download era capturado no papel. Nenhum toast/overlay/notificação
+     flutuante pode existir na folha — em impressão TODOS são removidos.
+     ========================================================================== */
+  section[aria-label*='Notifications'],
+  section[aria-label*='notifications'],
+  [data-sonner-toast],
+  [data-sonner-toaster],
+  [data-radix-toast],
+  ol[data-sonner-toast],
+  [role='status'][aria-live],
+  .toast,
+  .Toaster,
+  #toast-container {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
   }
 
   /* ==========================================================================
@@ -652,7 +681,6 @@ body,
 .bg-\[\#F4F7F2\],
 .bg-\[\#F8FAF7\],
 .bg-\[\#FAFCF9\],
-.bg-\[\#FAFDF9\],
 .bg-\[\#E8F2E4\],
 .bg-\[\#D6E8CF\],
 .bg-\[\#F6FAF4\]\/40,
@@ -790,7 +818,7 @@ table thead th svg {
 }
 
 .hover\:border-\[\#5B8C51\]:hover,
-.hover\:border-\[\#8FB887\]:hover,
+.hover\:border-\[\#5B8C51\]:hover,
 .hover\:border-\[\#2D5A27\]:hover {
   border-color: var(--mrt-theme-primary-hover, #1b5e86) !important;
 }
@@ -1028,8 +1056,8 @@ table td:last-child {
    1. Páginas utilizam largura máxima ampla, encostando na barra lateral e na
       borda direita com espaçamento pequeno (12-16px desktop, 8-10px mobile).
    2. Linhas das tabelas/listagens compactadas (padding vertical reduzido para
-      py-2 / 7-8px, th py-2 / 8px) para caber mais linhas na tela e melhorar
-      a eficiência operacional, sem alterar fontes, badges ou ícones de ação.
+      py-2 / 7-8px, th py-2 / 8px) para caber mais linhas na tela e melhorar a
+      eficiência operacional, sem alterar fontes, badges ou ícones de ação.
    ========================================================================== */
 @media screen {
   /* Alargamento e aproveitamento máximo do espaço útil em tela cheia */
@@ -1343,8 +1371,7 @@ aside nav button {
    (a) o elemento declara cor própria (classe text-...), ou
    (b) está dentro de um painel interno de fundo CLARO explícito (bg-white,
        gradientes from-[#F...] ou fundos bg-[#E...]/bg-[#F...]) — painéis claros
-       internos (ex.: TOTAL DE VENDAS na OS, 0.0.718) mantêm a própria cor.
-   Assim o branco vale só para o cabeçalho/controles da própria barra azul. */
+       internos (ex.: TOTAL DE VENDAS na OS, 0.0.718) mantêm a própria cor. */
 .bg-\[\#2070A0\]
   :is(h1, h2, h3, h4):not([class*='text-']):not([class*='bg-white'] *):not(
     [class*='from-[#F'] *
@@ -1451,31 +1478,6 @@ input[class*='bg-white']:not([class*='bg-white/'])::placeholder {
   color: #64748b !important;
 }
 
-/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL
-=======
-input[class*='bg-white']:not([class*='bg-white/'])::placeholder {
-  color: #64748b !important;
-}
-
-/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL
-=======
-/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL (0.0.731) — peso máximo, a
-=======
-/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL (0.0.731) — peso máximo, a
-=======
-input.bg-white::placeholder,
-input[class*='bg-white']:not([class*='bg-white/'])::placeholder {
-  color: #64748b !important;
-}
-
-/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL
-=======
-input[class*='bg-white']:not([class*='bg-white/'])::placeholder {
-  color: #64748b !important;
-}
-
-/* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL
-=======
 /* 4b. CONTROLES TRANSLÚCIDOS SOBRE A FAIXA AZUL (0.0.731) — peso máximo, a
    cascata não pode perder. Casam APENAS variantes translúcidas de bg-white
    (bg-white/10, /20, /95...), nunca o fundo branco sólido (esse fica escuro).
