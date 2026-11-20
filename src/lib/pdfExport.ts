@@ -31,7 +31,7 @@ import {
   formatZeroPad,
   formatInstallmentLabel,
 } from '@/lib/formatters'
-import { wrapPdfText } from '@/lib/pdfTextWrap'
+import { wrapPdfText, measurePdfText } from '@/lib/pdfTextWrap'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
 
 /**
@@ -1245,14 +1245,22 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       font: 'F1',
       color: COLOR_BLUE,
     })
-    doc.drawText({
-      text: `ORDEM DE SERVIÇO ${officialNum} — PÁG. ${pdfPageNum}`,
-      x: marginX + contentWidth - 205,
-      y: 40,
-      fontSize: 9.5,
-      font: 'F2',
-      color: COLOR_DARK,
-    })
+    // [0.0.877] Direita igual à folha 1: "OS nº X" grande + "ORDEM DE SERVIÇO (OS)"
+    // + "PÁG. N" — versão compacta do cabeçalho completo, alinhado à direita.
+    const rightAlignX = (text: string, fontSize: number, isBold: boolean, y = 40) => {
+      const w = measurePdfText(text, fontSize, isBold)
+      doc.drawText({
+        text,
+        x: marginX + contentWidth - w,
+        y,
+        fontSize,
+        font: isBold ? 'F2' : 'F1',
+        color: COLOR_DARK,
+      })
+    }
+    rightAlignX(officialNum, 12, true, 40)
+    rightAlignX('ORDEM DE SERVIÇO (OS)', 7, true, 52)
+    rightAlignX(`PÁG. ${pdfPageNum}`, 7, false, 62)
     doc.drawLine({
       x1: marginX,
       y1: 24 + contH,
@@ -2005,6 +2013,9 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   // document_texts (chave 'dizeres_gerais_proposta'). Se chegarem vazios aqui,
   // o problema é de DADOS, não de ordem dos blocos — o bloco 5.2 (comentários)
   // desenhado sozinho parecia "comentário em cima das notas".
+  console.log(
+    `[OS-PDF] bloco NOTAS da OS: ${orderPrintDizeres ? orderPrintDizeres.trim().length : 0} chars lidos de document_texts`,
+  )
   if (!orderPrintDizeres || !orderPrintDizeres.trim()) {
     console.warn(
       '[OS-PDF] document_texts sem dizeres de impressão — bloco NOTAS não será desenhado',
@@ -2034,43 +2045,58 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       if (curLine) dizerLines.push(curLine)
     }
 
-    const boxH = Math.max(38, 22 + dizerLines.length * 11)
+    // [0.0.877] Caixa NOTAS pode ULTRAPASSAR a altura útil da página (12 cláusulas
+    // + quebras): se a caixa inteira não couber, ela era desenhada de qualquer
+    // jeito e o texto saía CORTADO/invisível — principal causa do "PDF sem
+    // NOTAS". Agora o bloco renderiza linha a linha: cabeça no espaço restante,
+    // fecha a caixa, chama drawContinuationHeader() e continua numa nova caixa
+    // na página seguinte (sem elemento no fluxo HTML — sem folha fantasma).
+    const maxBottom = doc.pageHeight - 60
+    let dizerIdx = 0
+    while (dizerIdx < dizerLines.length) {
+      const remaining = maxBottom - currentY
+      const availableLines = Math.max(1, Math.floor((remaining - 24) / 11))
+      const chunk = dizerLines.slice(dizerIdx, dizerIdx + availableLines)
+      const chunkH = Math.max(38, 22 + chunk.length * 11)
 
-    if (currentY + boxH > doc.pageHeight - 60) {
-      drawContinuationHeader()
-    }
-    // [0.0.869] Caixa ARREDONDADA (mesmo desenho do bloco NOTAS da referência)
-    doc.drawRoundedRect({
-      x: marginX,
-      y: currentY,
-      width: contentWidth,
-      height: boxH,
-      fillColor: [1, 1, 1],
-      strokeColor: COLOR_BORDER,
-      lineWidth: 0.5,
-      radius: 8,
-    })
-    doc.drawText({
-      text: 'NOTAS',
-      x: marginX + 8,
-      y: currentY + 12,
-      fontSize: 8,
-      font: 'F2',
-      color: COLOR_BLUE,
-    })
-    let lineY = currentY + 24
-    for (const dLine of dizerLines) {
-      doc.drawText({
-        text: dLine,
-        x: marginX + 8,
-        y: lineY,
-        fontSize: 7,
-        font: 'F1',
-        color: COLOR_DARK,
+      // Caixa ARREDONDADA (mesmo desenho do bloco NOTAS da referência)
+      doc.drawRoundedRect({
+        x: marginX,
+        y: currentY,
+        width: contentWidth,
+        height: chunkH,
+        fillColor: [1, 1, 1],
+        strokeColor: COLOR_BORDER,
+        lineWidth: 0.5,
+        radius: 8,
       })
-      lineY += 11
+      doc.drawText({
+        text: dizerIdx === 0 ? 'NOTAS' : 'NOTAS (CONTINUAÇÃO)',
+        x: marginX + 8,
+        y: currentY + 12,
+        fontSize: 8,
+        font: 'F2',
+        color: COLOR_BLUE,
+      })
+      let lineY = currentY + 24
+      for (const dLine of chunk) {
+        doc.drawText({
+          text: dLine,
+          x: marginX + 8,
+          y: lineY,
+          fontSize: 7,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+        lineY += 11
+      }
+      dizerIdx += chunk.length
+      currentY += chunkH + 8
+
+      if (dizerIdx < dizerLines.length) {
+        drawContinuationHeader()
+      }
     }
-    currentY += boxH + 8
   }
 
   // 5.2. COMENTÁRIOS INTERNOS — [0.0.791] só sai na impressão se print_comentarios === true — mesmo gate da proposta

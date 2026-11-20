@@ -490,8 +490,11 @@ export function OrdemServicoForm() {
     multa_percent: number
     juros_percent_month: number
   } | null>(null)
-  // Toggle "INCLUIR JUROS E MORA NO TOTAL A RECEBER" — MARCADO POR PADRÃO
-  const [applyFeesToTotal, setApplyFeesToTotal] = useState<boolean>(true)
+  // Toggle "INCLUIR JUROS E MORA NO TOTAL A RECEBER"
+  // [0.0.877] DESMARCADO por padrão (pedido do usuário). Se o lançamento já tem
+  // apply_fees gravado (persistência via updateFinanceEntry), o valor gravado
+  // sobrescreve o default na carga do resumo de contas a receber.
+  const [applyFeesToTotal, setApplyFeesToTotal] = useState<boolean>(false)
 
   useEffect(() => {
     let isCurrent = true
@@ -1343,8 +1346,9 @@ export function OrdemServicoForm() {
     }
   }, [receivablesSummary, orderFeesSettings])
 
-  // [0.0.871] Toggle "INCLUIR JUROS E MORA NO TOTAL A RECEBER" — persiste por título em
-  // apply_fees (mesmo campo do Financeiro). Marcado por padrão (true).
+  // [0.0.877] Toggle "INCLUIR JUROS E MORA NO TOTAL A RECEBER" — persiste por título em
+  // apply_fees (mesmo campo do Financeiro). Default DESMARCADO (false) só para
+  // lançamentos sem escolha gravada — o valor persistido vence o default.
   const handleToggleApplyFees = async (checked: boolean) => {
     setApplyFeesToTotal(checked)
     if (!receivablesSummary?.entries?.length) return
@@ -2463,6 +2467,15 @@ export function OrdemServicoForm() {
         ),
       ])
       setReceivablesSummary(summary)
+      // [0.0.877] Respeita a escolha JÁ GRAVADA (apply_fees em finance_entries):
+      // se existe algum valor persistido, o toggle reflete o gravado; o default
+      // DESMARCADO só vale para lançamentos sem escolha registrada.
+      const persisted = (summary.entries || []).find(
+        (e) => (e as any).apply_fees === true || (e as any).apply_fees === false,
+      )
+      if (persisted) {
+        setApplyFeesToTotal(Boolean((persisted as any).apply_fees))
+      }
     } catch (err) {
       console.warn('Erro ao carregar resumo de contas da OS:', err)
     } finally {

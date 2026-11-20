@@ -68,7 +68,14 @@ export async function installOrderPrintPageRule(opts: { orderLabel: string }) {
        max-width: 42mm;`
   }
 
-  const label = (opts.orderLabel || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+  // [0.0.877] "OS nº X" à direita (mesmo formato da folha 1) — ex. "OS nº 5/26"
+  const orderLabel = (opts.orderLabel || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+  const label = orderLabel
+    ? `OS nº ${orderLabel
+        .replace(/^OS\s*n[ºo°]\s*/i, '')
+        .replace(/^OS-?/i, '')
+        .trim()}`
+    : ''
 
   const style = document.createElement('style')
   style.id = STYLE_ID
@@ -82,7 +89,8 @@ export async function installOrderPrintPageRule(opts: { orderLabel: string }) {
       vertical-align: bottom;
     }
     @top-right {
-      content: 'Ordem de Serviço ${label} — PÁG. ' counter(page);
+      content: '${label ? label + ' — ' : ''}PÁG. ' counter(page);
+      /* [0.0.877] formato igual ao da folha 1: "OS nº X — PÁG. N" à direita */
       font-family: 'Segoe UI', Arial, sans-serif;
       font-size: 8pt;
       font-weight: 700;

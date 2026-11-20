@@ -97,26 +97,66 @@ export async function getProposalPredeterminedNotes(): Promise<string> {
 /**
  * Busca os dizeres do tipo "Padrão Impressos da Proposta" cadastrados em Dizeres
  * para exibição exclusiva na impressão e no PDF da proposta.
+ *
+ * [0.0.877] Fonte ÚNICA de verdade: o registro que o usuário cadastra/edita em
+ * Comercial → Notas do Sistema → "Dizeres Padrão Impressos da Proposta" (mesma
+ * tela usada para editar o texto das cláusulas 1º..12º que a impressão da
+ * Proposta já desenha). A busca anterior só casava a chave EXATA
+ * 'dizeres_gerais_proposta' — se o registro do sistema tivesse a chave sob
+ * outra grafia (ex.: 'dizeres-impressos', 'dizeres_gerais_proposta ' com
+ * espaço, ou título com variação), caía no fallback por categoria e podia vir
+ * vazio (queixa "PDF sem NOTAS"). Agora: igualdade exata de chave OU de título
+ * (normalizado, sem acento/maiúscula), depois fallback pelos demais critérios
+ * de impressão. Logging [OS-PDF] sempre — diagnóstico do PDF vazio no console.
  */
 export async function getProposalPrintDizeres(): Promise<string> {
   try {
-    // 1. Tenta buscar pela chave canônica 'dizeres_gerais_proposta'
-    const direct = await getDocumentTextByKey('dizeres_gerais_proposta')
-    if (direct && (direct.content || '').trim()) {
-      return direct.content.trim()
-    }
-
-    // 2. Busca na categoria 'proposta' itens que combinem com o título / chave de impressão
+    // 1. Lista a categoria 'proposta' UMA vez (rede única) e casa na memória:
+    //    igualdade EXATA de chave OU de título normalizado — cobre qualquer
+    //    grafia da chave usada pelo registro real do sistema.
     const list = await pb.collection('document_texts').getFullList<DocumentTextModel>({
       filter: "category = 'proposta'",
       sort: 'title',
     })
-    const printItems = list.filter((item) => isPrintOnlyDocumentText(item))
-    const parts = printItems.map((item) => (item.content || '').trim()).filter((c) => c.length > 0)
 
-    return parts.join('\n\n')
+    const norm = (s: string) =>
+      (s || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[\s-]+/g, '_')
+
+    const wantedKeys = new Set(['dizeres_gerais_proposta', 'dizeres_impressos_proposta'])
+    const wantedTitles = new Set([
+      'dizeres_padrao_impressos_da_proposta',
+      'padrao_impressos_da_proposta',
+      'dizeres_impressos_da_proposta',
+    ])
+
+    const printItems = list.filter((item) => {
+      const k = norm(item.key || '')
+      const t = norm(item.title || '')
+      return (
+        wantedKeys.has(k) ||
+        wantedTitles.has(t) ||
+        t.includes('padrao_impressos') ||
+        t.includes('dizeres_padrao') ||
+        isPrintOnlyDocumentText(item)
+      )
+    })
+
+    const parts = printItems.map((item) => (item.content || '').trim()).filter((c) => c.length > 0)
+    const result = parts.join('\n\n')
+
+    console.log(
+      `[OS-PDF] getProposalPrintDizeres: ${list.length} registros em document_texts/proposta, ` +
+        `${printItems.length} de impressão casados, texto lido = ${result.length} chars`,
+    )
+
+    return result
   } catch (err) {
-    console.warn('Erro ao carregar dizeres padrão impressos da proposta:', err)
+    console.warn('[OS-PDF] Erro ao carregar dizeres padrão impressos da proposta:', err)
     return ''
   }
 }
