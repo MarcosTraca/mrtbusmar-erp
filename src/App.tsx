@@ -15,6 +15,7 @@ import { InactivityLockScreen } from '@/components/InactivityLockScreen'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { useAuth } from '@/hooks/use-auth'
 import { useAppBrandFavicon } from '@/hooks/use-app-brand-favicon'
+import { useBuildRefreshWatcher, BuildRefreshBanner } from '@/hooks/use-build-refresh'
 import Layout from '@/components/Layout'
 
 // Páginas Públicas
@@ -101,6 +102,10 @@ function AppRoutes() {
   const { isLocked } = useSystemLock()
   const { user, isScreenLocked } = useAuth()
   const location = useLocation()
+  // [0.0.859] Detector de build obsoleto: recarrega UMA vez no load/foco quando
+  // existe versão publicada mais nova (anti-loop em sessionStorage) e, durante
+  // o uso (a cada 60s), só acende o aviso discreto de atualização.
+  const buildUpdateAvailable = useBuildRefreshWatcher()
 
   // Sincroniza o favicon com a marca MRT Busmar (monograma MB azul #2070A0 e logo se cadastrada)
   useAppBrandFavicon()
@@ -129,6 +134,9 @@ function AppRoutes() {
       {!isKioskRoute && isScreenLocked && !isIndividualBlocked && !isLocked && (
         <InactivityLockScreen />
       )}
+      {/* Aviso discreto "NOVA VERSÃO DISPONÍVEL — CLIQUE PARA ATUALIZAR" (nunca
+          recarrega sozinho durante o uso; fora de impressão). */}
+      <BuildRefreshBanner visible={buildUpdateAvailable} />
       <Routes>
         {/* Rota do PONTO DA PRODUÇÃO (controlada por permissão de acesso por cargo quando logado) */}
         <Route
