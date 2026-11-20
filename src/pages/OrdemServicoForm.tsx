@@ -200,6 +200,10 @@ import ExportDataButton from '@/components/ExportDataButton'
 import type { ExportColumn } from '@/lib/exportUtils'
 import { HEADER_BTN_SOLID_CLASS, HEADER_BTN_SOLID_STYLE } from '@/lib/headerActionStyles'
 import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/orderPrintPageRule'
+// [0.0.870] JUROS E MORA NA OS — MESMA FUNÇÃO do Financeiro/Contas a Receber
+import { calcOverdueFees, getFinanceFeesSettings } from '@/services/financeFees'
+import { Percent } from 'lucide-react'
+import { pb } from '@/lib/pocketbase/client'
 
 // Padrão de status da Ordem de Serviço
 const SERVICE_ORDER_STATUSES = [
@@ -480,6 +484,29 @@ export function OrdemServicoForm() {
   const [fiscalDocsClient, setFiscalDocsClient] = useState<ClientModel | null>(null)
   const [fiscalDocsLoading, setFiscalDocsLoading] = useState(false)
   const [loadingReceivablesSummary, setLoadingReceivablesSummary] = useState(false)
+
+  // [0.0.870] JUROS E MORA NO BLOCO FINANCEIRO/CONTAS A RECEBER DA OS
+  // Percentuais reais de finance_fees_settings (mesma fonte do Financeiro)
+  const [orderFeesSettings, setOrderFeesSettings] = useState<{
+    multa_percent: number
+    juros_percent_month: number
+  } | null>(null)
+  // Toggle "INCLUIR JUROS E MORA NO TOTAL A RECEBER" — MARCADO POR PADRÃO
+  const [applyFeesToTotal, setApplyFeesToTotal] = useState<boolean>(true)
+
+  useEffect(() => {
+    let isCurrent = true
+    getFinanceFeesSettings()
+      .then((f) => {
+        if (isCurrent) {
+          setOrderFeesSettings({ multa_percent: f.multa_percent, juros_percent_month: f.juros_percent_month })
+        }
+      })
+      .catch(() => null)
+    return () => {
+      isCurrent = false
+    }
+  }, [])
 
   // Campos do formulário
   const [officialNumber, setOfficialNumber] = useState<string>('OS-NOVA')
@@ -1282,6 +1309,27 @@ export function OrdemServicoForm() {
   const effectiveReadOnly = isViewOnlyMode || isCancelled || !isAllowedToSave
   const canUpdate = effectiveReadOnly ? false : isAdmin || (rawCanUpdate && canEdit && canSave)
   const canDelete = effectiveReadOnly ? false : isAdmin || rawCanDelete
+
+ // [0.0.870] Fechamento consolidado de juros+mora sobre as parcelas VENCIDAS
+  // (usa EXATAMENTE calcOverdueFees, a mesma função do Financeiro — nada de recálculo paralelo)
+  const orderOverdueFees = useMemo(() => {
+    const fees = orderFeesSettings || { multa_percent: 2, juros_percent_month: 1 }
+    let juros = 0
+    let mora = 0
+    let dias = 0
+    for (const ent of receivablesSummary?.entries || []) {
+      if (ent.type !== 'receivable' || ent.status === 'pago') continue
+      const f = calcOverdueFees(
+        { due_date: (ent.due_date || '').slice(0, 10), amount: ent.amount },
+        fees,
+      )
+      if (f.days <= 0) continue
+      juros += f.juros
+      mora += f.mora
+      dias = Math.max(dias, f.days)
+    }
+    return { juros, mora, dias, total: juros + mora, hasOverdue: dias > 0 }
+  }, [receivablesSummary, orderFeesSettings])
 
   // Resumo de crédito do cliente para exibição no card de identificação (TAREFA B)
   const [clientCreditInfo, setClientCreditInfo] = useState<ClientCreditBalanceSummary | null>(null)
@@ -4280,15 +4328,28 @@ export function OrdemServicoForm() {
         title: 'PDF EXPORTADO COM SUCESSO',
         description: `O ARQUIVO OS-${officialNumber.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}.PDF FOI BAIXADO.`,
       })
-    } catch (err: any) {
-      console.error('Erro ao exportar OS para PDF:', err)
-      toast({
-        title: 'ERRO AO EXPORTAR PDF',
-        description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
-        variant: 'destructive',
-      })
-    } finally {
+      } catch (err: any) {
+        console.error('Erro ao exportar OS para PDF:', err)
+        toast({
+          title: 'ERRO AO EXPORTAR PDF',
+          description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
+          variant: 'destructive',
+        })
+      } finally {
+        setExportingPdf(false)
+      }
+    } else {
       setExportingPdf(false)
+      try {
+        await exportOrderToPdf(currentOrder)
+      } catch (err: any) {
+        console.error('Erro ao exportar OS para PDF:', err)
+        toast({
+          title: 'ERRO AO EXPORTAR PDF',
+          description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
+          variant: 'destructive',
+        })
+      }
     }
   }
 
