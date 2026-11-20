@@ -129,6 +129,7 @@ import {
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { exportOrderToPdf } from '@/lib/pdfExport'
+import { AutoGrowingTextarea } from '@/components/AutoGrowingTextarea'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
 import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'
 import { QuickClientModal } from '@/components/QuickClientModal'
@@ -7904,12 +7905,16 @@ export function OrdemServicoForm() {
                       <Label htmlFor="order_notes" className="text-xs font-semibold text-[#22301E]">
                         Observações da Ordem de Serviço
                       </Label>
-                      <Textarea
+                      {/* [0.0.869] Visualização ÚNICA sem barra de rolagem: o campo
+                          de NOTAS (observações/dizeres) cresce até mostrar o texto
+                          inteiro — conferência de uma vez, conforme pedido do usuário.
+                          Afeta APENAS a tela: impressão e PDF não mudam. */}
+                      <AutoGrowingTextarea
                         id="order_notes"
-                        rows={3}
+                        minRows={3}
                         placeholder="Especificações das ferramentas, tolerâncias, acabamento, frete..."
                         value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
+                        onChange={setNotes}
                         className="rounded-xl border-[#DCE8D6] text-xs"
                       />
                     </div>
