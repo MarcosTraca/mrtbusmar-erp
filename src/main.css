@@ -582,6 +582,35 @@
   }
 
   /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+     (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
+     (.os-print-fill-spacer) absorve a sobra ENTRE o conteúdo (tabela de itens)
+     e o rodapé (.os-print-tail = valores/parcelas/observações/NOTAS/assinatura),
+     que desce e fica ANCORADO AO RODAPÉ da folha. Fora de @media print as
+     regras abaixo não existem: nada muda na tela.
+     IMPORTANTE: a raiz NÃO tem altura EXATA nem quebra forçada — o conteúdo
+     flui normalmente para as folhas 2+ (sem folhas em branco; cabeçalho de
+     continuação continua saindo do @page margin boxes de orderPrintPageRule).
+     ========================================================================== */
+  #os-print-area[data-os-print-fill='true'] {
+    min-height: 279mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  #os-print-area[data-os-print-fill='true'] > .os-print-body {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  #os-print-area[data-os-print-fill='true'] .os-print-fill-spacer {
+    flex: 1 1 48px !important;
+    min-height: 0 !important;
+  }
+
+  /* ==========================================================================
      Tabela mestre para repetição nativa de cabeçalho institucional em todas as folhas A4 */
   .report-print-table {
     width: 100% !important;
