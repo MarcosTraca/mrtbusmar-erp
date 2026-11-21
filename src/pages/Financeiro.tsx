@@ -3351,9 +3351,11 @@ export default function Financeiro() {
           </TooltipProvider>
         </div>
 
-        {/* Linha dos ÚLTIMOS 12 MESES (chips clicáveis) — preenche os filtros
-            DE/ATÉ já existentes; nenhum filtro ou consulta paralela é criada. */}
+        {/* Linha dos ÚLTIMOS 12 MESES + MESES FUTUROS COM VENCIMENTOS (chips
+            clicáveis) — preenche os filtros DE/ATÉ já existentes; nenhum filtro
+            ou consulta paralela é criada. Ordem DECRESCENTE (nov, out, set...). */}
         <FinanceMonthChips
+          entries={entries}
           startDateFilter={startDateFilter}
           endDateFilter={endDateFilter}
           onSelectMonth={handleSelectMonthChip}

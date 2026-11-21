@@ -38,18 +38,31 @@ export interface Last12MonthsChip {
   month: number
 }
 
-/** Gera os últimos 12 meses (mais antigo primeiro, até o mês corrente). */
-export function buildLast12Months(now: Date = new Date()): Last12MonthsChip[] {
+/**
+ * Gera a janela de meses do Financeiro (0.0.886 — definição final do usuário):
+ * meses PASSADOS (11 para trás) + o mês corrente + meses FUTUROS que tenham
+ * vencimentos ("preciso saber o que tem a vencer e a receber"). Ordem sempre
+ * DECRESCENTE (mais recente primeiro: nov 2026, out 2026, set 2026...).
+ * Cada chip preenche os filtros startDateFilter/endDateFilter já existentes
+ * (primeiro ao último dia do mês) — não cria consulta nova, apenas alimenta
+ * os filtros. Chip do mês selecionado: fundo azul #2070A0 com texto branco.
+ */
+export function buildLast12Months(
+  now: Date = new Date(),
+  futureMonthKeys: Set<string> = new Set(),
+): Last12MonthsChip[] {
   const chips: Last12MonthsChip[] = []
   const base = new Date(now.getFullYear(), now.getMonth(), 1)
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(base.getFullYear(), base.getMonth() - i, 1)
+  const built = new Map<string, Last12MonthsChip>()
+  const pushChip = (d: Date) => {
     const year = d.getFullYear()
     const month = d.getMonth() + 1 // 1-12
+    const key = `${year}-${String(month).padStart(2, '0')}`
+    if (built.has(key)) return
     const mm = String(month).padStart(2, '0')
     const lastDay = new Date(year, month, 0).getDate()
-    chips.push({
-      key: `${year}-${mm}`,
+    built.set(key, {
+      key,
       label: `${MONTH_LABELS[d.getMonth()]} ${year}`,
       start: `${year}-${mm}-01`,
       end: `${year}-${mm}-${String(lastDay).padStart(2, '0')}`,
@@ -57,6 +70,19 @@ export function buildLast12Months(now: Date = new Date()): Last12MonthsChip[] {
       month,
     })
   }
+  // 11 meses para trás + corrente
+  for (let i = 11; i >= 0; i--) {
+    pushChip(new Date(base.getFullYear(), base.getMonth() - i, 1))
+  }
+  // Meses futuros com vencimentos (até 24 meses à frente, por segurança)
+  for (let i = 1; i <= 24; i++) {
+    const d = new Date(base.getFullYear(), base.getMonth() + i, 1)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    if (futureMonthKeys.has(key)) pushChip(d)
+  }
+  for (const c of built.values()) chips.push(c)
+  // DECRESCENTE: mais recente primeiro
+  chips.sort((a, b) => b.key.localeCompare(a.key))
   return chips
 }
 
@@ -67,6 +93,7 @@ export function monthKeyOfDate(dateStr: string): string {
 }
 
 interface FinanceMonthChipsProps {
+  entries: { due_date?: string }[]
   startDateFilter: string
   endDateFilter: string
   onSelectMonth: (chip: Last12MonthsChip) => void
@@ -74,12 +101,22 @@ interface FinanceMonthChipsProps {
 }
 
 export function FinanceMonthChips({
+  entries,
   startDateFilter,
   endDateFilter,
   onSelectMonth,
   onClear,
 }: FinanceMonthChipsProps) {
-  const chips = useMemo(() => buildLast12Months(), [])
+  // [0.0.886] Meses futuros com vencimentos ganham chip próprio (dados já
+  // carregados na consulta de 0000-01-01 em diante — nada novo é buscado).
+  const chips = useMemo(() => {
+    const future = new Set<string>()
+    for (const e of entries) {
+      const mk = monthKeyOfDate((e.due_date || '').slice(0, 10))
+      if (mk) future.add(mk)
+    }
+    return buildLast12Months(new Date(), future)
+  }, [entries])
   const activeKey = useMemo(() => {
     // Considera selecionado somente quando o período cobre exatamente um mês cheio
     if (!startDateFilter || !endDateFilter) return ''

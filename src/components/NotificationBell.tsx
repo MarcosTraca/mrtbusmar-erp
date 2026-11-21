@@ -918,11 +918,14 @@ export function NotificationBell() {
 
               if (notif.link) {
                 let viewLink = notif.link
+                // [0.0.886] O Administrador NUNCA abre em somente-leitura: o ?view=1
+                // do sino travava o admin na Proposta/OS como "apenas visualização".
                 if (
-                  (viewLink.startsWith('/propostas/') &&
+                  !isAdminBell &&
+                  ((viewLink.startsWith('/propostas/') &&
                     !viewLink.includes('nova') &&
                     !viewLink.includes('novo')) ||
-                  (viewLink.startsWith('/ordens-servico/') && !viewLink.includes('novo'))
+                    (viewLink.startsWith('/ordens-servico/') && !viewLink.includes('novo')))
                 ) {
                   if (!viewLink.includes('view=1') && !viewLink.includes('readonly=1')) {
                     const sep = viewLink.includes('?') ? '&' : '?'
