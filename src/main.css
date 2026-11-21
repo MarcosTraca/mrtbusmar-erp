@@ -595,11 +595,13 @@
      orderPrintPageRule).
      ========================================================================== */
   #os-print-area[data-os-print-fill='true'] {
-    /* [0.0.875] 276mm encostava o rodapé no limite exato da área útil: qualquer
-       fração de mm de arredondamento do motor de impressão criava uma FOLHA 2
-       fantasma (só cabeçalho de continuação + rodapé) em OS de 1 item.
-       272mm deixa folga de ~4mm e mantém o layout preenchido. */
-    min-height: 272mm !important;
+    /* [0.0.881] 272mm ainda gerava o vão gigante entre "VALOR TOTAL DA OS" e
+       "PROGRAMAÇÃO DE PAGAMENTO" na OS de 1 item (o usuário marcou no print).
+       266mm = área útil (279mm) − ~13mm de folga: com 1 item a OS fecha em
+       UMA folha compacta e SEM folha 2 fantasma; a reserva do thead do
+       cabeçalho de continuação (16mm) só existe quando a tabela de
+       espaçamento está montada. */
+    min-height: 266mm !important;
     display: flex !important;
     flex-direction: column !important;
   }

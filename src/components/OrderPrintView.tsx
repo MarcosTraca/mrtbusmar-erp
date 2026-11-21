@@ -31,20 +31,47 @@ import pb from '@/lib/pocketbase/client'
 // dentro do useEffect perdia a corrida e o bloco NOTAS saía VAZIO no papel
 // (só aparecia no PDF). A promise é única e cacheada: módulo e efeito
 // compartilham o mesmo resultado, resolvido bem antes do primeiro print.
+//
+// [0.0.881] CACHE COMPARTILHADO COM O PDF: este módulo exporta getDizeresForPdf,
+// que resolve a MESMA promise do warm-up (uma única busca de document_texts por
+// página) e expõe o texto resolvido para o exportador de PDF — mesmo se o
+// exportador rodar ANTES de OrderPrintView montar. Rastro [OS-PDF] prova de
+// onde o texto veio (cache aquecido ou fetch direto) e se saiu vazio.
 let printDizeresPromise: Promise<string> | null = null
 let printDizeresModuleValue = ''
+let printDizeresModuleResolved = false
 function ensurePrintDizeres(): Promise<string> {
   if (!printDizeresPromise) {
     printDizeresPromise = getProposalPrintDizeres()
       .then((txt) => {
         printDizeresModuleValue = (txt || '').trim()
+        printDizeresModuleResolved = true
+        console.log(
+          `[OS-PDF] getDizeresForPdf: fetch document_texts concluído — ${printDizeresModuleValue ? printDizeresModuleValue.split('\n').length + ' linha(s)' : 'VAZIO'}`,
+        )
         return printDizeresModuleValue
       })
-      .catch(() => printDizeresModuleValue)
+      .catch((err) => {
+        console.error('[OS-PDF] getDizeresForPdf: fetch document_texts FALHOU', err)
+        return printDizeresModuleValue
+      })
   }
   return printDizeresPromise
 }
 void ensurePrintDizeres()
+
+/**
+ * [0.0.881] Texto das NOTAS (dizeres) para o exportador de PDF. Resolve a
+ * mesma promise cacheada do warm-up — se OrderPrintView ainda não montou,
+ * dispara a busca aqui e aguarda (nunca devolve vazio por corrida).
+ */
+export async function getDizeresForPdf(): Promise<string> {
+  await ensurePrintDizeres()
+  console.log(
+    `[OS-PDF] getDizeresForPdf: resolved=${printDizeresModuleResolved} len=${printDizeresModuleValue.length}`,
+  )
+  return printDizeresModuleValue
+}
 
 interface OrderPrintViewProps {
   order: Partial<ServiceOrderModel> & {

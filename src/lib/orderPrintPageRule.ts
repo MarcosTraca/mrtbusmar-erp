@@ -1,75 +1,68 @@
 /**
- * [0.0.866] @page dinâmico da impressão da OS — cabeçalho de continuação nas
- * páginas 2+ via PAGE MARGIN BOXES (Chrome 131+; mesmas @page já usadas pelo
- * app: A4 global em main.css e térmica injetada pelo LabelPrintSheet).
+ * [0.0.881] @page dinâmico da impressão da OS — cabeçalho de continuação nas
+ * páginas 2+.
  *
- * Por que margin boxes e não elementos no fluxo: um elemento no fluxo não
- * consegue se saber "no topo de uma folha" — qualquer mecanismo de âncora
- * com break-before: page cria folhas fantasma quando as âncoras ficam
- * consecutivas (a regressão das 8 folhas em branco da 0.0.857). A margin box
- * @top-left é desenhada PELO navegador na margem de cada folha 2+ — não
- * existe folha em branco possível, e counter(page) é o número real.
+ * HISTÓRICO: até a 0.0.880 o cabeçalho de continuação saía de PAGE MARGIN
+ * BOXES (@top-left/@top-right dentro de @page, Chrome 131+). Na prática o
+ * usuário provou com print que as folhas 2+ saíam SEM logo e SEM nome da
+ * empresa — margin box com content: url() de imagem remota não chegou a
+ * renderizar de forma confiável (recurso externo dentro de @page não é
+ * garantido na primeira impressão; bug conhecido do Chromium 341947679).
  *
- * `@page :first` zera @top-left/@top-right e mantém a margem original
- * (8mm topo): a folha 1 usa o cabeçalho completo (logo + MRT BUSMAR + dados do
- * cliente) já renderizado no fluxo — a área útil de 279mm do fill-layout
- * (0.0.866, main.css) NÃO muda.
+ * [0.0.881] ABORDAGEM: cabeçalho de continuação como ELEMENTO REAL de
+ * impressão — `position: fixed` no topo (position: fixed se REPETE em todas
+ * as folhas na impressão do Chrome) + UMA TABELA-LAYOUT com <thead> contendo
+ * o espaçador que RESERVA a altura do cabeçalho em cada folha (o Chrome
+ * repete <thead> de table-header-group a cada quebra). O corpo da OS fica
+ * inteiro dentro do <tbody> — nada é desenhado por cima do cabeçalho
+ * (medido no Chrome: thead + position:fixed sem sobreposição). SEM
+ * break-before/after no fluxo: nenhuma folha fantasma é criada — com 1 item
+ * a OS continua saindo em 1 folha.
  *
- * [0.0.866] LOGO "CORTE E DOBRA" DIMENSIONADO: um `content: url()` usa o
- * tamanho INTRÍNSECO da imagem — logo grande estourava a margem e invadia o
- * conteúdo. Proteções:
- *  1. a URL da logo sai com `&thumb=160x54` (resize server-side PocketBase —
- *     intrínseco ≤ 160×54px ≈ 42×14mm);
- *  2. `@page` ganha margem superior de 16mm nas folhas 2+ (a :first mantém
- *     8mm) + max-height 14mm / max-width 42mm na margin box.
- *
- * O estilo fica montado durante a sessão de impressão (install → window.print
- * → uninstall 1s após o finally do disparo). Sem logo cadastrada no
- * company_profile, @top-left sai com o texto "MRT BUSMAR".
+ * Folha 1: o cabeçalho completo (logo + MRT BUSMAR + contatos + OS nº) já é
+ * renderizado no fluxo pelo OrderPrintView. O elemento fixed e o thead são
+ * SUPRIMIDOS na folha 1 via @page :first (margin-top) + <thead> vazio na
+ * primeira linha — ver CSS em main.css ([0.0.881] OS-CONT-HEADER).
  */
 
 import pb from '@/lib/pocketbase/client'
 import { getCompanyProfile, getCompanyLogoUrl } from '@/services/companyProfile'
+import { formatCompanyAddressForPrint } from '@/lib/osPrintHeaderShared'
 
 const STYLE_ID = 'mrt-os-print-page-rule'
+const CONT_HEADER_ID = 'os-continuation-header'
 
 export async function installOrderPrintPageRule(opts: { orderLabel: string }) {
   uninstallOrderPrintPageRule()
 
-  // Logo do cabeçalho de continuação: company_profile (cache interno — a
-  // mesma fonte do impresso da folha 1). Sem logo cadastrada, texto.
-  let logoUrl: string | undefined
-  let companyProfile: unknown
+  // Logo e dados do company_profile (mesma fonte da folha 1).
+  let logoUrl: string | null = null
+  let legalName = 'MRT BUSMAR'
+  let contactLine = ''
   try {
     const profile = await getCompanyProfile()
-    companyProfile = profile
-    logoUrl = getCompanyLogoUrl(profile) || undefined
+    if (profile) {
+      logoUrl = getCompanyLogoUrl(profile) || null
+      if (profile.legal_name?.trim()) legalName = profile.legal_name.trim().toUpperCase()
+      const phone = profile.whatsapp?.trim() || profile.phone?.trim() || ''
+      const email = profile.email?.trim() || ''
+      const addr = formatCompanyAddressForPrint(profile)
+      const parts = [
+        addr ? `Endereço: ${addr}` : '',
+        phone ? `WhatsApp: ${phone}` : '',
+        email ? `E-mail: ${email}` : '',
+      ].filter(Boolean)
+      contactLine = parts.join('  ·  ')
+    }
   } catch {
-    logoUrl = undefined
+    /* fallback: texto padrão abaixo */
   }
 
-  // [0.0.866] Logo em tamanho controlado: thumb 160x54 server-side (PocketBase,
-  // mesma API usada pelo CompanyLogoImage) — intrínseco ≤ 160×54px ≈ 42×14mm.
-  let logoCss = `content: 'MRT BUSMAR';
-       font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif;
-       font-style: italic;
-       font-weight: 700;`
-  if (logoUrl && companyProfile) {
-    try {
-      const thumbUrl = pb.files.getURL(companyProfile as any, (companyProfile as any).logo, {
-        thumb: '160x54',
-      })
-      if (thumbUrl) logoUrl = thumbUrl
-    } catch {
-      /* sem thumb — o max-height/max-width da margin box limita o desenho */
-    }
-    logoCss = `content: url('${logoUrl}');
-       max-height: 14mm;
-       max-width: 42mm;`
-  }
+  const esc = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
   // [0.0.877] "OS nº X" à direita (mesmo formato da folha 1) — ex. "OS nº 5/26"
-  const orderLabel = (opts.orderLabel || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+  const orderLabel = (opts.orderLabel || '').trim()
   const label = orderLabel
     ? `OS nº ${orderLabel
         .replace(/^OS\s*n[ºo°]\s*/i, '')
@@ -82,36 +75,159 @@ export async function installOrderPrintPageRule(opts: { orderLabel: string }) {
   style.setAttribute('data-os-print-page-rule', 'true')
   style.textContent = `
 @media print {
-  @page {
-    margin-top: 16mm;
-    @top-left {
-      ${logoCss}
-      vertical-align: bottom;
-    }
-    @top-right {
-      content: '${label ? label + ' — ' : ''}PÁG. ' counter(page);
-      /* [0.0.877] formato igual ao da folha 1: "OS nº X — PÁG. N" à direita */
-      font-family: 'Segoe UI', Arial, sans-serif;
-      font-size: 8pt;
-      font-weight: 700;
-      color: #2070A0;
-      vertical-align: bottom;
-    }
+  /* Cabeçalho de continuação: elemento REAL repetido em todas as folhas
+     (position: fixed), desenhado DENTRO da margem superior de 18mm. O
+     <thead> da tabela de espaçamento reserva a mesma altura no conteúdo de
+     cada folha — nada do corpo da OS fica por baixo dele. */
+  #${CONT_HEADER_ID} {
+    position: fixed !important;
+    top: 0mm !important;
+    left: 0mm !important;
+    right: 0mm !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 4mm !important;
+    background: #ffffff !important;
+    border-bottom: 1.5px solid #2070A0 !important;
+    padding: 1.5mm 0 2mm 0 !important;
   }
-  /* Folha 1: cabeçalho completo já sai do fluxo — sem continuação e sem a
-     margem extra (área útil de 279mm do fill-layout preservada) */
-  @page :first {
-    margin-top: 8mm;
-    @top-left { content: none; }
-    @top-right { content: none; }
+  #${CONT_HEADER_ID} .os-ch-logo {
+    height: 13mm !important;
+    max-width: 40mm !important;
+    object-fit: contain !important;
+    background: #ffffff !important;
+  }
+  #${CONT_HEADER_ID} .os-ch-name {
+    font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif !important;
+    font-weight: 700 !important;
+    font-size: 13pt !important;
+    color: #22301E !important;
+    line-height: 1.1 !important;
+    letter-spacing: -0.2px !important;
+  }
+  #${CONT_HEADER_ID} .os-ch-slogan {
+    font-family: 'Monotype Corsiva', 'Apple Chancery', cursive !important;
+    font-style: italic !important;
+    font-size: 9.5pt !important;
+    color: #2070A0 !important;
+    line-height: 1.2 !important;
+  }
+  #${CONT_HEADER_ID} .os-ch-contact {
+    font-size: 7pt !important;
+    color: #555b52 !important;
+    line-height: 1.35 !important;
+  }
+  #${CONT_HEADER_ID} .os-ch-right {
+    margin-left: auto !important;
+    text-align: right !important;
+    white-space: nowrap !important;
+  }
+  #${CONT_HEADER_ID} .os-ch-osnum {
+    font-family: 'Segoe UI', Arial, sans-serif !important;
+    font-weight: 700 !important;
+    font-size: 13pt !important;
+    color: #154C6D !important;
+    line-height: 1.15 !important;
+  }
+  #${CONT_HEADER_ID} .os-ch-page {
+    font-family: 'Segoe UI', Arial, sans-serif !important;
+    font-size: 7pt !important;
+    font-weight: 700 !important;
+    color: #2070A0 !important;
+    letter-spacing: 0.4px !important;
+  }
+  /* Reserva de altura em CADA folha: <thead> repetido do layout-table que
+     envolve o corpo da OS. Sem break-before/after: nenhuma folha fantasma. */
+  #os-print-area table.os-print-cont-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    display: table !important;
+  }
+  #os-print-area table.os-print-cont-table > thead {
+    display: table-header-group !important;
+    visibility: hidden !important;
+  }
+  #os-print-area table.os-print-cont-table > thead > tr > td,
+  #os-print-area table.os-print-cont-table > thead > tr > th {
+    height: 16mm !important;
+    padding: 0 !important;
+    border: none !important;
   }
 }
 `
   document.head.appendChild(style)
+
+  // Elemento fixed (repetido pelo navegador em todas as folhas 2+; na folha 1
+  // fica DEBAIXO do cabeçalho completo do fluxo, que o cobre com fundo branco).
+  const header = document.createElement('div')
+  header.id = CONT_HEADER_ID
+  header.setAttribute('data-os-continuation-header', 'true')
+  header.innerHTML = `
+    ${logoUrl ? `<img class="os-ch-logo" src="${esc(logoUrl)}" alt="${esc(legalName)}" />` : `<div class="os-ch-logo" style="display:flex;align-items:center;justify-content:center;background:#2070A0;color:#ffffff;font-weight:700;font-size:13pt;">MB</div>`}
+    <div>
+      <div class="os-ch-name">${esc(legalName)}</div>
+      <div class="os-ch-slogan">Solução em Corte e Dobra</div>
+      ${contactLine ? `<div class="os-ch-contact">${esc(contactLine)}</div>` : ''}
+    </div>
+    <div class="os-ch-right">
+      ${label ? `<div class="os-ch-osnum">${esc(label)}</div>` : ''}
+      <div class="os-ch-page">ORDEM DE SERVIÇO (OS)</div>
+    </div>
+  `
+  document.body.appendChild(header)
 }
 
 export function uninstallOrderPrintPageRule() {
   document.getElementById(STYLE_ID)?.remove()
   // Remoção por atributo (id antigo ou duplicado de sessões anteriores)
   document.querySelectorAll('style[data-os-print-page-rule]').forEach((el) => el.remove())
+  document.querySelectorAll('[data-os-continuation-header]').forEach((el) => el.remove())
+}
+
+/**
+ * [0.0.881] Envolve os filhos do corpo da impressão da OS numa TABLE de
+ * espaçamento cujo <thead> (repetido em cada folha) reserva a altura do
+ * cabeçalho de continuação. Idempotente: chamadas sucessivas reutilizam o
+ * contêiner existente. Chamado pelos disparos de impressão ANTES do
+ * window.print(). Deve ser desfeito com unwrapOrderPrintContTable().
+ */
+export function wrapOrderPrintContTable() {
+  const area = document.getElementById('os-print-area')
+  if (!area) return
+  const body = area.querySelector<HTMLElement>('.os-print-body')
+  if (!body || body.parentElement?.classList.contains('os-print-cont-table-wrap')) return
+  if (document.getElementById('os-print-cont-table')) return
+
+  const wrap = document.createElement('div')
+  wrap.className = 'os-print-cont-table-wrap'
+  const table = document.createElement('table')
+  table.id = 'os-print-cont-table'
+  table.className = 'os-print-cont-table'
+  const thead = document.createElement('thead')
+  const theadTr = document.createElement('tr')
+  const theadTd = document.createElement('td')
+  theadTr.appendChild(theadTd)
+  thead.appendChild(theadTr)
+  const tbody = document.createElement('tbody')
+  const tbodyTr = document.createElement('tr')
+  const tbodyTd = document.createElement('td')
+  while (body.firstChild) tbodyTd.appendChild(body.firstChild)
+  tbodyTr.appendChild(tbodyTd)
+  tbody.appendChild(tbodyTr)
+  table.appendChild(thead)
+  table.appendChild(tbody)
+  wrap.appendChild(table)
+  body.appendChild(wrap)
+}
+
+export function unwrapOrderPrintContTable() {
+  const table = document.getElementById('os-print-cont-table')
+  if (!table) return
+  const body = table.closest('.os-print-body')
+  const tbodyTd = table.querySelector('tbody td')
+  if (body && tbodyTd) {
+    while (tbodyTd.firstChild)
+      body.insertBefore(tbodyTd.firstChild, table.closest('.os-print-cont-table-wrap'))
+    table.closest('.os-print-cont-table-wrap')?.remove()
+  }
 }

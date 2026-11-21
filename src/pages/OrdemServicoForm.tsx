@@ -205,7 +205,12 @@ import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
 import ExportDataButton from '@/components/ExportDataButton'
 import type { ExportColumn } from '@/lib/exportUtils'
 import { HEADER_BTN_SOLID_CLASS, HEADER_BTN_SOLID_STYLE } from '@/lib/headerActionStyles'
-import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/orderPrintPageRule'
+import {
+  installOrderPrintPageRule,
+  uninstallOrderPrintPageRule,
+  wrapOrderPrintContTable,
+  unwrapOrderPrintContTable,
+} from '@/lib/orderPrintPageRule'
 // [0.0.870] JUROS E MORA NA OS — MESMA FUNÇÃO do Financeiro/Contas a Receber
 import { calcOverdueFees, getFinanceFeesSettings } from '@/services/financeFees'
 
@@ -4426,11 +4431,17 @@ export function OrdemServicoForm() {
     setPostPrintDialogOpen(false)
     setPrintSuppressingToasts(true) // [0.0.879] nada de toast durante a impressão
 
-    // [0.0.865] Cabeçalho de continuação (páginas 2+) via @page margin boxes —
-    // instalado na sessão de impressão (logo vem de company_profile), removido
-    // 1s após o afterprint
+    // [0.0.881] Cabeçalho de continuação (páginas 2+) como elemento real de
+    // impressão (position: fixed + thead de reserva em cada folha) — a regra
+    // @page margin boxes não renderizava logo/contatos nas folhas 2+.
+    // Instalado na sessão de impressão, removido 1s após o afterprint.
     installOrderPrintPageRule({ orderLabel: officialNumber === 'OS-NOVA' ? '' : officialNumber })
-    const cleanup = () => uninstallOrderPrintPageRule()
+      .then(() => wrapOrderPrintContTable())
+      .catch(() => wrapOrderPrintContTable())
+    const cleanup = () => {
+      uninstallOrderPrintPageRule()
+      unwrapOrderPrintContTable()
+    }
 
     setTimeout(() => {
       try {
