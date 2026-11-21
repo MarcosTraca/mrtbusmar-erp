@@ -53,6 +53,17 @@ export function RoleRouteGuard({
   const [deadlineReached, setDeadlineReached] = useState(false)
   const [sendersDeadlineReached, setSendersDeadlineReached] = useState(false)
   // REDE FINAL (0.0.867): prazo INCONDICIONAL contando da MONTAGEM do guard.
+  // [0.0.890] /financeiro voltou a ficar preso em "VERIFICANDO PERMISSÃO DE
+  // ACESSO...": quando a rota troca (ex.: /painel → /financeiro), o guard REMONTA
+  // com checking=true/isAllowed=null, mas a decisão síncrona do ADMIN (bypass em
+  // checkPermission) resolve ANTES do efeito do prazo montar o timer — o efeito
+  // roda depois e rearmou o prazo para +8s do zero. Na janela entre a remontagem
+  // e o novo timer, o render roda com mountDeadlineReached=false sem NENHUM
+  // prazo ativo: se o navegador pausar (aba em segundo plano, foco retornando,
+  // update do build em background), o timer não dispara e a tela fica eternamente
+  // presa. Fix: uma decisão JÁ CONCLUÍDA (checking=false com isAllowed !== null)
+  // nunca volta a exibir "verificando" — o prazo de montagem só é rearmando
+  // enquanto não existe decisão firme.
   // O prazo por rota (acima) rearma a cada troca de pathname/search — e a própria
   // página da OS muda a URL em vida do guard (navigate(replace) ao salvar, query
   // do layout), o que fazia /ordens-servico/:id nunca vencer o prazo e ficar
@@ -61,12 +72,17 @@ export function RoleRouteGuard({
   // não houver decisão FIRM de negação — bloqueio real (isAllowed === false)
   // continua valendo mesmo após o prazo.
   const [mountDeadlineReached, setMountDeadlineReached] = useState(false)
+  const hasFirmDecision = !checking && isAllowed !== null
   useEffect(() => {
+    // [0.0.890] Uma decisão JÁ CONCLUÍDA (checking=false com isAllowed !== null)
+    // nunca regredir: sem rearmar o prazo e sem voltar a "VERIFICANDO PERMISSÃO
+    // DE ACESSO...". Só rearma enquanto NÃO existe decisão firme.
+    if (hasFirmDecision) return
     setMountDeadlineReached(false)
     const t = setTimeout(() => setMountDeadlineReached(true), PERMISSION_CHECK_TIMEOUT_MS)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [hasFirmDecision])
   // Efeito de segurança adicional: se qualquer espera ainda existir quando o
   // prazo de montagem vencer, força os dois Estados de espera a liberar.
   useEffect(() => {
