@@ -147,7 +147,27 @@ export async function getProposalPrintDizeres(): Promise<string> {
     })
 
     const parts = printItems.map((item) => (item.content || '').trim()).filter((c) => c.length > 0)
-    const result = parts.join('\n\n')
+    let result = parts.join('\n\n')
+
+    // [0.0.882] Fallback de DADOS: se nada casou na categoria 'proposta' (registro
+    // salvo com categoria diferente/vazia — causa do "PDF sem NOTAS"), busca o
+    // registro pela chave canônica SEM filtro de categoria.
+    if (!result.trim()) {
+      try {
+        const rec = await pb
+          .collection('document_texts')
+          .getFirstListItem<DocumentTextModel>("key = 'dizeres_gerais_proposta'")
+        const content = (rec?.content || '').trim()
+        if (content) {
+          result = content
+          console.log(
+            `[OS-PDF] getProposalPrintDizeres: fallback sem categoria leu ${content.length} chars da chave dizeres_gerais_proposta`,
+          )
+        }
+      } catch {
+        /* sem registro pela chave — mantém vazio */
+      }
+    }
 
     console.log(
       `[OS-PDF] getProposalPrintDizeres: ${list.length} registros em document_texts/proposta, ` +
