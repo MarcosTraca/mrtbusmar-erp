@@ -39,13 +39,18 @@ export interface Last12MonthsChip {
 }
 
 /**
- * Gera a janela de meses do Financeiro (0.0.886 — definição final do usuário):
- * meses PASSADOS (11 para trás) + o mês corrente + meses FUTUROS que tenham
- * vencimentos ("preciso saber o que tem a vencer e a receber"). Ordem sempre
- * DECRESCENTE (mais recente primeiro: nov 2026, out 2026, set 2026...).
- * Cada chip preenche os filtros startDateFilter/endDateFilter já existentes
- * (primeiro ao último dia do mês) — não cria consulta nova, apenas alimenta
- * os filtros. Chip do mês selecionado: fundo azul #2070A0 com texto branco.
+ * Gera a janela de meses do Financeiro (0.0.888 — pedido explícito da usuária):
+ * janela DESLIZANTE de NO MÁXIMO 12 MESES, ancorada no mês mais RECENTE que
+ * tem vencimentos ("o mês mais recente com vencimento fica em 1º").
+ * - SEM vencimentos futuros: corrente + 11 meses para trás (como antes).
+ * - COM vencimentos futuros: cada mês futuro com vencimento empurra a janela
+ *   para frente e o mês mais antigo do fim sai da visualização — a janela
+ *   desliza, não cresce. Ex. da usuária: hoje fev/2027 → fev 2027 ... mar 2026;
+ *   quando abr 2027 ganhar vencimento, entra no início e mar 2026 sai.
+ * Ordem DECRESCENTE (mais recente primeiro). Cada chip preenche os filtros
+ * startDateFilter/endDateFilter já existentes (primeiro ao último dia do mês)
+ * — não cria consulta nova, apenas alimenta os filtros.
+ * Chip do mês selecionado: fundo azul #2070A0 com texto branco.
  */
 export function buildLast12Months(
   now: Date = new Date(),
@@ -70,15 +75,20 @@ export function buildLast12Months(
       month,
     })
   }
-  // 11 meses para trás + corrente
-  for (let i = 11; i >= 0; i--) {
-    pushChip(new Date(base.getFullYear(), base.getMonth() - i, 1))
-  }
-  // Meses futuros com vencimentos (até 24 meses à frente, por segurança)
-  for (let i = 1; i <= 24; i++) {
+  // Mês mais recente com vencimento: o futuro mais distante com chip, ou o
+  // corrente quando não há nada futuro (âncora de deslizamento da janela).
+  let anchor = 0 // deslocamento em meses a partir do corrente
+  for (let i = 24; i >= 1; i--) {
     const d = new Date(base.getFullYear(), base.getMonth() + i, 1)
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-    if (futureMonthKeys.has(key)) pushChip(d)
+    if (futureMonthKeys.has(key)) {
+      anchor = i
+      break
+    }
+  }
+  // 12 meses terminando na âncora (âncora incluída, 11 para trás)
+  for (let i = 11; i >= 0; i--) {
+    pushChip(new Date(base.getFullYear(), base.getMonth() + anchor - i, 1))
   }
   for (const c of built.values()) chips.push(c)
   // DECRESCENTE: mais recente primeiro
