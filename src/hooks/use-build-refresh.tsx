@@ -11,25 +11,42 @@ import {
  * [0.0.858] Watchdog de build obsoleto — uma única verificação por canal:
  *
  * - No primeiro carregamento do app e ao voltar o foco na aba: se existir
- *   versão publicada MAIS NOVA que a em execução, dispara UM reload automático
- *   único (guarda anti-loop em sessionStorage por versão publicada — sem
- *   recarregar em cascata).
+ *   versão publicada MAIS NOVA que a em execução, dispara o reload automático
+ *   (até 3 tentativas por versão publicada, trava anti-loop contabilizada em
+ *   sessionStorage — 0.0.883). 'blocked' = tentativas esgotadas → banner.
  * - A cada 60s durante o uso: NUNCA recarrega sozinho (não derruba formulário
  *   com dados não salvos) — apenas acende o aviso discreto
  *   "NOVA VERSÃO DISPONÍVEL — CLIQUE PARA ATUALIZAR".
+ *
+ * [0.0.883] O primeiro tick também roda imediatamente (não após 60s) e o
+ * watcher é rearmado quando a versão em execução MUDA (após o reload o React
+ * remonta com o bundle novo — sem isso o canal discreto ficava com a versão
+ * velha em closure e acendia o banner falsamente "atualizado").
  */
 export function useBuildRefreshWatcher(): boolean {
   const [updateAvailable, setUpdateAvailable] = useState(false)
   const reloadingRef = useRef(false)
+  const running = getRunningVersion()
 
   useEffect(() => {
     let disposed = false
 
-    // Canal agressivo: load inicial + volta de foco → reload único permitido.
+    // Canal agressivo: load inicial + volta de foco → reload automático permitido.
     const runImmediateCheck = async () => {
       if (reloadingRef.current) return
-      const result = await checkForUpdate()
-      if (!disposed && result === 'reloading') reloadingRef.current = true
+      try {
+        const result = await checkForUpdate()
+        if (disposed) return
+        if (result === 'reloading') {
+          reloadingRef.current = true
+        } else if (result === 'blocked') {
+          setUpdateAvailable(true)
+        } else if (result === 'updated') {
+          setUpdateAvailable(false)
+        }
+      } catch {
+        /* rede indisponível — a próxima checagem reavalia */
+      }
     }
     runImmediateCheck()
 
@@ -60,7 +77,7 @@ export function useBuildRefreshWatcher(): boolean {
       clearInterval(interval)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [])
+  }, [running])
 
   return updateAvailable
 }

@@ -35,7 +35,7 @@
     <!-- [0.0.858] Detector de build obsoleto: versão publicada exposta no HTML
          (estático — sempre fresco na rede). O bundle em execução compara com a
          própria versão (src/version.ts) e recarrega UMA vez se estiver velho. -->
-    <meta name="app-version" content="0.0.880" />
+    <meta name="app-version" content="0.0.883" />
     <!-- [0.0.859] version.txt estático (mesma versão) — é a fonte principal do
          detector de build obsoleto (src/lib/buildVersion.ts), lida com
          cache:'no-store' para sempre refletir o deploy publicado. -->
@@ -61,16 +61,23 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://mrt-busmar-app-344b9.goskip.app/og-image.jpeg" />
     <script>
-      /* [0.0.862] Auto-refresh INLINE (fora do bundle): roda mesmo quando o
+      /* [0.0.862/0.0.883] Auto-refresh INLINE (fora do bundle): roda mesmo quando o
          index.html/bundle em cache é antigo — a "ratoeira" que mantinha o usuário
-         na versão velha. A cada carregamento e a cada ~30s busca /version.txt com
-         cache:'no-store'; se a versão publicada for MAIS NOVA que a versão desta
-         página (meta app-version), grava o marcador e dispara UM único
-         location.reload(). Anti-loop: sessionStorage por versão publicada — nunca
-         recarrega duas vezes seguidas para a mesma versão. */
+         na versão velha. A cada carregamento, a cada ~30s e ao voltar o foco busca
+         /version.txt com cache:'no-store'; se a versão publicada for MAIS NOVA que
+         a versão desta página (meta app-version), dispara o location.reload()
+         automático.
+         [0.0.883] Anti-loop CONTABILIZADO (migração do mecanismo): a trava de
+         UM reload por versão gravava o marcador ANTES do reload acontecer — uma
+         checagem em aba em segundo plano (document.hidden) ou um reload que
+         falhou queimava a única tentativa e o usuário ficava preso na versão
+         velha para sempre. Agora: até 3 tentativas por versão publicada, a
+         tentativa só é consumida quando o reload dispara (visible) e o marcador
+         legado (string simples) é tratado como expirado — destrava quem ficou
+         preso pelo mecanismo velho SEM F5. */
       (function () {
         var KEY = 'mrt_build_refresh_version'
-      var running = '0.0.880'
+      var running = '0.0.883'
         try {
           var meta = document.querySelector('meta[name="app-version"]')
           if (meta && meta.getAttribute('content')) running = meta.getAttribute('content').trim()
@@ -87,21 +94,58 @@
           }
           return false
         }
-        /* [0.0.878] Bypass de cache do DOCUMENTO: o reload pode ser atendido pela
+        /* [0.0.883] Bypass de cache do DOCUMENTO: o reload pode ser atendido pela
            entrada em cache de disco do index.html (o servidor não manda no-store
-           para o documento), devolvendo a PÁGINA VELHA — e o anti-loop por
-           sessionStorage deixava o usuário preso nela para sempre (relato
-           "nada mudou"). A via sólida: fetch da própria URL com cache:'reload'
-           ANTES do reload — força o navegador a revalidar o documento na rede e
-           ATUALIZA a entrada em cache com a resposta fresca; o reload imediatamente
-           depois então recebe o index.html NOVO do cache já atualizado.
-           Se o fetch falhar (offline), recarrega do mesmo jeito — melhor tentar. */
+           para o documento), devolvendo a PÁGINA VELHA. O cache HTTP é indexado
+           por URL: um fetch de '/?cachebust=' (0.0.878) gravava a resposta fresca
+           sob OUTRA chave e a entrada do documento ficava velha. Agora: revalida
+           a URL EXATA do documento (location.pathname + search) e a raiz, SEM
+           parâmetro novo, com cache:'reload' — a resposta fresca sobrescreve a
+           entrada que o location.reload() pede. Se falhar (offline), recarrega
+           do mesmo jeito — melhor tentar. */
         function forceDocumentRevalidation(done) {
+          var targets = ['/']
           try {
-            fetch('/?cachebust=' + Date.now(), { cache: 'reload' })
-              .then(function () { done() })
-              .catch(function () { done() })
-          } catch (e) { done() }
+            var cur = location.pathname + location.search
+            if (cur && targets.indexOf(cur) === -1) targets.unshift(cur)
+          } catch (e) {}
+          var pending = targets.length
+          var fin = function () { pending -= 1; if (pending <= 0) done() }
+          for (var i = 0; i < targets.length; i++) {
+            try {
+              fetch(targets[i], { cache: 'reload' }).then(fin, fin)
+            } catch (e) { fin() }
+          }
+        }
+        /* [0.0.883] Anti-loop CONTABILIZADO: até 3 tentativas por versão
+           publicada (JSON {v,n,ts} em sessionStorage). Marcador legado (string
+           simples das versões 0.0.878–0.0.880) é tratado como EXPIRADO — destrava
+           quem ficou preso pelo mecanismo velho. A tentativa só é consumida
+           quando o reload vai disparar de fato (aba visível) — checagem em
+           segundo plano ou reload falhado não queima mais o saldo. */
+        var MAX_ATTEMPTS = 3
+        function consumeAttempt(published) {
+          try {
+            var raw = sessionStorage.getItem(KEY)
+            var marker = null
+            if (raw) {
+              if (raw.charAt(0) === '{') {
+                try { marker = JSON.parse(raw) } catch (e2) { marker = null }
+                if (marker && typeof marker.v !== 'string') marker = null
+              } else {
+                marker = { v: raw, n: MAX_ATTEMPTS, ts: 0 } // legado → expirado
+              }
+            }
+            var spent = marker && marker.n >= MAX_ATTEMPTS && marker.ts !== 0
+            if (!marker || marker.v !== published || marker.ts === 0 || !spent) {
+              var next = (marker && marker.v === published && marker.ts !== 0)
+                ? { v: published, n: marker.n + 1, ts: Date.now() }
+                : { v: published, n: 1, ts: Date.now() }
+              sessionStorage.setItem(KEY, JSON.stringify(next))
+              return true
+            }
+            return false
+          } catch (e) { return true } // sem sessionStorage — reload único mesmo assim
         }
         function check() {
           var ctrl = new AbortController()
@@ -112,11 +156,8 @@
               clearTimeout(timer)
               var published = String(txt || '').trim()
               if (!published || !newer(published, running)) return
-              try {
-                if (sessionStorage.getItem(KEY) === published) return
-                sessionStorage.setItem(KEY, published)
-              } catch (e) { /* sessionStorage indisponível — reload único mesmo assim */ }
-              if (document.hidden) return // espera o próximo tick/foco — não derruba em segundo plano
+              if (document.hidden) return // não consome tentativa em segundo plano
+              if (!consumeAttempt(published)) return // 3 tentativas já usadas
               forceDocumentRevalidation(function () { window.location.reload() })
             })
             .catch(function () { clearTimeout(timer) })
