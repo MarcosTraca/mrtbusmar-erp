@@ -130,7 +130,11 @@ import {
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { exportOrderToPdf } from '@/lib/pdfExport'
-import { isPrintSuppressingToasts, enqueueToastAfterPrint } from '@/components/ui/guardedSonner'
+import {
+  isPrintSuppressingToasts,
+  setPrintSuppressingToasts,
+  enqueueToastAfterPrint,
+} from '@/components/ui/guardedSonner'
 import { AutoGrowingTextarea } from '@/components/AutoGrowingTextarea'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
 import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'

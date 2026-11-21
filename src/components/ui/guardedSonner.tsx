@@ -36,6 +36,11 @@ export function isPrintSuppressingToasts(): boolean {
   return printing
 }
 
+/** Liga/desliga a supressão de toasts durante a impressão (afterprint desliga). */
+export function setPrintSuppressingToasts(value: boolean): void {
+  printing = value
+}
+
 /** Enfileira um disparo de toast para executar após o fim da impressão. */
 export function enqueueToastAfterPrint(toastFn: () => void): void {
   queue.push(toastFn)
