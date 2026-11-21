@@ -209,9 +209,13 @@ export default function Financeiro() {
   const currentMonthChip = useMemo(() => buildLast12Months()[11], [])
   // [0.0.854] Início do período em 0000-01-01: o padrão passa a ser "tudo ATÉ o
   // mês corrente", para que títulos VENCIDOS (meses anteriores) apareçam na aba
-  // contas a receber com STATUS: TODOS / PENDENTES. O fim segue o mês corrente.
+  // contas a receber com STATUS: TODOS / PENDENTES.
+  // [0.0.887] Fim SEM LIMITE por padrão (ATÉ vazio): a lista e os chips de mês
+  // passam a mostrar também os meses FUTUROS com vencimento (ex.: OS entregue com
+  // parcelas em dez/2026 e jan/2027) — até o último título em aberto carregado.
+  // Chip clicado ou data digitada no ATÉ volta a limitar normalmente.
   const [startDateFilter, setStartDateFilter] = useState<string>('0000-01-01')
-  const [endDateFilter, setEndDateFilter] = useState<string>(currentMonthChip.end)
+  const [endDateFilter, setEndDateFilter] = useState<string>('')
   const [monthChipsCleared, setMonthChipsCleared] = useState<boolean>(false)
 
   // Overview financeiro do cliente quando em contexto de cliente filtrado
@@ -606,6 +610,8 @@ export default function Financeiro() {
   // mês cheio (via chips ou manual), é aquele mês; caso contrário (filtro limpo
   // ou período personalizado), volta ao mês corrente. NUNCA renderiza os 12
   // cartões do calendário — apenas o mês vigente/selecionado.
+  // [0.0.887] Janela padrão sem fim (ATÉ vazio) mostra o mês corrente + blocos
+  // "FORA DO PERÍODO" (vencidos e futuros) — nada da consulta se perde.
   const activeMonthKey = useMemo(() => {
     if (startDateFilter && endDateFilter) {
       const s = monthKeyOfDate(startDateFilter)

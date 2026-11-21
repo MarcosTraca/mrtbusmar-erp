@@ -1,5 +1,10 @@
 import pb from '@/lib/pocketbase/client'
-import { updateServiceOrder, type ServiceOrderModel } from './serviceOrders'
+import {
+  updateServiceOrder,
+  formatOrderOfficialNumber,
+  type ServiceOrderModel,
+} from './serviceOrders'
+import { syncReceivablesFromServiceOrder } from './finance'
 
 export type ProductionUnitType = 'MATRIZ' | 'FILIAL'
 
@@ -700,6 +705,9 @@ export function consolidateProductionStatusFromAllocations(
  * Grava na própria service_order o status consolidado das alocações.
  * O status NUNCA rebaixa: só eleva (aberta -> em producao -> pronta -> entregue).
  * Retorna o novo status gravado ou null quando nada mudou.
+ * [0.0.887] Quando o status elevado resultar "entregue", os vencimentos do Contas
+ * a Receber passam a contar a partir DA DATA DA ENTREGA (agora), sem tocar nas
+ * parcelas já quitadas (a sincronização do financeiro preserva paid_at).
  */
 export async function syncServiceOrderStatusFromAllocations(
   orderId: string,
@@ -722,9 +730,44 @@ export async function syncServiceOrderStatusFromAllocations(
 
   if (targetRank > currentRank) {
     await updateServiceOrder(orderId, { status: target })
+    if (target === 'entregue') {
+      await syncReceivablesWithDeliveryBase(order, target)
+    }
     return target
   }
   return null
+}
+
+/**
+ * [0.0.887] Contas a Receber a partir da DATA DA ENTREGA: recalcula os vencimentos
+ * das parcelas EM ABERTO da OS usando a data da entrega como data-base (issueDate).
+ * Parcelas já quitadas NÃO são tocadas (paid_at preservado pela sincronização) e a
+ * quitação múltipla segue intacta. Falha é só avisada — não derruba a elevação de status.
+ */
+async function syncReceivablesWithDeliveryBase(
+  order: any,
+  newStatus: ConsolidatedProductionStatus,
+): Promise<void> {
+  try {
+    if (!order || newStatus !== 'entregue') return
+    const total = Number(order.total) || 0
+    const clientId = String(order.client || '').trim()
+    if (!clientId || total <= 0) return
+
+    await syncReceivablesFromServiceOrder({
+      orderId: order.id,
+      orderNumber: formatOrderOfficialNumber(order.number, order.order_seq, order.order_year),
+      client: clientId,
+      total,
+      paymentTerm: order.payment_term || '',
+      installmentsData: order.installments_data || [],
+      refProposalNumber: order.ref_proposal_number || undefined,
+      issueDate: new Date().toISOString(),
+      responsibleName: 'Produção / Entrega',
+    })
+  } catch (err) {
+    console.warn('Falha ao sincronizar Contas a Receber após ENTREGUE:', err)
+  }
 }
 
 /**
@@ -755,6 +798,16 @@ export async function syncServiceOrdersStatusesFromAllocations(
       try {
         await updateServiceOrder(ord.id, { status: target })
         changed.set(ord.id, target)
+        // [0.0.887] ENTREGUE: vencimentos do Contas a Receber passam a contar
+        // da data da entrega (mantém parcelas quitadas e quitação múltipla).
+        if (target === 'entregue') {
+          try {
+            const fullOrder = await pb.collection('service_orders').getOne<any>(ord.id)
+            await syncReceivablesWithDeliveryBase(fullOrder, target)
+          } catch (recErr) {
+            console.warn('Falha ao sincronizar Contas a Receber (lote ENTREGUE):', recErr)
+          }
+        }
       } catch (err) {
         console.warn('Falha ao elevar status da OS a partir das alocações:', err)
       }
