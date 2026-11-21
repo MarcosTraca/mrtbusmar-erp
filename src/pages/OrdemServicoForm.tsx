@@ -3666,7 +3666,12 @@ export function OrdemServicoForm() {
       return
     }
 
-    if (items.length === 0 || !items[0].description.trim()) {
+    // [0.0.885] O input de descrição grava em item.name (handleUpdateItem 'name'),
+    // não em item.description — validar AMBOS, em qualquer item (não só items[0]).
+    const hasValidItem = items.some(
+      (it) => String(it.name || it.description || '').trim().length > 0,
+    )
+    if (!hasValidItem) {
       toast({
         title: 'Item obrigatório',
         description: 'Adicione pelo menos um item com descrição preenchida.',
