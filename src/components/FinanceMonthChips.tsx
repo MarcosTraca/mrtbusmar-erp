@@ -40,14 +40,15 @@ export interface Last12MonthsChip {
 
 /**
  * Gera a janela de meses do Financeiro (0.0.888 — pedido explícito da usuária):
- * janela DESLIZANTE de NO MÁXIMO 12 MESES, ancorada no mês mais RECENTE que
- * tem vencimentos ("o mês mais recente com vencimento fica em 1º").
+ * janela DESLIZANTE de NO MÁXIMO 12 MESES, ancorada no mês FUTURO mais
+ * distante que tem vencimentos.
  * - SEM vencimentos futuros: corrente + 11 meses para trás (como antes).
  * - COM vencimentos futuros: cada mês futuro com vencimento empurra a janela
  *   para frente e o mês mais antigo do fim sai da visualização — a janela
- *   desliza, não cresce. Ex. da usuária: hoje fev/2027 → fev 2027 ... mar 2026;
- *   quando abr 2027 ganhar vencimento, entra no início e mar 2026 sai.
- * Ordem DECRESCENTE (mais recente primeiro). Cada chip preenche os filtros
+ *   desliza, não cresce. Ex. da usuária: hoje fev/2027 → mar 2026 ... fev 2027;
+ *   quando abr 2027 ganhar vencimento, entra no fim e mar 2026 sai.
+ * [0.0.889] Ordem CRESCENTE (pedido da usuária): o mês mais antigo fica à
+ * esquerda e o mais recente (âncora) à direita. Cada chip preenche os filtros
  * startDateFilter/endDateFilter já existentes (primeiro ao último dia do mês)
  * — não cria consulta nova, apenas alimenta os filtros.
  * Chip do mês selecionado: fundo azul #2070A0 com texto branco.
@@ -91,9 +92,29 @@ export function buildLast12Months(
     pushChip(new Date(base.getFullYear(), base.getMonth() + anchor - i, 1))
   }
   for (const c of built.values()) chips.push(c)
-  // DECRESCENTE: mais recente primeiro
-  chips.sort((a, b) => b.key.localeCompare(a.key))
+  // [0.0.889] CRESCENTE: mais antigo primeiro, âncora (mais recente) por último
+  chips.sort((a, b) => a.key.localeCompare(b.key))
   return chips
+}
+
+/**
+ * Chip do MÊS CORRENTE (0.0.889), independente da janela deslizante: usado
+ * como seleção padrão do Financeiro mesmo quando a janela termina em um mês
+ * futuro com vencimento (a âncora pode estar à frente do mês corrente).
+ */
+export function buildCurrentMonthChip(now: Date = new Date()): Last12MonthsChip {
+  const year = now.getFullYear()
+  const month = now.getMonth() + 1 // 1-12
+  const mm = String(month).padStart(2, '0')
+  const lastDay = new Date(year, month, 0).getDate()
+  return {
+    key: `${year}-${mm}`,
+    label: `${MONTH_LABELS[now.getMonth()]} ${year}`,
+    start: `${year}-${mm}-01`,
+    end: `${year}-${mm}-${String(lastDay).padStart(2, '0')}`,
+    year,
+    month,
+  }
 }
 
 /** Chave do mês (YYYY-MM) de uma data em YYYY-MM-DD; '' se vazia. */
@@ -128,6 +149,15 @@ export function FinanceMonthChips({
     return buildLast12Months(new Date(), future)
   }, [entries])
   const activeKey = useMemo(() => {
+    // [0.0.889] Estado PADRÃO da tela (início 0000-01-01, fim vazio): o mês
+    // corrente vem SEMPRE MARCADO — pedido da usuária. O ✕ (limpar) grava
+    // início '' e mantém a lista sem chip marcado.
+    if (startDateFilter === '0000-01-01' && !endDateFilter) {
+      const now = new Date()
+      const cur = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+      if (chips.some((c) => c.key === cur)) return cur
+      return ''
+    }
     // Considera selecionado somente quando o período cobre exatamente um mês cheio
     if (!startDateFilter || !endDateFilter) return ''
     const s = monthKeyOfDate(startDateFilter)

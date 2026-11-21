@@ -124,7 +124,7 @@ import { MonthSection } from '@/components/FinanceMonthSection'
 import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
 import {
   FinanceMonthChips,
-  buildLast12Months,
+  buildCurrentMonthChip,
   monthKeyOfDate,
   type Last12MonthsChip,
 } from '@/components/FinanceMonthChips'
@@ -205,8 +205,10 @@ export default function Financeiro() {
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [clientFilter, setClientFilter] = useState<string>('all')
   const [search, setSearch] = useState<string>(searchParams.get('search') || '')
-  // Mês corrente selecionado POR PADRÃO: preenche os filtros de data já existentes
-  const currentMonthChip = useMemo(() => buildLast12Months()[11], [])
+  // Mês corrente selecionado POR PADRÃO: preenche os filtros de data já existentes.
+  // [0.0.889] Com a janela em ordem CRESCENTE, o último chip virou a âncora
+  // futura — o mês corrente passa a vir do construtor dedicado.
+  const currentMonthChip = useMemo(() => buildCurrentMonthChip(), [])
   // [0.0.854] Início do período em 0000-01-01: o padrão passa a ser "tudo ATÉ o
   // mês corrente", para que títulos VENCIDOS (meses anteriores) apareçam na aba
   // contas a receber com STATUS: TODOS / PENDENTES.
@@ -3359,7 +3361,8 @@ export default function Financeiro() {
 
         {/* Linha dos ÚLTIMOS 12 MESES + MESES FUTUROS COM VENCIMENTOS (chips
             clicáveis) — preenche os filtros DE/ATÉ já existentes; nenhum filtro
-            ou consulta paralela é criada. Ordem DECRESCENTE (nov, out, set...). */}
+            ou consulta paralela é criada. [0.0.889] Ordem CRESCENTE (mar, abr...
+            fev): mais antigo à esquerda, âncora futura à direita. */}
         <FinanceMonthChips
           entries={entries}
           startDateFilter={startDateFilter}
