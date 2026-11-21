@@ -1,7 +1,7 @@
 /* Main App Component - MRT Busmar App */
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from '@/components/ui/toaster'
-import { Toaster as Sonner } from '@/components/ui/sonner'
+import { Toaster as Sonner } from '@/components/ui/guardedSonner'
 import { SessionWarningBanner } from '@/components/SessionWarningBanner'
 import { SessionExpirationAlert } from '@/components/SessionExpirationAlert'
 import { TooltipProvider } from '@/components/ui/tooltip'

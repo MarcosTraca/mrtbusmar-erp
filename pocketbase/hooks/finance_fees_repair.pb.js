@@ -19,8 +19,10 @@
  *  2. Semeia a linha canônica 'default' (multa 2% / juros 1% a.m.) se ausente;
  *  3. Verifica com filtro SQL composto — se a leitura falhar por campo
  *     ilegível, lança e devolve 500 com o erro ("no rows" é tratado antes);
- *  4. Garante finance_entries.apply_fees (bool) e grava true onde !== true
- *     (bool NUNCA retorna undefined/null — zero value é false).
+ *  4. Garante finance_entries.apply_fees (bool). [0.0.879] NÃO faz mais backfill
+ *     de true — o valor gravado é ESCOLHA do usuário (toggle INCLUIR JUROS E
+ *     MORA); backfill forçado revertia a migration 1750100077 e o pedido do
+ *     usuário (toggle default DESMARCADO).
  */
 routerAdd('POST', '/backend/v1/mrt/finance-fees-repair', (e) => {
   const result = {
@@ -119,14 +121,8 @@ routerAdd('POST', '/backend/v1/mrt/finance-fees-repair', (e) => {
       $app.save(finCol)
       result.apply_fees_field_added = true
     }
-    const entries = $app.findRecordsByFilter('finance_entries', '', '-created', 0, 0)
-    for (let i = 0; i < entries.length; i++) {
-      if (entries[i].get('apply_fees') !== true) {
-        entries[i].set('apply_fees', true)
-        $app.save(entries[i])
-        result.apply_fees_backfilled++
-      }
-    }
+    // [0.0.879] Sem backfill: valor gravado = escolha do usuário.
+    result.apply_fees_backfilled = 0
 
     return e.json(200, { success: true, message: 'REPARO CONCLUIDO.', result: result })
   } catch (err) {

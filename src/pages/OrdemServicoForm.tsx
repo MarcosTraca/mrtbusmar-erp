@@ -130,6 +130,7 @@ import {
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { exportOrderToPdf } from '@/lib/pdfExport'
+import { isPrintSuppressingToasts, enqueueToastAfterPrint } from '@/components/ui/guardedSonner'
 import { AutoGrowingTextarea } from '@/components/AutoGrowingTextarea'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
 import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'
@@ -2467,15 +2468,13 @@ export function OrdemServicoForm() {
         ),
       ])
       setReceivablesSummary(summary)
-      // [0.0.877] Respeita a escolha JÁ GRAVADA (apply_fees em finance_entries):
-      // se existe algum valor persistido, o toggle reflete o gravado; o default
-      // DESMARCADO só vale para lançamentos sem escolha registrada.
-      const persisted = (summary.entries || []).find(
-        (e) => (e as any).apply_fees === true || (e as any).apply_fees === false,
-      )
-      if (persisted) {
-        setApplyFeesToTotal(Boolean((persisted as any).apply_fees))
-      }
+      // [0.0.879] Regra do usuário: toggle default DESMARCADO; o valor gravado
+      // vence o default, MAS true LEGADO (backfill 0.0.853, época em que o
+      // padrão era marcado) não é escolha — a migration 1750100077 gravou false
+      // nesses. A carga considera MARCADO somente com gravação EXPLÍCITA de
+      // true (toggle da OS/Financeiro); ausente OU false → DESMARCADO.
+      const anyExplicitTrue = (summary.entries || []).some((e) => (e as any).apply_fees === true)
+      setApplyFeesToTotal(anyExplicitTrue)
     } catch (err) {
       console.warn('Erro ao carregar resumo de contas da OS:', err)
     } finally {
@@ -4378,21 +4377,33 @@ export function OrdemServicoForm() {
       },
     }
     setExportingPdf(true)
+    // [0.0.879] Durante window.print() NADA de sonner: o portal do sonner só é
+    // montado quando o primeiro toast é disparado, então regras @media print
+    // por atributo não alcançam nada (o elemento nem existe antes). Suprimir
+    // o Toaster inteiro durante a impressão + enfileirar o toast de sucesso
+    // para depois do afterprint — o papel sai limpo, o aviso aparece na tela.
+    const finishSuccessToast = () => {
+      toast({
+        title: 'PDF EXPORTADO COM SUCESSO',
+        description: `O ARQUIVO OS-${officialNumber.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}.PDF FOI BAIXADO.`,
+      })
+    }
     try {
       await exportOrderToPdf(currentOrder)
-      // [0.0.871] toast de sucesso SOMENTE após window.print() retornar —
-      // disparado antes, o balão entra na composição de impressão e sai no papel
       await new Promise<void>((resolve) => {
         try {
+          setPrintSuppressingToasts(true)
           window.print()
         } finally {
           resolve()
         }
       })
-      toast({
-        title: 'PDF EXPORTADO COM SUCESSO',
-        description: `O ARQUIVO OS-${officialNumber.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}.PDF FOI BAIXADO.`,
-      })
+      if (isPrintSuppressingToasts()) {
+        // janela de impressão ainda aberta — solta depois do afterprint
+        enqueueToastAfterPrint(finishSuccessToast)
+      } else {
+        finishSuccessToast()
+      }
     } catch (err: any) {
       console.error('Erro ao exportar OS para PDF:', err)
       toast({
@@ -4409,6 +4420,7 @@ export function OrdemServicoForm() {
   const handlePrint = (hidePrices: boolean) => {
     setPrintHidePrices(hidePrices)
     setPostPrintDialogOpen(false)
+    setPrintSuppressingToasts(true) // [0.0.879] nada de toast durante a impressão
 
     // [0.0.865] Cabeçalho de continuação (páginas 2+) via @page margin boxes —
     // instalado na sessão de impressão (logo vem de company_profile), removido

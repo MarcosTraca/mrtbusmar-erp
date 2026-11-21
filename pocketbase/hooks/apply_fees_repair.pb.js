@@ -31,7 +31,11 @@
  *     (melhor esforço; o texto usuario/acao/detalhe é o valor real).
  *  4. PROVA REAL do campo (sem crença no getByName): cria canário com
  *     apply_fees=true, LÊ DE VOLTA, apaga. Só segue se ler true.
- *  5. BACKFILL: todo receivable com apply_fees !== true vira true.
+ *  5. [0.0.879 REVISTO] BACKFILL REMOVIDO: o usuário pediu default DESMARCADO —
+ *     o antigo "todo receivable com apply_fees !== true vira true" REVERTIA
+ *     toda desmarcação a cada minuto (o cron roda a cada 1 min) e vencia a
+ *     migration 1750100077 (reparo true→false). Agora o hook NÃO toca em
+ *     apply_fees de nenhum registro: o valor gravado é escolha do usuário.
  *  6. CURA PREVENTIVA de finance_fees_settings (2%/1% + setting_key='default').
  *
  * Idempotente: quando saudável, cada execução é um getByName + um filtro
@@ -274,7 +278,8 @@ cronAdd('apply_fees_repair', '* * * * *', function () {
           afLog(source, 'campo ' + k + ' não reaplicado: ' + errSet)
         }
       })
-      rec.set('apply_fees', true)
+      // [0.0.879 REVISTO] apply_fees NÃO é mais forçado no reinsert — o valor
+      // é escolha do usuário; legados seguem com o que tinham (default false).
       try {
         $app.save(rec)
         reinserted++
@@ -282,10 +287,7 @@ cronAdd('apply_fees_repair', '* * * * *', function () {
         afLog(source, 'ERRO ao reinserir legado: ' + errRec)
       }
     })
-    afLog(
-      source,
-      'legados reinseridos com apply_fees=true: ' + reinserted + '/' + legacyRows.length,
-    )
+    afLog(source, 'legados reinseridos: ' + reinserted + '/' + legacyRows.length)
 
     // ── finance_history RECONSTRUÍDA (entry_id apontava para os ids antigos) ──
     const histCollection = new Collection({
@@ -382,28 +384,12 @@ cronAdd('apply_fees_repair', '* * * * *', function () {
     }
   }
 
-  // Backfill: todo receivable nasce com apply_fees=true.
+  // [0.0.879 REVISTO] BACKFILL REMOVIDO — o antigo "todo receivable com
+  // apply_fees !== true vira true" reverteria a cada minuto (cron de 1 min)
+  // a migration 1750100077 (true→false) e a desmarcação do usuário. O hook
+  // NÃO toca mais em apply_fees de nenhum registro: valor gravado = escolha.
   const afBackfill = (source) => {
-    let count = 0
-    try {
-      const entries = $app.findRecordsByFilter(
-        'finance_entries',
-        "type='receivable'",
-        '-created',
-        0,
-        0,
-      )
-      entries.forEach((r) => {
-        if (r.get('apply_fees') !== true) {
-          r.set('apply_fees', true)
-          $app.save(r)
-          count++
-        }
-      })
-    } catch (errBack) {
-      afLog(source, 'backfill falhou: ' + errBack)
-    }
-    return count
+    return 0
   }
 
   // Reparo COMPLETO: drop+recreate com dados preservados + backfill.
@@ -704,7 +690,8 @@ onRecordAfterCreateSuccess('finance_history', function (e) {
           afLog(source, 'campo ' + k + ' não reaplicado: ' + errSet)
         }
       })
-      rec.set('apply_fees', true)
+      // [0.0.879 REVISTO] apply_fees NÃO é mais forçado no reinsert — o valor
+      // é escolha do usuário; legados seguem com o que tinham (default false).
       try {
         $app.save(rec)
         reinserted++
@@ -712,10 +699,7 @@ onRecordAfterCreateSuccess('finance_history', function (e) {
         afLog(source, 'ERRO ao reinserir legado: ' + errRec)
       }
     })
-    afLog(
-      source,
-      'legados reinseridos com apply_fees=true: ' + reinserted + '/' + legacyRows.length,
-    )
+    afLog(source, 'legados reinseridos: ' + reinserted + '/' + legacyRows.length)
 
     const histCollection = new Collection({
       name: 'finance_history',
@@ -810,27 +794,12 @@ onRecordAfterCreateSuccess('finance_history', function (e) {
     }
   }
 
+  // [0.0.879 REVISTO] BACKFILL REMOVIDO — o antigo "todo receivable com
+  // apply_fees !== true vira true" reverteria a cada minuto (cron de 1 min)
+  // a migration 1750100077 (true→false) e a desmarcação do usuário. O hook
+  // NÃO toca mais em apply_fees de nenhum registro: valor gravado = escolha.
   const afBackfill = (source) => {
-    let count = 0
-    try {
-      const entries = $app.findRecordsByFilter(
-        'finance_entries',
-        "type='receivable'",
-        '-created',
-        0,
-        0,
-      )
-      entries.forEach((r) => {
-        if (r.get('apply_fees') !== true) {
-          r.set('apply_fees', true)
-          $app.save(r)
-          count++
-        }
-      })
-    } catch (errBack) {
-      afLog(source, 'backfill falhou: ' + errBack)
-    }
-    return count
+    return 0
   }
 
   const afRunRepair = (source) => {
@@ -1133,7 +1102,8 @@ routerAdd('POST', '/backend/v1/mrt/apply-fees-repair', (e) => {
           afLog(source, 'campo ' + k + ' não reaplicado: ' + errSet)
         }
       })
-      rec.set('apply_fees', true)
+      // [0.0.879 REVISTO] apply_fees NÃO é mais forçado no reinsert — o valor
+      // é escolha do usuário; legados seguem com o que tinham (default false).
       try {
         $app.save(rec)
         reinserted++
@@ -1141,10 +1111,7 @@ routerAdd('POST', '/backend/v1/mrt/apply-fees-repair', (e) => {
         afLog(source, 'ERRO ao reinserir legado: ' + errRec)
       }
     })
-    afLog(
-      source,
-      'legados reinseridos com apply_fees=true: ' + reinserted + '/' + legacyRows.length,
-    )
+    afLog(source, 'legados reinseridos: ' + reinserted + '/' + legacyRows.length)
 
     const histCollection = new Collection({
       name: 'finance_history',
@@ -1239,27 +1206,12 @@ routerAdd('POST', '/backend/v1/mrt/apply-fees-repair', (e) => {
     }
   }
 
+  // [0.0.879 REVISTO] BACKFILL REMOVIDO — o antigo "todo receivable com
+  // apply_fees !== true vira true" reverteria a cada minuto (cron de 1 min)
+  // a migration 1750100077 (true→false) e a desmarcação do usuário. O hook
+  // NÃO toca mais em apply_fees de nenhum registro: valor gravado = escolha.
   const afBackfill = (source) => {
-    let count = 0
-    try {
-      const entries = $app.findRecordsByFilter(
-        'finance_entries',
-        "type='receivable'",
-        '-created',
-        0,
-        0,
-      )
-      entries.forEach((r) => {
-        if (r.get('apply_fees') !== true) {
-          r.set('apply_fees', true)
-          $app.save(r)
-          count++
-        }
-      })
-    } catch (errBack) {
-      afLog(source, 'backfill falhou: ' + errBack)
-    }
-    return count
+    return 0
   }
 
   const afRunRepair = (source) => {
@@ -1268,7 +1220,7 @@ routerAdd('POST', '/backend/v1/mrt/apply-fees-repair', (e) => {
       recreate_error: '',
       total_before: 0,
       reinserted: 0,
-      backfilled: 0,
+      reinserted_true: 0,
       apply_fees_present: false,
     }
     try {
