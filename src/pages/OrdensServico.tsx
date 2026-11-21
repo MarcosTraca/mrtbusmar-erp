@@ -408,7 +408,7 @@ export default function OrdensServico() {
     return () => {
       cancelled = true
     }
-  }, [orders])
+  }, [])
 
   // Abre o modal Enviar NF / XML / Boleto com os recebíveis da OS (mesmo padrão do formulário da OS)
   const handleOpenFiscalDocsFromList = async (ord: ServiceOrderModel) => {
@@ -561,26 +561,38 @@ export default function OrdensServico() {
     [],
   )
 
+  // [0.0.884] PERFORMANCE: dados de suporte (clientes/vendedores/PS/alocações) carregam
+  // UMA vez; a cada filtro/tecla/realtime só a lista de OS recarrega (antes: 5 coleções
+  // inteiras rebaixadas a cada busca — causa da lentidão ao abrir/filtrar).
+  const supportLoadedRef = useRef(false)
   const loadData = async () => {
     try {
-      const [ordersData, clientsData, sellersData, proposalsData, allocsData] = await Promise.all([
-        getServiceOrders({
-          status: statusFilter,
-          sellerName: sellerFilter !== 'all' ? sellerFilter : undefined,
-          startDate: startDateFilter || undefined,
-          endDate: endDateFilter || undefined,
-          search,
-        }),
-        getClients(),
-        getCommercialSellers(),
-        getServiceProposals().catch(() => [] as ServiceProposalModel[]),
-        getAllocations().catch(() => [] as ProductionAllocationModel[]),
-      ])
-      setOrders(ordersData)
-      setClients(clientsData)
-      setSellers(sellersData)
-      setProposalsList(proposalsData)
-      setAllocations(allocsData)
+      const ordersPromise = getServiceOrders({
+        status: statusFilter,
+        sellerName: sellerFilter !== 'all' ? sellerFilter : undefined,
+        startDate: startDateFilter || undefined,
+        endDate: endDateFilter || undefined,
+        search,
+      })
+      if (!supportLoadedRef.current) {
+        const [ordersData, clientsData, sellersData, proposalsData, allocsData] = await Promise.all(
+          [
+            ordersPromise,
+            getClients(),
+            getCommercialSellers(),
+            getServiceProposals().catch(() => [] as ServiceProposalModel[]),
+            getAllocations().catch(() => [] as ProductionAllocationModel[]),
+          ],
+        )
+        supportLoadedRef.current = true
+        setOrders(ordersData)
+        setClients(clientsData)
+        setSellers(sellersData)
+        setProposalsList(proposalsData)
+        setAllocations(allocsData)
+      } else {
+        setOrders(await ordersPromise)
+      }
     } catch (err) {
       console.error('Erro ao carregar Ordens de Serviço:', err)
       toast({

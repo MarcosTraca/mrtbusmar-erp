@@ -449,48 +449,65 @@ export default function Financeiro() {
 
   const activeClientId = clientFilter !== 'all' ? clientFilter : ''
 
-  const loadData = async () => {
+  // [0.0.884] PERFORMANCE: clientes/fornecedores/formas de pagamento/OS/categorias e as
+  // métricas carregam UMA vez; a cada filtro/aba/tecla/realtime só a lista de lançamentos
+  // recarrega (antes: 7 consultas completas rebaixadas a cada busca — causa da lentidão).
+  const supportLoadedRef = useRef(false)
+  const loadData = async (refreshMetrics = false) => {
     try {
       const isPaidTab = activeTab === 'paid'
       const computedType = isPaidTab ? 'all' : activeTab === 'all' ? 'all' : activeTab
       const computedStatus = isPaidTab ? 'pago' : statusFilter
 
-      const [
-        entriesData,
-        metricsData,
-        clientsData,
-        suppliersData,
-        methodsData,
-        ordersData,
-        costCategoriesData,
-      ] = await Promise.all([
-        getFinanceEntries({
-          type: computedType,
-          status: computedStatus,
-          category: categoryFilter !== 'all' ? categoryFilter : undefined,
-          clientId: activeClientId || undefined,
-          search,
-          startDate: startDateFilter || undefined,
-          endDate: endDateFilter || undefined,
-        }),
-        getFinanceMetrics(),
-        getClients(),
-        getSuppliers().catch(() => []),
-        getPaymentMethods().catch(() => []),
-        getServiceOrders().catch(() => []),
-        getActiveCostCategories().catch(() => []),
-      ])
+      const entriesPromise = getFinanceEntries({
+        type: computedType,
+        status: computedStatus,
+        category: categoryFilter !== 'all' ? categoryFilter : undefined,
+        clientId: activeClientId || undefined,
+        search,
+        startDate: startDateFilter || undefined,
+        endDate: endDateFilter || undefined,
+      })
+      if (!supportLoadedRef.current) {
+        const [
+          entriesData,
+          metricsData,
+          clientsData,
+          suppliersData,
+          methodsData,
+          ordersData,
+          costCategoriesData,
+        ] = await Promise.all([
+          entriesPromise,
+          getFinanceMetrics(),
+          getClients(),
+          getSuppliers().catch(() => []),
+          getPaymentMethods().catch(() => []),
+          getServiceOrders().catch(() => []),
+          getActiveCostCategories().catch(() => []),
+        ])
+        supportLoadedRef.current = true
+        setEntries(entriesData)
+        setMetrics(metricsData)
+        setClients(clientsData)
+        setSuppliers(suppliersData)
+        setPaymentMethods(methodsData)
+        setServiceOrders(ordersData)
+        // Fonte do seletor de categoria = coleção cost_categories; fallback seguro se vazia/erro
+        if (costCategoriesData.length > 0) {
+          setCostCategoryOptions(costCategoriesData.map((c) => c.name.trim()))
+        }
+      } else {
+        setEntries(await entriesPromise)
+      }
 
-      setEntries(entriesData)
-      setMetrics(metricsData)
-      setClients(clientsData)
-      setSuppliers(suppliersData)
-      setPaymentMethods(methodsData)
-      setServiceOrders(ordersData)
-
-      // Fonte do seletor de categoria = coleção cost_categories; fallback seguro se vazia/erro
-      if (costCategoriesData.length > 0) {
-        setCostCategoryOptions(costCategoriesData.map((c) => c.name.trim()))
+      // [0.0.884] métricas (cards) seguem os DADOS: atualizadas no realtime/pós-operação
+      if (refreshMetrics) {
+        try {
+          setMetrics(await getFinanceMetrics())
+        } catch (metricsErr) {
+          console.warn('Erro ao atualizar métricas financeiras:', metricsErr)
+        }
       }
     } catch (err) {
       console.error('Erro ao carregar dados financeiros:', err)
@@ -521,8 +538,10 @@ export default function Financeiro() {
   }, [search])
 
   // Durante lote GMPE, evita recargas concorrentes disparadas pelo realtime (0.0.726)
+  // [0.0.884] realtime/pós-operação também atualizam as MÉTRICAS (cards), pois os dados mudaram;
+  // filtros/teclas de busca não mexem nas métricas (só na lista).
   useRealtime('finance_entries', () => {
-    if (!isImportingGmpeRef.current) loadData()
+    if (!isImportingGmpeRef.current) loadData(true)
   })
 
   // Filtragem de OS autorizadas para vincular no contas a receber
@@ -1119,7 +1138,7 @@ export default function Financeiro() {
       }
 
       setModalOpen(false)
-      loadData()
+      loadData(true)
     } catch (err: any) {
       toast({
         title: 'Erro ao salvar',
@@ -1138,7 +1157,7 @@ export default function Financeiro() {
         title: 'TÍTULO QUITADO / PAGO',
         description: `LANÇAMENTO "${entry.description.toUpperCase()}" MARCADO COMO QUITADO.`,
       })
-      loadData()
+      loadData(true)
     } catch (err: any) {
       toast({
         title: 'ERRO AO MARCAR COMO PAGO',
@@ -1194,7 +1213,7 @@ export default function Financeiro() {
         setEditingEntry(updated)
         await loadEntryHistory(entry.id)
       }
-      loadData()
+      loadData(true)
     } catch (err: any) {
       toast({
         title: 'ERRO AO REVERTER QUITAÇÃO',
@@ -1231,7 +1250,7 @@ export default function Financeiro() {
       })
       setDeleteModalOpen(false)
       setEntryToDelete(null)
-      loadData()
+      loadData(true)
     } catch (err: any) {
       toast({
         title: 'Erro ao excluir',

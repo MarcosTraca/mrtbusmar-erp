@@ -2054,6 +2054,12 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     const maxBottom = doc.pageHeight - 60
     let dizerIdx = 0
     while (dizerIdx < dizerLines.length) {
+      // [0.0.884] se o espaço restante na folha não comporta nem título + 1 linha,
+      // abre a folha de continuação ANTES do chunk (antes: chunk desenhado abaixo
+      // da área útil = primeira(s) cláusula(s) invisível(is) no papel).
+      if (maxBottom - currentY < 60) {
+        drawContinuationHeader()
+      }
       const remaining = maxBottom - currentY
       const availableLines = Math.max(1, Math.floor((remaining - 24) / 11))
       const chunk = dizerLines.slice(dizerIdx, dizerIdx + availableLines)

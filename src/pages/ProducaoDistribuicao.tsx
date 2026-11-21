@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { useEffect, useRef, useState, useMemo } from 'react'
 import { matchesSearch } from '@/lib/formatters'
 import { Link } from 'react-router-dom'
 import {
@@ -324,9 +324,14 @@ export default function ProducaoDistribuicao() {
         getAllocations(),
         getProductionTypes(),
       ])
-      setUnits(allUnits)
+      // [0.0.884] Estática/unidades/tipos carregam UMA vez (não mudam via realtime);
+      // realtime de OS/alocações não rebaixa o que já está em memória.
+      if (!unitsLoadedRef.current) {
+        unitsLoadedRef.current = true
+        setUnits(allUnits)
+        setProductionTypes(allProdTypes)
+      }
       setAllocations(allAllocations)
-      setProductionTypes(allProdTypes)
 
       // Sincroniza o status consolidado da OS a partir das alocações (nunca rebaixa).
       // Garante que a listagem e os contadores reflitam a produção real das tags.
@@ -508,6 +513,8 @@ export default function ProducaoDistribuicao() {
       setLoading(false)
     }
   }
+
+  const unitsLoadedRef = useRef(false)
 
   useEffect(() => {
     loadData()

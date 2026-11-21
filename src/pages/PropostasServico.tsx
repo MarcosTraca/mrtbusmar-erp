@@ -352,30 +352,40 @@ export default function PropostasServico() {
     }
   }
 
+  // [0.0.884] PERFORMANCE: dados de suporte (clientes/itens/status/vendedores/OS) carregam
+  // UMA vez; a cada filtro/tecla/realtime só a lista de propostas recarrega (antes: 6
+  // coleções inteiras rebaixadas a cada busca — causa da lentidão ao abrir/filtrar).
+  const supportLoadedRef = useRef(false)
   const loadData = async () => {
     try {
-      const [proposalsData, clientsData, itemsData, csData, sellersData, ordersData] =
-        await Promise.all([
-          getServiceProposals({
-            status: statusFilter,
-            commercialStatus: commercialFilter !== 'all' ? commercialFilter : undefined,
-            sellerName: sellerFilter !== 'all' ? sellerFilter : undefined,
-            startDate: startDateFilter || undefined,
-            endDate: endDateFilter || undefined,
-            search,
-          }),
-          getClients(),
-          getItems(),
-          getCommercialStatuses(),
-          getCommercialSellers(),
-          getServiceOrders().catch(() => [] as ServiceOrderModel[]),
-        ])
-      setProposals(proposalsData)
-      setClients(clientsData)
-      setCatalogItems(itemsData)
-      setCommercialStatuses(csData)
-      setSellers(sellersData)
-      setServiceOrdersList(ordersData)
+      const proposalsPromise = getServiceProposals({
+        status: statusFilter,
+        commercialStatus: commercialFilter !== 'all' ? commercialFilter : undefined,
+        sellerName: sellerFilter !== 'all' ? sellerFilter : undefined,
+        startDate: startDateFilter || undefined,
+        endDate: endDateFilter || undefined,
+        search,
+      })
+      if (!supportLoadedRef.current) {
+        const [proposalsData, clientsData, itemsData, csData, sellersData, ordersData] =
+          await Promise.all([
+            proposalsPromise,
+            getClients(),
+            getItems(),
+            getCommercialStatuses(),
+            getCommercialSellers(),
+            getServiceOrders().catch(() => [] as ServiceOrderModel[]),
+          ])
+        supportLoadedRef.current = true
+        setProposals(proposalsData)
+        setClients(clientsData)
+        setCatalogItems(itemsData)
+        setCommercialStatuses(csData)
+        setSellers(sellersData)
+        setServiceOrdersList(ordersData)
+      } else {
+        setProposals(await proposalsPromise)
+      }
     } catch (err) {
       console.error('Erro ao carregar propostas:', err)
       toast({
@@ -448,7 +458,7 @@ export default function PropostasServico() {
     return () => {
       cancelled = true
     }
-  }, [proposals])
+  }, [])
 
   // [0.0.840] Exportar PDF / Imprimir a LISTA FILTRADA atual (não a página) — ícones na barra de filtros
   const handleExportFilteredListPdf = () => {
