@@ -595,13 +595,14 @@
      orderPrintPageRule).
      ========================================================================== */
   #os-print-area[data-os-print-fill='true'] {
-    /* [0.0.881] 272mm ainda gerava o vão gigante entre "VALOR TOTAL DA OS" e
-       "PROGRAMAÇÃO DE PAGAMENTO" na OS de 1 item (o usuário marcou no print).
-       266mm = área útil (279mm) − ~13mm de folga: com 1 item a OS fecha em
-       UMA folha compacta e SEM folha 2 fantasma; a reserva do thead do
-       cabeçalho de continuação (16mm) só existe quando a tabela de
-       espaçamento está montada. */
-    min-height: 266mm !important;
+    /* [0.0.892] 262mm = área útil da folha 1 (279mm) − ~17mm de folga: com
+       1 item a OS fecha em UMA folha compacta e SEM folha 2 fantasma (o
+       rodapé/assinatura NUNCA sobe sozinho para uma folha). O mecanismo
+       0.0.881 (elemento fixed + thead 16mm) foi REMOVIDO — ele era a causa
+       da folha fantasma e da sobreposição na folha 1; as folhas 2+ voltam
+       a receber o cabeçalho desenhado PELO NAVEGADOR na @page margin
+       (orderPrintPageRule.ts 0.0.892, logo DATA URI). */
+    min-height: 262mm !important;
     display: flex !important;
     flex-direction: column !important;
   }

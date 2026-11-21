@@ -107,12 +107,7 @@ import pb from '@/lib/pocketbase/client'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { getAllocations, type ProductionAllocationModel } from '@/services/production'
 import { OrderPrintView } from '@/components/OrderPrintView'
-import {
-  installOrderPrintPageRule,
-  uninstallOrderPrintPageRule,
-  wrapOrderPrintContTable,
-  unwrapOrderPrintContTable,
-} from '@/lib/orderPrintPageRule'
+import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/orderPrintPageRule'
 import { ExecutionUnitStatusBadges } from '@/components/ExecutionUnitStatusBadges'
 import {
   EXECUTION_READY_LABEL,
@@ -939,17 +934,15 @@ export default function OrdensServico() {
     const officialNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
     document.title = `Ordem de Serviço ${officialNum}`
 
-    // [0.0.865] Cabeçalho de continuação (páginas 2+) via @page margin boxes —
-    // instalado na sessão de impressão (logo vem de company_profile), removido
-    // 1s após o afterprint
-    // [0.0.881] Cabeçalho de continuação como elemento real (não mais @page
-    // margin boxes) + tabela thead de reserva de altura em cada folha.
+    // [0.0.892] Cabeçalho de continuação (páginas 2+) via @page margin boxes
+    // (logo DATA URI) — desenhado PELO NAVEGADOR na margem das folhas 2+,
+    // SUPRIMIDO na folha 1 (sem duplicar/sobrepor o cabeçalho do fluxo).
+    // Nada é instalado no fluxo (sem fixed, sem thead, sem break-forçado):
+    // paginação natural — 1 item = 1 folha, itens começam na folha 1.
+    // Instalado na sessão de impressão, removido 1s após o afterprint.
     installOrderPrintPageRule({ orderLabel: officialNum })
-      .then(() => wrapOrderPrintContTable())
-      .catch(() => wrapOrderPrintContTable())
     const cleanup = () => {
       uninstallOrderPrintPageRule()
-      unwrapOrderPrintContTable()
     }
 
     setTimeout(() => {
