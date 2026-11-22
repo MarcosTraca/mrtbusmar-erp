@@ -3789,10 +3789,12 @@ export function OrdemServicoForm() {
         service_type: serviceType,
         execution_deadline: executionDeadline.trim(),
         issue_date: issueDate || new Date().toISOString(),
-        ref_proposal_number: refProposalNumber.trim(),
-        purchase_order_number: purchaseOrderNumber.trim(),
-        order_responsible: orderResponsible.trim(),
-        responsible: orderResponsible.trim(),
+        // [0.0.897] RESPONSÁVEL = vendedor/usuário: OS criada DIRETA grava o usuário
+        // logado (o estado orderResponsible nasce vazio numa OS nova); OS de proposta
+        // já chega com o vendedor em orderResponsible. Nunca gravar vazio.
+        const finalResponsible = (orderResponsible.trim() || user?.name || user?.email || '').trim()
+        order_responsible: finalResponsible,
+        responsible: finalResponsible,
         invoice_number: invoiceNumber.trim(),
         invoice_type: invoiceType,
         // [0.0.837] dados fiscais informados pelo cliente
@@ -4173,7 +4175,8 @@ export function OrdemServicoForm() {
         service_type: serviceType.trim() || 'Corte e Dobra',
         ref_proposal_number: refProposalNumber.trim(),
         purchase_order_number: purchaseOrderNumber.trim(),
-        order_responsible: user?.name || user?.email || orderResponsible || '',
+        // [0.0.897] duplicação: vendedor da OS origem preservado; sem vendedor, usuário logado
+        order_responsible: orderResponsible.trim() || user?.name || user?.email || '',
         invoice_number: '',
         invoice_type: invoiceType || 'NFS-e',
         // [0.0.837] duplicação: campos do cliente nascem em branco na nova OS
@@ -4351,7 +4354,8 @@ export function OrdemServicoForm() {
       execution_deadline: executionDeadline,
       ref_proposal_number: refProposalNumber,
       purchase_order_number: purchaseOrderNumber,
-      order_responsible: orderResponsible || user?.name || user?.email?.split('@')[0] || '',
+      order_responsible:
+        orderResponsible.trim() || user?.name || user?.email?.split('@')[0] || '',
       invoice_number: invoiceNumber,
       invoice_type: invoiceType,
       // [0.0.837] dados fiscais do cliente vão para PDF/impressão
@@ -4483,7 +4487,8 @@ export function OrdemServicoForm() {
             service_type: serviceType,
             ref_proposal_number: refProposalNumber,
             purchase_order_number: purchaseOrderNumber,
-            order_responsible: orderResponsible,
+            order_responsible:
+              orderResponsible.trim() || user?.name || user?.email?.split('@')[0] || '',
             invoice_number: invoiceNumber,
             invoice_type: invoiceType,
             // [0.0.837] dados fiscais do cliente vão para a impressão
@@ -9292,12 +9297,13 @@ export function OrdemServicoForm() {
         }
         if (!dateStr) dateStr = new Date().toLocaleDateString('pt-BR')
 
+        // [0.0.897] vendedor da etiqueta: sem fallback fixo de nome próprio
         const seller =
-          orderResponsible ||
+          orderResponsible.trim() ||
           orderRecord?.order_responsible ||
           orderRecord?.responsible ||
           user?.name ||
-          'Marcos Traça'
+          ''
 
         // 0.0.696: extrai só o numeral "x/26" de textos como "OS nº 1/26" / "PS nº 12/26"
         const extractNumericRef = (raw?: string | null): string => {
