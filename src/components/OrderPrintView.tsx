@@ -461,6 +461,9 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                   </div>
                 )}
                 <p className="text-gray-700">
+                  {/* [0.0.895] Responsável = VENDEDOR gravado (proposta de origem grava o
+                      VENDEDOR; OS direta grava o vendedor que criou) — nunca um texto
+                      fixo de empresa; '—' quando nada foi gravado. */}
                   <span className="font-semibold">Responsável:</span>{' '}
                   {order.order_responsible ||
                     order.responsible ||

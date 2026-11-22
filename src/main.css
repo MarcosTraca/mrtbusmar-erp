@@ -595,16 +595,25 @@
      orderPrintPageRule).
      ========================================================================== */
   #os-print-area[data-os-print-fill='true'] {
-    /* [0.0.892] 262mm = área útil da folha 1 (279mm) − ~17mm de folga: com
+    /* [0.0.895] 258mm = folga de segurança sobre a área útil da folha 1: com
        1 item a OS fecha em UMA folha compacta e SEM folha 2 fantasma (o
-       rodapé/assinatura NUNCA sobe sozinho para uma folha). O mecanismo
-       0.0.881 (elemento fixed + thead 16mm) foi REMOVIDO — ele era a causa
-       da folha fantasma e da sobreposição na folha 1; as folhas 2+ voltam
-       a receber o cabeçalho desenhado PELO NAVEGADOR na @page margin
-       (orderPrintPageRule.ts 0.0.892, logo DATA URI). */
-    min-height: 262mm !important;
+       rodapé/assinatura NUNCA sobe sozinho para uma folha). Na 0.0.892 o
+       min-height 262mm roçava a área útil e empurrava o bloco final
+       (.os-print-tail = forma de pagamento/parcelas) sozinho para outra
+       folha. O mecanismo 0.0.881 (elemento fixed + thead 16mm) segue
+       REMOVIDO — as folhas 2+ recebem o cabeçalho desenhado PELO NAVEGADOR
+       na @page margin (orderPrintPageRule.ts, logo DATA URI). */
+    min-height: 258mm !important;
     display: flex !important;
     flex-direction: column !important;
+  }
+
+  /* [0.0.895] O bloco final (forma de pagamento/parcelas/observações/
+     assinatura) NUNCA pode ser cortado nem ficar órfão: se não couber
+     inteiro no fim da folha, vai INTEIRO para a folha seguinte. */
+  #os-print-area .os-print-tail {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
   #os-print-area[data-os-print-fill='true'] > .os-print-body {

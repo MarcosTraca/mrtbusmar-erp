@@ -1555,13 +1555,15 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     color: COLOR_DARK,
   })
 
-  // [0.0.796] RESPONSÁVEL = vendedor vinculado: order_responsible digitado; quando
-  // vazio, responsible (criador gravado no save) e então o usuário responsável expandido.
+  // [0.0.895] RESPONSÁVEL = VENDEDOR: order_responsible gravado (proposta de origem
+  // grava o VENDEDOR; OS direta grava o vendedor logado que criou) → responsible
+  // (criador gravado no save) → usuário responsável expandido → '—' (NUNCA mais o
+  // texto fixo 'MRT BUSMAR').
   const respStr = (
     order.order_responsible ||
     order.responsible ||
     order.expand?.responsible_user?.name ||
-    'MRT BUSMAR'
+    '—'
   ).toUpperCase()
   doc.drawText({
     text: `RESPONSÁVEL: ${respStr}`.slice(0, 48),
