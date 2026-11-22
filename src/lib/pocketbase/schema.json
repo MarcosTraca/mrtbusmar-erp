@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-22T22:05:45.671Z",
+  "generatedAt": "2026-11-22T22:58:11.389Z",
   "collections": [
     {
       "name": "users",
@@ -1831,6 +1831,27 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "item_withdrawals",
+          "type": "json",
+          "required": false,
+          "system": false,
+          "maxSize": 2000000
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
       "indexes": [

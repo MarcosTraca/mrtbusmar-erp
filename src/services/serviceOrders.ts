@@ -6,6 +6,7 @@ import { matchesSearch } from '@/lib/formatters'
 import { DEFAULT_PRODUCTION_TYPES, sanitizeServiceTypeNames } from './productionTypes'
 import { findOrderLinkedProposal, isCashOrDividedCash } from './serviceProposals'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+import type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
 
 export type ServiceOrderStatus =
   | 'Enviado a Produção'
@@ -140,6 +141,9 @@ export interface ServiceOrderModel extends RecordModel {
   requester_name?: string
   solicitante?: string
 
+  // [0.0.904] Retirada parcial de itens: histórico permanente (JSON)
+  item_withdrawals?: OsItemWithdrawal[] | string
+
   expand?: {
     client?: ClientModel
     responsible_user?: {
@@ -235,6 +239,11 @@ export function buildOrderItemsFromProposal(
   return parseOrderItems(proposalItems, canonicalTypes)
 }
 
+export interface OrderItemWithWithdrawals extends ServiceOrderItem {
+  item_status?: string
+  withdrawals?: OsItemWithdrawal[]
+}
+
 export function parseOrderItems(items: any, canonicalTypes?: string[]): ServiceOrderItem[] {
   if (!items) return []
   let rawList: any[] = []
@@ -252,6 +261,43 @@ export function parseOrderItems(items: any, canonicalTypes?: string[]): ServiceO
   }
 
   return sanitizeOrderItemsServiceTypes(rawList, canonicalTypes)
+}
+
+/**
+ * [0.0.904] Normaliza as retiradas parciais vindas do banco (string JSON ou array)
+ * para OsItemWithdrawal[]. Retiradas nunca são descartadas pelo sanitizador.
+ */
+export function parseOrderWithdrawals(data: any): OsItemWithdrawal[] {
+  if (!data) return []
+  let rawList: any[] = []
+  if (Array.isArray(data)) {
+    rawList = data
+  } else if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data)
+      rawList = Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  } else {
+    return []
+  }
+  return rawList
+    .filter((w) => w && typeof w === 'object' && w.id)
+    .map((w) => ({
+      id: String(w.id),
+      quantity: Number(w.quantity) || 0,
+      picked_up_by: String(w.picked_up_by || ''),
+      marked_by: String(w.marked_by || ''),
+      marked_by_name: w.marked_by_name ? String(w.marked_by_name) : undefined,
+      marked_at: String(w.marked_at || ''),
+    }))
+}
+
+/** [0.0.904] Serializa withdrawals para o payload da OS (string JSON para o PocketBase). */
+export function serializeOrderWithdrawals(data: OsItemWithdrawal[] | string | undefined): string {
+  if (typeof data === 'string') return data
+  return JSON.stringify(Array.isArray(data) ? data : [])
 }
 
 export function parseOrderInstallments(data: any): ProposalInstallment[] {
@@ -466,7 +512,9 @@ export async function getServiceOrders(
     items: parseOrderItems(r.items),
     installments_data: parseOrderInstallments(r.installments_data),
     attachments_data: parseOrderAttachments(r.attachments_data),
-  }))
+    // [0.0.904] retiradas parciais: campo JSON próprio da OS (histórico permanente)
+    item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals),
+  })) as any
 
   // Filtro por Vendedor / Responsável
   if (filters?.sellerName && filters.sellerName !== 'all') {
@@ -602,7 +650,8 @@ export async function getServiceOrderById(id: string): Promise<ServiceOrderModel
     installments_data: parseOrderInstallments(r.installments_data),
     attachments_data: parseOrderAttachments(r.attachments_data),
     internal_comments: parseOrderInternalComments((r as any).internal_comments),
-  }
+    item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals),
+  } as any
 }
 
 /**
@@ -692,6 +741,10 @@ export async function createServiceOrder(
   if (payload.volume_items && typeof payload.volume_items !== 'string') {
     payload.volume_items = JSON.stringify(payload.volume_items)
   }
+  // [0.0.904] retiradas parciais: serializa o histórico antes de gravar
+  if (payload.item_withdrawals !== undefined && typeof payload.item_withdrawals !== 'string') {
+    payload.item_withdrawals = serializeOrderWithdrawals(payload.item_withdrawals)
+  }
 
   const created = await pb.collection('service_orders').create<ServiceOrderModel>(payload, {
     expand: 'client,responsible_user',
@@ -739,6 +792,10 @@ export async function updateServiceOrder(
           .filter(Boolean)
       : []
   }
+  // [0.0.904] retiradas parciais: serializa o histórico antes de gravar
+  if (payload.item_withdrawals !== undefined && typeof payload.item_withdrawals !== 'string') {
+    payload.item_withdrawals = serializeOrderWithdrawals(payload.item_withdrawals)
+  }
 
   const updated = await pb.collection('service_orders').update<ServiceOrderModel>(id, payload, {
     expand: 'client,responsible_user',
@@ -749,7 +806,8 @@ export async function updateServiceOrder(
     items: parseOrderItems(updated.items),
     installments_data: parseOrderInstallments(updated.installments_data),
     attachments_data: parseOrderAttachments(updated.attachments_data),
-  }
+    item_withdrawals: parseOrderWithdrawals((updated as any).item_withdrawals),
+  } as any
 }
 
 export async function uploadOrderAttachment(
@@ -943,7 +1001,8 @@ export async function cancelServiceOrder(id: string, reason?: string): Promise<S
     items: parseOrderItems(updated.items),
     installments_data: parseOrderInstallments(updated.installments_data),
     attachments_data: parseOrderAttachments(updated.attachments_data),
-  }
+    item_withdrawals: parseOrderWithdrawals((updated as any).item_withdrawals),
+  } as any
 }
 
 /**
@@ -1266,6 +1325,7 @@ export async function getPublicServiceOrderByToken(token: string): Promise<Servi
     installments_data: parseOrderInstallments(record.installments_data),
     attachments_data: parseOrderAttachments(record.attachments_data),
     internal_comments: [],
+    item_withdrawals: parseOrderWithdrawals((record as any).item_withdrawals),
   } as ServiceOrderModel
 }
 
