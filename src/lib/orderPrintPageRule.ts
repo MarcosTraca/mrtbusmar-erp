@@ -15,16 +15,19 @@
  * 341947679). Aqui o logo é embutido como DATA URI (SVG desenhado com a
  * marca MB) — recurso inline dentro de @page renderiza de forma confiável.
  * A folha 1 continua abrindo com o cabeçalho completo do fluxo
- * (OrderPrintView); as folhas 2+ recebem logo + nome + contatos + OS nº +
- * PÁG. N desenhados PELO NAVEGADOR na margem superior, com counter(page).
+ * (OrderPrintView); as folhas 2+ recebem logo + OS nº + PÁG. N desenhados
+ * PELO NAVEGADOR na margem superior, com counter(page).
+ *
+ * [0.0.896] A linha de contatos (@top-center, "WhatsApp: ... · E-mail: ...")
+ * foi REMOVIDA do cabeçalho de continuação — pedido da usuária ("da segunda
+ * folha em diante só tem que tirar" essa linha). Sobram só @top-left (logo)
+ * e @top-right (OS nº + PÁG. N); a folha 1 não muda em nada.
  *
  * NADA é instalado no fluxo do documento (nem elemento fixed, nem <thead>,
  * nem break-before/after): a paginação natural do conteúdo — itens começam
  * na folha 1, quebra apenas ENTRE linhas, rodapé acompanha o conteúdo —
  * fica intacta.
  */
-
-import { getCompanyProfile } from '@/services/companyProfile'
 
 const STYLE_ID = 'mrt-os-print-page-rule'
 
@@ -37,28 +40,10 @@ function mbLogoDataUri(): string {
 export async function installOrderPrintPageRule(opts: { orderLabel: string }) {
   uninstallOrderPrintPageRule()
 
-  // Dados do company_profile (mesma fonte da folha 1).
-  let logoUri = mbLogoDataUri()
-  let legalName = 'MRT BUSMAR'
-  let contactLine = ''
-  try {
-    const profile = await getCompanyProfile()
-    if (profile) {
-      if (profile.legal_name?.trim()) legalName = profile.legal_name.trim().toUpperCase()
-      const phone = profile.whatsapp?.trim() || profile.phone?.trim() || ''
-      const email = profile.email?.trim() || ''
-      // [0.0.893] cabeçalho de continuação SEM endereço (pedido da usuária)
-      const parts = [phone ? `WhatsApp: ${phone}` : '', email ? `E-mail: ${email}` : ''].filter(
-        Boolean,
-      )
-      contactLine = parts.join('  ·  ')
-    }
-  } catch {
-    /* fallback: logo MB + texto padrão */
-  }
-
-  const esc = (s: string) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  // [0.0.896] só logo + "OS nº X"/PÁG. — a linha de contatos (WhatsApp/E-mail)
+  // saiu do cabeçalho de continuação (pedido da usuária); o perfil da empresa
+  // não é mais consultado aqui.
+  const logoUri = mbLogoDataUri()
 
   // [0.0.877] "OS nº X" à direita (mesmo formato da folha 1) — ex. "OS nº 5/26"
   const orderLabel = (opts.orderLabel || '').trim()
@@ -78,7 +63,8 @@ export async function installOrderPrintPageRule(opts: { orderLabel: string }) {
     margin: 20mm 8mm 10mm 8mm;
     /* Cabeçalho de continuação desenhado PELO NAVEGADOR na margem superior
        de cada folha 2+ — logo DATA URI (recurso inline renderiza em @page,
-       o bug da imagem remota do Chromium 341947679 não se aplica). */
+       o bug da imagem remota do Chromium 341947679 não se aplica).
+       [0.0.896] SEM linha de contatos: só logo (top-left) + OS nº/PÁG. (top-right). */
     @top-left {
       content: '';
       background: url('${logoUri}') left center / contain no-repeat;
@@ -86,17 +72,8 @@ export async function installOrderPrintPageRule(opts: { orderLabel: string }) {
       height: 11mm;
       vertical-align: middle;
     }
-    @top-center {
-      content: '${esc(contactLine)}';
-      font-family: 'Segoe UI', Arial, sans-serif;
-      font-size: 6.5pt;
-      color: #555b52;
-      white-space: normal;
-      text-align: left;
-      vertical-align: middle;
-    }
     @top-right {
-      content: '${esc(label)}\\A ORDEM DE SERVIÇO (OS) — PÁG. ' counter(page);
+      content: '${label}\\A ORDEM DE SERVIÇO (OS) — PÁG. ' counter(page);
       white-space: pre-line;
       font-family: 'Segoe UI', Arial, sans-serif;
       font-size: 7pt;
@@ -111,7 +88,6 @@ export async function installOrderPrintPageRule(opts: { orderLabel: string }) {
   @page :first {
     margin: 8mm 8mm 10mm 8mm;
     @top-left { content: none; background: none; width: 0; height: 0; }
-    @top-center { content: none; }
     @top-right { content: none; }
   }
 }
