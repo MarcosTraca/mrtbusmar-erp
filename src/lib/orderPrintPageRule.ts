@@ -24,7 +24,6 @@
  * fica intacta.
  */
 
-import { formatCompanyAddressForPrint } from '@/lib/osPrintHeaderShared'
 import { getCompanyProfile } from '@/services/companyProfile'
 
 const STYLE_ID = 'mrt-os-print-page-rule'
@@ -48,12 +47,10 @@ export async function installOrderPrintPageRule(opts: { orderLabel: string }) {
       if (profile.legal_name?.trim()) legalName = profile.legal_name.trim().toUpperCase()
       const phone = profile.whatsapp?.trim() || profile.phone?.trim() || ''
       const email = profile.email?.trim() || ''
-      const addr = formatCompanyAddressForPrint(profile)
-      const parts = [
-        addr ? `Endereço: ${addr}` : '',
-        phone ? `WhatsApp: ${phone}` : '',
-        email ? `E-mail: ${email}` : '',
-      ].filter(Boolean)
+      // [0.0.893] cabeçalho de continuação SEM endereço (pedido da usuária)
+      const parts = [phone ? `WhatsApp: ${phone}` : '', email ? `E-mail: ${email}` : ''].filter(
+        Boolean,
+      )
       contactLine = parts.join('  ·  ')
     }
   } catch {

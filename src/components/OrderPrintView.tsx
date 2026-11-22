@@ -465,7 +465,8 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                   {order.order_responsible ||
                     order.responsible ||
                     order.expand?.responsible_user?.name ||
-                    'MRT Busmar'}
+                    (pb.authStore.model as { name?: string } | null)?.name ||
+                    '—'}
                 </p>
                 <p className="text-gray-700">
                   <span className="font-semibold">Frete:</span>{' '}
