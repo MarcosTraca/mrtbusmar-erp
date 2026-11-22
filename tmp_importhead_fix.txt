@@ -1,0 +1,25 @@
+} from '@/services/serviceOrders'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'

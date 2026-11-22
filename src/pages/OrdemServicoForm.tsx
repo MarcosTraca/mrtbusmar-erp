@@ -83,6 +83,111 @@ import {
   parseOrderInternalComments,
   getOrderPublicUrl,
 } from '@/services/serviceOrders'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
 import {
   syncReceivablesFromServiceOrder,
   cancelReceivablesFromServiceOrder,
@@ -708,7 +813,73 @@ export function OrdemServicoForm() {
     }
   }
 
+  // [0.0.905] RETIRADA PARCIAL DE ITENS — a retirada é LOCAL até salvar a OS
+  // (mesmo padrão do comentário interno): entra no estado `items` e só persiste
+  // no item_withdrawals da OS quando o usuário clica SALVAR.
+  const [withdrawalModalOpen, setWithdrawalModalOpen] = useState(false)
+  const [withdrawalItemIndex, setWithdrawalItemIndex] = useState<number | null>(null)
+  const [withdrawalQty, setWithdrawalQty] = useState<string>('')
+  const [withdrawalPickedBy, setWithdrawalPickedBy] = useState('')
+  // Quem marca a retirada: Comercial / Gerência (cargo ADMINISTRATIVO) / Admin
+  const canMarkWithdrawalHere = canMarkWithdrawal({ isAdmin, role: canonicalUserRole })
+
+  const openWithdrawalModal = (index: number) => {
+    const it = items[index] as OsItemWithStatus | undefined
+    if (!it) return
+    setWithdrawalItemIndex(index)
+    setWithdrawalQty(String(getRemainingQuantity(it)))
+    setWithdrawalPickedBy('')
+    setWithdrawalModalOpen(true)
+  }
+
+  const handleConfirmWithdrawal = () => {
+    if (withdrawalItemIndex === null) return
+    const target = items[withdrawalItemIndex] as OsItemWithStatus | undefined
+    if (!target) return
+    const remaining = getRemainingQuantity(target)
+    const qty = Math.floor(Number(withdrawalQty))
+    if (!Number.isFinite(qty) || qty <= 0 || qty > remaining) {
+      toast({
+        title: 'Quantidade inválida',
+        description: `Informe uma quantidade entre 1 e ${remaining} peça(s) restante(s).`,
+        variant: 'destructive',
+      })
+      return
+    }
+    const pickedBy = withdrawalPickedBy.trim()
+    if (!pickedBy) {
+      toast({
+        title: 'Informe QUEM BUSCOU',
+        description: 'O nome de quem retirou as peças é obrigatório.',
+        variant: 'destructive',
+      })
+      return
+    }
+    // [0.0.897] constantes fora de literal de objeto
+    const withdrawal: OsItemWithdrawal = {
+      id: `wd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      quantity: qty,
+      picked_up_by: pickedBy,
+      marked_by: user?.id || '',
+      marked_by_name: user?.name || user?.email || '—',
+      marked_at: new Date().toISOString(),
+    }
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+    setWithdrawalModalOpen(false)
+    setWithdrawalItemIndex(null)
+    toast({
+      title: 'Retirada registrada',
+      description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
+    })
+  }
+
   // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+=======
   // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
   // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
   // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
@@ -814,6 +985,30 @@ export function OrdemServicoForm() {
   // Controle de digitação manual de preço unitário nos itens da OS
   const [focusedUnitPriceIndex, setFocusedUnitPriceIndex] = useState<number | null>(null)
   const [rawUnitPriceInputs, setRawUnitPriceInputs] = useState<Record<number, string>>({})
+
+  // [0.0.905] Histórico de retiradas (flat, por ordem de registro) a partir dos itens
+  const withdrawalHistory = useMemo<
+    Array<{ itemIndex: number; itemName: string; withdrawal: OsItemWithdrawal }>
+  >(() => {
+    const rows: Array<{ itemIndex: number; itemName: string; withdrawal: OsItemWithdrawal }> = []
+    items.forEach((it, idx) => {
+      const name = (it.name || it.description || `ITEM ${formatZeroPad(idx + 1, 2)}`).trim()
+      for (const w of (it as OsItemWithStatus).withdrawals || []) {
+        rows.push({ itemIndex: idx, itemName: name, withdrawal: w })
+      }
+    })
+    return rows
+  }, [items])
+  const withdrawalTarget =
+    withdrawalItemIndex !== null
+      ? ((items[withdrawalItemIndex] || null) as OsItemWithStatus | null)
+      : null
+  const withdrawalRemaining = withdrawalTarget ? getRemainingQuantity(withdrawalTarget) : 0
+  const withdrawalTotal = withdrawalTarget ? getItemPieceCount(withdrawalTarget) : 0
+  const withdrawalWithdrawn = withdrawalTarget ? getWithdrawnQuantity(withdrawalTarget) : 0
+  const withdrawalTargetStatus: OsItemStatus | null = withdrawalTarget
+    ? getEffectiveItemStatus(withdrawalTarget)
+    : null
 
   // Tipos de serviço disponíveis consolidados: os cadastrados no banco (productionTypesList),
   // com fallback para DEFAULT_PRODUCTION_TYPES apenas se o cadastro estiver vazio.
@@ -5569,6 +5764,64 @@ export function OrdemServicoForm() {
                                           className="h-10 w-full rounded-xl border-[#DCE8D6] text-xs bg-white font-medium uppercase"
                                         />
 
+                                        {/* [0.0.905] Status de execução do item + retirada por peça */}
+                                        {(() => {
+                                          const osItem = item as OsItemWithStatus
+                                          const itemStatus = getEffectiveItemStatus(osItem)
+                                          const statusPalette =
+                                            itemStatus === 'RETIRADO'
+                                              ? {
+                                                  bg: 'bg-[#E8F5E9]',
+                                                  text: 'text-[#2E7D32]',
+                                                  border: 'border-[#A5D6A7]',
+                                                }
+                                              : itemStatus === 'FINALIZADO'
+                                                ? {
+                                                    bg: 'bg-[#EFF5FC]',
+                                                    text: 'text-[#1D4ED8]',
+                                                    border: 'border-[#BFDBFE]',
+                                                  }
+                                                : {
+                                                    bg: 'bg-[#FFFBEB]',
+                                                    text: 'text-[#B45309]',
+                                                    border: 'border-[#FDE68A]',
+                                                  }
+                                          const itemRemaining = getRemainingQuantity(osItem)
+                                          const itemWithdrawn = getWithdrawnQuantity(osItem)
+                                          const itemPieces = getItemPieceCount(osItem)
+                                          const showWithdrawBtn =
+                                            canMarkWithdrawalHere &&
+                                            !effectiveReadOnly &&
+                                            itemStatus !== 'EM_PRODUCAO' &&
+                                            itemRemaining > 0
+                                          return (
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                              <span
+                                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase ${statusPalette.bg} ${statusPalette.text} ${statusPalette.border}`}
+                                                title={`RETIRADO ${itemWithdrawn}/${itemPieces} PEÇA(S)`}
+                                              >
+                                                {OS_ITEM_STATUS_LABELS[itemStatus]}
+                                                {itemWithdrawn > 0 && (
+                                                  <span className="font-mono font-semibold">
+                                                    {itemWithdrawn}/{itemPieces}
+                                                  </span>
+                                                )}
+                                              </span>
+                                              {showWithdrawBtn && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => openWithdrawalModal(index)}
+                                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#2070A0] bg-white text-[#2070A0] hover:bg-[#EFF6FA] text-[10px] font-bold uppercase transition-colors cursor-pointer"
+                                                  title="REGISTRAR RETIRADA DE PEÇAS"
+                                                >
+                                                  <Download className="h-3 w-3" />
+                                                  REGISTRAR RETIRADA
+                                                </button>
+                                              )}
+                                            </div>
+                                          )
+                                        })()}
+
                                         {/* Resumo/tags dos tipos de serviço vinculados ao item */}
                                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                                           <span className="text-[10px] font-semibold text-[#556350] uppercase">
@@ -9460,6 +9713,146 @@ export function OrdemServicoForm() {
         loading={fiscalDocsLoading}
         title="Enviar NF / XML / Boleto da OS"
       />
+
+      {/* [0.0.905] MODAL REGISTRAR RETIRADA — quantidade por peça, parcial ou total */}
+      <Dialog open={withdrawalModalOpen} onOpenChange={setWithdrawalModalOpen}>
+        <DialogContent className="sm:max-w-[460px] rounded-2xl border-[#DCE8D6]">
+          <DialogHeader>
+            <DialogTitle className="text-[#22301E] uppercase text-sm tracking-wide">
+              REGISTRAR RETIRADA
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#556350] uppercase">
+              {withdrawalTarget
+                ? `${withdrawalTarget.name || withdrawalTarget.description || 'ITEM'} — ${withdrawalWithdrawn}/${withdrawalTotal} PEÇA(S) JÁ RETIRADA(S)`
+                : 'SELECIONE UM ITEM'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold text-[#556350] uppercase">
+                QUANTIDADE DE PEÇAS A RETIRAR
+              </Label>
+              <Input
+                type="number"
+                min={1}
+                max={withdrawalRemaining}
+                step={1}
+                value={withdrawalQty}
+                onChange={(e) => setWithdrawalQty(e.target.value)}
+                className="h-10 rounded-xl border-[#DCE8D6] text-sm font-mono text-center"
+                disabled={withdrawalRemaining <= 0}
+              />
+              <p className="text-[11px] text-[#6E7A68]">
+                RESTANTE: {withdrawalRemaining} DE {withdrawalTotal} PEÇA(S) — PODE SER PARCIAL
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-semibold text-[#556350] uppercase">
+                QUEM BUSCOU
+              </Label>
+              <Input
+                type="text"
+                value={withdrawalPickedBy}
+                onChange={(e) => setWithdrawalPickedBy(e.target.value)}
+                placeholder="NOME DE QUEM RETIROU AS PEÇAS..."
+                className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+              />
+            </div>
+            <p className="text-[11px] text-[#6E7A68]">
+              DATA/HORA: AGORA (GRAVADA AUTOMATICAMENTE) · MARCADO POR:{' '}
+              {user?.name || user?.email || '—'}
+            </p>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setWithdrawalModalOpen(false)}
+              className="rounded-xl"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmWithdrawal}
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185C87] text-white"
+            >
+              CONFIRMAR RETIRADA
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* [0.0.905] CARD HISTÓRICO DE RETIRADAS — lista permanente, nunca apaga */}
+      <Card className="rounded-2xl border-[#DCE8D6] shadow-sm mt-4">
+        <div
+          className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer select-none"
+          onClick={() => toggleSection(11)}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <PackageOpen className="h-4 w-4 text-[#2070A0] shrink-0" />
+            <h3 className="text-sm font-bold text-[#22301E] uppercase tracking-wide truncate">
+              11 HISTÓRICO DE RETIRADAS
+              {withdrawalHistory.length > 0 && (
+                <span className="ml-2 text-[11px] font-mono text-[#2070A0]">
+                  ({withdrawalHistory.length})
+                </span>
+              )}
+            </h3>
+          </div>
+          {renderSectionToggle(11)}
+        </div>
+        {!isSectionCollapsed(11) && (
+          <div className="px-5 pb-5 space-y-2">
+            {withdrawalHistory.length === 0 ? (
+              <p className="text-xs text-[#6E7A68] italic">
+                NENHUMA RETIRADA REGISTRADA PARA ESTA ORDEM DE SERVIÇO.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-[#EDF4E9]">
+                <table className="w-full text-left">
+                  <thead className="bg-[#F7FAF5]">
+                    <tr>
+                      {['ITEM', 'QTD', 'DATA/HORA', 'MARCADO POR', 'QUEM BUSCOU'].map((h) => (
+                        <th
+                          key={h}
+                          className="px-3 py-2 text-[10px] font-bold text-[#556350] uppercase tracking-wider whitespace-nowrap"
+                        >
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {withdrawalHistory.map(({ itemIndex, itemName, withdrawal }) => (
+                      <tr key={withdrawal.id} className="border-t border-[#EDF4E9]">
+                        <td className="px-3 py-2 text-xs text-[#22301E] font-medium uppercase">
+                          {formatZeroPad(itemIndex + 1, 2)} · {itemName}
+                        </td>
+                        <td className="px-3 py-2 text-xs font-mono text-[#22301E] whitespace-nowrap">
+                          {withdrawal.quantity}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-[#22301E] whitespace-nowrap">
+                          {formatOrderTimestamp(withdrawal.marked_at)}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-[#22301E] whitespace-nowrap">
+                          {withdrawal.marked_by_name || '—'}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-[#22301E] uppercase whitespace-nowrap">
+                          {withdrawal.picked_up_by || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="text-[10px] text-[#6E7A68]">
+              O HISTÓRICO É PERMANENTE E É GRAVADO NA OS AO CLICAR EM SALVAR.
+            </p>
+          </div>
+        )}
+      </Card>
     </div>
   )
 }
