@@ -1448,25 +1448,38 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     color: COLOR_BLUE,
   })
 
+  // [0.0.898] Nome/razão social limitado à largura da coluna esquerda (metade da
+  // caixa): quebra em até 2 linhas e, se ainda não couber, reticências — nunca
+  // trepa sobre a coluna direita (CONDIÇÕES/PRAZO/RESPONSÁVEL/TRANSPORTE).
+  const clientColMaxW = halfW - 16 // de marginX+8 até marginX+halfW-8
+
   const clientName = (client?.trade_name || client?.name || 'CLIENTE NÃO INFORMADO').toUpperCase()
-  doc.drawText({
-    text: clientName.slice(0, 48),
-    x: marginX + 8,
-    y: currentY + 25,
-    fontSize: 9,
-    font: 'F2',
-    color: COLOR_DARK,
+  const clientNameLineH = 9
+  const clientNameLines = wrapPdfText(clientName, clientColMaxW, 9, true, 2)
+  clientNameLines.forEach((line, idx) => {
+    doc.drawText({
+      text: line,
+      x: marginX + 8,
+      y: currentY + 25 + idx * clientNameLineH,
+      fontSize: 9,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
   })
+  // Linhas abaixo descem só o necessário quando o nome ocupa duas linhas
+  const clientNameShift = (clientNameLines.length - 1) * clientNameLineH
 
   const clientDoc = client?.cnpj ? `CNPJ: ${client.cnpj}` : client?.cpf ? `CPF: ${client.cpf}` : ''
   if (clientDoc) {
-    doc.drawText({
-      text: clientDoc.toUpperCase(),
+    drawTextWrapped(doc, clientDoc.toUpperCase(), {
       x: marginX + 8,
-      y: currentY + 36,
+      y: currentY + 36 + clientNameShift,
+      maxWidth: clientColMaxW,
       fontSize: 7.5,
       font: 'F1',
       color: COLOR_DARK,
+      lineHeight: 9,
+      maxLines: 1,
     })
   }
 
@@ -1481,13 +1494,15 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     .toUpperCase()
 
   if (clientAddress) {
-    doc.drawText({
-      text: clientAddress.slice(0, 52),
+    drawTextWrapped(doc, clientAddress, {
       x: marginX + 8,
-      y: currentY + 47,
+      y: currentY + 47 + clientNameShift,
+      maxWidth: clientColMaxW,
       fontSize: 7,
       font: 'F1',
       color: COLOR_MUTED,
+      lineHeight: 9,
+      maxLines: 1,
     })
   }
 
@@ -1496,13 +1511,15 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     .join(' · ')
     .toUpperCase()
   if (clientContact) {
-    doc.drawText({
-      text: clientContact.slice(0, 52),
+    drawTextWrapped(doc, clientContact, {
       x: marginX + 8,
-      y: currentY + 58,
+      y: currentY + 58 + clientNameShift,
+      maxWidth: clientColMaxW,
       fontSize: 7,
       font: 'F1',
       color: COLOR_MUTED,
+      lineHeight: 9,
+      maxLines: 1,
     })
   }
 
