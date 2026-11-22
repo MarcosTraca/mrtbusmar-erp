@@ -3782,6 +3782,10 @@ export function OrdemServicoForm() {
         ...otherAttachments,
       ]
 
+      // [0.0.897] RESPONSÁVEL = vendedor/usuário: OS criada DIRETA grava o usuário
+      // logado (o estado orderResponsible nasce vazio numa OS nova); OS de proposta
+      // já chega com o vendedor em orderResponsible. Nunca gravar vazio.
+      const finalResponsible = (orderResponsible.trim() || user?.name || user?.email || '').trim()
       const payload: Partial<ServiceOrderModel> = {
         client: clientId,
         status,
@@ -3789,10 +3793,6 @@ export function OrdemServicoForm() {
         service_type: serviceType,
         execution_deadline: executionDeadline.trim(),
         issue_date: issueDate || new Date().toISOString(),
-        // [0.0.897] RESPONSÁVEL = vendedor/usuário: OS criada DIRETA grava o usuário
-        // logado (o estado orderResponsible nasce vazio numa OS nova); OS de proposta
-        // já chega com o vendedor em orderResponsible. Nunca gravar vazio.
-        const finalResponsible = (orderResponsible.trim() || user?.name || user?.email || '').trim()
         order_responsible: finalResponsible,
         responsible: finalResponsible,
         invoice_number: invoiceNumber.trim(),
@@ -4176,7 +4176,7 @@ export function OrdemServicoForm() {
         ref_proposal_number: refProposalNumber.trim(),
         purchase_order_number: purchaseOrderNumber.trim(),
         // [0.0.897] duplicação: vendedor da OS origem preservado; sem vendedor, usuário logado
-        order_responsible: orderResponsible.trim() || user?.name || user?.email || '',
+        order_responsible: (orderResponsible.trim() || user?.name || user?.email || '').trim(),
         invoice_number: '',
         invoice_type: invoiceType || 'NFS-e',
         // [0.0.837] duplicação: campos do cliente nascem em branco na nova OS
@@ -4354,8 +4354,7 @@ export function OrdemServicoForm() {
       execution_deadline: executionDeadline,
       ref_proposal_number: refProposalNumber,
       purchase_order_number: purchaseOrderNumber,
-      order_responsible:
-        orderResponsible.trim() || user?.name || user?.email?.split('@')[0] || '',
+      order_responsible: orderResponsible.trim() || user?.name || user?.email?.split('@')[0] || '',
       invoice_number: invoiceNumber,
       invoice_type: invoiceType,
       // [0.0.837] dados fiscais do cliente vão para PDF/impressão
