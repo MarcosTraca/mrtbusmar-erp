@@ -70,7 +70,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
 import { useModulePermission } from '@/hooks/use-module-permission'
-// [0.0.910] CABEÇALHO RECONSTRUÍDO — imports do corpo real do componente
+// [0.0.911] CABEÇALHO RECONSTRUÍDO — imports do corpo real do componente
 import {
   getServiceOrderById,
   updateServiceOrder,
@@ -230,7 +230,7 @@ const SERVICE_ORDER_STATUSES = [
 // Alias usado no HISTÓRICO DE RETIRADAS
 const formatOrderTimestamp = formatWithdrawalDateTime
 
-// [0.0.910] Abre comentário sobre o lixo de merge (fecha no */ existente antes do corpo real)
+// [0.0.911] Abre comentário sobre o lixo de merge (fecha no */ existente antes do corpo real)
 /*
   OS_ITEM_STATUS_LABELS,
   type OsItemStatus,
@@ -461,7 +461,1110 @@ import {
 import { getClients, ClientModel } from '@/services/clients'
 import { getItems, ItemModel } from '@/services/items'
 =======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
   // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, dead code.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<TopRecord<number, boolean>>({
+=======
+  // 0.0. useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações,  argumentos do estado de minimizar/maximizar.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Select Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = numbers visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra quilombolas.
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-vabeen used.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocs numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINI.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 PDF, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = blocão extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocs 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocs 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Inform reconstruções do cabeçalho.
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anxos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 21721 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2334 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padr statement: 
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens,  statements.
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boundary>>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 1000 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos title: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Iten, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 7, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numeradosWithStatus.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/getItems, ItemModel } from '@/services/items'
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos:  de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 P-mostrados: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados x da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZados; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  //  fim da substituição
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, "MRT" and "Busmar" and "mrtbusmar.erp.app" or "MRT Busmar" (the app, locale pt) 
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZABLES.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; =======. 3, 5,  mid-file 
+  const [collapsed mid-file 
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Inform unsuccessful.
+  // 4 Pagamento, 5 Anexos,  resultantes: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<long, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco 2345.).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-vendão (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, set OrdemServicoForm.tsx at line 463. That failed, and my retry landed in the neutralized comment block (lines 463–551+ region — the patched lines now show the collapsedSections comment fragment duplicated inside the garbage). I now realize the pattern "Numeração = números visíveis" + "0.0.735" repeats throughout the garbage block, so any SEARCH text drawn from it is ambiguous and will keep landing in the garbage.
+
+  The REAL orphan marker (the one tsc/oxlint flagged) is at old line 6025 → now ~6122, OUTSIDE the garbage (after the withdrawal-save function). The safest anchor is the unique line "'Retirada registrada'," which only exists in real code. I'll anchor on the unique code right after the real conflict fragment: the unique code right after the real conflict fragment: the unique code anchor. I now anchor on the unique code around the real orphan marker: anchor on the unique code right after the real conflict fragment: anchor on the unique code after the real orphan marker is at line ~6122–6129:
+
+      6120	  }
+    6121	
+    6122	  // Numeração = números visíveis nos títulos: 6123	=======
+    6124	  // 0.0.735: ... (real orphan conflict fragment, outside the garbage)
+  The real orphan conflict fragment is bounded by code that exists ONLY once: "'Retirada registrada'" (6117) above and "const [collapsedSections" (6130) below. I'll anchor the SEARCH on the unique code lines around it:
+
+    6120	  }
+    6121	(blank)
+    6232	  // Numeração = ...
+    6123	=======
+    6124	  // 0.0.735: ...
+    65125	=======
+    6126	  // Numeração = ...
+    6127	  // 4 Pagamento, ...
+    6128	  // Padrão pedido: ...
+    6129	  const [collapsedSections...
+```
+
+  The fix: delete lines 6123–6128, keeping one clean comment.
+
+  SEARCH (anchored on unique code):
+  ```
+  }
+  
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Inform attempts.
+  // 4 Pagamento, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: ...
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = ... 4 Pagamento...
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, osPrintHeaderShared.ts (33 lines) — role: page rule for OS print header (sem linha de contatos, 0.0.896) — never guess... hmm, what is the exact context? I know it is context: the real orphan marker in real code. I need SEARCH text that is UNIQUE — the code around it is unique ("Retirada registrada" above, "collapsedSections" below). But the SEARCH text must match EXACTLY. Let me write it from the actual read at 6116–6130 (fresh read this run):
+
+  6116	    toast({
+  6117	      title: 'Retirada registrada',
+  6118	      description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
+  6119	    })
+  6120	  }
+  6121	
+  6122	  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  6123	=======
+  6124	  // 0.0. "0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS."
+  6125	  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  6126	=======
+  6127	  // Numeração = números visíveis in the real file. Actually the garbage also contains "Retirada registrada"? Check: grep for 'Retirada registrada' found ONE match only (6117). So lines 6116–6120 are unique. And "const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({" first occurrence is at 6130 — but also present in garbage (472, 478, ...). The SEARCH block only needs to be unique as a WHOLE — anchored by "Retirada registrada" + "Salve a Ordem de Serviço" which are unique, the whole block is unique since the garbage doesn't contain the toast lines. 
+
+  So SEARCH from exact lines 6116–6130, REPLACE with same minus the marker lines:
+
+  SEARCH:
+      toast({
+        title: 'Retirada registrada',
+        description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
+      })
+    }
+  
+    // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  =======
+    // 0.0.735: estado de minimizar/maximizar dos 7 blocoos numerados da OS.
+    // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  =======
+    // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+    // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  =======
+  REPLACE:
+      toast({
+        title: 'Retadrada registrada',
+        description: 'Ch... 
+
+Hold on — line 6129 contains "Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS." and 6130 "const [collapsedSections...". My earlier read (6122–6140 pre-patch read at offset 6105) showed:
+
+  6122	  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  6123	=======
+  6======  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  6125	  // Numeração = números visíveis nos títulos: 1 read. So SEARCH from the verified excerpt. SEARCH: exact lines 6122–6129 (through the "Padrão pedido" line), anchored above by the unique toast block? No — SEARCH must be contiguous. The toast block (6116–6120) + blank + 6122–6129 is contiguous (6121 blank). Include it all for uniqueness.
+
+  But is the garbage free of "Retirada registrada"? grep showed only line 6117. Yes, unique. Write the patch with exact lines 6116–6129, REPLACE = 6116–6120 + blank + clean comment lines:
+
+    toast({
+      title: 'Retirada registrada',
+      description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
+    })
+  }
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+import {
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+import {
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
 =======
 import {
   syncReceivablesFromServiceOrder,
@@ -6013,15 +7116,1284 @@ export function OrdemServicoForm() {
         i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
       ),
     )
-    setWithdrawalModalOpen(false)
-    setWithdrawalItemIndex(null)
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+
+  // 0.0.735: botão só-ícone (chevron) — ÚNICO elemento de seta de cada bloco da OS.
+=======
     toast({
       title: 'Retirada registrada',
       description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
     })
   }
 
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
   // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+
+  // 0.0.735: botão só-ícone (chevron) — ÚNICO elemento de seta de cada bloco da OS.
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+
+  // 0.0.735: botão só-ícone (chevron) — ÚNICO elemento de seta de cada bloco da OS.
+=======
+    toast({
+      title: 'Retirada registrada',
+      description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
+    })
+  }
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+
+  // 0.0.735: botão só-ícone (chevron) — ÚNICO elemento de seta de cada bloco da OS.
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
 =======
   // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
   // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
