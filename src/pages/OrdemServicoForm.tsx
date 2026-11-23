@@ -70,16 +70,842 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
 import { useModulePermission } from '@/hooks/use-module-permission'
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
 import {
-  ServiceOrderModel,
-  ServiceOrderItem,
-  createServiceOrder,
-  updateServiceOrder,
-  getServiceOrderById,
-  deleteServiceOrder,
-  formatOrderOfficialNumber,
-  downloadOrderAttachment,
-  getNextServiceOrderNumber,
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+>>>REPLACE_MARKER>>>
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+import {
+  getCommercialStatuses,
+  CommercialStatusModel,
+  CANONICAL_COMMERCIAL_STATUSES,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
+import {
+  getPaymentMethods,
+  PaymentMethodModel,
+  AVAILABLE_PAYMENT_TYPES,
+  parseFormasSelecionadas,
+  parseCustomIntervals,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
+  calculateDividedCashAmounts,
+  stripColorNamesFromCondition,
+  resolveQuitacaoPorParcela,
+} from '@/services/paymentMethods'
+import {
+  getProductionTypes,
+  DEFAULT_PRODUCTION_TYPES,
+  ProductionTypeModel,
+} from '@/services/productionTypes'
+import { getSellers, SellerModel } from '@/services/sellers'
+import {
+  syncOrderToLinkedProposal,
+  ProposalAttachmentCategory as OrderAttachmentCategory,
+  ProposalAttachmentItem as OrderAttachmentItem,
+  getServiceProposalById,
+  parseValueComposition,
+  findOrderLinkedProposal,
+} from '@/services/serviceProposals'
+import { OrderPrintView } from '@/components/OrderPrintView'
+import { exportOrderToPdf } from '@/lib/pdfExport'
+import {
+  isPrintSuppressingToasts,
+  setPrintSuppressingToasts,
+  enqueueToastAfterPrint,
+} from '@/components/ui/guardedSonner'
+import { AutoGrowingTextarea } from '@/components/AutoGrowingTextarea'
+import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
+import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'
+import { QuickClientModal } from '@/components/QuickClientModal'
+import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
+import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
+import { QuickLabelPrintModal } from '@/components/QuickLabelPrintModal'
+import { TransporteVolumeSection, VolumeItemRow } from '@/components/TransporteVolumeSection'
+import { getTransportadoras, TransportadoraModel } from '@/services/transportadoras'
+import {
+  formatCurrencyBRL,
+  parseCurrencyInput,
+  formatCurrencyValue,
+  formatZeroPad,
+  formatDate2Digits,
+  formatInstallmentLabel,
+} from '@/lib/formatters'
+import { createNotification } from '@/services/notifications'
+import {
+  getManagersAndAdminsList,
+  verifyManagerOrAdminPassword,
+  ManagerOrAdminOption,
+} from '@/services/proposalCancellation'
+import { getOrderHistory, recordOrderHistory, OrderHistoryModel } from '@/services/orderHistory'
+import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { useSendItemPermission } from '@/hooks/useSendItemPermission'
+import {
+  SendRecipientModal,
+  SendChannel,
+  type SendExtrasPayload,
+} from '@/components/SendRecipientModal'
+import {
+  applyCanonicalGreeting,
+  composeFinalMessage,
+  normalizeSendDocFormat,
+  type SendExtras,
+} from '@/lib/sendPayloads'
+import { collectClientRecipients } from '@/lib/clientRecipients'
+import { getActiveBanks, type BankModel } from '@/services/banks'
+import {
+  computePickupWindows,
+  extractCompanyOperatingHours,
+  fetchCurrentUserWorkShift,
+} from '@/lib/sendingSchedule'
+import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
+import { getLoggedCollaboratorSignature } from '@/services/documentTexts'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import { QuitacaoMultiSelect } from '@/components/QuitacaoMultiSelect'
+import {
+  getProductionUnits,
+  getAllocationsByOrder,
+  saveAllocationsForOrder,
+  type ProductionUnitModel,
+  type ProductionAllocationModel,
+  type ProductionExecScope,
+  type ProductionAllocationStatus,
+} from '@/services/production'
+import { getUserCanonicalRole, normalizeCanonicalRole } from '@/services/rolePermissions'
+import {
+  getCrmPosVendaList,
+  CRM_POS_VENDA_STATUSES,
+  CRM_POS_VENDA_TIPOS,
+  getPosVendaStatusBadgeStyle,
+  type CrmPosVendaModel,
+} from '@/services/crm'
+import { HeartHandshake } from 'lucide-react'
+import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
+import ExportDataButton from '@/components/ExportDataButton'
+import type { ExportColumn } from '@/lib/exportUtils'
+import { HEADER_BTN_SOLID_CLASS, HEADER_BTN_SOLID_STYLE } from '@/lib/headerActionStyles'
+import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/orderPrintPageRule'
+
+// [0.0.907] FIM DO CABEÇALHO — lixo de merge abaixo neutralizado dentro de comentário de bloco
+/*
+const SERVICE_ORDER_STATUSES = [
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+REPLACE
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+import {
+  syncReceivablesFromServiceOrder,  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+REPLACE
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+import {
+  getCommercialStatuses,
+  CommercialStatusModel,
+  CANONICAL_COMMERCIAL_STATUSES,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
+import {
+  getPaymentMethods,
+  PaymentMethodModel,
+  AVAILABLE_PAYMENT_TYPES,
+  parseFormasSelecionadas,
+  parseCustomIntervals,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
+  calculateDividedCashAmounts,
+  stripColorNamesFromCondition,
+  resolveQuitacaoPorParcela,
+} from '@/services/paymentMethods'
+import {
+  getProductionTypes,
+  DEFAULT_PRODUCTION_TYPES,
+  ProductionTypeModel,
+} from '@/services/productionTypes'
+import { getSellers, SellerModel } from '@/services/sellers'
+import {
+  syncOrderToLinkedProposal,
+  ProposalAttachmentCategory as OrderAttachmentCategory,
+  ProposalAttachmentItem as OrderAttachmentItem,
+  getServiceProposalById,
+  parseValueComposition,
+  findOrderLinkedProposal,
+} from '@/services/serviceProposals'
+import { OrderPrintView } from '@/components/OrderPrintView'
+import { exportOrderToPdf } from '@/lib/pdfExport'
+import {
+  isPrintSuppressingToasts,
+  setPrintSuppressingToasts,
+  enqueueToastAfterPrint,
+} from '@/components/ui/guardedSonner'
+import { AutoGrowingTextarea } from '@/components/AutoGrowingTextarea'
+import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
+import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'
+import { QuickClientModal } from '@/components/QuickClientModal'
+import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
+import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
+import { QuickLabelPrintModal } from '@/components/QuickLabelPrintModal'
+import { TransporteVolumeSection, VolumeItemRow } from '@/components/TransporteVolumeSection'
+import { getTransportadoras, TransportadoraModel } from '@/services/transportadoras'
+import {
+  formatCurrencyBRL,
+  parseCurrencyInput,
+  formatCurrencyValue,
+  formatZeroPad,
+  formatDate2Digits,
+  formatInstallmentLabel,
+} from '@/lib/formatters'
+import { createNotification } from '@/services/notifications'
+import {
+  getManagersAndAdminsList,
+  verifyManagerOrAdminPassword,
+  ManagerOrAdminOption,
+} from '@/services/proposalCancellation'
+import { getOrderHistory, recordOrderHistory, OrderHistoryModel } from '@/services/orderHistory'
+import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { useSendItemPermission } from '@/hooks/useSendItemPermission'
+import {
+  SendRecipientModal,
+  SendChannel,
+  type SendExtrasPayload,
+} from '@/components/SendRecipientModal'
+import {
+  applyCanonicalGreeting,
+  composeFinalMessage,
+  normalizeSendDocFormat,
+  type SendExtras,
+} from '@/lib/sendPayloads'
+import { collectClientRecipients } from '@/lib/clientRecipients'
+import { getActiveBanks, type BankModel } from '@/services/banks'
+import {
+  computePickupWindows,
+  extractCompanyOperatingHours,
+  fetchCurrentUserWorkShift,
+} from '@/lib/sendingSchedule'
+import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
+import { getLoggedCollaboratorSignature } from '@/services/documentTexts'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import { QuitacaoMultiSelect } from '@/components/QuitacaoMultiSelect'
+import {
+  getProductionUnits,
+  getAllocationsByOrder,
+  saveAllocationsForOrder,
+  type ProductionUnitModel,
+  type ProductionAllocationModel,
+  type ProductionExecScope,
+  type ProductionAllocationStatus,
+} from '@/services/production'
+import { getUserCanonicalRole, normalizeCanonicalRole } from '@/services/rolePermissions'
+import {
+  getCrmPosVendaList,
+  CRM_POS_VENDA_STATUSES,
+  CRM_POS_VENDA_TIPOS,
+  getPosVendaStatusBadgeStyle,
+  type CrmPosVendaModel,
+} from '@/services/crm'
+import { HeartHandshake } from 'lucide-react'
+import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
+import ExportDataButton from '@/components/ExportDataButton'
+import type { ExportColumn } from '@/lib/exportUtils'
+import { HEADER_BTN_SOLID_CLASS, HEADER_BTN_SOLID_STYLE } from '@/lib/headerActionStyles'
+import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/orderPrintPageRule'
+// [0.0.907] FIM DO CABEÇALHO — lixo de merge abaixo neutralizado dentro de comentário de bloco
+/*
+const SERVICE_ORDER_STATUSES = [
+  { value: 'Enviado a Produção', label: 'ENVIADO A PRODUÇÃO' },
+  { value: 'em_producao', label: 'EM PRODUÇÃO' },
+  { value: 'aguardando_material', label: 'AGUARDANDO MATERIAL' },
+  { value: 'pausada', label: 'PAUSADA' },
+  { value: 'retrabalho', label: 'RETRABALHO' },
+  { value: 'pronta', label: 'PRONTA / FINALIZADA' },
+  { value: 'entregue', label: 'ENTREGUE' },
+  { value: 'cancelada', label: 'CANCELADA' },
+]
+
+// Estilos dos seletores de status na Seção 1 (cores sólidas diretamente no SelectTrigger)
+function getProductionStatusSelectTriggerClass(status?: string): string {
+  const s = (status || '').trim().toLowerCase()
+  const base =
+    'h-10 rounded-xl text-xs font-bold uppercase shadow-sm border-none [&>svg]:text-white text-white'
+  switch (s) {
+    case 'enviado a produção':
+    case 'enviado a producao':
+    case 'enviado_a_producao':
+    case 'aberta':
+      return `${base} bg-[#1D4ED8] hover:bg-[#1E40AF]`
+    case 'em_producao':
+      return `${base} bg-[#D97706] hover:bg-[#B45309]`
+    case 'aguardando_material':
+      return `${base} bg-[#EA580C] hover:bg-[#C2410C]`
+    case 'pausada':
+      return `${base} bg-[#475569] hover:bg-[#334155]`
+    case 'retrabalho':
+      return `${base} bg-[#DC2626] hover:bg-[#B91C1C]`
+    case 'pronta':
+      return `${base} bg-[#15803D] hover:bg-[#166534]`
+    case 'entregue':
+      return `${base} bg-[#4338CA] hover:bg-[#3730A3]`
+    case 'cancelada':
+      return `${base} bg-[#DC2626] hover:bg-[#B91C1C]`
+    default:
+      return 'h-10 rounded-xl text-xs uppercase shadow-sm bg-[#F8FAF7] text-[#22301E] border border-[#DCE8D6] font-medium'
+  }
+}
+
+function getCommercialStatusSelectTriggerClass(commercialStatus?: string): string {
+  const s = (commercialStatus || '').trim().toLowerCase()
+  const base =
+    'h-10 rounded-xl text-xs font-bold uppercase shadow-sm border-none [&>svg]:text-white text-white'
+  switch (s) {
+    case 'em digitação':
+    case 'em digitacao':
+      return `${base} bg-[#64748B] hover:bg-[#475569]`
+    case 'enviada':
+      return `${base} bg-[#2563EB] hover:bg-[#1D4ED8]`
+    case 'lida':
+      return `${base} bg-[#4F46E5] hover:bg-[#4338CA]`
+    case 'aprovada':
+      return `${base} bg-[#16A34A] hover:bg-[#15803D]`
+    case 'não aprovada':
+    case 'nao aprovada':
+      return `${base} bg-[#DC2626] hover:bg-[#B91C1C]`
+    case 'vencida':
+      return `${base} bg-[#D97706] hover:bg-[#B45309]`
+    case 'cancelada':
+      return `${base} bg-[#334155] hover:bg-[#1E293B]`
+    default:
+      return 'h-10 rounded-xl text-xs uppercase shadow-sm bg-[#F8FAF7] text-[#22301E] border border-[#DCE8D6] font-medium'
+  }
+}
+
+*/
+// [0.0.907] FIM DO LIXO NEUTRALIZADO — funções de estilo redeclaradas fora do comentário
+function getProductionStatusSelectTriggerClass(status?: string): string {
+  const s = (status || '').trim().toLowerCase()
+  const base =
+    'h-10 rounded-xl text-xs font-bold uppercase shadow-sm border-none [&>svg]:text-white text-white'
+  switch (s) {
+    case 'enviado a produção':
+    case 'enviado a producao':
+    case 'enviado_a_producao':
+    case 'aberta':
+      return `${base} bg-[#1D4ED8] hover:bg-[#1E40AF]`
+    case 'em_producao':
+      return `${base} bg-[#D97706] hover:bg-[#B45309]`
+    case 'aguardando_material':
+      return `${base} bg-[#EA580C] hover:bg-[#C2410C]`
+    case 'pausada':
+      return `${base} bg-[#475569] hover:bg-[#334155]`
+    case 'retrabalho':
+      return `${base} bg-[#DC2626] hover:bg-[#B91C1C]`
+    case 'pronta':
+      return `${base} bg-[#15803D] hover:bg-[#166534]`
+    case 'entregue':
+      return `${base} bg-[#4338CA] hover:bg-[#3730A3]`
+    case 'cancelada':
+      return `${base} bg-[#DC2626] hover:bg-[#B91C1C]`
+    default:
+      return 'h-10 rounded-xl text-xs uppercase shadow-sm bg-[#F8FAF7] text-[#22301E] border border-[#DCE8D6] font-medium'
+  }
+}
+
+function getCommercialStatusSelectTriggerClass(commercialStatus?: string): string {
+  const s = (commercialStatus || '').trim().toLowerCase()
+  const base =
+    'h-10 rounded-xl text-xs font-bold uppercase shadow-sm border-none [&>svg]:text-white text-white'
+  switch (s) {
+    case 'em digitação':
+    case 'em digitacao':
+      return `${base} bg-[#64748B] hover:bg-[#475569]`
+    case 'enviada':
+      return `${base} bg-[#2563EB] hover:bg-[#1D4ED8]`
+    case 'lida':
+      return `${base} bg-[#4F46E5] hover:bg-[#4338CA]`
+    case 'aprovada':
+      return `${base} bg-[#16A34A] hover:bg-[#15803D]`
+    case 'não aprovada':
+    case 'nao aprovada':
+      return `${base} bg-[#DC2626] hover:bg-[#B91C1C]`
+    case 'vencida':
+      return `${base} bg-[#D97706] hover:bg-[#B45309]`
+    case 'cancelada':
+      return `${base} bg-[#334155] hover:bg-[#1E293B]`
+    default:
+      return 'h-10 rounded-xl text-xs uppercase shadow-sm bg-[#F8FAF7] text-[#22301E] border border-[#DCE8D6] font-medium'
+  }
+}
 import {
   syncReceivablesFromServiceOrder,
 =======
