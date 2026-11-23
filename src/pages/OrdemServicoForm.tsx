@@ -1012,8 +1012,12 @@ function getCommercialStatusSelectTriggerClass(commercialStatus?: string): strin
   }
 }
 
-*/
-// [0.0.907] FIM DO LIXO NEUTRALIZADO — funções de estilo redeclaradas fora do comentário
+// [0.0.911] o fechamento do comentário de bloco que neutralizava o lixo de merge
+// estava no meio dele (a 1015), deixando o restante do lixo (marcadores de conflito a
+// partir da antiga linha 1073) como código ativo. Este comentário agora só termina
+// no fechamento original da região final do lixo (~5467). As funções de estilo de
+// produção estão redeclaradas são fora do comentário, logo abaixo dele.
+
 function getProductionStatusSelectTriggerClass(status?: string): string {
   const s = (status || '').trim().toLowerCase()
   const base =
@@ -6017,7 +6021,10 @@ export function OrdemServicoForm() {
     })
   }
 
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
   // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
 =======
   // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
   // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
