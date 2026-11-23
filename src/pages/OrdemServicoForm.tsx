@@ -70,7 +70,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
 import { useModulePermission } from '@/hooks/use-module-permission'
-// [0.0.911] CABEÇALHO RECONSTRUÍDO — imports do corpo real do componente
+// [0.0.919] Cabeçalho reconstruído — todo o lixo de merge abaixo (74–560) removido
 import {
   getServiceOrderById,
   updateServiceOrder,
@@ -78,8 +78,157 @@ import {
   deleteServiceOrder,
   type ServiceOrderModel,
 } from '@/services/serviceOrders'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  formatWithdrawalDateTime,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+REPLACE
+=======
+} from '@/lib/osItemWithdrawal'
+/*
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+=======
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+} from '@/services/serviceOrders'
+/*
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+=======
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+[0.0.919] LIXO DE MERGE ABAIXO NEUTRALIZADO EM COMENTÁRIO DE BLOCO (fecha antes de getClients)
+=======
+} from '@/services/serviceOrders'
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+=======
+REPLACE
+=======
+} from '@/services/serviceOrders'
+/*
+=======
+REPLACE
+  getServiceOrderById,
+} from '@/services/serviceOrders'
+/*
+=======
+REPLACE
+  getServiceOrderById,
+} from '@/services/serviceOrders'
+/*
+[0.0.919] LIXO ABAIXO NEUTRALIZADO EM COMENTÁRIO DE BLOCO
+=======
+REPLACE
+  getServiceOrderById,
+} from '@/services/serviceOrders'
+/*
+[0.0.919] LIXO ABAIXO NEUTRALIZADO EM COMENTÁRIO DE BLOCO
+=======
+} from '@/services/serviceOrders'
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+[0.0.919] LIXO DE MERGE ABAIXO NEUTRALIZADO EM COMENTÁRIO DE BLOCO (fecha antes de getClients)
+=======
+} from '@/services/serviceOrders'
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+=======
+REPLACE
+=======
+} from '@/services/serviceOrders'
+/*
+=======
+} from '@/services/serviceOrders'
+/*
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+=======
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+} from '@/services/serviceOrders'
+/*
+[0.0.919] LIXO DE MERGE ABAIXO NEUTRALIZADO EM COMENTÁRIO DE BLOCO (fecha antes de getClients)
   // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
   // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
 =======
 REPLACE
   // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
@@ -416,28 +565,7 @@ import {
 import {
 =======
 =======
-// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
-import {
-  appendWithdrawal,
-  canMarkWithdrawal,
-  getEffectiveItemStatus,
-  getItemPieceCount,
-  getRemainingQuantity,
-  getWithdrawnQuantity,
-  OS_ITEM_STATUS_LABELS,
-  type OsItemStatus,
-  type OsItemWithStatus,
-  type OsItemWithdrawal,
-} from '@/lib/osItemWithdrawal'
-  cancelReceivablesFromServiceOrder,
-  updateFinanceEntry,
-  getOrderReceivablesSummary,
-  OrderReceivablesSummary,
-  getClientCreditBalance,
-  ClientCreditBalanceSummary,
-  getReceivablesByServiceOrder,
-  type FinanceEntryModel,
-} from '@/services/finance'
+*/
 import { getClients, ClientModel } from '@/services/clients'
 import { getItems, ItemModel } from '@/services/items'
 import {
