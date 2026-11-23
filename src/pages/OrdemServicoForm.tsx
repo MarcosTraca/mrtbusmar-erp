@@ -7101,11 +7101,357 @@ export function OrdemServicoForm() {
       })
       return
     }
-    // [0.0.897] constantes fora de literal de objeto
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+REPLACE
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+
+  // [0.0.914] lixo de merge remanescente neutralizado em comentário de bloco
+  /*
+=======
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+
+  // [0.0.914] lixo de merge remanescente neutralizado em comentário de bloco
+  /*
+=======
+  */
+  // [0.0.914] FIM DO LIXO NEUTRALIZADO — corpo limpo retomado
+    toast({
+=======
+      created_at: new Date().toISOString(),
+    }
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+    toast({
+=======
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+REPLACE
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+REPLACE
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+  // [0.0.914] FIM DO LIXO NEUTRALIZADO — corpo limpo retomado
+    toast({
+      title: 'Retirada registrada',
+      description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
+    })
+  }
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+  // 0.0.735: botão só-ícone (chevron) — ÚNICO elemento de seta de cada bloco da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+=======
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+=======
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
+    1: false,
+    2: false,
+    3: true,
+    4: false,
+    5: true,
+    6: true,
+    7: true,
+    8: false,
+    9: true,
+  })
+  const toggleSection = (num: number) =>
+    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
+  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
+
+  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
+  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
+  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (
+      target &&
+      target.closest(
+        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
+      )
+    ) {
+      return
+    }
+    toggleSection(num)
+  }
+
+  */
+  // [0.0.914] FIM DO LIXO NEUTRALIZADO — corpo limpo retomado
+    toast({
+      title: 'Retirada registrada',
+      description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
+    })
+  }
+=======
+    const now = new Date().toISOString()
+    const currentUser = user as unknown as { id?: string; name?: string; email?: string } | null
     const withdrawal: OsItemWithdrawal = {
       id: `wd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       quantity: qty,
       picked_up_by: pickedBy,
+      marked_by: currentUser?.id || '',
+      marked_by_name: currentUser?.name || currentUser?.email || 'Comercial',
+      marked_at: now,
+    }
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+    toast({
+      title: 'Retirada registrada',
+      description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
+    })
+  }
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+REPLACE
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+
+  // [0.0.914] lixo de merge remanescente neutralizado em comentário de bloco
+  /*
+=======
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+
+  // [0.0.914] lixo de merge remanescente neutralizado em comentário de bloco
+  /*
+=======
+  */
+  // [0.0.914] FIM DO LIXO NEUTRALIZADO — corpo limpo retomado
+    toast({
+=======
+      created_at: new Date().toISOString(),
+    }
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+    toast({
+=======
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+REPLACE
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
 =======
 REPLACE
         i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
@@ -7204,32 +7550,27 @@ REPLACE
   // [0.0.914] lixo de merge remanescente neutralizado em comentário de bloco
   /*
 =======
-  */
-  // [0.0.914] FIM DO LIXO NEUTRALIZADO — corpo limpo retomado
+    const now = new Date().toISOString()
+    const currentUser = user as unknown as { id?: string; name?: string; email?: string } | null
+    const withdrawal: OsItemWithdrawal = {
+      id: `wd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      quantity: qty,
+      picked_up_by: pickedBy,
+      marked_by: currentUser?.id || '',
+      marked_by_name: currentUser?.name || currentUser?.email || 'Comercial',
+      marked_at: now,
+    }
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
     toast({
       title: 'Retirada registrada',
       description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
     })
   }
-
-  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
-  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
-  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
-  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
-  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
-    1: false,
-    2: false,
-    3: true,
-    4: false,
-    5: true,
-    6: true,
-    7: true,
-    8: false,
-    9: true,
-  })
-  const toggleSection = (num: number) =>
-    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
-  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
 
   // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
   // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
@@ -8564,46 +8905,26 @@ REPLACE
     toggleSection(num)
   }
 
-  */
-  // [0.0.914] FIM DO LIXO NEUTRALIZADO — corpo limpo retomado
+    const now = new Date().toISOString()
+    const currentUser = user as unknown as { id?: string; name?: string; email?: string } | null
+    const withdrawal: OsItemWithdrawal = {
+      id: `wd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      quantity: qty,
+      picked_up_by: pickedBy,
+      marked_by: currentUser?.id || '',
+      marked_by_name: currentUser?.name || currentUser?.email || 'Comercial',
+      marked_at: now,
+    }
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
     toast({
       title: 'Retirada registrada',
       description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
     })
-  }
-
-  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
-  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
-  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
-  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
-  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
-    1: false,
-    2: false,
-    3: true,
-    4: false,
-    5: true,
-    6: true,
-    7: true,
-    8: false,
-    9: true,
-  })
-  const toggleSection = (num: number) =>
-    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
-  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
-
-  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
-  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
-  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
-    const target = e.target as HTMLElement | null
-    if (
-      target &&
-      target.closest(
-        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
-      )
-    ) {
-      return
-    }
-    toggleSection(num)
   }
 
   // 0.0.735: botão só-ícone (chevron) — ÚNICO elemento de seta de cada bloco da OS.
