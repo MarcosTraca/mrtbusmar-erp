@@ -78,8 +78,357 @@ import {
   deleteServiceOrder,
   type ServiceOrderModel,
 } from '@/services/serviceOrders'
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
 import {
   syncReceivablesFromServiceOrder,
+import {
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+import {
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+=======
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+=======
+REPLACE
+=======
+REPLACE
+=======
+import {
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+import {
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+import {
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+REPLACE
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+=======
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
   cancelReceivablesFromServiceOrder,
   updateFinanceEntry,
   getOrderReceivablesSummary,
