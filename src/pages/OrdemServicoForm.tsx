@@ -7117,39 +7117,7 @@ export function OrdemServicoForm() {
       ),
     )
 
-  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
-  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
-  // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
-  // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
-  const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
-    1: false,
-    2: false,
-    3: true,
-    4: false,
-    5: true,
-    6: true,
-    7: true,
-    8: false,
-    9: true,
-  })
-  const toggleSection = (num: number) =>
-    setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
-  const isSectionCollapsed = (num: number) => Boolean(collapsedSections[num])
 
-  // 0.0.743: clique em qualquer área neutra do cabeçalho também alterna o bloco
-  // (cliques em botões/links/inputs/selects NÃO alternam — guard abaixo).
-  const handleSectionHeaderClick = (num: number) => (e: React.MouseEvent<HTMLDivElement>) => {
-    const target = e.target as HTMLElement | null
-    if (
-      target &&
-      target.closest(
-        'button, a, input, select, textarea, label, [role="button"], [data-radix-popper-content-wrapper]',
-      )
-    ) {
-      return
-    }
-    toggleSection(num)
-  }
 =======
 =======
   // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
