@@ -7106,11 +7106,61 @@ export function OrdemServicoForm() {
       id: `wd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       quantity: qty,
       picked_up_by: pickedBy,
-      marked_by: user?.id || '',
-      marked_by_name: user?.name || user?.email || '—',
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
 REPLACE
       prev.map((x, i) =>
         i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+
+  // [0.0.914] lixo de merge remanescente neutralizado em comentário de bloco
+  /*
+=======
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+
+  // [0.0.914] lixo de merge remanescente neutralizado em comentário de bloco
+  /*
+=======
+  */
+  // [0.0.914] FIM DO LIXO NEUTRALIZADO — corpo limpo retomado
+    toast({
+=======
+      created_at: new Date().toISOString(),
+    }
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+    toast({
 =======
 =======
 REPLACE
