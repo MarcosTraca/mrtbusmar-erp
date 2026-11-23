@@ -70,6 +70,168 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
 import { useModulePermission } from '@/hooks/use-module-permission'
+// [0.0.910] CABEÇALHO RECONSTRUÍDO — imports do corpo real do componente
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+import {
+  getCommercialStatuses,
+  CommercialStatusModel,
+  CANONICAL_COMMERCIAL_STATUSES,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
+import {
+  getPaymentMethods,
+  PaymentMethodModel,
+  AVAILABLE_PAYMENT_TYPES,
+  parseFormasSelecionadas,
+  parseCustomIntervals,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
+  calculateDividedCashAmounts,
+  stripColorNamesFromCondition,
+  resolveQuitacaoPorParcela,
+} from '@/services/paymentMethods'
+import {
+  getProductionTypes,
+  DEFAULT_PRODUCTION_TYPES,
+  ProductionTypeModel,
+} from '@/services/productionTypes'
+import { getSellers, SellerModel } from '@/services/sellers'
+import {
+  syncOrderToLinkedProposal,
+  ProposalAttachmentCategory as OrderAttachmentCategory,
+  ProposalAttachmentItem as OrderAttachmentItem,
+  getServiceProposalById,
+  parseValueComposition,
+  findOrderLinkedProposal,
+} from '@/services/serviceProposals'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  formatWithdrawalDateTime,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import { OrderPrintView } from '@/components/OrderPrintView'
+import { exportOrderToPdf } from '@/lib/pdfExport'
+import {
+  isPrintSuppressingToasts,
+  setPrintSuppressingToasts,
+  enqueueToastAfterPrint,
+} from '@/components/ui/guardedSonner'
+import { AutoGrowingTextarea } from '@/components/AutoGrowingTextarea'
+import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
+import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'
+import { QuickClientModal } from '@/components/QuickClientModal'
+import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
+import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
+import { QuickLabelPrintModal } from '@/components/QuickLabelPrintModal'
+import { TransporteVolumeSection, VolumeItemRow } from '@/components/TransporteVolumeSection'
+import { getTransportadoras, TransportadoraModel } from '@/services/transportadoras'
+import {
+  formatCurrencyBRL,
+  parseCurrencyInput,
+  formatCurrencyValue,
+  formatZeroPad,
+  formatDate2Digits,
+  formatInstallmentLabel,
+} from '@/lib/formatters'
+import { createNotification } from '@/services/notifications'
+import {
+  getManagersAndAdminsList,
+  verifyManagerOrAdminPassword,
+  ManagerOrAdminOption,
+} from '@/services/proposalCancellation'
+import { getOrderHistory, recordOrderHistory, OrderHistoryModel } from '@/services/orderHistory'
+import { useMessagingPermission } from '@/hooks/use-messaging-permission'
+import { useSendItemPermission } from '@/hooks/useSendItemPermission'
+import {
+  SendRecipientModal,
+  SendChannel,
+  type SendExtrasPayload,
+} from '@/components/SendRecipientModal'
+import {
+  applyCanonicalGreeting,
+  composeFinalMessage,
+  normalizeSendDocFormat,
+  type SendExtras,
+} from '@/lib/sendPayloads'
+import { collectClientRecipients } from '@/lib/clientRecipients'
+import { getActiveBanks, type BankModel } from '@/services/banks'
+import {
+  computePickupWindows,
+  extractCompanyOperatingHours,
+  fetchCurrentUserWorkShift,
+} from '@/lib/sendingSchedule'
+import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
+import { getLoggedCollaboratorSignature } from '@/services/documentTexts'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import { HEADER_BTN_SOLID_CLASS, HEADER_BTN_SOLID_STYLE } from '@/lib/headerActionStyles'
+import { QuitacaoMultiSelect } from '@/components/QuitacaoMultiSelect'
+import {
+  getProductionUnits,
+  getAllocationsByOrder,
+  saveAllocationsForOrder,
+  type ProductionUnitModel,
+  type ProductionAllocationModel,
+  type ProductionExecScope,
+  type ProductionAllocationStatus,
+} from '@/services/production'
+import { getUserCanonicalRole, normalizeCanonicalRole } from '@/services/rolePermissions'
+import {
+  getCrmPosVendaList,
+  CRM_POS_VENDA_STATUSES,
+  CRM_POS_VENDA_TIPOS,
+  getPosVendaStatusBadgeStyle,
+  type CrmPosVendaModel,
+} from '@/services/crm'
+import { HeartHandshake } from 'lucide-react'
+import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
+import ExportDataButton from '@/components/ExportDataButton'
+import type { ExportColumn } from '@/lib/exportUtils'
+import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/orderPrintPageRule'
+
+const SERVICE_ORDER_STATUSES = [
+  { value: 'Enviado a Produção', label: 'ENVIADO A PRODUÇÃO' },
+  { value: 'em_producao', label: 'EM PRODUÇÃO' },
+  { value: 'aguardando_material', label: 'AGUARDANDO MATERIAL' },
+  { value: 'pausada', label: 'PAUSADA' },
+  { value: 'retrabalho', label: 'RETRABALHO' },
+  { value: 'pronta', label: 'PRONTA / FINALIZADA' },
+  { value: 'entregue', label: 'ENTREGUE' },
+  { value: 'cancelada', label: 'CANCELADA' },
+]
+
+// Alias usado no HISTÓRICO DE RETIRADAS
+const formatOrderTimestamp = formatWithdrawalDateTime
+
+// [0.0.910] Abre comentário sobre o lixo de merge (fecha no */ existente antes do corpo real)
+/*
   OS_ITEM_STATUS_LABELS,
   type OsItemStatus,
   type OsItemWithStatus,
