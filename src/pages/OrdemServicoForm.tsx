@@ -83,11 +83,3123 @@ import {
   parseOrderInternalComments,
   getOrderPublicUrl,
 } from '@/services/serviceOrders'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
   type OsItemStatus,
   type OsItemWithStatus,
   type OsItemWithdrawal,
 } from '@/lib/osItemWithdrawal'
 import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+REPLACE
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+REPLACE
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+REPLACE
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+import {
+  getCommercialStatuses,
+  CommercialStatusModel,
+  CANONICAL_COMMERCIAL_STATUSES,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+import {
+  getCommercialStatuses,
+  CommercialStatusModel,
+  CANONICAL_COMMERCIAL_STATUSES,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
+import {
+  getPaymentMethods,
+  PaymentMethodModel,
+  AVAILABLE_PAYMENT_TYPES,
+  parseFormasSelecionadas,
+  parseCustomIntervals,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
+  calculateDividedCashAmounts,
+  stripColorNamesFromCondition,
+  resolveQuitacaoPorParcela,
+} from '@/services/paymentMethods'
+REPLACE
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+REPLACE
+import {
+  getCommercialStatuses,
+  CommercialStatusModel,
+  CANONICAL_COMMERCIAL_STATUSES,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+import {
+  getCommercialStatuses,
+  CommercialStatusModel,
+  CANONICAL_COMMERCIAL_STATUSES,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
+import {
+  getPaymentMethods,
+  PaymentMethodModel,
+  AVAILABLE_PAYMENT_TYPES,
+  parseFormasSelecionadas,
+  parseCustomIntervals,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
+  calculateDividedCashAmounts,
+  stripColorNamesFromCondition,
+  resolveQuitacaoPorParcela,
+} from '@/services/paymentMethods'
+import {
+  getProductionTypes,
+  DEFAULT_PRODUCTION_TYPES,
+  ProductionTypeModel,
+} from '@/services/productionTypes'
+REPLACE
+import { getSellers, SellerModel } from '@/services/sellers'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+import {
+  getCommercialStatuses,
+  CommercialStatusModel,
+  CANONICAL_COMMERCIAL_STATUSES,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
+import {
+  getPaymentMethods,
+  PaymentMethodModel,
+  AVAILABLE_PAYMENT_TYPES,
+  parseFormasSelecionadas,
+  parseCustomIntervals,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
+  calculateDividedCashAmounts,
+  stripColorNamesFromCondition,
+  resolveQuitacaoPorParcela,
+} from '@/services/paymentMethods'
+import {
+  getProductionTypes,
+  DEFAULT_PRODUCTION_TYPES,
+  ProductionTypeModel,
+} from '@/services/productionTypes'
+import { getSellers, SellerModel } from '@/services/sellers'
+import {
+  syncOrderToLinkedProposal,
+  ProposalAttachmentCategory as OrderAttachmentCategory,
+  ProposalAttachmentItem as OrderAttachmentItem,
+  getServiceProposalById,
+  parseValueComposition,
+  findOrderLinkedProposal,
+} from '@/services/serviceProposals'
+REPLACE
+import { OrderPrintView } from '@/components/OrderPrintView'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+import {
+  getCommercialStatuses,
+  CommercialStatusModel,
+  CANONICAL_COMMERCIAL_STATUSES,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
+import {
+  getPaymentMethods,
+  PaymentMethodModel,
+  AVAILABLE_PAYMENT_TYPES,
+  parseFormasSelecionadas,
+  parseCustomIntervals,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
+  calculateDividedCashAmounts,
+  stripColorNamesFromCondition,
+  resolveQuitacaoPorParcela,
+} from '@/services/paymentMethods'
+import {
+  getProductionTypes,
+  DEFAULT_PRODUCTION_TYPES,
+  ProductionTypeModel,
+} from '@/services/productionTypes'
+import { getSellers, SellerModel } from '@/services/sellers'
+import {
+  syncOrderToLinkedProposal,
+  ProposalAttachmentCategory as OrderAttachmentCategory,
+  ProposalAttachmentItem as OrderAttachmentItem,
+  getServiceProposalById,
+  parseValueComposition,
+  findOrderLinkedProposal,
+} from '@/services/serviceProposals'
+import { OrderPrintView } from '@/components/OrderPrintView'
+import { exportOrderToPdf } from '@/lib/pdfExport'
+REPLACE
+import {
+  isPrintSuppressingToasts,
+  setPrintSuppressingToasts,
+  enqueueToastAfterPrint,
+} from '@/components/ui/guardedSonner'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+import {
+  getCommercialStatuses,
+  CommercialStatusModel,
+  CANONICAL_COMMERCIAL_STATUSES,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
+import {
+  getPaymentMethods,
+  PaymentMethodModel,
+  AVAILABLE_PAYMENT_TYPES,
+  parseFormasSelecionadas,
+  parseCustomIntervals,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
+  calculateDividedCashAmounts,
+  stripColorNamesFromCondition,
+  resolveQuitacaoPorParcela,
+} from '@/services/paymentMethods'
+import {
+  getProductionTypes,
+  DEFAULT_PRODUCTION_TYPES,
+  ProductionTypeModel,
+} from '@/services/productionTypes'
+import { getSellers, SellerModel } from '@/services/sellers'
+import {
+  syncOrderToLinkedProposal,
+  ProposalAttachmentCategory as OrderAttachmentCategory,
+  ProposalAttachmentItem as OrderAttachmentItem,
+  getServiceProposalById,
+  parseValueComposition,
+  findOrderLinkedProposal,
+} from '@/services/serviceProposals'
+import { OrderPrintView } from '@/components/OrderPrintView'
+import { exportOrderToPdf } from '@/lib/pdfExport'
+import {
+  isPrintSuppressingToasts,
+  setPrintSuppressingToasts,
+  enqueueToastAfterPrint,
+} from '@/components/ui/guardedSonner'
+REPLACE
+import { AutoGrowingTextarea } from '@/components/AutoGrowingTextarea'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+import {
+  getCommercialStatuses,
+  CommercialStatusModel,
+  CANONICAL_COMMERCIAL_STATUSES,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
+import {
+  getPaymentMethods,
+  PaymentMethodModel,
+  AVAILABLE_PAYMENT_TYPES,
+  parseFormasSelecionadas,
+  parseCustomIntervals,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
+  calculateDividedCashAmounts,
+  stripColorNamesFromCondition,
+  resolveQuitacaoPorParcela,
+} from '@/services/paymentMethods'
+import {
+  getProductionTypes,
+  DEFAULT_PRODUCTION_TYPES,
+  ProductionTypeModel,
+} from '@/services/productionTypes'
+import { getSellers, SellerModel } from '@/services/sellers'
+import {
+  syncOrderToLinkedProposal,
+  ProposalAttachment/category as OrderAttachmentCategory,
+  ProposalAttachmentItem as OrderAttachmentItem,
+  getServiceProposalById,
+  parseValueComposition,
+  findOrderLinkedProposal,
+} from '@/services/serviceProposals'
+import { OrderPrintView } from '@/components/OrderPrintView'
+import { exportOrderToPdf } from '@/lib/pdfExport'
+import {
+  isPrintSuppressingToasts,
+  setPrintSuppressingToasts,
+  enqueueToastAfterPrint,
+} from '@/components/ui/guardedSonner'
+import { AutoGrowingTextarea } from '@/components/AutoGrowingTextarea'
+REPLACE
+import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+REPLACE
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+REPLACE
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+=======
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+import { getItems, ItemModel } from '@/services/items'
+=======
+  // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+REPLACE
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import { getClients, ClientModel } from '@/services/clients'
 =======
 } from '@/lib/osItemWithdrawal'
 import {
