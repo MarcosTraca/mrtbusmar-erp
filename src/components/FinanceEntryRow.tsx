@@ -42,6 +42,10 @@ export interface FinanceEntryRowProps {
   revertingQuotation: boolean
   // [0.0.848] Percentuais reais de finance_fees_settings (mesma fonte do recibo)
   feesSettings?: Pick<FinanceFeesSettings, 'multa_percent' | 'juros_percent_month'>
+  // [0.0.947] Lista de lançamentos carregada na tela (finance_entries): fonte das
+  // NFs distintas dos desmembramentos (irmãos da mesma OS/order_number) exibidas
+  // ao lado da 1ª nota — service_orders NÃO tem lista de NFs (só invoice_number).
+  allEntries?: FinanceEntryModel[]
   formatDate: (d?: string) => string
   formatDateTime: (d?: string) => string
   formatBRL: (v: number) => string
@@ -73,6 +77,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
   handleOpenReceiptModal,
   handleDeleteEntryClick,
   handleOpenFiscalDocsModal,
+  allEntries = [],
 }) => {
   const isReceivable = entry.type === 'receivable'
   const isPaid = entry.status === 'pago'
@@ -178,14 +183,25 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
               }
 
               // NF vem do próprio lançamento (campo invoice_number); só aparece quando preenchido.
-              // [0.0.946] NFs distintas nos desmembramentos aparecem AO LADO da 1ª nota
-              // ("6565 • 6566") — o título (pai) mantém a 1ª, as parcelas podem ter a sua.
+              // [0.0.947] NFs distintas nos desmembramentos aparecem AO LADO da 1ª nota
+              // ("6565 • 6566") — a fonte é a LISTA DE LANÇAMENTOS (finance_entries
+              // irmãos da mesma OS/order_number), nunca a service_orders (que só tem
+              // invoice_number único). NF igual à própria do título não se duplica.
               const ownNf = entry.invoice_number?.trim().toUpperCase() || ''
-              const siblingNfs =
-                matchedSo?.invoice_numbers && matchedSo.invoice_numbers.length > 0
-                  ? matchedSo.invoice_numbers
-                  : undefined
-              const extraNfs = (siblingNfs || []).filter((n) => n && n.toUpperCase() !== ownNf)
+              const siblingEntries = (allEntries || []).filter(
+                (e) =>
+                  e.id !== entry.id &&
+                  e.type === entry.type &&
+                  ((entry.service_order && e.service_order === entry.service_order) ||
+                    (entry.order_number && e.order_number === entry.order_number)),
+              )
+              const extraNfs = Array.from(
+                new Set(
+                  siblingEntries
+                    .map((e) => (e.invoice_number || '').trim().toUpperCase())
+                    .filter((n) => n && n !== ownNf),
+                ),
+              ).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))
               const nfText = ownNf
                 ? `NF Nº ${[ownNf, ...extraNfs].join(' • ')}`
                 : extraNfs.length > 0

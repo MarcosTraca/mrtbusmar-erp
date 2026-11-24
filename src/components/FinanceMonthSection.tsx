@@ -29,6 +29,8 @@ export interface MonthSectionProps {
   handleOpenFiscalDocsModal?: (clientId?: string | null, entryId?: string | null) => void
   // [0.0.848] Percentuais reais de finance_fees_settings (mesma fonte do recibo)
   feesSettings?: Pick<FinanceFeesSettings, 'multa_percent' | 'juros_percent_month'>
+  // [0.0.947] Lançamentos da tela: fonte das NFs distintas dos desmembramentos
+  allEntries?: FinanceEntryModel[]
 }
 
 export const MonthSection: React.FC<MonthSectionProps> = ({
@@ -52,6 +54,7 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
   handleDeleteEntryClick,
   handleOpenFiscalDocsModal,
   feesSettings,
+  allEntries = [],
 }) => {
   const [collapsed, setCollapsed] = useState(false)
   const hasEntries = group.entries.length > 0
@@ -174,6 +177,7 @@ export const MonthSection: React.FC<MonthSectionProps> = ({
                       handleDeleteEntryClick={handleDeleteEntryClick}
                       handleOpenFiscalDocsModal={handleOpenFiscalDocsModal}
                       feesSettings={feesSettings}
+                      allEntries={allEntries}
                     />
                   ))}
                 </tbody>

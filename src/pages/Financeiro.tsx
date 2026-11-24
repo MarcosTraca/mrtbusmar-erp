@@ -249,6 +249,8 @@ export default function Financeiro() {
       due_date: string
       amount: string
       paid_at?: string
+      // [0.0.946] NF da MRT Busmar da parcela (nota emitida p/ aquele desmembramento)
+      invoice_number?: string
     }>
   >([])
 
@@ -597,22 +599,28 @@ export default function Financeiro() {
     )
   }, [editingEntry, formServiceOrderId, formOrderNumber, serviceOrders])
 
-  // [0.0.946] Lista suspensa de NFs da MRT Busmar: números de nota vinculados à OS
-  // (invoice_numbers da service_order) + NFs já gravadas nas parcelas do título.
+  // [0.0.947] Lista suspensa de NFs da MRT Busmar: a NF do título (que vem da OS
+  // vinculada — service_orders só tem invoice_number único) MAIS as NFs já
+  // gravadas nas parcelas do título/irmãs carregadas do banco, deduplicadas.
   const invoiceNumberOptions = useMemo(() => {
     const seen = new Set<string>()
-    const push = (v?: string | string[]) => {
-      const list = Array.isArray(v) ? v : v ? [v] : []
-      for (const raw of list) {
-        const s = String(raw || '').trim()
-        if (s && !seen.has(s)) seen.add(s)
-      }
+    const push = (v: unknown) => {
+      const s = String(v ?? '').trim()
+      if (s) seen.add(s)
     }
-    push(editMatchedSo?.invoice_numbers as unknown)
-    push(editMatchedSo?.invoice_number as unknown)
-    editableInstallments.forEach((it) => it.invoice_number && push(it.invoice_number))
+    push(editMatchedSo?.invoice_number)
+    push(editingEntry?.invoice_number)
+    push(formInvoiceNumber)
+    relatedInstallmentEntries.forEach((e) => push(e.invoice_number))
+    editableInstallments.forEach((it) => push(it.invoice_number))
     return Array.from(seen).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))
-  }, [editMatchedSo, editableInstallments])
+  }, [
+    editMatchedSo,
+    editingEntry,
+    formInvoiceNumber,
+    relatedInstallmentEntries,
+    editableInstallments,
+  ])
 
   // [0.0.845] Juros/mora do título em edição (vencido): dias, juros, mora e soma total
   const editingFees = useMemo(() => {
@@ -813,6 +821,8 @@ export default function Financeiro() {
               due_date: item.due_date ? item.due_date.slice(0, 10) : '',
               amount: formatCurrencyValue(item.amount),
               paid_at: item.paid_at,
+              // [0.0.947] NF própria da parcela, quando houver (nota do desmembramento)
+              invoice_number: (item.invoice_number || '').trim() || undefined,
             })),
           )
           return
@@ -832,6 +842,7 @@ export default function Financeiro() {
         due_date: entry.due_date ? entry.due_date.slice(0, 10) : '',
         amount: formatCurrencyValue(entry.amount),
         paid_at: entry.paid_at,
+        invoice_number: (entry.invoice_number || '').trim() || undefined,
       },
     ])
   }
@@ -3497,6 +3508,7 @@ export default function Financeiro() {
               handleDeleteEntryClick={confirmDelete}
               handleOpenFiscalDocsModal={handleOpenFiscalDocsModal}
               feesSettings={feesSettings}
+              allEntries={entries}
             />
           ))
         )}
@@ -4364,6 +4376,8 @@ export default function Financeiro() {
                                 due_date: formDueDate,
                                 amount: formatCurrencyValue(formAmount),
                                 paid_at: editingEntry.paid_at,
+                                invoice_number:
+                                  (editingEntry.invoice_number || '').trim() || undefined,
                               },
                             ]
 
@@ -4397,6 +4411,11 @@ export default function Financeiro() {
                                   <th className="py-2.5 px-3 font-bold uppercase text-[11px] text-center w-28">
                                     STATUS
                                   </th>
+                                  {formType === 'receivable' && (
+                                    <th className="py-2.5 px-3 font-bold uppercase text-[11px] w-44">
+                                      NF DA MRT BUSMAR
+                                    </th>
+                                  )}
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-[#F0F5EE] dark:divide-[#263122]">
@@ -4514,6 +4533,31 @@ export default function Financeiro() {
                                           </span>
                                         )}
                                       </td>
+                                      {/* [0.0.947] NF da MRT Busmar POR PARCELA: herda a
+                                           NF do título; nota emitida p/ um desmembramento
+                                           pode ser trocada aqui (lista suspensa). */}
+                                      {formType === 'receivable' && (
+                                        <td className="py-2 px-3">
+                                          <Input
+                                            type="text"
+                                            list="finance-nf-options"
+                                            placeholder="0000"
+                                            value={rowItem.invoice_number || ''}
+                                            onChange={(e) => {
+                                              const newNf = e.target.value.toUpperCase()
+                                              setEditableInstallments((prev) =>
+                                                prev.map((it) =>
+                                                  it.id === rowItem.id
+                                                    ? { ...it, invoice_number: newNf || undefined }
+                                                    : it,
+                                                ),
+                                              )
+                                            }}
+                                            className="h-8 text-xs font-mono rounded-lg border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
+                                            aria-label={`NF DA MRT BUSMAR — ${labelText}`}
+                                          />
+                                        </td>
+                                      )}
                                     </tr>
                                   )
                                 })}
@@ -4544,6 +4588,26 @@ export default function Financeiro() {
                                       <span className="text-[#5B8C51]">CONFERIDO</span>
                                     )}
                                   </td>
+                                  {formType === 'receivable' && (
+                                    <td
+                                      colSpan={formType === 'receivable' ? 1 : 2}
+                                      className="py-2.5 px-3 text-center text-[10px] font-bold"
+                                    >
+                                      {(() => {
+                                        const distinctNfs = Array.from(
+                                          new Set(
+                                            rows
+                                              .map((r) => (r.invoice_number || '').trim())
+                                              .filter(Boolean),
+                                          ),
+                                        ).sort((a, b) =>
+                                          a.localeCompare(b, 'pt-BR', { numeric: true }),
+                                        )
+                                        if (distinctNfs.length === 0) return '—'
+                                        return distinctNfs.join(' • ')
+                                      })()}
+                                    </td>
+                                  )}
                                 </tr>
                               </tfoot>
                             </table>
