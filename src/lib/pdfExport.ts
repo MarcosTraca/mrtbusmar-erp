@@ -2248,7 +2248,7 @@ export async function exportOrderToPdf(
   if (orderWithdrawalList.length > 0) {
     const withdrawalLines: string[] = []
     for (const w of orderWithdrawalList) {
-      const datePart = w.created_at ? formatDate2Digits(w.created_at) : ''
+      const datePart = w.marked_at ? formatDate2Digits(w.marked_at) : ''
       const markedBy = String(w.marked_by || '')
         .trim()
         .toUpperCase()

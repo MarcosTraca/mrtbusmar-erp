@@ -1642,86 +1642,36 @@ export async function syncReceivablesFromServiceOrder(
   }
 
   // 3. Sincronização inteligente com idempotência
+  // [0.0.940] Ponto 5: casamento por NÚMERO da parcela (installment_number), não por
+  // posição no array. OS antigas gravaram convenções mistas (0-based e 1-based — ex. OS
+  // 7/26 com títulos 0/1/2) e o casamento posicional deixava parcela excedente viva no
+  // contas a receber. Legado 0-based é normalizado para 1.
   let updatedCount = 0
   let createdCount = 0
   let deletedCount = 0
 
-  const maxCount = Math.max(existing.length, expectedEntries.length)
   const remainingEntries: FinanceEntryModel[] = []
 
-  for (let i = 0; i < maxCount; i++) {
-    const currExisting = existing[i]
-    const currExpected = expectedEntries[i]
+  const expectedByNumber = new Map<number, Partial<FinanceEntryModel>>()
+  expectedEntries.forEach((exp, idx) => {
+    const num = Number(exp.installment_number) || idx + 1
+    if (!expectedByNumber.has(num)) expectedByNumber.set(num, exp)
+  })
+  const consumedExpected = new Set<number>()
 
-    if (currExisting && currExpected) {
-      // Já existe uma parcela correspondente no mesmo índice
-      const isPaid = Boolean(currExisting.paid_at)
-      const patchPayload: Partial<FinanceEntryModel> = {}
+  // Legado: parcela 0 (ou ausente) é a primeira parcela na convenção antiga
+  const resolveEntryNumber = (entry: FinanceEntryModel): number => {
+    const raw = Number(entry.installment_number)
+    return Number.isFinite(raw) && raw > 0 ? raw : 1
+  }
 
-      if (orderId && !currExisting.service_order) {
-        patchPayload.service_order = orderId
-      }
-      if (currExisting.order_number !== orderNumber) {
-        patchPayload.order_number = orderNumber
-      }
-      if (currExisting.client !== clientId) {
-        patchPayload.client = clientId
-      }
-      if (
-        currExpected.payment_method &&
-        currExisting.payment_method !== currExpected.payment_method
-      ) {
-        patchPayload.payment_method = currExpected.payment_method
-      }
-      if (currExisting.total_installments !== expectedEntries.length) {
-        patchPayload.total_installments = expectedEntries.length
-      }
+  for (const currExisting of existing) {
+    const num = resolveEntryNumber(currExisting)
+    const currExpected = expectedByNumber.get(num)
 
-      // Se NÃO estiver pago, sincroniza valor e vencimento caso divergentes
-      if (!isPaid) {
-        const expectedAmt = Number(currExpected.amount) || 0
-        const currentAmt = Number(currExisting.amount) || 0
-        if (Math.abs(expectedAmt - currentAmt) > 0.009) {
-          patchPayload.amount = expectedAmt
-        }
-
-        if (currExpected.due_date) {
-          const expDue = new Date(currExpected.due_date).toISOString().slice(0, 10)
-          const curDue = currExisting.due_date
-            ? new Date(currExisting.due_date).toISOString().slice(0, 10)
-            : ''
-          if (expDue !== curDue) {
-            patchPayload.due_date = currExpected.due_date
-          }
-        }
-
-        if (currExpected.description && currExisting.description !== currExpected.description) {
-          patchPayload.description = currExpected.description
-        }
-      }
-
-      if (Object.keys(patchPayload).length > 0) {
-        try {
-          const updated = await updateFinanceEntry(currExisting.id, patchPayload)
-          remainingEntries.push(updated)
-          updatedCount++
-        } catch {
-          remainingEntries.push(currExisting)
-        }
-      } else {
-        remainingEntries.push(currExisting)
-      }
-    } else if (!currExisting && currExpected) {
-      // Nova parcela adicionada (ex.: prazo mudou de 2x para 3x)
-      try {
-        const created = await createFinanceEntry(currExpected)
-        remainingEntries.push(created)
-        createdCount++
-      } catch (err) {
-        console.error('Erro ao adicionar parcela faltante da OS:', err)
-      }
-    } else if (currExisting && !currExpected) {
-      // Parcela excedente (ex.: reduziu de 3x para 2x). Se não estiver paga, remove para manter coerência
+    if (!currExpected || consumedExpected.has(num)) {
+      // Parcela excedente/obsoleta (ex.: reduziu de 3x para 2x ou numeração duplicada).
+      // Se não estiver paga, remove para manter coerência; quitada é preservada (caixa).
       const isPaid = Boolean(currExisting.paid_at)
       if (!isPaid) {
         try {
@@ -1733,6 +1683,83 @@ export async function syncReceivablesFromServiceOrder(
       } else {
         remainingEntries.push(currExisting)
       }
+      continue
+    }
+
+    consumedExpected.add(num)
+
+    // Existe uma parcela correspondente com o mesmo número
+    const isPaid = Boolean(currExisting.paid_at)
+    const patchPayload: Partial<FinanceEntryModel> = {}
+
+    if (orderId && !currExisting.service_order) {
+      patchPayload.service_order = orderId
+    }
+    if (currExisting.order_number !== orderNumber) {
+      patchPayload.order_number = orderNumber
+    }
+    if (currExisting.client !== clientId) {
+      patchPayload.client = clientId
+    }
+    if (
+      currExpected.payment_method &&
+      currExisting.payment_method !== currExpected.payment_method
+    ) {
+      patchPayload.payment_method = currExpected.payment_method
+    }
+    if (currExisting.total_installments !== expectedEntries.length) {
+      patchPayload.total_installments = expectedEntries.length
+    }
+    // Normaliza numeração legada (0-based) para a convenção atual (1-based)
+    if (Number(currExisting.installment_number) !== num) {
+      patchPayload.installment_number = num
+    }
+
+    // Se NÃO estiver pago, sincroniza valor e vencimento caso divergentes
+    if (!isPaid) {
+      const expectedAmt = Number(currExpected.amount) || 0
+      const currentAmt = Number(currExisting.amount) || 0
+      if (Math.abs(expectedAmt - currentAmt) > 0.009) {
+        patchPayload.amount = expectedAmt
+      }
+
+      if (currExpected.due_date) {
+        const expDue = new Date(currExpected.due_date).toISOString().slice(0, 10)
+        const curDue = currExisting.due_date
+          ? new Date(currExisting.due_date).toISOString().slice(0, 10)
+          : ''
+        if (expDue !== curDue) {
+          patchPayload.due_date = currExpected.due_date
+        }
+      }
+
+      if (currExpected.description && currExisting.description !== currExpected.description) {
+        patchPayload.description = currExpected.description
+      }
+    }
+
+    if (Object.keys(patchPayload).length > 0) {
+      try {
+        const updated = await updateFinanceEntry(currExisting.id, patchPayload)
+        remainingEntries.push(updated)
+        updatedCount++
+      } catch {
+        remainingEntries.push(currExisting)
+      }
+    } else {
+      remainingEntries.push(currExisting)
+    }
+  }
+
+  // Nova parcela esperada sem correspondência (ex.: prazo mudou de 2x para 3x)
+  for (const [num, exp] of expectedByNumber) {
+    if (consumedExpected.has(num)) continue
+    try {
+      const created = await createFinanceEntry(exp)
+      remainingEntries.push(created)
+      createdCount++
+    } catch (err) {
+      console.error('Erro ao adicionar parcela faltante da OS:', err)
     }
   }
 
