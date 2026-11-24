@@ -101,8 +101,10 @@ import {
   formatWithdrawalDateTime,
   type OsItemStatus,
   type OsItemWithStatus,
+} from '@/lib/osItemWithdrawal'
+=======
   type OsItemWithdrawal,
-REPLACE
+} from '@/lib/osItemWithdrawal'
 =======
 } from '@/lib/osItemWithdrawal'
 /*
@@ -288,7 +290,12 @@ REPLACE
   // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
   // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
   // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+=======
   // Padrão pedido: blocos 1, 2 e 4 MAXIMIZADOS; 3, 5, 6 e 7 MINIMIZADOS.
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
 =======
   // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
   // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
@@ -7706,7 +7713,6 @@ REPLACE
       description: 'Salve a Ordem de Serviço para gravar a retirada definitivamente.',
     })
   }
-@@DELETED_UNIT@@
   // 0.0.735: botão só-ícone (chevron) — ÚNICO elemento de seta de cada bloco da OS.
   // Numeração = números visíveis nos títulos: 1 Informações, 2 Itens, 3 Transporte,
   // 4 Pagamento, 5 Anexos, 6 Observações, 7 Pós-venda (8 = bloco extra Terceirizado).
@@ -7744,8 +7750,13 @@ REPLACE
     ) {
       return
     }
+=======
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
+=======
     toggleSection(num)
   }
+
+  // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
 =======
 =======
   // 0.0.735: estado de minimizar/maximizar dos 7 blocos numerados da OS.
