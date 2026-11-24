@@ -811,6 +811,22 @@ export function OrdemServicoForm() {
     </button>
   )
 
+  // 3. Itens discriminados da OS (0.0.937: movido para ANTES do bloco [0.0.936],
+  // que referencia `items` — correção do TS2448 "used before declaration")
+  const [items, setItems] = useState<ServiceOrderItem[]>([
+    {
+      id: 'item-1',
+      description: '',
+      quantity: 1,
+      unit: 'UND',
+      unit_price: 0,
+      total_price: 0,
+      unitPriceBase: 0,
+      originalUnitPrice: 0,
+      freteRateadoUnitario: 0,
+    },
+  ])
+
   // [0.0.936] RETIRADA PARCIAL DE ITENS — permissão (Comercial/Gerência/Admin) e estado do modal
   const canWithdraw = canMarkWithdrawal({ isAdmin: Boolean(isAdmin), role: canonicalUserRole })
   const [withdrawalModalIndex, setWithdrawalModalIndex] = useState<number | null>(null)
@@ -885,21 +901,6 @@ export function OrdemServicoForm() {
     })
     closeWithdrawalModal()
   }
-
-  // 3. Itens discriminados da OS
-  const [items, setItems] = useState<ServiceOrderItem[]>([
-    {
-      id: 'item-1',
-      description: '',
-      quantity: 1,
-      unit: 'UND',
-      unit_price: 0,
-      total_price: 0,
-      unitPriceBase: 0,
-      originalUnitPrice: 0,
-      freteRateadoUnitario: 0,
-    },
-  ])
 
   // Controle de digitação manual de preço unitário nos itens da OS
   const [focusedUnitPriceIndex, setFocusedUnitPriceIndex] = useState<number | null>(null)
