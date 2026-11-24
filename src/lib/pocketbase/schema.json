@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-24T20:36:09.121Z",
+  "generatedAt": "2026-11-24T20:52:47.288Z",
   "collections": [
     {
       "name": "users",
@@ -8455,12 +8455,37 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "nf_share_token",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nf_confirmed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nf_confirmed_by",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nf_send_history",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_fin_type_due ON finance_entries (type, due_date)",
         "CREATE INDEX idx_fin_client ON finance_entries (client)",
-        "CREATE INDEX idx_fin_status ON finance_entries (status)"
+        "CREATE INDEX idx_fin_status ON finance_entries (status)",
+        "CREATE INDEX `idx_fin_nf_share_token` ON `finance_entries` (nf_share_token)"
       ]
     },
     {
