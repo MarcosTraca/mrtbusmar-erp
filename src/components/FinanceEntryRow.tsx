@@ -196,18 +196,19 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
                   ((entry.service_order && e.service_order === entry.service_order) ||
                     (entry.order_number && e.order_number === entry.order_number)),
               )
-              const extraNfs = Array.from(
+              // [0.0.955] Lista ÚNICA para todas as linhas da mesma OS: a NF própria +
+              // as NFs das parcelas irmãs, deduplicadas e ordenadas NUMERICAMENTE em
+              // ordem CRESCENTE (a NF própria entra no mesmo conjunto/sort — antes ela
+              // ia sempre na frente e a ordem variava conforme a linha renderizada).
+              const nfList = Array.from(
                 new Set(
-                  siblingEntries
-                    .map((e) => (e.invoice_number || '').trim().toUpperCase())
-                    .filter((n) => n && n !== ownNf),
+                  [
+                    ownNf,
+                    ...siblingEntries.map((e) => (e.invoice_number || '').trim().toUpperCase()),
+                  ].filter((n) => n),
                 ),
               ).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))
-              const nfText = ownNf
-                ? `NF Nº ${[ownNf, ...extraNfs].join(' • ')}`
-                : extraNfs.length > 0
-                  ? `NF Nº ${extraNfs.join(' • ')}`
-                  : ''
+              const nfText = nfList.length > 0 ? `NF Nº ${nfList.join(' • ')}` : ''
               const line2Parts = [statusLabel, refText, nfText].filter(Boolean)
               const line2Text = line2Parts.join(' · ')
               const fullTooltip = `${clientDisplayName} — ${line2Text}`

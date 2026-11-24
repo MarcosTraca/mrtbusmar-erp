@@ -5510,6 +5510,24 @@ export function OrdemServicoForm() {
                         />
                       </div>
 
+                      {/* [0.0.955] NF CLIENTE Nº — número da nota emitida PELO CLIENTE,
+                          cadastrado na OS; exibido no balão fiscal do contas a receber */}
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor="invoice_client_number"
+                          className="text-xs font-semibold text-[#22301E] uppercase"
+                        >
+                          NF CLIENTE Nº
+                        </Label>
+                        <Input
+                          id="invoice_client_number"
+                          placeholder="EX: 4567"
+                          value={invoiceClientNumber}
+                          onChange={(e) => setInvoiceClientNumber(e.target.value.toUpperCase())}
+                          className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                        />
+                      </div>
+
                       {/* Tipo de Nota (Cliente) — texto livre, nasce em branco (0.0.837) */}
                       <div className="space-y-1.5">
                         <Label

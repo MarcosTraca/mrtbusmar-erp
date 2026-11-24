@@ -5,20 +5,26 @@ import { ServiceOrderModel } from '@/services/serviceOrders'
 import { ClientModel } from '@/services/clients'
 
 /**
- * [0.0.944] Balão de DADOS FISCAIS DO CLIENTE no contas a receber.
+ * [0.0.944/0.0.955] Balão de DADOS FISCAIS DO CLIENTE no contas a receber.
  * Mostra a NOTA do cliente (campo "nota"/observação fiscal do cadastro),
  * o TIPO DE NOTA e o CFOP — dados vindos preferencialmente do CADASTRO do
  * cliente; TIPO DE NOTA e CFOP caem para os valores da OS vinculada quando
  * o cadastro do cliente não os traz.
+ * [0.0.955] Nova linha NF CLIENTE Nº: número da nota emitida PELO CLIENTE
+ * (campo invoice_client_number da OS — cadastro no formulário da Ordem de
+ * Serviço). Omitida quando vazio.
  */
 
 export interface ClientFiscalInfo {
   note?: string
   noteType?: string
   cfop?: string
+  /** [0.0.955] Número da NF emitida PELO CLIENTE (invoice_client_number da OS) */
+  invoiceClientNumber?: string
 }
 
-/** Extrai a informação fiscal a partir do cadastro do cliente e da OS vinculada. */
+/** Extrai a informação fiscal a partir do cadastro do cliente e da OS vinculada.
+ */
 export function extractClientFiscalInfo(
   client?: ClientModel | null,
   order?: ServiceOrderModel | null,
@@ -53,7 +59,10 @@ export function extractClientFiscalInfo(
   const cfop =
     pick(c, ['cfop', 'cfop_padrao', 'cfop_default']) || pick(o, ['invoice_client_cfop', 'cfop'])
 
-  return { note, noteType, cfop }
+  // [0.0.955] NF emitida PELO CLIENTE — gravada na OS (campo de texto livre)
+  const invoiceClientNumber = pick(o, ['invoice_client_number'])
+
+  return { note, noteType, cfop, invoiceClientNumber }
 }
 
 interface FinanceFiscalBalloonProps {
@@ -65,12 +74,14 @@ interface FinanceFiscalBalloonProps {
 
 export const FinanceFiscalBalloon: React.FC<FinanceFiscalBalloonProps> = ({ client, order }) => {
   const info = extractClientFiscalInfo(client, order)
-  const hasAnything = Boolean(info.note || info.noteType || info.cfop)
+  const hasAnything = Boolean(info.note || info.noteType || info.cfop || info.invoiceClientNumber)
 
   // Sem dados fiscais: nem renderiza o gatilho (evita balão vazio)
   if (!hasAnything) return null
 
   const rows: Array<{ label: string; value: string }> = []
+  if (info.invoiceClientNumber)
+    rows.push({ label: 'NF CLIENTE Nº', value: info.invoiceClientNumber })
   if (info.note) rows.push({ label: 'NOTA DO CLIENTE', value: info.note })
   if (info.noteType) rows.push({ label: 'TIPO DE NOTA', value: info.noteType })
   if (info.cfop) rows.push({ label: 'CFOP', value: info.cfop })
