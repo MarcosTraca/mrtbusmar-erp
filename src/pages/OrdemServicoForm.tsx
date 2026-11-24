@@ -1,4 +1,158 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+} from '@/lib/osItemWithdrawal'
+/*
+=======
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+// [0.0.921] Fim do cabeçalho válido — lixo de merge residual abaixo neutralizado em comentário de bloco
+/*
+=======
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+} from '@/lib/osItemWithdrawal'
+/*
+=======
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+=======
+REPLACE
+=======
+REPLACE
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  formatWithdrawalDateTime,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+=======
+import {
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+} from '@/lib/osItemWithdrawal'
+/*
+=======
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+} from '@/lib/osItemWithdrawal'
+/*
+=======
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+// [0.0.921] Fim do cabeçalho válido — lixo de merge residual abaixo neutralizado em comentário de bloco
+/*import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import {
   Save,
@@ -88,7 +242,44 @@ import {
   ClientCreditBalanceSummary,
   getReceivablesByServiceOrder,
   type FinanceEntryModel,
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
 } from '@/lib/osItemWithdrawal'
+/*
+=======
+} from '@/services/finance'
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+// [0.0.921] Fim do cabeçalho válido — lixo de merge residual abaixo neutralizado em comentário de bloco
+/*
 =======
 =======
 REPLACE
