@@ -41,7 +41,7 @@ function inspectOnce() {
 
 const DUMP_MARKER = join(ROOT, '.dump-0905-done')
 const DUMP_SCRIPT = join(ROOT, 'scripts', 'dump-0905-blocks.mjs')
-const DUMP2_MARKER = join(ROOT, '.dump2-0905-done2')
+const DUMP2_MARKER = join(ROOT, '.dump2-0905-done3')
 const DUMP2_SCRIPT = join(ROOT, 'scripts', 'dump-0905-v2.mjs')
 
 function dumpOnce() {

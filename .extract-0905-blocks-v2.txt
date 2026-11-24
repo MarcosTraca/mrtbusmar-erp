@@ -1,0 +1,412 @@
+===== TARGET (ctx) (linha 12700) =====
+    return rows
+  }, [items])
+  const withdrawalTarget =
+    withdrawalItemIndex !== null
+      ? ((items[withdrawalItemIndex] || null) as OsItemWithStatus | null)
+      : null
+  const withdrawalRemaining = withdrawalTarget ? getRemainingQuantity(withdrawalTarget) : 0
+  const withdrawalTotal = withdrawalTarget ? getItemPieceCount(withdrawalTarget) : 0
+  const withdrawalWithdrawn = withdrawalTarget ? getWithdrawnQuantity(withdrawalTarget) : 0
+  const withdrawalTargetStatus: OsItemStatus | null = withdrawalTarget
+    ? getEffectiveItemStatus(withdrawalTarget)
+    : null
+
+  // Tipos de serviço disponíveis consolidados: os cadastrados no banco (productionTypesList),
+  // com fallback para DEFAULT_PRODUCTION_TYPES apenas se o cadastro estiver vazio.
+  // Deduplicação canônica em caixa alta sem duplicar itens.
+  // 0.0.749 — Linhas do exportador de OS para planilha (cada item da ordem vira uma linha).
+  // 0.0.751 — generic do useMemo corrigido: o retorno é o ARRAY de linhas (TS2345 da 0.0.749).
+  const osExportRows = useMemo<Record<string, string | number>[]>(() => {
+    const rows: Record<string, string | number>[] = []
+    items.forEach((it, i) => {
+      rows.push({
+        item: formatZeroPad(i + 1, 2),
+        // [0.0.774] descrição do item = SEMPRE a digitada pelo vendedor (nunca a tag)
+        descricao: (it.name || it.description || '').trim().toUpperCase(),
+        codigo: (it.code || '').trim(),
+        qtd: Number(it.quantity ?? 0),
+        valorUnit: Number(it.unitPriceBase ?? it.unit_price ?? 0),
+        frete: Number(it.freteRateadoUnitario ?? 0),
+        subtotal: Number(it.total_price ?? it.subtotal ?? 0),
+        servicos: (it.serviceTypes || []).join('; '),
+      })
+    })
+    return rows
+  }, [items])
+
+  const availableServiceTypeNames = useMemo(() => {
+    const custom = productionTypesList
+      .map((pt) => (pt.name || '').trim().toUpperCase())
+      .filter(Boolean)
+    const baseList = custom.length > 0 ? custom : DEFAULT_PRODUCTION_TYPES
+    const canonMap = new Map<string, string>()
+    for (const name of baseList) {
+      const upper = (name || '').trim().toUpperCase()
+      if (upper && !canonMap.has(upper)) {
+        canonMap.set(upper, upper)
+      }
+    }
+    return Array.from(canonMap.values()).sort((a, b) =>
+      a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }),
+    )
+  }, [productionTypesList])
+
+  // Estado da busca dentro do card/popover de seleção de Tipos de Serviço (por índice do item)
+  const [serviceTypeSearchTerms, setServiceTypeSearchTerms] = useState<Record<number, string>>({})
+
+  // [0.0.774] Tags de serviço do item: fonte canônica é serviceTypes (metadata de
+  // produção). Fallback legado: descrição antiga cujos fragmentos são TODOS tipos
+  // de serviço cadastrados (era assim que as tags eram gravadas antes).
+  const getItemServiceTags = (
+    it: Partial<ServiceOrderItem> & { serviceTypes?: string[]; name?: string },
+  ): string[] => {
+    const st = (it as any)?.serviceTypes
+    if (Array.isArray(st) && st.length > 0) {
+      return st.map((s) => String(s).trim()).filter(Boolean)
+    }
+    const legacy = String((it as any)?.description || '')
+      .split(';')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (
+      legacy.length > 0 &&
+      legacy.every((frag) => availableServiceTypeNames.includes(frag.toUpperCase()))
+    ) {
+      return legacy
+    }
+    return []
+  }
+
+  // [0.0.783] LOCAL (execução) do item derivado EXCLUSIVAMENTE do cadastro do tipo
+
+===== HANDLE CONFIRM (ctx) (linha 10791) =====
+    setWithdrawalPickedBy('')
+    setWithdrawalModalOpen(true)
+  }
+
+  const handleConfirmWithdrawal = () => {
+    if (withdrawalItemIndex === null) return
+    const target = items[withdrawalItemIndex] as OsItemWithStatus | undefined
+    if (!target) return
+    const remaining = getRemainingQuantity(target)
+    const qty = Math.floor(Number(withdrawalQty))
+    if (!Number.isFinite(qty) || qty <= 0 || qty > remaining) {
+      toast({
+        title: 'Quantidade inválida',
+        description: `Informe uma quantidade entre 1 e ${remaining} peça(s) restante(s).`,
+        variant: 'destructive',
+      })
+      return
+    }
+    const pickedBy = withdrawalPickedBy.trim()
+    if (!pickedBy) {
+      toast({
+        title: 'Informe QUEM BUSCOU',
+        description: 'O nome de quem retirou as peças é obrigatório.',
+        variant: 'destructive',
+      })
+      return
+    }
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+REPLACE
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+=======
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+
+  // [0.0.914] lixo de merge remanescente neutralizado em comentário de bloco
+  /*
+=======
+=======
+REPLACE
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+
+  // [0.0.914] lixo de merge remanescente neutralizado em comentário de bloco
+  /*
+=======
+  */
+  // [0.0.914] FIM DO LIXO NEUTRALIZADO — corpo limpo retomado
+    toast({
+=======
+      created_at: new Date().toISOString(),
+    }
+    const idx = withdrawalItemIndex
+    setItems((prev) =>
+      prev.map((x, i) =>
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+      ),
+    )
+    toast({
+=======
+=======
+REPLACE
+        i === idx ? (appendWithdrawal(x as OsItemWithStatus, withdrawal) as ServiceOrderItem) : x,
+
+===== BADGE ITEM (ctx) (linha 17467) =====
+                                        {/* [0.0.905] Status de execução do item + retirada por peça */}
+                                        {(() => {
+                                          const osItem = item as OsItemWithStatus
+                                          const itemStatus = getEffectiveItemStatus(osItem)
+                                          const statusPalette =
+                                            itemStatus === 'RETIRADO'
+                                              ? {
+                                                  bg: 'bg-[#E8F5E9]',
+                                                  text: 'text-[#2E7D32]',
+                                                  border: 'border-[#A5D6A7]',
+                                                }
+                                              : itemStatus === 'FINALIZADO'
+                                                ? {
+                                                    bg: 'bg-[#EFF5FC]',
+                                                    text: 'text-[#1D4ED8]',
+                                                    border: 'border-[#BFDBFE]',
+                                                  }
+                                                : {
+                                                    bg: 'bg-[#FFFBEB]',
+                                                    text: 'text-[#B45309]',
+                                                    border: 'border-[#FDE68A]',
+                                                  }
+                                          const itemRemaining = getRemainingQuantity(osItem)
+                                          const itemWithdrawn = getWithdrawnQuantity(osItem)
+                                          const itemPieces = getItemPieceCount(osItem)
+                                          const showWithdrawBtn =
+                                            canMarkWithdrawalHere &&
+                                            !effectiveReadOnly &&
+                                            itemStatus !== 'EM_PRODUCAO' &&
+                                            itemRemaining > 0
+                                          return (
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                              <span
+                                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase ${statusPalette.bg} ${statusPalette.text} ${statusPalette.border}`}
+                                                title={`RETIRADO ${itemWithdrawn}/${itemPieces} PEÇA(S)`}
+                                              >
+                                                {OS_ITEM_STATUS_LABELS[itemStatus]}
+                                                {itemWithdrawn > 0 && (
+                                                  <span className="font-mono font-semibold">
+                                                    {itemWithdrawn}/{itemPieces}
+                                                  </span>
+                                                )}
+                                              </span>
+                                              {showWithdrawBtn && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => openWithdrawalModal(index)}
+                                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#2070A0] bg-white text-[#2070A0] hover:bg-[#EFF6FA] text-[10px] font-bold uppercase transition-colors cursor-pointer"
+                                                  title="REGISTRAR RETIRADA DE PEÇAS"
+                                                >
+                                                  <Download className="h-3 w-3" />
+                                                  REGISTRAR RETIRADA
+                                                </button>
+                                              )}
+                                            </div>
+                                          )
+                                        })()}
+
+                                        {/* Resumo/tags dos tipos de serviço vinculados ao item */}
+                                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                          <span className="text-[10px] font-semibold text-[#556350] uppercase">
+                                            SERVIÇOS:
+                                          </span>
+                                          {itemServices.length === 0 ? (
+                                            <span className="text-[11px] text-gray-400 italic uppercase">
+                                              NENHUM TIPO SELECIONADO (CLIQUE NO ÍCONE DE TAG NA
+                                              COLUNA À DIREITA)
+                                            </span>
+                                          ) : (
+                                            itemServices.map((svcName) => (
+                                              <span
+                                                key={svcName}
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32] border border-[#C5DEC0] text-[11px] font-medium uppercase"
+                                              >
+                                                <Tag className="h-2.5 w-2.5 text-[#5B8C51]" />
+                                                {svcName}
+                                              </span>
+                                            ))
+                                          )}
+                                        </div>
+                                      </div>
+                                    </td>
+
+                                    {/* Campo Código */}
+                                    <td className="py-3 px-2.5 align-top">
+                                      <Input
+                                        type="text"
+                                        disabled={isProducaoUser || effectiveReadOnly}
+                                        maxLength={15}
+                                        placeholder="EX: COD-01"
+                                        value={item.code || ''}
+                                        onChange={(e) =>
+                                          handleUpdateItem(index, 'code', e.target.value)
+                                        }
+                                        className="h-10 min-w-[130px] w-full max-w-[170px] mx-auto rounded-xl border-[#DCE8D6] text-xs bg-white font-mono text-center uppercase"
+                                        title="Código do produto ou serviço (máx. 15 caracteres)"
+                                      />
+                                    </td>
+
+                                    <td className="py-3 px-3 align-top">
+                                      <Input
+                                        type="number"
+                                        step="any"
+                                        min="0"
+                                        disabled={isProducaoUser || effectiveReadOnly}
+                                        placeholder="0"
+                                        value={item.quantity}
+                                        onChange={(e) =>
+                                          handleUpdateItem(index, 'quantity', e.target.value)
+                                        }
+                                        className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center bg-white font-mono uppercase"
+                                      />
+                                    </td>
+
+                                    {!isProducaoUser && (
+                                      <>
+                                        <td className="py-3 px-3 text-right align-top">
+                                          {canViewValues ? (
+                                            <div className="space-y-0.5">
+                                              <Input
+                                                type="text"
+                                                inputMode="decimal"
+                                                placeholder="0,00"
+                                                value={
+                                                  focusedUnitPriceIndex === index
+                                                    ? (rawUnitPriceInputs[index] ??
+                                                      (item.unitPriceBase !== undefined &&
+                                                      item.unitPriceBase !== null
+                                                        ? String(item.unitPriceBase)
+                                                        : item.unit_price
+                                                          ? String(item.unit_price)
+                                                          : ''))
+                                                    : item.unit_price
+                                                      ? formatCurrencyValue(item.unit_price)
+                                                      : ''
+                                                }
+                                                onFocus={() => {
+                                                  setFocusedUnitPriceIndex(index)
+                                                  const currentBase =
+                                                    item.unitPriceBase !== undefined &&
+                                                    item.unitPriceBase !== null
+                                                      ? item.unitPriceBase
+                                                      : item.unit_price
+                                                  setRawUnitPriceInputs((prev) => ({
+                                                    ...prev,
+                                                    [index]:
+                                                      currentBase !== undefined &&
+                                                      currentBase !== null
+                                                        ? String(currentBase).replace('.', ',')
+                                                        : '',
+                                                  }))
+                                                }}
+                                                onChange={(e) => {
+                                                  const val = e.target.value
+                                                  setRawUnitPriceInputs((prev) => ({
+                                                    ...prev,
+                                                    [index]: val,
+                                                  }))
+                                                  const parsed = parseCurrencyInput(val)
+                                                  handleUpdateItem(index, 'unitPrice', parsed)
+                                                }}
+                                                onBlur={(e) => {
+                                                  setFocusedUnitPriceIndex(null)
+                                                  const parsed = parseCurrencyInput(e.target.value)
+                                                  handleUpdateItem(index, 'unitPrice', parsed)
+                                                  setRawUnitPriceInputs((prev) => {
+                                                    const copy = { ...prev }
+                                                    delete copy[index]
+                                                    return copy
+                                                  })
+
+===== CARD HISTORICO (ctx) (linha 21486) =====
+      {/* [0.0.905] CARD HISTÓRICO DE RETIRADAS — lista permanente, nunca apaga */}
+      <Card className="rounded-2xl border-[#DCE8D6] shadow-sm mt-4">
+        <div
+          className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer select-none"
+          onClick={() => toggleSection(11)}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <PackageOpen className="h-4 w-4 text-[#2070A0] shrink-0" />
+            <h3 className="text-sm font-bold text-[#22301E] uppercase tracking-wide truncate">
+              11 HISTÓRICO DE RETIRADAS
+              {withdrawalHistory.length > 0 && (
+                <span className="ml-2 text-[11px] font-mono text-[#2070A0]">
+                  ({withdrawalHistory.length})
+                </span>
+              )}
+            </h3>
+          </div>
+          {renderSectionToggle(11)}
+        </div>
+        {!isSectionCollapsed(11) && (
+          <div className="px-5 pb-5 space-y-2">
+            {withdrawalHistory.length === 0 ? (
+              <p className="text-xs text-[#6E7A68] italic">
+                NENHUMA RETIRADA REGISTRADA PARA ESTA ORDEM DE SERVIÇO.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-[#EDF4E9]">
+                <table className="w-full text-left">
+                  <thead className="bg-[#F7FAF5]">
+                    <tr>
+                      {['ITEM', 'QTD', 'DATA/HORA', 'MARCADO POR', 'QUEM BUSCOU'].map((h) => (
+                        <th
+                          key={h}
+                          className="px-3 py-2 text-[10px] font-bold text-[#556350] uppercase tracking-wider whitespace-nowrap"
+                        >
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {withdrawalHistory.map(({ itemIndex, itemName, withdrawal }) => (
+                      <tr key={withdrawal.id} className="border-t border-[#EDF4E9]">
+                        <td className="px-3 py-2 text-xs text-[#22301E] font-medium uppercase">
+                          {formatZeroPad(itemIndex + 1, 2)} · {itemName}
+                        </td>
+                        <td className="px-3 py-2 text-xs font-mono text-[#22301E] whitespace-nowrap">
+                          {withdrawal.quantity}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-[#22301E] whitespace-nowrap">
+                          {formatOrderTimestamp(withdrawal.marked_at)}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-[#22301E] whitespace-nowrap">
+                          {withdrawal.marked_by_name || '—'}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-[#22301E] uppercase whitespace-nowrap">
+                          {withdrawal.picked_up_by || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="text-[10px] text-[#6E7A68]">
+              O HISTÓRICO É PERMANENTE E É GRAVADO NA OS AO CLICAR EM SALVAR.
+            </p>
+          </div>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+
