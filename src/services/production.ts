@@ -702,12 +702,55 @@ export function consolidateProductionStatusFromAllocations(
 }
 
 /**
+ * [0.0.939] Ao elevar o status da OS (pronta/entregue), atualiza também o
+ * item_status de cada item dentro do JSON `items` (para FINALIZADO, exceto itens
+ * já RETIRADO), preservando withdrawals e demais campos via spread — nunca
+ * reconstrói o item do zero, para não apagar retiradas salvas.
+ */
+export async function syncItemsStatusToOrder(
+  orderId: string,
+  target: ConsolidatedProductionStatus,
+): Promise<void> {
+  try {
+    if (target !== 'pronta' && target !== 'entregue') return
+    const order = await pb.collection('service_orders').getOne<any>(orderId)
+    let rawItems: any[] = []
+    if (Array.isArray(order?.items)) {
+      rawItems = order.items
+    } else if (typeof order?.items === 'string') {
+      try {
+        const parsed = JSON.parse(order.items)
+        rawItems = Array.isArray(parsed) ? parsed : []
+      } catch {
+        rawItems = []
+      }
+    }
+    if (rawItems.length === 0) return
+
+    let changed = false
+    const nextItems = rawItems.map((it: any) => {
+      if (!it || typeof it !== 'object') return it
+      // Itens já RETIRADO (totalmente retirados) permanecem RETIRADO
+      if (String(it.item_status || '').toUpperCase() === 'RETIRADO') return it
+      changed = true
+      // Spread preserva withdrawals/item_status legado/demais campos do item
+      return { ...it, item_status: 'FINALIZADO' }
+    })
+    if (!changed) return
+    await pb.collection('service_orders').update(orderId, { items: JSON.stringify(nextItems) })
+  } catch (err) {
+    console.warn('Falha ao sincronizar item_status dos itens da OS:', err)
+  }
+}
+
+/**
  * Grava na própria service_order o status consolidado das alocações.
  * O status NUNCA rebaixa: só eleva (aberta -> em producao -> pronta -> entregue).
  * Retorna o novo status gravado ou null quando nada mudou.
  * [0.0.887] Quando o status elevado resultar "entregue", os vencimentos do Contas
  * a Receber passam a contar a partir DA DATA DA ENTREGA (agora), sem tocar nas
  * parcelas já quitadas (a sincronização do financeiro preserva paid_at).
+ * [0.0.939] também eleva o item_status de cada item (Ponto 1+2).
  */
 export async function syncServiceOrderStatusFromAllocations(
   orderId: string,
@@ -730,6 +773,7 @@ export async function syncServiceOrderStatusFromAllocations(
 
   if (targetRank > currentRank) {
     await updateServiceOrder(orderId, { status: target })
+    await syncItemsStatusToOrder(orderId, target)
     if (target === 'entregue') {
       await syncReceivablesWithDeliveryBase(order, target)
     }
@@ -797,6 +841,8 @@ export async function syncServiceOrdersStatusesFromAllocations(
     if (targetRank > currentRank && !changed.has(ord.id)) {
       try {
         await updateServiceOrder(ord.id, { status: target })
+        // [0.0.939] Ponto 1+2: eleva também o item_status de cada item do JSON.
+        await syncItemsStatusToOrder(ord.id, target)
         changed.set(ord.id, target)
         // [0.0.887] ENTREGUE: vencimentos do Contas a Receber passam a contar
         // da data da entrega (mantém parcelas quitadas e quitação múltipla).

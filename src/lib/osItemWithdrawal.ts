@@ -94,6 +94,20 @@ export function formatWithdrawalDate(iso: string): string {
   return full ? full.slice(0, 10) : ''
 }
 
+/** Coleta todas as retiradas de todos os itens da OS (histórico consolidado). */
+export function collectOrderWithdrawals(items: ServiceOrderItem[]): OsItemWithdrawal[] {
+  const all: OsItemWithdrawal[] = []
+  for (const it of items || []) {
+    const raw = (it as OsItemWithStatus).withdrawals
+    if (Array.isArray(raw)) {
+      for (const w of raw) {
+        if (w && typeof w === 'object') all.push(w as OsItemWithdrawal)
+      }
+    }
+  }
+  return all
+}
+
 /** Acrescenta uma retirada ao item (imutável). Nunca remove retiradas anteriores. */
 export function appendWithdrawal(
   item: OsItemWithStatus,

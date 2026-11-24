@@ -108,6 +108,7 @@ import {
   type OsItemWithStatus,
   type OsItemWithdrawal,
 } from '@/lib/osItemWithdrawal'
+import { collectOrderWithdrawals } from '@/lib/osItemWithdrawal'
 import { getClients, ClientModel } from '@/services/clients'
 import { getItems, ItemModel } from '@/services/items'
 import {
@@ -832,6 +833,9 @@ export function OrdemServicoForm() {
   const [withdrawalModalIndex, setWithdrawalModalIndex] = useState<number | null>(null)
   const [withdrawalQty, setWithdrawalQty] = useState('')
   const [withdrawalPickedBy, setWithdrawalPickedBy] = useState('')
+  const [withdrawalPickedCpf, setWithdrawalPickedCpf] = useState('')
+  const [withdrawalPickedPlaca, setWithdrawalPickedPlaca] = useState('')
+  const [withdrawing, setWithdrawing] = useState(false)
   const withdrawalModalItem: OsItemWithStatus | null =
     withdrawalModalIndex !== null && items[withdrawalModalIndex]
       ? (items[withdrawalModalIndex] as OsItemWithStatus)
@@ -841,15 +845,23 @@ export function OrdemServicoForm() {
     setWithdrawalModalIndex(idx)
     const it = items[idx] as OsItemWithStatus
     setWithdrawalQty(String(getRemainingQuantity(it) || 1))
-    setWithdrawalPickedBy('')
+    // [0.0.939] RESPONSÁVEL PELA RETIRADA vem preenchido com o usuário logado
+    setWithdrawalPickedBy(user?.name || '')
+    setWithdrawalPickedCpf('')
+    setWithdrawalPickedPlaca('')
   }
   const closeWithdrawalModal = () => {
     setWithdrawalModalIndex(null)
     setWithdrawalQty('')
     setWithdrawalPickedBy('')
+    setWithdrawalPickedCpf('')
+    setWithdrawalPickedPlaca('')
   }
 
-  const handleConfirmWithdrawal = () => {
+  // [0.0.939] Ponto 3: registra a retirada PERSISTINDO IMEDIATAMENTE na OS
+  // (updateServiceOrder com o array `items` completo — grava item_status/withdrawals
+  // do item via spread, sem depender de o usuário salvar a OS depois).
+  const handleConfirmWithdrawal = async () => {
     if (withdrawalModalIndex === null) return
     const it = items[withdrawalModalIndex] as OsItemWithStatus
     if (!it) return
@@ -875,7 +887,7 @@ export function OrdemServicoForm() {
     if (!who) {
       toast({
         title: 'Aviso',
-        description: 'Informe QUEM BUSCOU as peças.',
+        description: 'Informe o RESPONSÁVEL PELA RETIRADA.',
         variant: 'destructive',
       })
       return
@@ -885,21 +897,58 @@ export function OrdemServicoForm() {
       id: `wd_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       quantity: qty,
       picked_up_by: who,
+      // [0.0.939] CPF e placa do responsável pela retirada
+      picked_up_cpf: withdrawalPickedCpf.trim().toUpperCase(),
+      picked_up_placa: withdrawalPickedPlaca.trim().toUpperCase(),
       marked_by: user?.email || markedBy,
       marked_by_name: markedBy,
       marked_at: new Date().toISOString(),
     }
     const nextItem = appendWithdrawal(it, record)
-    setItems((prev) => {
-      const copy = [...prev]
-      copy[withdrawalModalIndex] = nextItem as ServiceOrderItem
-      return copy
-    })
-    toast({
-      title: 'Retirada registrada',
-      description: `${qty} peça(s) de "${it.name || it.description || 'item'}" — quem buscou: ${who}. Salve a OS para gravar no histórico permanente.`,
-    })
-    closeWithdrawalModal()
+    const nextItems = items.map((x, i) =>
+      i === withdrawalModalIndex ? (nextItem as ServiceOrderItem) : x,
+    )
+
+    setWithdrawing(true)
+    try {
+      if (isEditing && id) {
+        // Persiste JÁ o array de itens completo (spread preserva os demais campos de cada item)
+        const updated = await updateServiceOrder(id, { items: nextItems } as any)
+        setOrderRecord((prev) => (prev ? { ...prev, ...updated } : updated))
+        setInitialOrderState((prev: any) =>
+          prev ? { ...prev, items: JSON.parse(JSON.stringify(updated.items || [])) } : prev,
+        )
+        try {
+          await recordOrderHistory({
+            order_id: id,
+            usuario: markedBy,
+            acao: 'RETIRADA',
+            detalhe: `RETIRADA DE ${qty} PEÇA(S) DE "${(it.name || it.description || 'ITEM').toUpperCase()}" — RESPONSÁVEL: ${who}`,
+          })
+          loadHistory(id)
+        } catch (hErr) {
+          console.warn('Erro ao gravar histórico de retirada:', hErr)
+        }
+      }
+      setItems(nextItems)
+      toast({
+        title: isEditing ? 'Retirada registrada e gravada' : 'Retirada registrada',
+        description: isEditing
+          ? `${qty} peça(s) de "${it.name || it.description || 'item'}" — responsável: ${who}.`
+          : `${qty} peça(s) de "${it.name || it.description || 'item'}" — responsável: ${who}. Salve a OS para gravar no histórico permanente.`,
+      })
+      closeWithdrawalModal()
+    } catch (err: any) {
+      console.error('Erro ao persistir retirada:', err)
+      toast({
+        title: 'Falha ao gravar retirada',
+        description: err?.message || 'Não foi possível gravar a retirada. Tente novamente.',
+        variant: 'destructive',
+      })
+      // Mantém o modal aberto para retry — nada foi perdido (estado local intacto)
+    } finally {
+      setWithdrawing(false)
+    }
   }
 
   // Controle de digitação manual de preço unitário nos itens da OS
@@ -5438,8 +5487,8 @@ export function OrdemServicoForm() {
                       10. HISTÓRICO DE RETIRADAS
                     </h2>
                     <p className="text-xs text-[#6E7A68]">
-                      REGISTRO PERMANENTE — QUEM MARCOU, QUEM BUSCOU, DATA/HORA E QUANTIDADE POR
-                      PEÇA
+                      REGISTRO PERMANENTE — QUEM MARCOU, RESPONSÁVEL PELA RETIRADA, CPF, PLACA,
+                      DATA/HORA E QUANTIDADE POR PEÇA
                     </p>
                   </div>
                   {renderSectionToggle(10)}
@@ -5452,7 +5501,9 @@ export function OrdemServicoForm() {
                           <tr className="bg-[#2070A0] border-b border-[#185880] text-white font-semibold">
                             <th className="py-3 px-4">ITEM</th>
                             <th className="py-3 px-3 w-20 text-center">QTD</th>
-                            <th className="py-3 px-3">QUEM BUSCOU</th>
+                            <th className="py-3 px-3">RESPONSÁVEL PELA RETIRADA</th>
+                            <th className="py-3 px-3">CPF</th>
+                            <th className="py-3 px-3">PLACA</th>
                             <th className="py-3 px-3">MARCADO POR</th>
                             <th className="py-3 px-3">DATA/HORA</th>
                           </tr>
@@ -5460,22 +5511,27 @@ export function OrdemServicoForm() {
                         <tbody className="divide-y divide-[#F0F5EE]">
                           {(() => {
                             const rows: Array<{ itemLabel: string; w: OsItemWithdrawal }> = []
-                            items.forEach((it, idx) => {
-                              const osIt = it as OsItemWithStatus
-                              ;(osIt.withdrawals || []).forEach((w) =>
-                                rows.push({
-                                  itemLabel:
-                                    it.name ||
-                                    it.description ||
-                                    `ITEM ${formatZeroPad(idx + 1, 2)}`,
-                                  w,
-                                }),
+                            const allWithdrawals = collectOrderWithdrawals(
+                              items as ServiceOrderItem[],
+                            )
+                            const itemLabelOf = (wid: string) => {
+                              const owner = (items as OsItemWithStatus[]).find((it2) =>
+                                (it2.withdrawals || []).some((w2) => w2.id === wid),
                               )
-                            })
+                              const idx2 = owner ? items.indexOf(owner) : -1
+                              return (
+                                owner?.name ||
+                                owner?.description ||
+                                `ITEM ${formatZeroPad(idx2 + 1, 2)}`
+                              )
+                            }
+                            allWithdrawals.forEach((w) =>
+                              rows.push({ itemLabel: itemLabelOf(w.id), w }),
+                            )
                             if (rows.length === 0) {
                               return (
                                 <tr>
-                                  <td colSpan={5} className="py-6 text-center text-[#6E7A68]">
+                                  <td colSpan={7} className="py-6 text-center text-[#6E7A68]">
                                     NENHUMA RETIRADA REGISTRADA PARA ESTA OS.
                                   </td>
                                 </tr>
@@ -5491,6 +5547,12 @@ export function OrdemServicoForm() {
                                 </td>
                                 <td className="py-2.5 px-3 text-[#22301E] uppercase">
                                   {r.w.picked_up_by || '—'}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono text-[#22301E]">
+                                  {(r.w as any).picked_up_cpf || '—'}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono text-[#22301E]">
+                                  {(r.w as any).picked_up_placa || '—'}
                                 </td>
                                 <td className="py-2.5 px-3 text-[#6E7A68] uppercase">
                                   {r.w.marked_by_name || r.w.marked_by || '—'}
@@ -9652,7 +9714,7 @@ export function OrdemServicoForm() {
             </div>
             <div className="space-y-1">
               <Label className="text-xs font-semibold text-[#22301E]">
-                QUEM BUSCOU <span className="text-[#C76A5A]">*</span>
+                RESPONSÁVEL PELA RETIRADA <span className="text-[#C76A5A]">*</span>
               </Label>
               <Input
                 type="text"
@@ -9661,6 +9723,28 @@ export function OrdemServicoForm() {
                 placeholder="NOME DE QUEM RETIROU AS PEÇAS..."
                 className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
               />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-[#22301E]">CPF</Label>
+                <Input
+                  type="text"
+                  value={withdrawalPickedCpf}
+                  onChange={(e) => setWithdrawalPickedCpf(e.target.value)}
+                  placeholder="CPF DO RESPONSÁVEL..."
+                  className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-[#22301E]">PLACA</Label>
+                <Input
+                  type="text"
+                  value={withdrawalPickedPlaca}
+                  onChange={(e) => setWithdrawalPickedPlaca(e.target.value)}
+                  placeholder="PLACA DO VEÍCULO..."
+                  className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                />
+              </div>
             </div>
           </div>
           <DialogFooter className="gap-2 sm:gap-0 mt-4">
@@ -9674,10 +9758,11 @@ export function OrdemServicoForm() {
             </Button>
             <Button
               type="button"
+              disabled={withdrawing}
               onClick={handleConfirmWithdrawal}
               className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white font-semibold"
             >
-              CONFIRMAR RETIRADA
+              {withdrawing ? 'GRAVANDO...' : 'CONFIRMAR RETIRADA'}
             </Button>
           </DialogFooter>
         </DialogContent>

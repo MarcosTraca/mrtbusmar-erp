@@ -22,9 +22,12 @@ import {
   parseOrderItems,
   parseOrderInstallments,
   parseOrderInternalComments,
+  type OrderItemWithWithdrawals,
   type ServiceOrderModel,
   type ServiceOrderItem,
 } from '@/services/serviceOrders'
+import { collectOrderWithdrawals, type OsItemWithdrawal } from '@/lib/osItemWithdrawal'
+export type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
 import {
   formatCurrencyBRL,
   formatDate2Digits,
@@ -640,22 +643,24 @@ export async function exportProposalToPdf(
       font: 'F2',
       color: COLOR_DARK,
     })
-    doc.drawText({
-      text: 'VALOR UNIT.',
-      x: colX.unit,
-      y: currentY + 11,
-      fontSize: 7.5,
-      font: 'F2',
-      color: COLOR_DARK,
-    })
-    doc.drawText({
-      text: 'SUBTOTAL',
-      x: colX.total,
-      y: currentY + 11,
-      fontSize: 7.5,
-      font: 'F2',
-      color: COLOR_DARK,
-    })
+    if (!hidePrices) {
+      doc.drawText({
+        text: 'VALOR UNIT.',
+        x: colX.unit,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+      doc.drawText({
+        text: 'SUBTOTAL',
+        x: colX.total,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+    }
   }
 
   drawItemsTableHeader()
@@ -1183,7 +1188,14 @@ export async function exportProposalToPdf(
  * EXPORTAR ORDEM DE SERVIÇO PARA PDF
  * Nome do arquivo: OS-<numero>.pdf
  */
-export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> {
+export async function exportOrderToPdf(
+  order: ServiceOrderModel,
+  options?: { hidePrices?: boolean },
+): Promise<void> {
+  // [0.0.939] Impressão da OS em duas variantes: COM valor (default, tudo sai)
+  // e SEM valor (hidePrices) — na variante SEM valor as colunas VALOR UNIT./
+  // SUBTOTAL, a barra VALOR TOTAL DA OS e os valores das parcelas saem do papel.
+  const hidePrices = Boolean(options?.hidePrices)
   const doc = new SimplePdfDocument()
   const marginX = 36
   const contentWidth = doc.pageWidth - marginX * 2
@@ -1213,7 +1225,8 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   ).toUpperCase()
 
   const safeNumber = (officialNum.replace(/[^a-zA-Z0-9_-]/g, '_') || 'OS').toUpperCase()
-  const filename = `OS-${safeNumber}.pdf`
+  const suffix = hidePrices ? '-SEM_VALORES' : ''
+  const filename = `OS-${safeNumber}${suffix}.pdf`
 
   // [0.0.842] Paginação: contador de páginas + cabeçalho de continuação (págs 2+)
   // com logo e "ORDEM DE SERVIÇO <nº> — PÁG. N", SEM dados do cliente/condições/prazos.
@@ -1861,22 +1874,24 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
         font: 'F1',
         color: COLOR_DARK,
       })
-      doc.drawText({
-        text: formatCurrencyPdf(unitVal),
-        x: colX.unit,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F1',
-        color: COLOR_DARK,
-      })
-      doc.drawText({
-        text: formatCurrencyPdf(totalVal),
-        x: colX.total,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F2',
-        color: COLOR_DARK,
-      })
+      if (!hidePrices) {
+        doc.drawText({
+          text: formatCurrencyPdf(unitVal),
+          x: colX.unit,
+          y: currentY + 11,
+          fontSize: 7.5,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+        doc.drawText({
+          text: formatCurrencyPdf(totalVal),
+          x: colX.total,
+          y: currentY + 11,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+      }
 
       currentY += itH
     }
@@ -1899,23 +1914,25 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     lineWidth: 1,
   })
 
-  doc.drawText({
-    text: 'VALOR TOTAL DA OS:',
-    x: marginX + contentWidth - 210,
-    y: currentY + 14,
-    fontSize: 9,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
+  if (!hidePrices) {
+    doc.drawText({
+      text: 'VALOR TOTAL DA OS:',
+      x: marginX + contentWidth - 210,
+      y: currentY + 14,
+      fontSize: 9,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
 
-  doc.drawText({
-    text: formatCurrencyPdf(order.total || 0),
-    x: marginX + contentWidth - 85,
-    y: currentY + 15,
-    fontSize: 11,
-    font: 'F2',
-    color: COLOR_GREEN,
-  })
+    doc.drawText({
+      text: formatCurrencyPdf(order.total || 0),
+      x: marginX + contentWidth - 85,
+      y: currentY + 15,
+      fontSize: 11,
+      font: 'F2',
+      color: COLOR_GREEN,
+    })
+  }
 
   currentY += totalBarH + 10
 
@@ -1973,9 +1990,12 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       const rawDue = inst.dueDate || inst.vencimento
       const dueStr = rawDue ? formatDate2Digits(rawDue) : 'À VISTA'
       const valStr = formatCurrencyPdf(inst.amount)
+      const instLine = hidePrices
+        ? `• ${lbl} — VENCIMENTO: ${dueStr}`
+        : `• ${lbl} — VENCIMENTO: ${dueStr} — VALOR: ${valStr}`
 
       doc.drawText({
-        text: `• ${lbl} — VENCIMENTO: ${dueStr} — VALOR: ${valStr}`,
+        text: instLine,
         x: marginX + 16,
         y: instY,
         fontSize: 7,
@@ -2217,6 +2237,73 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       lineY += 11
     }
     currentY += boxH + 8
+  }
+
+  // [0.0.939] 5.3. HISTÓRICO DE RETIRADAS — sai na impressão da OS (com e sem valor),
+  // linha a linha como o bloco COMENTÁRIOS, com data/hora, quem marcou, responsável
+  // pela retirada, quantidade, CPF e placa.
+  const orderWithdrawalList = collectOrderWithdrawals(
+    parseOrderItems(order.items) as OrderItemWithWithdrawals[],
+  ) as OsItemWithdrawal[]
+  if (orderWithdrawalList.length > 0) {
+    const withdrawalLines: string[] = []
+    for (const w of orderWithdrawalList) {
+      const datePart = w.created_at ? formatDate2Digits(w.created_at) : ''
+      const markedBy = String(w.marked_by || '')
+        .trim()
+        .toUpperCase()
+      const resp = String(w.picked_up_by || '')
+        .trim()
+        .toUpperCase()
+      const cpf = String(w.picked_up_cpf || '').trim()
+      const placa = String(w.picked_up_placa || '')
+        .trim()
+        .toUpperCase()
+      const qty =
+        w.quantity !== undefined && w.quantity !== null ? `QTD: ${w.quantity}` : 'QTD: TOTAL'
+      let line = `${datePart ? `[${datePart}] ` : ''}`
+      if (resp) line += `${resp}`
+      if (cpf) line += ` · CPF: ${cpf}`
+      if (placa) line += ` · PLACA: ${placa}`
+      line += ` · ${qty}`
+      if (markedBy) line += ` · REGISTRADO POR: ${markedBy}`
+      withdrawalLines.push(line.toUpperCase())
+    }
+
+    const wBoxH = Math.max(38, 22 + withdrawalLines.length * 11)
+    if (currentY + wBoxH > doc.pageHeight - 60) {
+      drawContinuationHeader()
+    }
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: wBoxH,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'HISTÓRICO DE RETIRADAS',
+      x: marginX + 8,
+      y: currentY + 12,
+      fontSize: 8,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    let wLineY = currentY + 24
+    for (const wLine of withdrawalLines) {
+      doc.drawText({
+        text: wLine.slice(0, 120),
+        x: marginX + 8,
+        y: wLineY,
+        fontSize: 7,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      wLineY += 11
+    }
+    currentY += wBoxH + 8
   }
 
   // 6. ASSINATURA

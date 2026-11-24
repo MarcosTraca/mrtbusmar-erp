@@ -288,6 +288,8 @@ export function parseOrderWithdrawals(data: any): OsItemWithdrawal[] {
       id: String(w.id),
       quantity: Number(w.quantity) || 0,
       picked_up_by: String(w.picked_up_by || ''),
+      picked_up_cpf: w.picked_up_cpf ? String(w.picked_up_cpf) : undefined,
+      picked_up_placa: w.picked_up_placa ? String(w.picked_up_placa) : undefined,
       marked_by: String(w.marked_by || ''),
       marked_by_name: w.marked_by_name ? String(w.marked_by_name) : undefined,
       marked_at: String(w.marked_at || ''),
