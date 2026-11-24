@@ -20,6 +20,7 @@ import { normalizeFinanceDescription } from '@/lib/financeDescription'
 import { calcOverdueFees, type FinanceFeesSettings } from '@/services/financeFees'
 import { ServiceOrderModel } from '@/services/serviceOrders'
 import { ClientModel } from '@/services/clients'
+import { FinanceFiscalBalloon } from '@/components/FinanceFiscalBalloon'
 
 // [0.0.847] Percentuais legais (TAXA E JUROS) — defaults enquanto os reais de
 // finance_fees_settings não chegam; [0.0.848] a tela Financeiro passa os reais
@@ -186,19 +187,22 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
 
               return (
                 <div className="flex flex-col min-w-0" title={fullTooltip}>
-                  {clientObj ? (
-                    <Link
-                      to={`/clientes/${clientObj.id}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="font-bold text-xs text-[#22301E] dark:text-[#E2ECE0] hover:text-[#2070A0] dark:hover:text-[#64B5F6] truncate tracking-tight uppercase transition-colors"
-                    >
-                      {clientDisplayName}
-                    </Link>
-                  ) : (
-                    <span className="font-bold text-xs text-[#22301E] dark:text-[#E2ECE0] truncate tracking-tight uppercase">
-                      {clientDisplayName}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {clientObj ? (
+                      <Link
+                        to={`/clientes/${clientObj.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-bold text-xs text-[#22301E] dark:text-[#E2ECE0] hover:text-[#2070A0] dark:hover:text-[#64B5F6] truncate tracking-tight uppercase transition-colors"
+                      >
+                        {clientDisplayName}
+                      </Link>
+                    ) : (
+                      <span className="font-bold text-xs text-[#22301E] dark:text-[#E2ECE0] truncate tracking-tight uppercase min-w-0">
+                        {clientDisplayName}
+                      </span>
+                    )}
+                    {isReceivable && <FinanceFiscalBalloon client={clientObj} order={matchedSo} />}
+                  </div>
                   <span
                     className={`font-semibold text-[11px] truncate tracking-tight uppercase ${
                       isPaid

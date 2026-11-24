@@ -1621,6 +1621,71 @@ export async function syncReceivablesFromServiceOrder(
   // 2. Calcula as parcelas ideais esperadas
   const { expectedEntries } = await buildExpectedReceivablesForOrder(options)
 
+  // [0.0.944] Bug do total divergente (OS 7/26): o valor TOTAL do lançamento pai
+  // deve ser a SOMA das parcelas da OS, nunca metade. Quando cada parcela gravava
+  // o próprio valor (50% sinal + 50% retirada), o pai herdava o valor da parcela
+  // 1 e a tela de edição acusava "A SOMA DAS PARCELAS DIVERGE DO TOTAL".
+  const expectedTotal = expectedEntries.reduce((acc, exp) => acc + (Number(exp.amount) || 0), 0)
+  if (expectedTotal > 0) {
+    for (const exp of expectedEntries) {
+      if (Number(exp.amount) > 0) continue
+      ;(exp as Record<string, unknown>).amount = undefined
+    }
+  }
+
+  // [0.0.944] Título PAI (aquele que carrega NF/anexos/notas e representa o total):
+  // o valor TOTAL dele deve ser a SOMA das parcelas, nunca o valor de uma única
+  // parcela. Sem isso a tela de edição acusa "A SOMA DAS PARCELAS DIVERGE DO TOTAL
+  // DO LANÇAMENTO" (caso real da OS 7/26: pai ficou com R$ 103.908,75 = parcela 1).
+  let updatedCount = 0
+  let createdCount = 0
+  let deletedCount = 0
+  const resolveParentEntryId = (): string | undefined => {
+    const openEntries = existing.filter((e) => !e.paid_at)
+    const pool = openEntries.length > 0 ? openEntries : existing
+    if (pool.length === 0) return undefined
+    // Pai = título mais "rico": tem NF, anexos ou notas próprias (não é parcela pura)
+    const score = (e: FinanceEntryModel): number => {
+      let s = 0
+      if (e.invoice_number && String(e.invoice_number).trim()) s += 3
+      if (e.attachments && e.attachments.length > 0) s += 2
+      const notes = (e.notes || '').trim()
+      if (notes && !notes.startsWith('Gerado automaticamente')) s += 1
+      if (e.apply_fees) s += 1
+      return s
+    }
+    let best: FinanceEntryModel | undefined
+    let bestScore = -1
+    for (const e of pool) {
+      const sc = score(e)
+      if (sc > bestScore) {
+        bestScore = sc
+        best = e
+      }
+    }
+    // Só existe "pai" quando ele é de fato mais rico que uma parcela pura; em um
+    // conjunto de parcelas idênticas (todas score 0) não há pai para reajustar.
+    return bestScore > 0 && best ? best.id : undefined
+  }
+  const parentEntryId = resolveParentEntryId()
+  if (parentEntryId && expectedTotal > 0) {
+    const parent = existing.find((e) => e.id === parentEntryId)
+    if (parent && !parent.paid_at) {
+      const currentParentAmt = Number(parent.amount) || 0
+      if (Math.abs(expectedTotal - currentParentAmt) > 0.009) {
+        try {
+          await updateFinanceEntry(parentEntryId, { amount: expectedTotal })
+          updatedCount++
+        } catch (err) {
+          console.error(
+            `[0.0.944] Erro ao reajustar total do título pai ${parentEntryId} (OS ${orderNumber}) para a soma das parcelas (${expectedTotal}):`,
+            err,
+          )
+        }
+      }
+    }
+  }
+
   if (existing.length === 0) {
     // Cria tudo
     const createdList: FinanceEntryModel[] = []
@@ -1646,9 +1711,6 @@ export async function syncReceivablesFromServiceOrder(
   // posição no array. OS antigas gravaram convenções mistas (0-based e 1-based — ex. OS
   // 7/26 com títulos 0/1/2) e o casamento posicional deixava parcela excedente viva no
   // contas a receber. Legado 0-based é normalizado para 1.
-  let updatedCount = 0
-  let createdCount = 0
-  let deletedCount = 0
 
   const remainingEntries: FinanceEntryModel[] = []
 
