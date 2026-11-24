@@ -597,6 +597,23 @@ export default function Financeiro() {
     )
   }, [editingEntry, formServiceOrderId, formOrderNumber, serviceOrders])
 
+  // [0.0.946] Lista suspensa de NFs da MRT Busmar: números de nota vinculados à OS
+  // (invoice_numbers da service_order) + NFs já gravadas nas parcelas do título.
+  const invoiceNumberOptions = useMemo(() => {
+    const seen = new Set<string>()
+    const push = (v?: string | string[]) => {
+      const list = Array.isArray(v) ? v : v ? [v] : []
+      for (const raw of list) {
+        const s = String(raw || '').trim()
+        if (s && !seen.has(s)) seen.add(s)
+      }
+    }
+    push(editMatchedSo?.invoice_numbers as unknown)
+    push(editMatchedSo?.invoice_number as unknown)
+    editableInstallments.forEach((it) => it.invoice_number && push(it.invoice_number))
+    return Array.from(seen).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))
+  }, [editMatchedSo, editableInstallments])
+
   // [0.0.845] Juros/mora do título em edição (vencido): dias, juros, mora e soma total
   const editingFees = useMemo(() => {
     if (!editingEntry || editingEntry.type !== 'receivable') return null
@@ -1146,12 +1163,23 @@ export default function Financeiro() {
 
         // Se houver múltiplas parcelas editadas na grade, persiste as irmãs também
         if (editableInstallments.length > 1) {
+          const originalNf = (editingEntry.invoice_number || '').trim().toUpperCase()
+          const newHeaderNf = formInvoiceNumber.trim().toUpperCase()
           const siblingUpdates = editableInstallments
             .filter((item) => item.id !== editingEntry.id)
             .map((item) => ({
               id: item.id,
               due_date: item.due_date,
               amount: parseFloat(String(item.amount).replace(/\./g, '').replace(',', '.')),
+              // [0.0.946] NF da MRT Busmar por parcela: parcela que ainda tem a NF
+              // antiga segue a NF do cabeçalho (herança/desmembramento); parcela com
+              // NF própria (nova nota emitida p/ aquele desmembramento) é preservada.
+              invoice_number:
+                item.invoice_number &&
+                originalNf &&
+                item.invoice_number.trim().toUpperCase() !== originalNf
+                  ? item.invoice_number.trim()
+                  : newHeaderNf || undefined,
             }))
           if (siblingUpdates.length > 0) {
             await updateFinanceInstallments(siblingUpdates)
@@ -3730,11 +3758,18 @@ export default function Financeiro() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
-                    NÚMERO DA NF
+                  <Label
+                    htmlFor="finance-form-invoice-number"
+                    className="font-semibold text-[#22301E] dark:text-white uppercase"
+                  >
+                    NÚMERO DA NF (MRT BUSMAR)
                   </Label>
+                  {/* [0.0.946] Nº da nota FISCAL emitida pela MRT Busmar (não é a nota do
+                      cliente do balão). Lista suspensa = NFs vinculadas à OS selecionada. */}
                   <Input
+                    id="finance-form-invoice-number"
                     type="text"
+                    list="finance-nf-options"
                     placeholder="0000"
                     value={formInvoiceNumber}
                     onChange={(e) => setFormInvoiceNumber(e.target.value.toUpperCase())}

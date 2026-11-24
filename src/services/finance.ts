@@ -637,6 +637,8 @@ export async function revertFinanceEntryQuotation(id: string): Promise<FinanceEn
 }
 
 export interface UpdateFinanceInstallmentItem {
+  /** [0.0.946] NF da MRT Busmar gravada na parcela (nota emitida p/ aquele desmembramento). */
+  invoice_number?: string
   id: string
   due_date?: string
   amount?: number
@@ -655,6 +657,10 @@ export async function updateFinanceInstallments(
     }
     if (typeof item.amount === 'number' && !isNaN(item.amount)) {
       payload.amount = item.amount
+    }
+    // [0.0.946] Persiste a NF da MRT Busmar na parcela (campo existente, sem coluna nova).
+    if (item.invoice_number !== undefined) {
+      payload.invoice_number = item.invoice_number
     }
     if (Object.keys(payload).length > 0) {
       await updateFinanceEntry(item.id, payload)

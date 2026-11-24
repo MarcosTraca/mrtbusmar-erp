@@ -177,10 +177,20 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
                 refText = normalizeFinanceDescription(entry.description).toUpperCase()
               }
 
-              // NF vem do próprio lançamento (campo invoice_number); só aparece quando preenchido
-              const nfText = entry.invoice_number?.trim()
-                ? `NF Nº ${entry.invoice_number.trim().toUpperCase()}`
-                : ''
+              // NF vem do próprio lançamento (campo invoice_number); só aparece quando preenchido.
+              // [0.0.946] NFs distintas nos desmembramentos aparecem AO LADO da 1ª nota
+              // ("6565 • 6566") — o título (pai) mantém a 1ª, as parcelas podem ter a sua.
+              const ownNf = entry.invoice_number?.trim().toUpperCase() || ''
+              const siblingNfs =
+                matchedSo?.invoice_numbers && matchedSo.invoice_numbers.length > 0
+                  ? matchedSo.invoice_numbers
+                  : undefined
+              const extraNfs = (siblingNfs || []).filter((n) => n && n.toUpperCase() !== ownNf)
+              const nfText = ownNf
+                ? `NF Nº ${[ownNf, ...extraNfs].join(' • ')}`
+                : extraNfs.length > 0
+                  ? `NF Nº ${extraNfs.join(' • ')}`
+                  : ''
               const line2Parts = [statusLabel, refText, nfText].filter(Boolean)
               const line2Text = line2Parts.join(' · ')
               const fullTooltip = `${clientDisplayName} — ${line2Text}`
