@@ -37,6 +37,7 @@ import {
   Truck,
   Pencil,
   Paperclip,
+  PackageOpen,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -94,6 +95,19 @@ import {
   getReceivablesByServiceOrder,
   type FinanceEntryModel,
 } from '@/services/finance'
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getFirstWithdrawalDate,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  formatWithdrawalDateTime,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
 import { getClients, ClientModel } from '@/services/clients'
 import { getItems, ItemModel } from '@/services/items'
 import {
@@ -722,6 +736,7 @@ export function OrdemServicoForm() {
     7: true,
     8: false,
     9: true,
+    10: true,
   })
   const toggleSection = (num: number) =>
     setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
@@ -795,6 +810,81 @@ export function OrdemServicoForm() {
       )}
     </button>
   )
+
+  // [0.0.936] RETIRADA PARCIAL DE ITENS — permissão (Comercial/Gerência/Admin) e estado do modal
+  const canWithdraw = canMarkWithdrawal({ isAdmin: Boolean(isAdmin), role: canonicalUserRole })
+  const [withdrawalModalIndex, setWithdrawalModalIndex] = useState<number | null>(null)
+  const [withdrawalQty, setWithdrawalQty] = useState('')
+  const [withdrawalPickedBy, setWithdrawalPickedBy] = useState('')
+  const withdrawalModalItem: OsItemWithStatus | null =
+    withdrawalModalIndex !== null && items[withdrawalModalIndex]
+      ? (items[withdrawalModalIndex] as OsItemWithStatus)
+      : null
+
+  const openWithdrawalModal = (idx: number) => {
+    setWithdrawalModalIndex(idx)
+    const it = items[idx] as OsItemWithStatus
+    setWithdrawalQty(String(getRemainingQuantity(it) || 1))
+    setWithdrawalPickedBy('')
+  }
+  const closeWithdrawalModal = () => {
+    setWithdrawalModalIndex(null)
+    setWithdrawalQty('')
+    setWithdrawalPickedBy('')
+  }
+
+  const handleConfirmWithdrawal = () => {
+    if (withdrawalModalIndex === null) return
+    const it = items[withdrawalModalIndex] as OsItemWithStatus
+    if (!it) return
+    const qty = Math.floor(Number(withdrawalQty) || 0)
+    const remaining = getRemainingQuantity(it)
+    if (qty <= 0) {
+      toast({
+        title: 'Aviso',
+        description: 'Informe a quantidade de peças retiradas.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (qty > remaining) {
+      toast({
+        title: 'Aviso',
+        description: `Quantidade maior que o restante do item (${remaining} peça(s)).`,
+        variant: 'destructive',
+      })
+      return
+    }
+    const who = withdrawalPickedBy.trim().toUpperCase()
+    if (!who) {
+      toast({
+        title: 'Aviso',
+        description: 'Informe QUEM BUSCOU as peças.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const markedBy = user?.name || user?.email || 'Comercial'
+    const record: OsItemWithdrawal = {
+      id: `wd_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      quantity: qty,
+      picked_up_by: who,
+      marked_by: user?.email || markedBy,
+      marked_by_name: markedBy,
+      marked_at: new Date().toISOString(),
+    }
+    const nextItem = appendWithdrawal(it, record)
+    setItems((prev) => {
+      const copy = [...prev]
+      copy[withdrawalModalIndex] = nextItem as ServiceOrderItem
+      return copy
+    })
+    toast({
+      title: 'Retirada registrada',
+      description: `${qty} peça(s) de "${it.name || it.description || 'item'}" — quem buscou: ${who}. Salve a OS para gravar no histórico permanente.`,
+    })
+    closeWithdrawalModal()
+  }
 
   // 3. Itens discriminados da OS
   const [items, setItems] = useState<ServiceOrderItem[]>([
@@ -2291,6 +2381,9 @@ export function OrdemServicoForm() {
               originalUnitPrice: basePrice,
               freteRateadoUnitario: orderFreteIncluso ? Number(it.freteRateadoUnitario) || 0 : 0,
               item_id: it.item_id || it.itemId,
+              // [0.0.936] retirada parcial: status e histórico permanente do item
+              item_status: it.item_status,
+              withdrawals: Array.isArray(it.withdrawals) ? it.withdrawals : undefined,
               production_type: it.production_type,
               material: it.material,
               thickness: it.thickness,
@@ -3946,7 +4039,11 @@ export function OrdemServicoForm() {
               paymentTerm: paymentTerm.trim(),
               installmentsData: installments,
               refProposalNumber: refProposalNumber.trim() || undefined,
-              issueDate: issueDate || new Date().toISOString(),
+              // [0.0.936] vencimento do contas a receber conta a partir da PRIMEIRA retirada
+              issueDate:
+                getFirstWithdrawalDate(items as OsItemWithStatus[]) ||
+                issueDate ||
+                new Date().toISOString(),
               responsibleName: user?.name || user?.email || 'Comercial',
             })
           }
@@ -4120,7 +4217,11 @@ export function OrdemServicoForm() {
               paymentTerm: paymentTerm.trim(),
               installmentsData: installments,
               refProposalNumber: refProposalNumber.trim() || undefined,
-              issueDate: issueDate || new Date().toISOString(),
+              // [0.0.936] vencimento do contas a receber conta a partir da PRIMEIRA retirada
+              issueDate:
+                getFirstWithdrawalDate(items as OsItemWithStatus[]) ||
+                issueDate ||
+                new Date().toISOString(),
               responsibleName: user?.name || user?.email || 'Comercial',
             })
           }
@@ -5325,6 +5426,87 @@ export function OrdemServicoForm() {
                 </div>
               )}
 
+              {/* CARD 10: HISTÓRICO DE RETIRADAS [0.0.936] */}
+              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
+                <div
+                  className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between"
+                  onClick={handleSectionHeaderClick(10)}
+                >
+                  <div>
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                      10. HISTÓRICO DE RETIRADAS
+                    </h2>
+                    <p className="text-xs text-[#6E7A68]">
+                      REGISTRO PERMANENTE — QUEM MARCOU, QUEM BUSCOU, DATA/HORA E QUANTIDADE POR
+                      PEÇA
+                    </p>
+                  </div>
+                  {renderSectionToggle(10)}
+                </div>
+                {!isSectionCollapsed(10) && (
+                  <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[700px] text-left text-xs">
+                        <thead>
+                          <tr className="bg-[#2070A0] border-b border-[#185880] text-white font-semibold">
+                            <th className="py-3 px-4">ITEM</th>
+                            <th className="py-3 px-3 w-20 text-center">QTD</th>
+                            <th className="py-3 px-3">QUEM BUSCOU</th>
+                            <th className="py-3 px-3">MARCADO POR</th>
+                            <th className="py-3 px-3">DATA/HORA</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#F0F5EE]">
+                          {(() => {
+                            const rows: Array<{ itemLabel: string; w: OsItemWithdrawal }> = []
+                            items.forEach((it, idx) => {
+                              const osIt = it as OsItemWithStatus
+                              ;(osIt.withdrawals || []).forEach((w) =>
+                                rows.push({
+                                  itemLabel:
+                                    it.name ||
+                                    it.description ||
+                                    `ITEM ${formatZeroPad(idx + 1, 2)}`,
+                                  w,
+                                }),
+                              )
+                            })
+                            if (rows.length === 0) {
+                              return (
+                                <tr>
+                                  <td colSpan={5} className="py-6 text-center text-[#6E7A68]">
+                                    NENHUMA RETIRADA REGISTRADA PARA ESTA OS.
+                                  </td>
+                                </tr>
+                              )
+                            }
+                            return rows.map((r, i) => (
+                              <tr key={r.w.id || i} className="bg-white">
+                                <td className="py-2.5 px-4 font-medium text-[#22301E] uppercase">
+                                  {r.itemLabel}
+                                </td>
+                                <td className="py-2.5 px-3 text-center font-mono font-bold text-[#22301E]">
+                                  {r.w.quantity}
+                                </td>
+                                <td className="py-2.5 px-3 text-[#22301E] uppercase">
+                                  {r.w.picked_up_by || '—'}
+                                </td>
+                                <td className="py-2.5 px-3 text-[#6E7A68] uppercase">
+                                  {r.w.marked_by_name || r.w.marked_by || '—'}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono text-[#22301E]">
+                                  {formatWithdrawalDateTime(r.w.marked_at) || '—'}
+                                </td>
+                              </tr>
+                            ))
+                          })()}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* CARD 2: ITENS DA ORDEM DE SERVIÇO */}
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
                 <div
@@ -5590,6 +5772,50 @@ export function OrdemServicoForm() {
                                               </span>
                                             ))
                                           )}
+                                        </div>
+                                        {/* [0.0.936] badge de status + botão REGISTRAR RETIRADA */}
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          {(() => {
+                                            const osIt = item as OsItemWithStatus
+                                            const st = getEffectiveItemStatus(osIt)
+                                            const stCls =
+                                              st === 'RETIRADO'
+                                                ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
+                                                : st === 'FINALIZADO'
+                                                  ? 'bg-[#EFF5FC] text-[#1D4ED8] border-[#BFDBFE]'
+                                                  : 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+                                            const withdrawn = getWithdrawnQuantity(osIt)
+                                            return (
+                                              <>
+                                                <span
+                                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase ${stCls}`}
+                                                >
+                                                  <PackageOpen className="h-2.5 w-2.5" />
+                                                  {OS_ITEM_STATUS_LABELS[st]}
+                                                  {withdrawn > 0 && st !== 'RETIRADO' && (
+                                                    <span className="font-medium">
+                                                      ({withdrawn}/{getItemPieceCount(osIt)}{' '}
+                                                      RETIRADAS)
+                                                    </span>
+                                                  )}
+                                                </span>
+                                                {canWithdraw && !effectiveReadOnly && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                      e.stopPropagation()
+                                                      openWithdrawalModal(index)
+                                                    }}
+                                                    className="h-7 px-2.5 rounded-lg bg-[#2070A0] hover:bg-[#185880] text-white text-[10px] font-bold uppercase inline-flex items-center gap-1 shadow-2xs cursor-pointer"
+                                                    title="Registrar retirada de peças deste item"
+                                                  >
+                                                    <PackageOpen className="h-3 w-3" />
+                                                    REGISTRAR RETIRADA
+                                                  </button>
+                                                )}
+                                              </>
+                                            )
+                                          })()}
                                         </div>
                                       </div>
                                     </td>
@@ -9390,6 +9616,71 @@ export function OrdemServicoForm() {
           />
         )
       })()}
+
+      {/* [0.0.936] MODAL REGISTRAR RETIRADA */}
+      <Dialog
+        open={withdrawalModalIndex !== null}
+        onOpenChange={(o) => {
+          if (!o) closeWithdrawalModal()
+        }}
+      >
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
+              <PackageOpen className="h-5 w-5 text-[#5B8C51]" />
+              REGISTRAR RETIRADA
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              {withdrawalModalItem
+                ? `${withdrawalModalItem.name || withdrawalModalItem.description || 'ITEM'} — RESTANTE: ${getRemainingQuantity(withdrawalModalItem)} DE ${getItemPieceCount(withdrawalModalItem)} PEÇA(S)`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                QTD (PEÇAS) <span className="text-[#C76A5A]">*</span>
+              </Label>
+              <Input
+                type="number"
+                min={1}
+                value={withdrawalQty}
+                onChange={(e) => setWithdrawalQty(e.target.value)}
+                className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center font-mono"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                QUEM BUSCOU <span className="text-[#C76A5A]">*</span>
+              </Label>
+              <Input
+                type="text"
+                value={withdrawalPickedBy}
+                onChange={(e) => setWithdrawalPickedBy(e.target.value)}
+                placeholder="NOME DE QUEM RETIROU AS PEÇAS..."
+                className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={closeWithdrawalModal}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmWithdrawal}
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white font-semibold"
+            >
+              CONFIRMAR RETIRADA
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
