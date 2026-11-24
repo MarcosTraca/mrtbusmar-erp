@@ -21,6 +21,7 @@ import { calcOverdueFees, type FinanceFeesSettings } from '@/services/financeFee
 import { ServiceOrderModel } from '@/services/serviceOrders'
 import { ClientModel } from '@/services/clients'
 import { FinanceFiscalBalloon } from '@/components/FinanceFiscalBalloon'
+import { formatDateTime2Digits } from '@/lib/formatters'
 
 // [0.0.847] Percentuais legais (TAXA E JUROS) — defaults enquanto os reais de
 // finance_fees_settings não chegam; [0.0.848] a tela Financeiro passa os reais
@@ -211,6 +212,18 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
               const line2Text = line2Parts.join(' · ')
               const fullTooltip = `${clientDisplayName} — ${line2Text}`
 
+              // [0.0.953] Etapa 3: ✔ verde junto aos números da NF quando existe
+              // confirmação de recebimento (nf_confirmed_at gravado pela página
+              // pública /nota/:token). Renderizado como node (span) logo após o
+              // texto da NF, com title explicativo.
+              const nfConfirmedAt = entry.nf_confirmed_at ? String(entry.nf_confirmed_at) : ''
+              const nfConfirmedBy = String(entry.nf_confirmed_by || '').trim()
+              const nfConfirmTitle = nfConfirmedAt
+                ? `NF RECEBIDA — CONFIRMADA EM ${formatDateTime2Digits(nfConfirmedAt)}${
+                    nfConfirmedBy ? ` POR ${nfConfirmedBy.toUpperCase()}` : ''
+                  }`
+                : ''
+
               return (
                 <div className="flex flex-col min-w-0" title={fullTooltip}>
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -239,6 +252,14 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
                     }`}
                   >
                     {line2Text}
+                    {nfConfirmTitle && (
+                      <span
+                        className="ml-1 text-emerald-600 dark:text-emerald-400"
+                        title={nfConfirmTitle}
+                      >
+                        ✔
+                      </span>
+                    )}
                   </span>
                 </div>
               )

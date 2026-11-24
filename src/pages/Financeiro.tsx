@@ -118,6 +118,13 @@ import { useModulePermission } from '@/hooks/use-module-permission'
 import { GmpeImportPreviewModal } from '@/components/GmpeImportPreviewModal'
 import { convertGmpeRow, extractPaidDateFromNotes } from '@/lib/financeImport'
 import { getFinanceHistory, type FinanceHistoryModel } from '@/services/financeHistory'
+import { recordFinanceHistory } from '@/services/financeHistory'
+import { buildNfSendHistoryAppend } from '@/services/nfPublic'
+import {
+  buildFinanceAttachmentWhatsAppUrl,
+  buildFinanceAttachmentMailtoUrl,
+} from '@/services/finance'
+import { getUserCanonicalRole } from '@/services/rolePermissions'
 import { TablePagination } from '@/components/TablePagination'
 import { getActiveCostCategories, DEFAULT_COST_CATEGORIES } from '@/services/costCategories'
 import { groupFinanceEntriesByMonth } from '@/lib/financeGrouping'

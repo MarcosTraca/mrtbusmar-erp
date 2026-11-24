@@ -166,6 +166,7 @@ import {
   formatZeroPad,
   formatDate2Digits,
   formatInstallmentLabel,
+  formatDateTime2Digits,
 } from '@/lib/formatters'
 import { createNotification } from '@/services/notifications'
 import {
@@ -1572,6 +1573,26 @@ export function OrdemServicoForm() {
     if (installments.length === 0) return totalAmount <= 0
     return Math.abs(installmentsSum - totalAmount) < 0.01
   }, [paymentTerm, installments.length, installmentsSum, totalAmount])
+
+  // [0.0.953] Etapa 3 — ✔ verde ao lado da NF da OS: existe quando QUALQUER
+  // parcela do contas a receber desta OS tem nf_confirmed_at (confirmação de
+  // recebimento gravada pela página pública /nota/:token).
+  const nfConfirmedInfo = useMemo(() => {
+    const confirmed = (receivablesSummary?.entries || []).find(
+      (ent) => ent.nf_confirmed_at && String(ent.nf_confirmed_at).trim(),
+    )
+    if (!confirmed) return null
+    return {
+      at: String(confirmed.nf_confirmed_at),
+      by: String(confirmed.nf_confirmed_by || '').trim(),
+    }
+  }, [receivablesSummary])
+
+  const nfConfirmTitle = nfConfirmedInfo
+    ? `NF RECEBIDA — CONFIRMADA EM ${formatDateTime2Digits(nfConfirmedInfo.at)}${
+        nfConfirmedInfo.by ? ` POR ${nfConfirmedInfo.by.toUpperCase()}` : ''
+      }`
+    : ''
 
   // Manipulador de edição manual do valor de uma parcela individual na OS
   const handleUpdateInstallmentAmount = (index: number, newAmount: number) => {
@@ -5466,9 +5487,19 @@ export function OrdemServicoForm() {
                       <div className="space-y-1.5">
                         <Label
                           htmlFor="invoice_number"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
+                          className="text-xs font-semibold text-[#22301E] uppercase flex items-center gap-1.5"
                         >
                           NOTA FISCAL Nº (ENVIADA PELO CLIENTE)
+                          {/* [0.0.953] Etapa 3: ✔ verde quando a NF tem confirmação de
+                              recebimento (nf_confirmed_at de alguma parcela da OS) */}
+                          {nfConfirmTitle && (
+                            <span
+                              className="text-emerald-600 dark:text-emerald-400"
+                              title={nfConfirmTitle}
+                            >
+                              ✔
+                            </span>
+                          )}
                         </Label>
                         <Input
                           id="invoice_number"

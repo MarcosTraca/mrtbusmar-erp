@@ -71,6 +71,12 @@ export interface FinanceEntryModel extends RecordModel {
   // lançamento: true = total inclui juros + mora; false = só o valor da venda.
   apply_fees?: boolean
 
+  // [0.0.953] Etapa 3 — NF no contas a receber: envio + confirmação de recebimento
+  nf_confirmed_at?: string
+  nf_confirmed_by?: string
+  nf_send_history?: unknown
+  nf_share_token?: string
+
   // Rastreabilidade Financeira (quem incluiu e quem alterou com data/hora)
   created_by_name?: string
   created_by_user?: string
