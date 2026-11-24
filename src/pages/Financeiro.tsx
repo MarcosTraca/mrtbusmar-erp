@@ -30,6 +30,8 @@ import {
   ThumbsUp,
   ThumbsDown,
   Filter,
+  Mail,
+  MessageCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE, HEADER_ICON_BTN_CLASS } from '@/lib/headerActionStyles'
@@ -117,8 +119,9 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { GmpeImportPreviewModal } from '@/components/GmpeImportPreviewModal'
 import { convertGmpeRow, extractPaidDateFromNotes } from '@/lib/financeImport'
+import pb from '@/lib/pocketbase/client'
 import { getFinanceHistory, type FinanceHistoryModel } from '@/services/financeHistory'
-import { recordFinanceHistory } from '@/services/financeHistory'
+import { recordFinanceHistory, getCurrentAuthUserName } from '@/services/financeHistory'
 import { buildNfSendHistoryAppend } from '@/services/nfPublic'
 import {
   buildFinanceAttachmentWhatsAppUrl,
@@ -1031,6 +1034,184 @@ export default function Financeiro() {
     setExistingAttachmentsMeta((prev) => prev.filter((m) => m.fileName !== fileName))
   }
 
+  // ===== [0.0.954] Etapa 3 — pergunta de envio da NF ao salvar no contas a receber =====
+  const [nfPromptOpen, setNfPromptOpen] = useState(false)
+  const [nfPromptEntry, setNfPromptEntry] = useState<FinanceEntryModel | null>(null)
+
+  // Mesmo padrão do share_token da OS/Proposta: alfanumérico de 8 caracteres
+  const generateNfShareToken = (): string => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
+    let out = ''
+    for (let i = 0; i < 8; i++) out += chars.charAt(Math.floor(Math.random() * chars.length))
+    return out
+  }
+
+  // Enviar mensagens é permitido a Comercial/Financeiro/Administrativo/Admin
+  // (cargo canônico — nunca 'GERÊNCIA', que não existe em sellers)
+  const canSendNfMessages = (role: string): boolean =>
+    ['ADMINISTRADOR', 'COMERCIAL', 'FINANCEIRO', 'ADMINISTRATIVO'].includes(role.toUpperCase())
+
+  const maybeOpenNfSendPrompt = async (entry: FinanceEntryModel) => {
+    try {
+      const role = await getUserCanonicalRole(pb.authStore.record as any)
+      if (canSendNfMessages(String(role))) {
+        setNfPromptEntry(entry)
+        setNfPromptOpen(true)
+      }
+    } catch (err) {
+      console.warn('Não foi possível identificar o cargo para o envio da NF:', err)
+    }
+  }
+
+  const handleNfSendChoice = async (choice: 'whatsapp' | 'email' | 'skip') => {
+    const entry = nfPromptEntry
+    setNfPromptOpen(false)
+    if (!entry) return
+
+    try {
+      const nowIso = new Date().toISOString()
+      const userName = getCurrentAuthUserName()
+      // Salvaguarda: se o token vier vazio no record retornado (ex.: campo oculto
+      // na API), gera na hora e persiste antes de montar o link /nota/...
+      let token = (entry.nf_share_token || '').trim()
+      if (!token) {
+        token = generateNfShareToken()
+        try {
+          await pb.collection('finance_entries').update(entry.id, { nf_share_token: token })
+        } catch (tokenErr) {
+          console.warn('Erro ao persistir nf_share_token:', tokenErr)
+        }
+      }
+      const publicUrl = `${window.location.origin}/nota/${token}`
+      const histAppend = (channel: any, recipient: string) =>
+        buildNfSendHistoryAppend(entry.nf_send_history, {
+          sent_at: nowIso,
+          channel,
+          recipient,
+          user: userName,
+        })
+
+      // "Não enviar agora" (ou cancelar/fechar): registra a decisão, nada é aberto
+      if (choice === 'skip') {
+        await pb.collection('finance_entries').update(entry.id, {
+          nf_send_history: histAppend('adiado', ''),
+          ...(token !== (entry.nf_share_token || '').trim() ? { nf_share_token: token } : {}),
+        })
+        await recordFinanceHistory({
+          entry_id: entry.id,
+          usuario: userName,
+          acao: 'ENVIO DE NF ADIADO',
+          detalhe: `NF ${entry.invoice_number || ''} · USUÁRIO OPTOU POR NÃO ENVIAR AGORA (LINK /NOTA/${token})`,
+        })
+        toast({
+          title: 'ENVIO DA NF ADIADO',
+          description: 'A DECISÃO FICOU REGISTRADA NO HISTÓRICO DO LANÇAMENTO.',
+        })
+        loadData(true)
+        return
+      }
+
+      const client = entry.expand?.client || clients.find((c) => c.id === entry.client)
+      if (!client) {
+        toast({
+          title: 'Cliente não vinculado',
+          description: 'Este lançamento não está vinculado a um cliente cadastrado.',
+          variant: 'destructive',
+        })
+        return
+      }
+
+      const fileName =
+        (entry.attachments && entry.attachments[0]) ||
+        `Nota-Fiscal-${entry.invoice_number || token}.pdf`
+      const linkNotes = `Acesse a Nota Fiscal pelo link público: ${publicUrl}`
+
+      if (choice === 'whatsapp') {
+        const url = buildFinanceAttachmentWhatsAppUrl(
+          entry,
+          fileName,
+          'Nota Fiscal',
+          client,
+          undefined,
+          linkNotes,
+        )
+        if (!url) {
+          toast({
+            title: 'WHATSAPP NÃO CADASTRADO',
+            description: 'Cadastre um telefone/WhatsApp na ficha do cliente para enviar a NF.',
+            variant: 'destructive',
+          })
+          return
+        }
+        window.open(url, '_blank')
+        const recipient =
+          client.finance_whatsapp ||
+          client.purchase_whatsapp ||
+          client.whatsapp ||
+          client.finance_phone ||
+          client.phone ||
+          ''
+        await pb
+          .collection('finance_entries')
+          .update(entry.id, { nf_send_history: histAppend('whatsapp', recipient) })
+        await recordFinanceHistory({
+          entry_id: entry.id,
+          usuario: userName,
+          acao: 'ENVIO DE NF POR WHATSAPP',
+          detalhe: `NF ${entry.invoice_number || ''} · ENVIADO O LINK PÚBLICO /NOTA/${token}`,
+        })
+        toast({
+          title: 'NF ENVIADA POR WHATSAPP',
+          description: 'MENSAGEM PREPARADA E ENVIO REGISTRADO NO HISTÓRICO.',
+        })
+        loadData(true)
+        return
+      }
+
+      // E-mail
+      const mailUrl = buildFinanceAttachmentMailtoUrl(
+        entry,
+        fileName,
+        'Nota Fiscal',
+        client,
+        undefined,
+        linkNotes,
+      )
+      if (!mailUrl) {
+        toast({
+          title: 'E-MAIL NÃO CADASTRADO',
+          description: 'Cadastre um e-mail na ficha do cliente para enviar a NF.',
+          variant: 'destructive',
+        })
+        return
+      }
+      window.location.href = mailUrl
+      const recipientEmail =
+        client.finance_email || client.invoice_email || client.purchase_email || client.email || ''
+      await pb
+        .collection('finance_entries')
+        .update(entry.id, { nf_send_history: histAppend('email', recipientEmail) })
+      await recordFinanceHistory({
+        entry_id: entry.id,
+        usuario: userName,
+        acao: 'ENVIO DE NF POR E-MAIL',
+        detalhe: `NF ${entry.invoice_number || ''} · ENVIADO O LINK PÚBLICO /NOTA/${token}`,
+      })
+      toast({
+        title: 'NF ENVIADA POR E-MAIL',
+        description: 'MENSAGEM PREPARADA E ENVIO REGISTRADO NO HISTÓRICO.',
+      })
+      loadData(true)
+    } catch (err: any) {
+      console.warn('Erro ao registrar envio da NF:', err)
+      toast({
+        title: 'ERRO AO REGISTRAR ENVIO DA NF',
+        description: err?.message || 'Falha ao registrar o envio/adiamento da NF.',
+        variant: 'destructive',
+      })
+    }
+  }
+
   const handleSaveEntry = async (e: React.FormEvent) => {
     e.preventDefault()
 
@@ -1120,6 +1301,19 @@ export default function Financeiro() {
       }
     }
 
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+    const previousNfNumber = (editingEntry?.invoice_number || '').trim().toUpperCase()
+    const nfChangedForSend =
+      formType === 'receivable' && savedNfNumber !== '' && savedNfNumber !== previousNfNumber
+    const nfShareTokenForPayload =
+      formType === 'receivable' && savedNfNumber
+        ? editingEntry?.nf_share_token || generateNfShareToken()
+        : undefined
+
+    let savedEntry: FinanceEntryModel | null = null
+
     setSaving(true)
     try {
       // Monta metadata dos anexos
@@ -1167,12 +1361,14 @@ export default function Financeiro() {
         attachments_meta: finalMeta,
         // [0.0.847] Persiste a escolha do botão INCLUIR JUROS E MORA NO TOTAL A RECEBER
         apply_fees: aplicarJuros,
+        // [0.0.954] Token do link público /nota/... (gerado quando a NF é nova)
+        nf_share_token: nfShareTokenForPayload,
       }
 
       const filesToUpload = pendingFiles.map((p) => p.file)
 
       if (editingEntry) {
-        await updateFinanceEntry(
+        savedEntry = await updateFinanceEntry(
           editingEntry.id,
           payload,
           filesToUpload.length > 0 ? filesToUpload : undefined,
@@ -1210,11 +1406,19 @@ export default function Financeiro() {
         })
         await loadEntryHistory(editingEntry.id)
       } else {
-        await createFinanceEntry(payload, filesToUpload.length > 0 ? filesToUpload : undefined)
+        savedEntry = await createFinanceEntry(
+          payload,
+          filesToUpload.length > 0 ? filesToUpload : undefined,
+        )
         toast({
           title: 'LANÇAMENTO REGISTRADO',
           description: 'NOVA ENTRADA FINANCEIRA CRIADA COM SUCESSO.',
         })
+      }
+
+      // [0.0.954] NF nova/alterada → abre a pergunta de envio (WhatsApp/E-mail/Não enviar)
+      if (nfChangedForSend && savedEntry) {
+        void maybeOpenNfSendPrompt(savedEntry)
       }
 
       setModalOpen(false)
@@ -4871,6 +5075,89 @@ export default function Financeiro() {
           fiscalDocsClientId ? 'Enviar NF / XML / Boleto do cliente' : 'Enviar NF / XML / Boleto'
         }
       />
+
+      {/* [0.0.954] Pergunta de envio da NF ao salvar (WhatsApp / E-mail / Não enviar agora) */}
+      <Dialog
+        open={nfPromptOpen}
+        onOpenChange={(v) => {
+          if (!v) void handleNfSendChoice('skip')
+        }}
+      >
+        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#2D5A27] dark:text-[#8FC982] flex items-center gap-2">
+              <Receipt className="h-5 w-5" />
+              ENVIAR A NOTA FISCAL?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+              A NF foi salva no contas a receber. Deseja enviar agora o link público de
+              visualização/confirmação ao cliente? No link o cliente confirma o recebimento.
+            </DialogDescription>
+          </DialogHeader>
+
+          {nfPromptEntry && (
+            <div className="p-3 rounded-xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] text-xs space-y-1">
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6E7A68] dark:text-[#9AAB96]">NF Nº:</span>
+                <strong className="font-mono text-[#22301E] dark:text-white">
+                  {nfPromptEntry.invoice_number || '—'}
+                </strong>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6E7A68] dark:text-[#9AAB96]">Cliente:</span>
+                <strong className="truncate text-[#22301E] dark:text-white">
+                  {nfPromptEntry.expand?.client?.name ||
+                    clients.find((c) => c.id === nfPromptEntry.client)?.name ||
+                    '—'}
+                </strong>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6E7A68] dark:text-[#9AAB96]">Valor:</span>
+                <strong className="text-[#22301E] dark:text-white">
+                  {formatBRL(nfPromptEntry.amount)}
+                </strong>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6E7A68] dark:text-[#9AAB96]">Link público:</span>
+                <span className="break-all font-mono text-[#2070A0]">
+                  /nota/{nfPromptEntry.nf_share_token || ''}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="flex flex-col gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() => void handleNfSendChoice('skip')}
+              className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-bold uppercase"
+            >
+              NÃO ENVIAR AGORA
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() => void handleNfSendChoice('email')}
+              className="h-9 rounded-xl border-[#2070A0]/40 text-[#2070A0] hover:bg-[#EAF3FA] dark:bg-transparent dark:hover:bg-[#1A2633] text-xs font-bold uppercase"
+            >
+              <Mail className="mr-1 h-3.5 w-3.5" />
+              ENVIAR POR E-MAIL
+            </Button>
+            <Button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleNfSendChoice('whatsapp')}
+              className="h-9 rounded-xl bg-[#1E9E52] text-xs font-bold uppercase text-white hover:bg-[#178040]"
+            >
+              <MessageCircle className="mr-1 h-3.5 w-3.5" />
+              ENVIAR POR WHATSAPP
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
