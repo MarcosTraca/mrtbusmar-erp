@@ -18,7 +18,12 @@ export const OS_ITEM_STATUS_LABELS: Record<OsItemStatus, string> = {
 export interface OsItemWithdrawal {
   id: string
   quantity: number
+  /** RESPONSÁVEL PELA RETIRADA (quem buscou as peças) */
   picked_up_by: string
+  /** CPF do responsável pela retirada */
+  picked_up_cpf?: string
+  /** Placa do veículo da retirada */
+  picked_up_placa?: string
   marked_by: string
   marked_by_name?: string
   marked_at: string
