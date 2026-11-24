@@ -2577,14 +2577,44 @@ export function OrdemServicoForm() {
           notes: ord.notes || '',
         })
 
+        // [0.0.941] Regra da usuária: o contas a receber deve ESPELHAR as parcelas da
+        // OS. Além do sync ao salvar, o reconcile também dispara ao ABRIR a OS —
+        // idempotente (casa por número de parcela, preserva quitadas e remove só a
+        // excedente em aberto), então corrige bases legadas (ex. OS 7/26 com
+        // títulos 0/1/2) sem esperar um salvamento manual.
+        const officialNumOnLoad = formatOrderOfficialNumber(
+          ord.number,
+          ord.order_seq,
+          ord.order_year,
+        )
+        try {
+          if ((ord.commercial_status || '') !== 'Cancelada' && (ord.status || '') !== 'cancelada') {
+            await syncReceivablesFromServiceOrder({
+              orderId: id,
+              orderNumber: officialNumOnLoad,
+              client: ord.client,
+              total: Number(ord.total) || 0,
+              paymentTerm: ord.payment_term || '',
+              installmentsData: Array.isArray(ord.installments_data) ? ord.installments_data : [],
+              refProposalNumber: ord.ref_proposal_number || undefined,
+              issueDate:
+                getFirstWithdrawalDate(
+                  (Array.isArray(ord.items) ? ord.items : []) as OsItemWithStatus[],
+                ) ||
+                ord.issue_date ||
+                undefined,
+              responsibleName: user?.name || user?.email || 'Comercial',
+            })
+          }
+        } catch (finSyncOnLoadErr) {
+          console.warn('Reconcile de contas a receber ao abrir a OS falhou:', finSyncOnLoadErr)
+        }
+
         // Carrega histórico da OS
         loadHistory(id!)
 
         // Carrega resumo financeiro da OS
-        loadReceivablesSummary(
-          id!,
-          formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year),
-        )
+        loadReceivablesSummary(id!, officialNumOnLoad)
       } catch (err: any) {
         console.error('Erro ao buscar OS:', err)
         toast({
