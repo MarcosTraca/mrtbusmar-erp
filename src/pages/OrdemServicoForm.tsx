@@ -88,9 +88,26 @@ import {
   ClientCreditBalanceSummary,
   getReceivablesByServiceOrder,
   type FinanceEntryModel,
-} from '@/services/finance'
-  type OsItemWithdrawal,
 } from '@/lib/osItemWithdrawal'
+=======
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
 =======
 } from '@/lib/osItemWithdrawal'
 /*
