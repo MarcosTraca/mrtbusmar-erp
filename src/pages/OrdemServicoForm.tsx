@@ -656,8 +656,59 @@ import {
   deleteServiceOrder,
   type ServiceOrderModel,
 } from '@/services/serviceOrders'
+REPLACE
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
 /*
 */
+=======
+  type OsItemWithdrawal,
+=======
+* neutralizado [0.0.927]
+* /
+=======
+REPLACE
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+* /
+=======
+  type OsItemWithdrawal,
 =======
 REPLACE
 =======
