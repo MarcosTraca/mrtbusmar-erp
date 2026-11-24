@@ -892,6 +892,7 @@ export async function exportProposalToPdf(
     drawContinuationHeader()
   }
 
+  // [0.0.943] REVERTE: o gate SEM VALORES era só para a OS — na PROPOSTA nada muda.
   // 0.0.760: legado 'À VISTA' exibido como 'À VISTA INTEGRAL'
   const payTerm = displayPaymentTermLabel(proposal.payment_term || 'À VISTA INTEGRAL').toUpperCase()
   const modality = proposal.payment_modality ? ` · MODALIDADE: ${proposal.payment_modality}` : ''
@@ -1948,65 +1949,73 @@ export async function exportOrderToPdf(
   const fullPayDesc = `${payTerm}${modality}${brand}`.toUpperCase()
 
   const installments = parseOrderInstallments(order.installments_data)
-  const payBoxH = installments.length > 0 ? 32 + installments.length * 14 : 32
+  // [0.0.943] Versão técnica (SEM VALORES): o bloco PROGRAMAÇÃO DE PAGAMENTO
+  // inteiro sai do papel (pedido do usuário — versão com valor não muda).
+  if (!hidePrices) {
+    const payBoxH = installments.length > 0 ? 32 + installments.length * 14 : 32
 
-  doc.drawRect({
-    x: marginX,
-    y: currentY,
-    width: contentWidth,
-    height: payBoxH,
-    fillColor: COLOR_BG_LIGHT,
-    strokeColor: COLOR_BORDER,
-    lineWidth: 0.5,
-  })
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: payBoxH,
+      fillColor: COLOR_BG_LIGHT,
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
 
-  doc.drawText({
-    text: 'CONDIÇÃO DE PAGAMENTO & PARCELAS',
-    x: marginX + 8,
-    y: currentY + 12,
-    fontSize: 8,
-    font: 'F2',
-    color: COLOR_BLUE,
-  })
+    doc.drawText({
+      text: 'CONDIÇÃO DE PAGAMENTO & PARCELAS',
+      x: marginX + 8,
+      y: currentY + 12,
+      fontSize: 8,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
 
-  doc.drawText({
-    text: `CONDIÇÃO ACORDADA: ${fullPayDesc}`.slice(0, 95),
-    x: marginX + 8,
-    y: currentY + 23,
-    fontSize: 7.5,
-    font: 'F1',
-    color: COLOR_DARK,
-  })
+    doc.drawText({
+      text: `CONDIÇÃO ACORDADA: ${fullPayDesc}`.slice(0, 95),
+      x: marginX + 8,
+      y: currentY + 23,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
 
-  if (installments.length > 0) {
-    let instY = currentY + 34
-    for (let idx = 0; idx < installments.length; idx++) {
-      const inst = installments[idx]
-      const lbl = (
-        inst.label && inst.label.includes('Parcela') && installments.length > 1
-          ? formatInstallmentLabel(idx, installments.length)
-          : inst.label || `PARCELA ${formatZeroPad(idx + 1, 2)}`
-      ).toUpperCase()
-      const rawDue = inst.dueDate || inst.vencimento
-      const dueStr = rawDue ? formatDate2Digits(rawDue) : 'À VISTA'
-      const valStr = formatCurrencyPdf(inst.amount)
-      const instLine = hidePrices
-        ? `• ${lbl} — VENCIMENTO: ${dueStr}`
-        : `• ${lbl} — VENCIMENTO: ${dueStr} — VALOR: ${valStr}`
+    if (installments.length > 0) {
+      let instY = currentY + 34
+      for (let idx = 0; idx < installments.length; idx++) {
+        const inst = installments[idx]
+        const lbl = (
+          inst.label && inst.label.includes('Parcela') && installments.length > 1
+            ? formatInstallmentLabel(idx, installments.length)
+            : inst.label || `PARCELA ${formatZeroPad(idx + 1, 2)}`
+        ).toUpperCase()
+        const rawDue = inst.dueDate || inst.vencimento
+        const dueStr = rawDue ? formatDate2Digits(rawDue) : 'À VISTA'
+        // [0.0.943] installments_data da OS grava valor/vencimento (convenção da
+        // OS); amount é o campo legado do parser da proposta — sem fallback o
+        // VALOR saía R$ 0,00 em todas as parcelas.
+        const parcelaValor = Number(inst.amount ?? inst.valor ?? 0) || 0
+        const valStr = formatCurrencyPdf(parcelaValor)
+        const instLine = hidePrices
+          ? `• ${lbl} — VENCIMENTO: ${dueStr}`
+          : `• ${lbl} — VENCIMENTO: ${dueStr} — VALOR: ${valStr}`
 
-      doc.drawText({
-        text: instLine,
-        x: marginX + 16,
-        y: instY,
-        fontSize: 7,
-        font: 'F2',
-        color: COLOR_DARK,
-      })
-      instY += 14
+        doc.drawText({
+          text: instLine,
+          x: marginX + 16,
+          y: instY,
+          fontSize: 7,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+        instY += 14
+      }
     }
-  }
 
-  currentY += payBoxH + 10
+    currentY += payBoxH + 10
+  } // [0.0.943] fim do bloco CONDIÇÃO DE PAGAMENTO & PARCELAS (só na versão com valor)
 
   // 5. OBSERVAÇÕES
   // [0.0.791] só sai na impressão se print_observacoes !== false (default: sai) — mesmo gate da proposta
@@ -2306,7 +2315,13 @@ export async function exportOrderToPdf(
     currentY += wBoxH + 8
   }
 
-  // 6. ASSINATURA
+  // 6. ASSINATURA — [0.0.943] não sai na versão técnica (SEM VALORES): early
+  // return monta e baixa o PDF sem desenhar o campo de assinatura.
+  if (hidePrices) {
+    const pdfBytesEarly = doc.buildPdf()
+    triggerDownload(pdfBytesEarly, filename)
+    return
+  }
   if (currentY + 45 > doc.pageHeight - 40) {
     drawContinuationHeader()
   }

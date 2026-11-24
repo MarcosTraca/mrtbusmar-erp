@@ -742,8 +742,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             rodapé da área útil da folha 1 (fluxo normal — sem quebras forçadas,
             sem folhas em branco). NOTAS saem apenas no PDF (pdfExport.ts). */}
           <div className="os-print-tail">
-            {/* PARCELAMENTO / FATURAMENTO (exibido tanto com valor quanto sem valor se houver parcelas configuradas) */}
+            {/* PARCELAMENTO / FATURAMENTO — [0.0.943] sai APENAS na versão COM VALOR:
+              a versão técnica (SEM VALORES) não exibe mais a programação de pagamento */}
             {!hidePaymentTerms &&
+              !hidePrices &&
               installments.length > 0 &&
               displayPaymentTermLabel(order.payment_term) && (
                 <div className="mb-5">
@@ -762,40 +764,52 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
-                        {installments.map((inst, i) => (
-                          <tr key={i} className="even:bg-gray-50/40">
-                            <td className="py-1 px-3 font-medium text-gray-800 font-mono">
-                              {inst.label &&
-                              inst.label.includes('Parcela') &&
-                              installments.length > 1
-                                ? formatInstallmentLabel(i, installments.length)
-                                : inst.label}
-                            </td>
-                            <td className="py-1 px-3 font-mono text-gray-700 font-semibold text-[#2E7D32]">
-                              venc.{' '}
-                              {inst.dueDate || inst.vencimento
-                                ? formatDate2Digits(inst.dueDate || inst.vencimento)
-                                : 'À vista'}
-                            </td>
-                            {!hidePrices && (
-                              <>
-                                <td className="py-1 px-3 text-right font-mono font-bold text-gray-900">
-                                  {formatCurrencyBRL(inst.amount)}
-                                </td>
-                                <td className="py-1 px-3 text-center">
-                                  <span className="px-1.5 py-0.2 rounded text-[9px] bg-gray-100 font-bold">
-                                    {inst.status}
-                                  </span>
-                                </td>
-                                <td className="py-1 px-3 text-gray-700">
-                                  {installments.length > 1
-                                    ? `Recibo da Parcela (${formatCurrencyBRL(inst.amount)})`
-                                    : `Recibo Total (${formatCurrencyBRL(order.total || 0)})`}
-                                </td>
-                              </>
-                            )}
-                          </tr>
-                        ))}
+                        {installments.map((inst, i) => {
+                          // [0.0.943] installments_data da OS grava valor/vencimento
+                          // (convenção da OS); amount é o campo legado do parser da proposta
+                          const parcelaValor = Number(inst.amount ?? inst.valor ?? 0) || 0
+                          const statusTexto =
+                            parcelaValor > 0
+                              ? String(inst.status || '').replace(
+                                  /R\$\s*0,00/g,
+                                  formatCurrencyBRL(parcelaValor),
+                                )
+                              : String(inst.status || '')
+                          return (
+                            <tr key={i} className="even:bg-gray-50/40">
+                              <td className="py-1 px-3 font-medium text-gray-800 font-mono">
+                                {inst.label &&
+                                inst.label.includes('Parcela') &&
+                                installments.length > 1
+                                  ? formatInstallmentLabel(i, installments.length)
+                                  : inst.label}
+                              </td>
+                              <td className="py-1 px-3 font-mono text-gray-700 font-semibold text-[#2E7D32]">
+                                venc.{' '}
+                                {inst.dueDate || inst.vencimento
+                                  ? formatDate2Digits(inst.dueDate || inst.vencimento)
+                                  : 'À vista'}
+                              </td>
+                              {!hidePrices && (
+                                <>
+                                  <td className="py-1 px-3 text-right font-mono font-bold text-gray-900">
+                                    {formatCurrencyBRL(parcelaValor)}
+                                  </td>
+                                  <td className="py-1 px-3 text-center">
+                                    <span className="px-1.5 py-0.2 rounded text-[9px] bg-gray-100 font-bold">
+                                      {statusTexto}
+                                    </span>
+                                  </td>
+                                  <td className="py-1 px-3 text-gray-700">
+                                    {installments.length > 1
+                                      ? `Recibo da Parcela (${formatCurrencyBRL(parcelaValor)})`
+                                      : `Recibo Total (${formatCurrencyBRL(order.total || 0)})`}
+                                  </td>
+                                </>
+                              )}
+                            </tr>
+                          )
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -853,18 +867,21 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             (src/lib/pdfExport.ts desenha o bloco "NOTAS" com as cláusulas). */}
 
             {/* ASSINATURA NEUTRA — [0.0.866] já está no rodapé da folha (rodapé ancorado
-            após o espaçador); margem externa grande não é mais necessária */}
-            <div className="pt-6 mt-2 border-t border-gray-300 text-center">
-              <div className="max-w-md mx-auto">
-                <div className="border-b-2 border-gray-500 mb-2 h-10 flex items-end justify-center"></div>
-                <p className="text-[11px] font-semibold text-gray-700 tracking-wide uppercase">
-                  Assinatura do Responsável / De Acordo
-                </p>
-                <p className="text-[9px] text-gray-500 mt-0.5">
-                  (Documento de Ordem de Serviço válido com assinatura física ou eletrônica)
-                </p>
+            após o espaçador); margem externa grande não é mais necessária.
+            [0.0.943] Não sai na versão técnica (SEM VALORES). */}
+            {!hidePrices && (
+              <div className="pt-6 mt-2 border-t border-gray-300 text-center">
+                <div className="max-w-md mx-auto">
+                  <div className="border-b-2 border-gray-500 mb-2 h-10 flex items-end justify-center"></div>
+                  <p className="text-[11px] font-semibold text-gray-700 tracking-wide uppercase">
+                    Assinatura do Responsável / De Acordo
+                  </p>
+                  <p className="text-[9px] text-gray-500 mt-0.5">
+                    (Documento de Ordem de Serviço válido com assinatura física ou eletrônica)
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
           </div>
           {/* /os-print-tail */}
         </div>

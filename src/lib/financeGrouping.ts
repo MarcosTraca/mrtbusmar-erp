@@ -94,7 +94,9 @@ export function groupFinanceEntriesByMonth(
     yearsSet.add(currentYear)
   }
 
-  const sortedYears = Array.from(yearsSet).sort((a, b) => a - b)
+  // [0.0.943] ORDEM DECRESCENTE (pedido do usuário): mês mais recente primeiro
+  // (novembro → outubro → setembro...) — anos e meses em ordem decrescente.
+  const sortedYears = Array.from(yearsSet).sort((a, b) => b - a)
   const hasMultipleYears = sortedYears.length > 1
 
   // Mapa de grupos por chave `${year}-${monthIndex}`
@@ -172,17 +174,19 @@ export function groupFinanceEntriesByMonth(
     }
   }
 
-  // Ordena lançamentos internamente em cada grupo por vencimento/data crescente
+  // [0.0.943] ORDEM DECRESCENTE (pedido do usuário): dentro do mês, data decrescente
+  // (24/11 → 23/11...); grupos ordenados por chave 'YYYY-MM' decrescente (mês recente
+  // primeiro). Bloco SEM DATA permanece ao final.
   const result: MonthFinancialGroup[] = []
 
-  // Converte groupsMap ordenando por ano e mês
-  const sortedKeys = Array.from(groupsMap.keys()).sort()
+  // Converte groupsMap ordenando por ano e mês (decrescente)
+  const sortedKeys = Array.from(groupsMap.keys()).sort((a, b) => b.localeCompare(a))
   for (const k of sortedKeys) {
     const grp = groupsMap.get(k)!
     grp.entries.sort((a, b) => {
       const da = a.due_date || a.created || ''
       const db = b.due_date || b.created || ''
-      return da.localeCompare(db)
+      return db.localeCompare(da)
     })
     grp.totalBalance = grp.totalReceivable - grp.totalPayable
 

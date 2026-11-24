@@ -1769,12 +1769,23 @@ export function OrdemServicoForm() {
   // sem quitação (pedido: "A FORMA DE QUITAÇÃO TEM QUE ENTRAR PARA TODAS AS FORMAS
   // DE PAGAMENTO").
   const quitacaoOpcoesParaCondicao = (term: string): string[] => {
+    // [0.0.943] O dropdown recebe as DUAS listas juntas (SINAL/à vista + FATURADO);
+    // sem dedupe, a forma marcada nos dois grupos aparecia repetida na lista
+    // (ex.: LINK DE PAGAMENTO duas vezes).
+    const vistos = new Set<string>()
+    const dedupe = (list: string[]): string[] =>
+      list.filter((f) => {
+        const k = (f || '').trim().toUpperCase()
+        if (!k || vistos.has(k)) return false
+        vistos.add(k)
+        return true
+      })
     const porParcela = resolveQuitacaoPorParcela(term, paymentMethodsList)
     if (porParcela.hasGroups) {
-      const grupos = [...porParcela.avista, ...porParcela.faturado]
+      const grupos = dedupe([...porParcela.avista, ...porParcela.faturado])
       return grupos.length > 0 ? grupos : [...AVAILABLE_PAYMENT_TYPES]
     }
-    const daCondicao = resolveQuitacaoOptions(term)
+    const daCondicao = dedupe(resolveQuitacaoOptions(term))
     return daCondicao.length > 0 ? daCondicao : [...AVAILABLE_PAYMENT_TYPES]
   }
 
