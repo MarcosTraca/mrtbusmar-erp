@@ -1665,8 +1665,70 @@ export async function syncReceivablesFromServiceOrder(
     return Number.isFinite(raw) && raw > 0 ? raw : 1
   }
 
+  // [0.0.942] Dedup dentro do MESMO número de parcela: a OS 7/26 tinha DOIS títulos
+  // com installment_number=1 (a parcela 1 real, com anexo/NF, e uma duplicata de 28/11).
+  // Sem isso, apenas a primeira consumida era mantida e o restante ficava vivo.
+  const richnessScore = (e: FinanceEntryModel): number => {
+    let score = 0
+    if (e.attachments && e.attachments.length > 0) score += 4
+    if (e.invoice_number && String(e.invoice_number).trim()) score += 2
+    const notes = (e.notes || '').trim()
+    if (notes && !notes.startsWith('Gerado automaticamente')) score += 1
+    if (e.apply_fees) score += 1
+    return score
+  }
+
+  // Títulos em aberto (deletáveis) com o mesmo número: mantém o mais rico (ou o mais
+  // antigo em empate) e marca os demais como duplicatas a remover.
+  const duplicateIds = new Set<string>()
+  const seenByNumber = new Map<number, FinanceEntryModel>()
+  for (const entry of existing) {
+    const num = resolveEntryNumber(entry)
+    const isPaid = Boolean(entry.paid_at)
+    if (isPaid) continue // quitada nunca é duplicata removível
+    const prev = seenByNumber.get(num)
+    if (!prev) {
+      seenByNumber.set(num, entry)
+      continue
+    }
+    const prevScore = richnessScore(prev)
+    const currScore = richnessScore(entry)
+    const keepCurr =
+      currScore > prevScore ||
+      (currScore === prevScore && String(entry.created || '') < String(prev.created || ''))
+    if (keepCurr) {
+      duplicateIds.add(prev.id)
+      seenByNumber.set(num, entry)
+    } else {
+      duplicateIds.add(entry.id)
+    }
+  }
+
   for (const currExisting of existing) {
     const num = resolveEntryNumber(currExisting)
+
+    // Duplicata dentro do mesmo número: remove sempre (mesmo que o número tenha
+    // parcela esperada correspondente — só um título pode representá-la).
+    if (duplicateIds.has(currExisting.id)) {
+      const isPaid = Boolean(currExisting.paid_at)
+      if (!isPaid) {
+        try {
+          await pb.collection('finance_entries').delete(currExisting.id)
+          deletedCount++
+          continue
+        } catch (err) {
+          console.error(
+            `[0.0.942] Erro ao remover parcela duplicada ${currExisting.id} (OS ${orderNumber}, parcela ${num}):`,
+            err,
+          )
+          remainingEntries.push(currExisting)
+        }
+      } else {
+        remainingEntries.push(currExisting)
+      }
+      continue
+    }
+
     const currExpected = expectedByNumber.get(num)
 
     if (!currExpected || consumedExpected.has(num)) {
@@ -1677,7 +1739,11 @@ export async function syncReceivablesFromServiceOrder(
         try {
           await pb.collection('finance_entries').delete(currExisting.id)
           deletedCount++
-        } catch {
+        } catch (err) {
+          console.error(
+            `[0.0.942] Erro ao remover parcela excedente ${currExisting.id} (OS ${orderNumber}, parcela ${num}):`,
+            err,
+          )
           remainingEntries.push(currExisting)
         }
       } else {

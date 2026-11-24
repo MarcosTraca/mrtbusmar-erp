@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-24T05:26:06.526Z",
+  "generatedAt": "2026-11-24T05:43:11.256Z",
   "collections": [
     {
       "name": "users",
@@ -8475,13 +8475,6 @@
       },
       "fields": [
         {
-          "name": "entry_id",
-          "type": "relation",
-          "required": true,
-          "system": false,
-          "collectionRef": "finance_entries"
-        },
-        {
           "name": "usuario",
           "type": "text",
           "required": true,
@@ -8512,6 +8505,13 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "entry_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "finance_entries"
         }
       ],
       "indexes": ["CREATE INDEX idx_fin_hist_entry ON finance_history (entry_id, created DESC)"]
