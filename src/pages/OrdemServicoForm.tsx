@@ -1,4 +1,224 @@
+REPLACE
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+* /
+=======
+  type OsItemWithdrawal,
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+*/
+=======
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+=======
+} from '@/lib/osItemWithdrawal'
+=======
+// [0.0.926]
+=======
+// [0.0.926]
+=======
+* neutralizado [0.0.927]
+* /
+=======
+REPLACE
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+* /
+=======
+  type OsItemWithdrawal,
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+*/
+=======
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+=======
+} from '@/lib/osItemWithdrawal'
+=======
+// [0.0.928] lixo de merge removido deste trecho — comentário seguinte engole o restante// [0.0.926] Cabeçalho restaurado — todo o lixo de merge abaixo fica neutralizado dentro de comentário de bloco
+import {
+=======
 // [0.0.926] Cabeçalho restaurado — todo o lixo de merge abaixo fica neutralizado dentro de comentário de bloco
+import {
+=======
+REPLACE
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+* /
+=======
+  type OsItemWithdrawal,
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+*/
+=======
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+=======
+} from '@/lib/osItemWithdrawal'
+=======
+// [0.0.928] lixo de merge removido deste trecho — comentário seguinte engole o restante// [0.0.926]
+=======
+// [0.0.926]
+=======
+* neutralizado [0.0.927]
+* /
+=======
+REPLACE
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+* /
+=======
+  type OsItemWithdrawal,
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+*/
+=======
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+=======
+} from '@/lib/osItemWithdrawal'
+=======
+// [0.0.928] lixo de merge removido deste trecho — comentário seguinte engole o restante// [0.0.926] Cabeçalho restaurado — todo o lixo de merge abaixo fica neutralizado dentro de comentário de bloco
 import {
   getServiceOrderById,
   updateServiceOrder,
