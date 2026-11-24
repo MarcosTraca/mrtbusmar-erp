@@ -40,17 +40,14 @@ if (!best) {
 }
 console.log(`\nESCOLHIDO: ${best.h} com ${best.count} ocorrências de [0.0.905]`)
 
-// 3) isolar as linhas dos blocos [0.0.905]: cada bloco é um conjunto contíguo
-//    de linhas que contém a tag ou faz parte do mesmo statement marcado.
-//    Estratégia: pegar cada linha que contém a tag e ± 400 linhas de contexto
-//    (com sobreposição), e gravar em um arquivo de inspeção.
+// 3) isolar as linhas dos blocos [0.0.905]
 const lines = best.content.split('\n')
 const tagLines = []
 lines.forEach((l, i) => {
   if (l.includes(TAG)) tagLines.push(i)
 })
 console.log(`linhas com a tag: ${tagLines.length}`)
-for (const i of tagLines) console.log(`  linha ${i + 1}: ${lines[i].trim().slice(0, 160)}`)
+for (const i of tagLines) console.log(`  linha ${i + 1}: ${lines[i].trim().slice(0, 200)}`)
 writeFileSync(
   '.extract-taglines.txt',
   tagLines.map((i) => `${i + 1}: ${lines[i].trim()}`).join('\n'),

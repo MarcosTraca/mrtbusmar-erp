@@ -1,0 +1,178 @@
+total tags: 57 | blocos distintos: 11
+
+===== linha 371 =====
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+// [0.0.921] Fim do cabeçalho válido — lixo de merge residual abaixo neutralizado em comentário de bloco
+
+===== linha 1183 =====
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+
+===== linha 1226 =====
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+  cancelReceivablesFromServiceOrder,
+
+===== linha 3838 =====
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  formatWithdrawalDateTime,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+
+===== linha 5571 =====
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+import {
+  syncReceivablesFromServiceOrder,  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+
+===== linha 6194 =====
+// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+
+===== linha 10776 =====
+  // [0.0.905] RETIRADA PARCIAL DE ITENS — a retirada é LOCAL até salvar a OS
+  // (mesmo padrão do comentário interno): entra no estado `items` e só persiste
+  // no item_withdrawals da OS quando o usuário clica SALVAR.
+  const [withdrawalModalOpen, setWithdrawalModalOpen] = useState(false)
+  const [withdrawalItemIndex, setWithdrawalItemIndex] = useState<number | null>(null)
+  const [withdrawalQty, setWithdrawalQty] = useState<string>('')
+  const [withdrawalPickedBy, setWithdrawalPickedBy] = useState('')
+  // Quem marca a retirada: Comercial / Gerência (cargo ADMINISTRATIVO) / Admin
+  const canMarkWithdrawalHere = canMarkWithdrawal({ isAdmin, role: canonicalUserRole })
+
+  const openWithdrawalModal = (index: number) => {
+    const it = items[index] as OsItemWithStatus | undefined
+    if (!it) return
+    setWithdrawalItemIndex(index)
+
+===== linha 12689 =====
+  // [0.0.905] Histórico de retiradas (flat, por ordem de registro) a partir dos itens
+  const withdrawalHistory = useMemo<
+    Array<{ itemIndex: number; itemName: string; withdrawal: OsItemWithdrawal }>
+  >(() => {
+    const rows: Array<{ itemIndex: number; itemName: string; withdrawal: OsItemWithdrawal }> = []
+    items.forEach((it, idx) => {
+      const name = (it.name || it.description || `ITEM ${formatZeroPad(idx + 1, 2)}`).trim()
+      for (const w of (it as OsItemWithStatus).withdrawals || []) {
+        rows.push({ itemIndex: idx, itemName: name, withdrawal: w })
+      }
+    })
+    return rows
+  }, [items])
+  const withdrawalTarget =
+
+===== linha 17467 =====
+                                        {/* [0.0.905] Status de execução do item + retirada por peça */}
+                                        {(() => {
+                                          const osItem = item as OsItemWithStatus
+                                          const itemStatus = getEffectiveItemStatus(osItem)
+                                          const statusPalette =
+                                            itemStatus === 'RETIRADO'
+                                              ? {
+                                                  bg: 'bg-[#E8F5E9]',
+                                                  text: 'text-[#2E7D32]',
+                                                  border: 'border-[#A5D6A7]',
+                                                }
+                                              : itemStatus === 'FINALIZADO'
+                                                ? {
+                                                    bg: 'bg-[#EFF5FC]',
+
+===== linha 21417 =====
+      {/* [0.0.905] MODAL REGISTRAR RETIRADA — quantidade por peça, parcial ou total */}
+      <Dialog open={withdrawalModalOpen} onOpenChange={setWithdrawalModalOpen}>
+        <DialogContent className="sm:max-w-[460px] rounded-2xl border-[#DCE8D6]">
+          <DialogHeader>
+            <DialogTitle className="text-[#22301E] uppercase text-sm tracking-wide">
+              REGISTRAR RETIRADA
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#556350] uppercase">
+              {withdrawalTarget
+                ? `${withdrawalTarget.name || withdrawalTarget.description || 'ITEM'} — ${withdrawalWithdrawn}/${withdrawalTotal} PEÇA(S) JÁ RETIRADA(S)`
+                : 'SELECIONE UM ITEM'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+
+===== linha 21486 =====
+      {/* [0.0.905] CARD HISTÓRICO DE RETIRADAS — lista permanente, nunca apaga */}
+      <Card className="rounded-2xl border-[#DCE8D6] shadow-sm mt-4">
+        <div
+          className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer select-none"
+          onClick={() => toggleSection(11)}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <PackageOpen className="h-4 w-4 text-[#2070A0] shrink-0" />
+            <h3 className="text-sm font-bold text-[#22301E] uppercase tracking-wide truncate">
+              11 HISTÓRICO DE RETIRADAS
+              {withdrawalHistory.length > 0 && (
+                <span className="ml-2 text-[11px] font-mono text-[#2070A0]">
+                  ({withdrawalHistory.length})
+                </span>
+

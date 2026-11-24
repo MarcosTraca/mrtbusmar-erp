@@ -1,0 +1,57 @@
+371: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+483: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+1183: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+1226: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+1367: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+1433: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+1545: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+1665: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+1777: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+2426: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+2469: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+2610: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+2676: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+2788: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+2915: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+3576: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+3619: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+3760: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+3838: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+4018: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+4117: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+5322: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+5571: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+5966: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+6092: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+6194: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+6379: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+6594: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+6718: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+6847: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+6983: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+7102: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+7235: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+7441: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+7593: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+7754: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+7921: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+8089: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+8296: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+8381: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+8457: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+8607: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+8692: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+8814: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+8890: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+9159: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+9244: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+9343: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+9450: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+9719: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+9851: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+9977: // [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+10776: // [0.0.905] RETIRADA PARCIAL DE ITENS — a retirada é LOCAL até salvar a OS
+12689: // [0.0.905] Histórico de retiradas (flat, por ordem de registro) a partir dos itens
+17467: {/* [0.0.905] Status de execução do item + retirada por peça */}
+21417: {/* [0.0.905] MODAL REGISTRAR RETIRADA — quantidade por peça, parcial ou total */}
+21486: {/* [0.0.905] CARD HISTÓRICO DE RETIRADAS — lista permanente, nunca apaga */}

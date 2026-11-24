@@ -1,4 +1,6 @@
 // run-git.mjs — executa um script node com acesso a git, imprime saída.
+// (o builder deste projeto não tem shell; este wrapper é chamado pelo .pnpmfile.cjs
+//  no setup do QA, que é o único ponto de execução disponível)
 import { spawnSync } from 'node:child_process'
 
 const script = process.argv[2]
