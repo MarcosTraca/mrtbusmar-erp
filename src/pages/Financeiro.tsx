@@ -81,6 +81,7 @@ import {
 import { getClients, type ClientModel } from '@/services/clients'
 import { getSuppliers, type SupplierModel } from '@/services/suppliers'
 import { FornecedorAutocomplete } from '@/components/FornecedorAutocomplete'
+import { FinanceFiscalBalloon } from '@/components/FinanceFiscalBalloon'
 import { ReciboPagamentoModal } from '@/components/ReciboPagamentoModal'
 import {
   getPaymentMethods,
@@ -762,8 +763,33 @@ export default function Financeiro() {
         if (filtered.length > 0) {
           filtered.sort((a, b) => (a.installment_number || 1) - (b.installment_number || 1))
           setRelatedInstallmentEntries(filtered)
+          // [0.0.945] O título PAI (o mais rico: NF/anexos/notas próprias) carrega o
+          // TOTAL da OS e NÃO entra na grade de parcelas — era ele que disparava o
+          // aviso rosa "A SOMA DAS PARCELAS DIVERGE DO TOTAL" na tela de edição.
+          const richness = (e: FinanceEntryModel): number => {
+            let s = 0
+            if (e.attachments && e.attachments.length > 0) s += 4
+            if (e.invoice_number && String(e.invoice_number).trim()) s += 2
+            const notes = (e.notes || '').trim()
+            if (notes && !notes.startsWith('Gerado automaticamente')) s += 1
+            return s
+          }
+          let parentEntry: FinanceEntryModel | undefined
+          if (filtered.length > 1) {
+            let best = 1 // exige score >= 2 (apply_fees sozinho não é pai)
+            for (const e of filtered) {
+              const sc = richness(e)
+              if (sc > best) {
+                best = sc
+                parentEntry = e
+              }
+            }
+          }
+          const parcelas = parentEntry ? filtered.filter((e) => e.id !== parentEntry!.id) : filtered
+          // [0.0.945] Título pai na tela de edição: o campo VALOR mostra o total dele
+          // (soma das parcelas). Abaixo, o aviso rosa some porque o pai não está na grade.
           setEditableInstallments(
-            filtered.map((item) => ({
+            parcelas.map((item) => ({
               id: item.id,
               installment_number: item.installment_number,
               total_installments: item.total_installments,
@@ -3652,9 +3678,24 @@ export default function Financeiro() {
 
               {/* Cliente Vinculado */}
               <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
-                  CLIENTE VINCULADO {formType === 'receivable' ? '*' : '(OPCIONAL)'}
-                </Label>
+                <div className="flex items-center gap-2">
+                  <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
+                    CLIENTE VINCULADO {formType === 'receivable' ? '*' : '(OPCIONAL)'}
+                  </Label>
+                  {formType === 'receivable' && (
+                    <FinanceFiscalBalloon
+                      client={
+                        clients.find((c) => c.id === formClientId) ||
+                        editingEntry?.expand?.client ||
+                        (editingEntry?.client
+                          ? clients.find((c) => c.id === editingEntry.client)
+                          : undefined) ||
+                        null
+                      }
+                      order={editMatchedSo || null}
+                    />
+                  )}
+                </div>
                 <Select value={formClientId} onValueChange={setFormClientId}>
                   <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] uppercase">
                     <SelectValue placeholder="SELECIONE O CLIENTE..." />
