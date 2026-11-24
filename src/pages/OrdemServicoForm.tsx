@@ -89,7 +89,141 @@ import {
   getReceivablesByServiceOrder,
   type FinanceEntryModel,
 } from '@/services/finance'
-// [0.0.905] Retirada parcial de itens da OS: status por item + histórico permanente
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+=======
+} from '@/lib/osItemWithdrawal'
+/*
+=======
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+=======
+REPLACE
+=======
+REPLACE
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  formatWithdrawalDateTime,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+REPLACE
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+REPLACE
+=======
+REPLACE
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
 import {
   appendWithdrawal,
   canMarkWithdrawal,
@@ -101,7 +235,246 @@ import {
   formatWithdrawalDateTime,
   type OsItemStatus,
   type OsItemWithStatus,
+  type OsItemWithdrawal,
 } from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  formatWithdrawalDateTime,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+=======
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  OS_ITEM_STATUS_LABELS,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+REPLACE
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+  syncReceivablesFromServiceOrder,
+=======
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+} from '@/lib/osItemWithdrawal'
+import {
+=======
+import {
+  syncReceivablesFromServiceOrder,
+=======
+REPLACE
+=======
+REPLACE
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  updateFinanceEntry,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
+  getReceivablesByServiceOrder,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import {
+  appendWithdrawal,
+  canMarkWithdrawal,
+  getEffectiveItemStatus,
+  getItemPieceCount,
+  getRemainingQuantity,
+  getWithdrawnQuantity,
+  OS_ITEM_STATUS_LABELS,
+  formatWithdrawalDateTime,
+  type OsItemStatus,
+  type OsItemWithStatus,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+=======
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+*/
+=======
+REPLACE
+=======
+REPLACE
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+=======
+import {
+  getServiceOrderById,
+  updateServiceOrder,
+  createServiceOrder,
+  deleteServiceOrder,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+/*
+*/
 =======
   type OsItemWithdrawal,
 } from '@/lib/osItemWithdrawal'
