@@ -1,3 +1,5 @@
+import pb from '@/lib/pocketbase/client'
+
 /**
  * 0.0.950 — Etapa 3: NF no contas a receber (envio + confirmação de recebimento).
  *
@@ -44,10 +46,7 @@ export function parseNfSendHistory(raw: any): NfSendHistoryItem[] {
 /** Busca pública dos dados da NF pelo token (hook GET /backend/v1/mrt/nf-public/:token) */
 export async function getNfPublicByToken(token: string): Promise<NfPublicData> {
   const clean = encodeURIComponent(token.trim())
-  return (await import('@/lib/pocketbase/client').default.send(
-    '/backend/v1/mrt/nf-public/' + clean,
-    { method: 'GET' },
-  )) as NfPublicData
+  return pb.send('/backend/v1/mrt/nf-public/' + clean, { method: 'GET' }) as Promise<NfPublicData>
 }
 
 /** Confirmação pública de recebimento (hook POST /backend/v1/mrt/nf-confirm/:token) */
@@ -61,10 +60,15 @@ export async function confirmNfReceiptPublic(
   nf_confirmed_by: string
 }> {
   const clean = encodeURIComponent(token.trim())
-  return (await import('@/lib/pocketbase/client').default.send(
-    '/backend/v1/mrt/nf-confirm/' + clean,
-    { method: 'POST', body: { confirmed_by: confirmedBy } },
-  )) as any
+  return pb.send('/backend/v1/mrt/nf-confirm/' + clean, {
+    method: 'POST',
+    body: { confirmed_by: confirmedBy },
+  }) as Promise<{
+    ok: boolean
+    already_confirmed: boolean
+    nf_confirmed_at: string
+    nf_confirmed_by: string
+  }>
 }
 
 /** Anexa/normaliza o histórico de envios no lançamento (nf_send_history JSON) */
