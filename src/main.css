@@ -639,14 +639,29 @@
      data-radix-toast-viewport (o seletor antigo [data-radix-toast] NUNCA
      casava — o atributo real é data-radix-toast-viewport), por isso o balão
      "PDF EXPORTADO COM SUCESSO" continuava saindo no papel. */
+  /* [0.0.956] Regressão na OS: a caixa "PDF EXPORTADO COM SUCESSO" voltou a sair
+     no papel. Blindagem semântica completa: QUALQUER elemento com role=status /
+     role=alert (o <li> do radix toast e o toast do sonner usam role=status; o
+     sonner monta <section data-sonner-toaster> com <li data-sonner-toast>), além
+     do viewport do radix SEM depender da tag (section/ol/div) e dos data-attributes
+     do sonner. Regra duplicada no @media print do fim do arquivo — as duas
+     chegam antes de qualquer montagem tardia do portal. */
   ol[data-radix-toast-viewport],
+  [data-radix-toast-viewport],
+  [data-radix-toast-viewport] > li,
+  [data-radix-toast-viewport] li,
   li[data-radix-toast],
   section[aria-label*='Notifications'],
   section[aria-label*='notifications'],
   [data-sonner-toast],
+  [data-sonner-toast] li,
   [data-sonner-toaster],
+  [data-sonner-toaster] ol,
+  [data-sonner-toaster] li,
   [data-radix-toast],
   ol[data-sonner-toast],
+  [role='status'],
+  [role='alert'],
   [role='status'][aria-live],
   .toast,
   .Toaster,
@@ -1951,10 +1966,27 @@ select optgroup {
    .print-content-area — seletores por classe não alcançam o container real.
    Esconder por ATRIBUTO cobre qualquer montagem atual ou futura. */
 @media print {
+  /* [0.0.956] Blindagem duplicada do TOAST (mesmos seletores do bloco 0.0.868):
+     o contêiner real do radix é [data-radix-toast-viewport] (o antigo
+     [data-radix-toast] no <li> nunca casava) e o sonner usa
+     [data-sonner-toaster] > <ol> > <li data-sonner-toast role="status">.
+     [role='status'] / [role='alert'] cobre qualquer montagem futura.
+     NÃO atinge conteúdo legítimo da OS: nenhum texto da folha usa esses papéis. */
   ol[data-radix-toast-viewport],
-  ol[data-radix-toast-viewport] li,
+  [data-radix-toast-viewport],
+  [data-radix-toast-viewport] > li,
+  [data-radix-toast-viewport] li,
+  li[data-radix-toast],
   section[aria-label*='otification'],
-  section[aria-label*='otificação'] {
+  section[aria-label*='otificação'],
+  [data-sonner-toast],
+  [data-sonner-toast] li,
+  [data-sonner-toaster],
+  [data-sonner-toaster] ol,
+  [data-sonner-toaster] li,
+  [data-radix-toast],
+  [role='status'],
+  [role='alert'] {
     display: none !important;
   }
 }
