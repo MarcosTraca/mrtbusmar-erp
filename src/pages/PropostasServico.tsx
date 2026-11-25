@@ -62,6 +62,7 @@ import {
   parseProposalItems,
   formatProposalOfficialNumber,
   uploadProposalAttachment,
+  generateUniqueShareToken,
   type ServiceProposalModel,
   type ServiceProposalStatus,
   type ProposalAttachmentItem,
@@ -97,6 +98,9 @@ import {
 } from '@/services/commercialStatuses'
 import { recordProposalSentOrPrinted, isCashOrDividedCash } from '@/services/serviceProposals'
 import { parseFlexibleDateToISO } from '@/lib/formatters'
+// [0.0.979] Reenvio do link de aprovação: saudação canônica + sanitização do corpo
+import { applyCanonicalGreeting } from '@/lib/sendPayloads'
+import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import {
   getDocumentTextByKey,
   getProposalPredeterminedNotes,
@@ -970,6 +974,128 @@ export default function PropostasServico() {
     promptResendWithAttachments(proposal, 'email', hidePrices)
   }
 
+  // [0.0.979] REENVIAR LINK DE APROVAÇÃO — disponível APENAS para proposta enviada
+  // que ainda NÃO foi aprovada e NÃO foi visualizada pelo cliente (sem read_at e
+  // sem commercial_status "Visualizada"/"Aprovada"). Quando não se aplica, o botão
+  // nem aparece na listagem.
+  const canResendApprovalLink = (prop: ServiceProposalModel): boolean => {
+    if ((prop.status || '').trim().toLowerCase() !== 'enviada') return false
+    const comm = (prop.commercial_status || '').trim().toLowerCase()
+    if (comm.startsWith('aprovad')) return false
+    if (comm.startsWith('visualizad')) return false
+    if (prop.read_at) return false
+    if (prop.client_response) return false
+    return true
+  }
+
+  const [approvalResendLoadingId, setApprovalResendLoadingId] = useState<string | null>(null)
+
+  const handleResendApprovalLink = async (
+    proposal: ServiceProposalModel,
+    channel: 'whatsapp' | 'email',
+  ) => {
+    if (!canResendApprovalLink(proposal)) {
+      toast({
+        title: 'REENVIO INDISPONÍVEL',
+        description:
+          'APENAS PROPOSTAS ENVIADAS E AINDA NÃO APROVADAS/NÃO VISUALIZADAS PELO CLIENTE PODEM TER O LINK DE APROVAÇÃO REENVIADO.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setApprovalResendLoadingId(proposal.id)
+    try {
+      // Garante share_token ANTES de montar o link (mesmo padrão do token público da NF)
+      let workingProp = proposal
+      if (!(proposal.share_token || '').trim()) {
+        const newToken = await generateUniqueShareToken()
+        const updated = await updateServiceProposal(proposal.id, { share_token: newToken })
+        workingProp = { ...proposal, share_token: newToken, ...(updated || {}) }
+      }
+
+      const client = clients.find((c) => c.id === workingProp.client) || workingProp.expand?.client
+      const officialNum = formatProposalOfficialNumber(
+        workingProp.number,
+        workingProp.proposal_seq,
+        workingProp.proposal_year,
+      )
+
+      const collaboratorSignature = await getLoggedCollaboratorSignature(user)
+      const predeterminedNotes = await getProposalPredeterminedNotes()
+
+      let customTemplate: string | undefined
+      try {
+        const docText = await getDocumentTextByKey('envio_proposta')
+        if (docText?.content) customTemplate = docText.content
+      } catch {
+        /* intentionally ignored */
+      }
+
+      if (channel === 'whatsapp') {
+        const { body } = buildProposalMessageBody(workingProp, client, {
+          customCollaborator: collaboratorSignature,
+          customTemplate,
+          channel: 'whatsapp',
+          hidePrices: false,
+          predeterminedNotes,
+        })
+        // Padrão do projeto: saudação canônica única no topo + corpo sem URLs de imagem/logo
+        const withGreeting = applyCanonicalGreeting(body, client, null)
+        const cleanBody = sanitizeWhatsAppBody(withGreeting)
+
+        const rawPhone =
+          client?.purchase_whatsapp ||
+          client?.finance_whatsapp ||
+          client?.whatsapp ||
+          client?.purchase_phone ||
+          client?.phone ||
+          ''
+        const cleanNumber = rawPhone.replace(/\D/g, '')
+        const finalPhone = cleanNumber
+          ? cleanNumber.length <= 11
+            ? `55${cleanNumber}`
+            : cleanNumber
+          : ''
+        const waUrl = `https://wa.me/${finalPhone}?text=${encodeURIComponent(cleanBody)}`
+
+        window.open(waUrl, '_blank', 'noopener,noreferrer')
+        toast({
+          title: 'WHATSAPP ABERTO',
+          description: `LINK DE APROVAÇÃO DA PROPOSTA ${officialNum} CARREGADO NO WHATSAPP.`,
+        })
+      } else {
+        // E-mail: reaproveita o fluxo existente da listagem (preferência de cliente de
+        // e-mail + compositor), já com o share_token garantido no workingProp
+        await executeSendEmail(workingProp, [], false)
+        toast({
+          title: 'E-MAIL PREPARADO',
+          description: `LINK DE APROVAÇÃO DA PROPOSTA ${officialNum} CARREGADO NO E-MAIL.`,
+        })
+      }
+
+      // Registro leve no histórico/observação existente da proposta (tag [Último Envio: ...])
+      if (workingProp.id) {
+        recordProposalSentOrPrinted(workingProp.id, channel, {
+          currentStatus: workingProp.status,
+          currentCommercialStatus: workingProp.commercial_status,
+          currentNotes: workingProp.notes,
+        })
+          .then(() => loadData())
+          .catch(() => null)
+      }
+    } catch (err: any) {
+      console.error('Erro ao reenviar link de aprovação:', err)
+      toast({
+        title: 'Erro ao reenviar link',
+        description: err?.message || 'Falha ao reenviar o link de aprovação da proposta.',
+        variant: 'destructive',
+      })
+    } finally {
+      setApprovalResendLoadingId(null)
+    }
+  }
+
   const getProposalTotal = (prop: ServiceProposalModel): number => {
     if (typeof prop.total === 'number' && !isNaN(prop.total) && prop.total > 0) {
       return prop.total
@@ -1696,6 +1822,49 @@ export default function PropostasServico() {
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
+
+                          {/* [0.0.979] REENVIAR LINK DE APROVAÇÃO — apenas proposta ENVIADA,
+                              ainda não aprovada e ainda não visualizada pelo cliente */}
+                          {canResendApprovalLink(prop) && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={approvalResendLoadingId === prop.id}
+                                  className="h-8 w-8 p-0 rounded-lg text-[#3F6B37] hover:text-[#2C5028] hover:bg-[#EDF4E9] transition-colors flex items-center justify-center"
+                                  title="REENVIAR LINK DE APROVAÇÃO"
+                                  aria-label="REENVIAR LINK DE APROVAÇÃO"
+                                >
+                                  {approvalResendLoadingId === prop.id ? (
+                                    <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
+                                  ) : (
+                                    <Send className="h-4 w-4" />
+                                  )}
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                className="rounded-xl border-[#DCE8D6] min-w-[220px]"
+                              >
+                                <DropdownMenuItem
+                                  onClick={() => handleResendApprovalLink(prop, 'whatsapp')}
+                                  className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase text-[#3F6B37]"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                                  WHATSAPP — LINK DE APROVAÇÃO
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => handleResendApprovalLink(prop, 'email')}
+                                  className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase text-[#22301E]"
+                                >
+                                  <Mail className="h-3.5 w-3.5 text-[#2070A0]" />
+                                  E-MAIL — LINK DE APROVAÇÃO
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
 
                           {/* [0.0.842] Ícone de excluir removido das ações da lista —
                               a exclusão continua disponível no cabeçalho/rodapé da PS */}
