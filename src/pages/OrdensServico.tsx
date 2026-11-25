@@ -94,6 +94,7 @@ import { Textarea } from '@/components/ui/textarea'
 import {
   formatCurrencyBRL,
   formatDate2Digits,
+  formatDateTime2Digits,
   parseCurrencyInput,
   parseFlexibleDateToISO,
 } from '@/lib/formatters'
@@ -366,6 +367,11 @@ export default function OrdensServico() {
 
   // Mapa de Nº DE NF por OS (das entradas de contas a receber vinculadas) — UMA busca única
   const [invoiceNumbersByOrder, setInvoiceNumbersByOrder] = useState<Record<string, string[]>>({})
+  // [0.0.957] Mapa de confirmação de recebimento da NF por OS (nf_confirmed_at das
+  // mesmas entradas de contas a receber) — alimenta o ✔ verde ao lado do NF Nº.
+  const [nfConfirmedByOrder, setNfConfirmedByOrder] = useState<
+    Record<string, { at: string; by: string }>
+  >({})
   const [fiscalDocsModalOpen, setFiscalDocsModalOpen] = useState(false)
   const [fiscalDocsOrder, setFiscalDocsOrder] = useState<ServiceOrderModel | null>(null)
   const [fiscalDocsEntries, setFiscalDocsEntries] = useState<FinanceEntryModel[]>([])
@@ -378,10 +384,11 @@ export default function OrdensServico() {
       try {
         const list = await pb.collection('finance_entries').getFullList({
           filter: `type = 'receivable' && invoice_number != ''`,
-          fields: 'id,service_order,order_number,invoice_number',
+          fields: 'id,service_order,order_number,invoice_number,nf_confirmed_at,nf_confirmed_by',
         })
         if (cancelled) return
         const map: Record<string, string[]> = {}
+        const confirmedMap: Record<string, { at: string; by: string }> = {}
         for (const r of list as any[]) {
           const keys = [String(r.service_order || '').trim(), String(r.order_number || '').trim()]
             .filter(Boolean)
@@ -389,11 +396,21 @@ export default function OrdensServico() {
           if (keys.length === 0) continue
           const invoice = String(r.invoice_number || '').trim()
           if (!invoice) continue
+          const confirmedAt = String(r.nf_confirmed_at || '').trim()
+          for (const key of keys) {
+            if (confirmedAt && !confirmedMap[key]) {
+              confirmedMap[key] = {
+                at: confirmedAt,
+                by: String(r.nf_confirmed_by || '').trim(),
+              }
+            }
+          }
           for (const key of keys) {
             map[key] = map[key] || []
             if (!map[key].includes(invoice)) map[key].push(invoice)
           }
         }
+        setNfConfirmedByOrder(confirmedMap)
         setInvoiceNumbersByOrder(map)
       } catch (err) {
         console.warn('Erro ao carregar NFs das OSs:', err)
@@ -1886,6 +1903,11 @@ export default function OrdensServico() {
                             invoiceNumbersByOrder[rawOrdNumLower] ||
                             []
                           if (nfs.length === 0) return null
+                          const nfConfirm =
+                            nfConfirmedByOrder[ord.id] ||
+                            nfConfirmedByOrder[offOrdNumLower] ||
+                            nfConfirmedByOrder[rawOrdNumLower] ||
+                            null
                           return (
                             <div className="mt-1 flex flex-col gap-0.5">
                               {nfs.map((nf) => (
@@ -1895,6 +1917,14 @@ export default function OrdensServico() {
                                   title={`NOTA FISCAL Nº ${nf} (CONTAS A RECEBER DESTA OS)`}
                                 >
                                   NF Nº {nf}
+                                  {nfConfirm && (
+                                    <span
+                                      className="ml-1 text-emerald-600 dark:text-emerald-400"
+                                      title={`NF RECEBIDA — CONFIRMADA EM ${formatDateTime2Digits(nfConfirm.at)}${nfConfirm.by ? ` POR ${nfConfirm.by.toUpperCase()}` : ''}`}
+                                    >
+                                      ✔
+                                    </span>
+                                  )}
                                 </span>
                               ))}
                             </div>

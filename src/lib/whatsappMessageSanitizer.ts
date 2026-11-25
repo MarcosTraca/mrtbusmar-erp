@@ -6,10 +6,15 @@
  * vira imagem — a linha fica feia e inútil. A logo entra pelo cartão de prévia
  * de link (og:image), não pelo corpo da mensagem.
  *
- * Regra: remove QUALQUER linha que contenha uma URL de imagem/logo hospedada no
- * backend (api/data/files) ou referência a og-image/og_image, preservando o
- * restante da mensagem intacta. Links úteis (wa.me, propostas, PDFs, Waze/Maps)
- * nunca são removidos.
+ * Regra (0.0.714, reforçada em 0.0.957): remove QUALQUER linha que contenha uma
+ * URL de imagem/logo hospedada no backend (api/data/files), referência a
+ * og-image/og_image, QUALQUER URL de imagem por extensão e QUALQUER URL do
+ * PRÓPRIO backend (api/data, api/files, api/health, origem do painel) que fique
+ * SOLTA no corpo — a usuária reportou URL crua do backend sujando o topo da
+ * mensagem (resto de URL da logo). Links ÚTEIS são preservados:
+ * - link público da nota (/nota/..., /os/..., propostas, PDFs e outros links
+ *   de documento/página);
+ * - links de mapa/localização (Waze/Maps) e wa.me/whatsapp.
  */
 
 /** Hosts/origens que caracterizam um ARQUIVO de backend (logo, anexo de imagem). */
@@ -20,6 +25,38 @@ const OG_IMAGE_PATTERN = /https?:\/\/[^\s)>\]]*og[-_]image[^\s)>\]]*/gi
 
 /** Extensões de imagem em URL de arquivo hospedado. */
 const IMAGE_EXT_PATTERN = /\.(png|jpe?g|gif|webp|svg)(\?[^\s)>\]]*)?$/i
+
+/** Qualquer URL http(s) — usada para detectar URLs isoladas/soltas no corpo. */
+const ANY_URL_PATTERN = /https?:\/\/[^\s)>\]]+/gi
+
+/**
+ * URLs que são CONTEÚDO útil e nunca podem ser removidas do corpo:
+ * - /nota/<token> e /os/<token>: links públicos de NF/OS;
+ * - extensão .pdf (documento anexado);
+ * - Waze/Maps e wa.me/whatsapp (localização e canais de contato).
+ */
+function isUsefulUrl(url: string): boolean {
+  const u = url.toLowerCase()
+  if (/\/(nota|os)\/[a-z0-9]/i.test(u)) return true
+  if (IMAGE_EXT_PATTERN.test(u)) return false
+  if (/\.pdf(\?|#|$)/.test(u)) return true
+  if (/(waze\.com|google\.[a-z.]+\/maps|maps\.google|wa\.me|whatsapp\.com)/.test(u)) return true
+  return false
+}
+
+/**
+ * Indica se a URL é de BACKEND/painel (arquivo estático, api/data, api/files,
+ * api/health, origem do próprio app) — sobras de montagem de mensagem.
+ * Backend Skip Cloud: caminhos /api/data, /api/files, /api/health, /_;
+ * também cobre origens localhost/127.0.0.1 usadas em testes.
+ */
+function isBackendUrl(url: string): boolean {
+  const u = url.toLowerCase()
+  if (/\/api\/(data|files|health)\b/.test(u)) return true
+  if (/\/_\/[a-z0-9+/=]/.test(u)) return true
+  if (/\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u)) return true
+  return false
+}
 
 /**
  * Indica se a linha parece conter a URL da LOGO da empresa (arquivo de imagem
@@ -46,6 +83,22 @@ function isLogoFileLine(line: string): boolean {
     }
   }
   BACKEND_FILE_HOST_PATTERN.lastIndex = 0
+
+  // [0.0.957] QUALQUER URL de imagem (mesmo fora do backend) não é conteúdo
+  // útil de WhatsApp — sobra de template/logo.
+  const anyMatches = trimmed.match(ANY_URL_PATTERN) || []
+  ANY_URL_PATTERN.lastIndex = 0
+  if (anyMatches.some((m) => !isUsefulUrl(m) && IMAGE_EXT_PATTERN.test(m))) return true
+
+  // [0.0.957] Linha que é SÓ URL(s) de backend/painel (URL crua solta no topo)
+  if (anyMatches.length > 0) {
+    const withoutUrls = trimmed.replace(ANY_URL_PATTERN, '').replace(/[\s·•\-–—|>]+/g, '')
+    ANY_URL_PATTERN.lastIndex = 0
+    const onlyBackendUrls =
+      anyMatches.every((m) => !isUsefulUrl(m) && isBackendUrl(m)) && withoutUrls === ''
+    if (onlyBackendUrls) return true
+  }
+  ANY_URL_PATTERN.lastIndex = 0
 
   return false
 }
@@ -82,8 +135,22 @@ export function stripLogoUrlFromMessage(message: string): string {
     out.push(cleaned)
   }
 
+  // [0.0.957] Rede extra: em QUALQUER linha restante, remove URLs soltas de
+  // imagem ou de backend que estejam embutidas em texto (nunca links úteis).
+  const finalLines = out.map((line) => {
+    if (!/https?:\/\//i.test(line)) return line
+    let cleaned = line.replace(ANY_URL_PATTERN, (m) =>
+      !isUsefulUrl(m) && (IMAGE_EXT_PATTERN.test(m) || isBackendUrl(m)) ? '' : m,
+    )
+    ANY_URL_PATTERN.lastIndex = 0
+    if (cleaned !== line) {
+      cleaned = cleaned.replace(/[ \t]{2,}/g, ' ').trimEnd()
+    }
+    return cleaned
+  })
+
   // Colapsa 3+ quebras seguidas deixadas pela remoção de linhas
-  return out
+  return finalLines
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trimEnd()
