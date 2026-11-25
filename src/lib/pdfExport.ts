@@ -26,7 +26,12 @@ import {
   type ServiceOrderModel,
   type ServiceOrderItem,
 } from '@/services/serviceOrders'
-import { collectOrderWithdrawals, type OsItemWithdrawal } from '@/lib/osItemWithdrawal'
+import {
+  getItemPieceCount,
+  getWithdrawnQuantity,
+  formatWithdrawalDateTime,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
 export type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
 import {
   formatCurrencyBRL,
@@ -1894,7 +1899,81 @@ export async function exportOrderToPdf(
         })
       }
 
-      currentY += itH
+      // [0.0.966] Retiradas (parcial/total) deste item — linha compacta por registro,
+      // logo abaixo das informações do item. Item sem retiradas: nada é desenhado.
+      const itemAny = it as any
+      const itemWithdrawals = (itemAny.withdrawals || []) as OsItemWithdrawal[]
+      if (itemWithdrawals.length > 0) {
+        const totalPecas = getItemPieceCount(itemAny)
+        const retirado = getWithdrawnQuantity(itemAny)
+        const subLines: string[] = [`RETIRADAS DO ITEM: ${retirado}/${totalPecas} PECAS`]
+        let acumulado = 0
+        for (const w of itemWithdrawals) {
+          const wq = Number(w.quantity) || 0
+          acumulado += wq
+          const tipo = wq <= 0 || acumulado >= totalPecas ? 'TOTAL' : 'PARCIAL'
+          const datePart = w.marked_at ? formatWithdrawalDateTime(w.marked_at) : ''
+          const resp = String(w.picked_up_by || '')
+            .trim()
+            .toUpperCase()
+          const cpf = String(w.picked_up_cpf || '').trim()
+          const placa = String(w.picked_up_placa || '')
+            .trim()
+            .toUpperCase()
+          const registradoPor = String(w.marked_by_name || w.marked_by || '')
+            .trim()
+            .toUpperCase()
+          let line = `${datePart ? `${datePart} · ` : ''}${tipo} · ${wq > 0 ? wq : 'TOTAL'} ${wq === 1 ? 'PECA' : 'PECAS'}`
+          if (resp) line += ` · RETIRADO POR: ${resp}`
+          if (cpf) line += ` · CPF: ${cpf}`
+          if (placa) line += ` · PLACA: ${placa}`
+          if (registradoPor) line += ` · REGISTRADO POR: ${registradoPor}`
+          subLines.push(line)
+        }
+
+        const subH = 14 + subLines.length * 10
+        // nunca corta a sublinha do item: quebra a página antes se não couber
+        if (currentY + itH + subH > doc.pageHeight - 80) {
+          drawContinuationHeader()
+          drawOrderItemsTableHeader()
+          currentY += rowHeight
+        }
+
+        const subLineY = currentY + itH + 11
+        doc.drawText({
+          text: subLines[0],
+          x: colX.desc,
+          y: subLineY,
+          fontSize: 6.5,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        let subY = subLineY + 10
+        for (let s = 1; s < subLines.length; s++) {
+          doc.drawText({
+            text: subLines[s].slice(0, 110),
+            x: colX.desc + 8,
+            y: subY,
+            fontSize: 6.5,
+            font: 'F1',
+            color: COLOR_DARK,
+          })
+          subY += 10
+        }
+        // traço separador discreto abaixo do bloco de retiradas
+        doc.drawLine({
+          x1: marginX + 4,
+          y1: subY - 4,
+          x2: marginX + contentWidth - 4,
+          y2: subY - 4,
+          color: COLOR_BORDER,
+          lineWidth: 0.5,
+        })
+
+        currentY += itH + subH
+      } else {
+        currentY += itH
+      }
     }
   }
 
@@ -2248,72 +2327,9 @@ export async function exportOrderToPdf(
     currentY += boxH + 8
   }
 
-  // [0.0.939] 5.3. HISTÓRICO DE RETIRADAS — sai na impressão da OS (com e sem valor),
-  // linha a linha como o bloco COMENTÁRIOS, com data/hora, quem marcou, responsável
-  // pela retirada, quantidade, CPF e placa.
-  const orderWithdrawalList = collectOrderWithdrawals(
-    parseOrderItems(order.items) as OrderItemWithWithdrawals[],
-  ) as OsItemWithdrawal[]
-  if (orderWithdrawalList.length > 0) {
-    const withdrawalLines: string[] = []
-    for (const w of orderWithdrawalList) {
-      const datePart = w.marked_at ? formatDate2Digits(w.marked_at) : ''
-      const markedBy = String(w.marked_by || '')
-        .trim()
-        .toUpperCase()
-      const resp = String(w.picked_up_by || '')
-        .trim()
-        .toUpperCase()
-      const cpf = String(w.picked_up_cpf || '').trim()
-      const placa = String(w.picked_up_placa || '')
-        .trim()
-        .toUpperCase()
-      const qty =
-        w.quantity !== undefined && w.quantity !== null ? `QTD: ${w.quantity}` : 'QTD: TOTAL'
-      let line = `${datePart ? `[${datePart}] ` : ''}`
-      if (resp) line += `${resp}`
-      if (cpf) line += ` · CPF: ${cpf}`
-      if (placa) line += ` · PLACA: ${placa}`
-      line += ` · ${qty}`
-      if (markedBy) line += ` · REGISTRADO POR: ${markedBy}`
-      withdrawalLines.push(line.toUpperCase())
-    }
-
-    const wBoxH = Math.max(38, 22 + withdrawalLines.length * 11)
-    if (currentY + wBoxH > doc.pageHeight - 60) {
-      drawContinuationHeader()
-    }
-    doc.drawRect({
-      x: marginX,
-      y: currentY,
-      width: contentWidth,
-      height: wBoxH,
-      fillColor: [1, 1, 1],
-      strokeColor: COLOR_BORDER,
-      lineWidth: 0.5,
-    })
-    doc.drawText({
-      text: 'HISTÓRICO DE RETIRADAS',
-      x: marginX + 8,
-      y: currentY + 12,
-      fontSize: 8,
-      font: 'F2',
-      color: COLOR_BLUE,
-    })
-    let wLineY = currentY + 24
-    for (const wLine of withdrawalLines) {
-      doc.drawText({
-        text: wLine.slice(0, 120),
-        x: marginX + 8,
-        y: wLineY,
-        fontSize: 7,
-        font: 'F1',
-        color: COLOR_DARK,
-      })
-      wLineY += 11
-    }
-    currentY += wBoxH + 8
-  }
+  // [0.0.966] 5.3. HISTÓRICO DE RETIRADAS — bloco separado REMOVIDO a pedido da
+  // usuária: as retiradas saem ABAIXO DO PRÓPRIO ITEM na tabela de itens (3).
+  // A impressão dedicada continua existindo (WithdrawalHistoryPrintModal).
 
   // 6. ASSINATURA — [0.0.943] não sai na versão técnica (SEM VALORES): early
   // return monta e baixa o PDF sem desenhar o campo de assinatura.

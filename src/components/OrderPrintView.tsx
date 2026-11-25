@@ -9,6 +9,12 @@ import {
 } from '@/lib/formatters'
 import { getProposalPrintDizeres } from '@/services/documentTexts'
 import {
+  getItemPieceCount,
+  getWithdrawnQuantity,
+  formatWithdrawalDateTime,
+  type OsItemWithdrawal,
+} from '@/lib/osItemWithdrawal'
+import {
   parseProposalItems,
   parseProposalInstallments,
   parseProposalInternalComments,
@@ -694,6 +700,76 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                                     {item.description}
                                   </div>
                                 ) : null
+                              })()}
+
+                              {/* [0.0.966] RETIRADAS DO ITEM — logo abaixo das informações
+                                do item, uma linha compacta por registro de retirada
+                                (quem buscou, quantidade, data/hora, parcial/total).
+                                Item sem retiradas: nada é renderizado. */}
+                              {(() => {
+                                const withdrawals = Array.isArray((item as any).withdrawals)
+                                  ? ((item as any).withdrawals as OsItemWithdrawal[]).filter(
+                                      (w) => w && typeof w === 'object',
+                                    )
+                                  : []
+                                if (withdrawals.length === 0) return null
+                                const totalPecas = getItemPieceCount(item as any)
+                                const retirado = getWithdrawnQuantity(item as any)
+                                let acumulado = 0
+                                return (
+                                  <div className="mt-1.5 border border-gray-300 rounded bg-white px-2 py-1.5 space-y-0.5 break-inside-avoid print:break-inside-avoid">
+                                    <div className="text-[8.5px] font-bold uppercase tracking-wider text-[#2070A0] border-b border-gray-200 pb-0.5 flex justify-between">
+                                      <span>
+                                        Retirada{withdrawals.length > 1 ? 's' : ''} do item
+                                      </span>
+                                      <span className="font-mono text-gray-600">
+                                        {retirado}/{totalPecas} PEÇA{totalPecas === 1 ? '' : 'S'}
+                                      </span>
+                                    </div>
+                                    {withdrawals.map((w, wIdx) => {
+                                      const qtd = Number(w.quantity) || 0
+                                      acumulado += qtd
+                                      const tipo =
+                                        qtd <= 0 || acumulado >= totalPecas ? 'TOTAL' : 'PARCIAL'
+                                      const resp = String(w.picked_up_by || '').trim()
+                                      const cpf = String(w.picked_up_cpf || '').trim()
+                                      const placa = String(w.picked_up_placa || '').trim()
+                                      const registradoPor = String(
+                                        w.marked_by_name || w.marked_by || '',
+                                      ).trim()
+                                      const quando = w.marked_at
+                                        ? formatWithdrawalDateTime(w.marked_at)
+                                        : ''
+                                      return (
+                                        <p
+                                          key={w.id || wIdx}
+                                          className="text-[9.5px] text-gray-700 font-mono leading-snug"
+                                        >
+                                          {quando && (
+                                            <span className="font-semibold">{quando} · </span>
+                                          )}
+                                          <span className="font-bold uppercase">{tipo}</span>
+                                          <span>
+                                            {' '}
+                                            · {qtd > 0 ? qtd : 'TOTAL'}{' '}
+                                            {qtd === 1 ? 'PEÇA' : 'PEÇAS'}
+                                          </span>
+                                          {resp && (
+                                            <span> · RETIRADO POR: {resp.toUpperCase()}</span>
+                                          )}
+                                          {cpf && <span> · CPF: {cpf}</span>}
+                                          {placa && <span> · PLACA: {placa.toUpperCase()}</span>}
+                                          {registradoPor && (
+                                            <span>
+                                              {' '}
+                                              · REGISTRADO POR: {registradoPor.toUpperCase()}
+                                            </span>
+                                          )}
+                                        </p>
+                                      )
+                                    })}
+                                  </div>
+                                )
                               })()}
                             </>
                           )
