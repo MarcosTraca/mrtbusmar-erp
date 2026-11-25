@@ -146,6 +146,165 @@ export function getFinanceAttachmentUrl(entry: FinanceEntryModel, fileName: stri
   return pb.files.getURL(entry, fileName)
 }
 
+/** [0.0.960] Origem do painel — último recurso do link no corpo da mensagem. */
+function getPanelOrigin(): string {
+  try {
+    return window.location?.origin || ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+=======
+const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+=======
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const fileUrl = getFinanceAttachmentUrl(entry, fileName)
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+ * Regra solicitada:
+=======
+/** [0.0.960] Origem do painel — último recurso do link no corpo da mensagem. */
+function getPanelOrigin(): string {
+  try {
+    return window.location?.origin || ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+ * Regra solicitada:
+=======
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const fileUrl = getFinanceAttachmentUrl(entry, fileName)
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+=======
+/** [0.0.960] Origem do painel — último recurso do link no corpo da mensagem. */
+function getPanelOrigin(): string {
+  try {
+    return window.location?.origin || ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+=======
+const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+=======
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const fileUrl = getFinanceAttachmentUrl(entry, fileName)
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+ * Regra solicitada:
+ * "assim que colocar a data do pagamento colocar com quitado, se não tiver a data a vencer" (ou vencido se due < hoje)
+ */
+export function deriveFinanceStatus(entry: {
+=======
+/** [0.0.960] Origem do painel — último recurso do link no corpo da mensagem. */
+function getPanelOrigin(): string {
+  try {
+    return window.location?.origin || ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+ * Regra solicitada:
+ * "assim que colocar a data do pagamento colocar com quitado, se não tiver a data a vencer" (ou vencido se due < hoje)
+ */
+export function deriveFinanceStatus(entry: {
+=======
+/** [0.0.960] Origem do painel — último recurso do link no corpo da mensagem. */
+function getPanelOrigin(): string {
+  try {
+    return window.location?.origin || ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+=======
+const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+=======
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const fileUrl = getFinanceAttachmentUrl(entry, fileName)
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+ * Regra solicitada:
+=======
+/** [0.0.960] Origem do painel — último recurso do link no corpo da mensagem. */
+function getPanelOrigin(): string {
+  try {
+    return window.location?.origin || ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+ * Regra solicitada:
+=======
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const fileUrl = getFinanceAttachmentUrl(entry, fileName)
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+=======
+/** [0.0.960] Origem do painel — último recurso do link no corpo da mensagem. */
+function getPanelOrigin(): string {
+  try {
+    return window.location?.origin || ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+=======
+const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+=======
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
+  const fileUrl = getFinanceAttachmentUrl(entry, fileName)
+
 /**
  * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
  * Regra solicitada:

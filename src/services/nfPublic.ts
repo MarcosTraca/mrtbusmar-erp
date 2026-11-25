@@ -43,6 +43,19 @@ export function parseNfSendHistory(raw: any): NfSendHistoryItem[] {
   return []
 }
 
+/**
+ * [0.0.960] Monta o link público da NF a partir do lançamento financeiro:
+ * `origin/nota/<nf_share_token>` quando o lançamento tem token; string vazia
+ * caso contrário (o chamador aplica o fallback — URL do anexo, origem do painel).
+ */
+export function buildNfPublicLink(entry: { nf_share_token?: string } | null | undefined): string {
+  const token = (entry?.nf_share_token || '').trim()
+  if (!token) return ''
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''
+  return `${origin}/nota/${encodeURIComponent(token)}`
+}
+
 /** Busca pública dos dados da NF pelo token (hook GET /backend/v1/mrt/nf-public/:token) */
 export async function getNfPublicByToken(token: string): Promise<NfPublicData> {
   const clean = encodeURIComponent(token.trim())
