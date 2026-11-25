@@ -129,6 +129,7 @@ import {
   type ClientContactPerson,
 } from '@/services/clients'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
+import { composeInvoiceNotesWithPurchaseOrder } from '@/lib/invoiceNotesPrefix'
 import { getSellers } from '@/services/sellers'
 import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'
 import { QuickClientModal } from '@/components/QuickClientModal'
@@ -1120,7 +1121,11 @@ export default function PropostaForm() {
             setRequesterEmail(prop.requester_email || '')
             setInvoiceNumber(prop.invoice_number || '')
             setInvoiceType(prop.invoice_type || '')
-            setInvoiceNotes(prop.invoice_notes || '')
+            // [0.0.975] Se a observação gravada veio sem o prefixo da OC (registros
+            // antigos), garante o prefixo já ao abrir a proposta para edição
+            setInvoiceNotes(
+              composeInvoiceNotesWithPurchaseOrder(prop.invoice_notes, prop.purchase_order_number),
+            )
             setFrete(prop.frete || 'FOB')
             setFreteTipoTerceirizado(prop.frete_tipo_terceirizado || 'Lalamove')
             setFreteTerceirizadoNome(prop.frete_terceirizado_nome || '')
@@ -2826,7 +2831,8 @@ export default function PropostaForm() {
         requester_email: requesterEmail,
         invoice_number: invoiceNumber,
         invoice_type: invoiceType,
-        invoice_notes: invoiceNotes,
+        // [0.0.975] OC prefixada na observação do corpo da NF (idempotente, nunca duplica)
+        invoice_notes: composeInvoiceNotesWithPurchaseOrder(invoiceNotes, purchaseOrderNumber),
         frete,
         frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
         frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
@@ -3207,7 +3213,11 @@ export default function PropostaForm() {
         requester_email: requesterEmail.trim(),
         invoice_number: invoiceNumber.trim(),
         invoice_type: invoiceType,
-        invoice_notes: invoiceNotes.trim(),
+        // [0.0.975] OC prefixada na observação do corpo da NF (idempotente, nunca duplica)
+        invoice_notes: composeInvoiceNotesWithPurchaseOrder(
+          invoiceNotes.trim(),
+          purchaseOrderNumber.trim(),
+        ),
         frete,
         frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
         frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
@@ -4109,6 +4119,8 @@ export default function PropostaForm() {
       service_type: serviceType,
       order_responsible: (orderResponsible || '').trim(),
       purchase_order_number: purchaseOrderNumber,
+      // [0.0.975] PDF sai com a mesma observação gravada (com prefixo da OC)
+      invoice_notes: composeInvoiceNotesWithPurchaseOrder(invoiceNotes, purchaseOrderNumber),
       frete,
       notes,
       items,
@@ -4227,6 +4239,8 @@ export default function PropostaForm() {
       service_type: serviceType,
       order_responsible: orderResponsible,
       purchase_order_number: purchaseOrderNumber,
+      // [0.0.975] corpo do WhatsApp sai com a mesma observação gravada (com prefixo da OC)
+      invoice_notes: composeInvoiceNotesWithPurchaseOrder(invoiceNotes, purchaseOrderNumber),
       frete,
       notes,
       items,
@@ -4520,6 +4534,8 @@ export default function PropostaForm() {
       service_type: serviceType,
       order_responsible: orderResponsible,
       purchase_order_number: purchaseOrderNumber,
+      // [0.0.975] corpo do E-mail sai com a mesma observação gravada (com prefixo da OC)
+      invoice_notes: composeInvoiceNotesWithPurchaseOrder(invoiceNotes, purchaseOrderNumber),
       frete,
       notes,
       items,
@@ -4769,7 +4785,8 @@ export default function PropostaForm() {
             requester_email: requesterEmail,
             invoice_number: invoiceNumber,
             invoice_type: invoiceType,
-            invoice_notes: invoiceNotes,
+            // [0.0.975] Impressão mostra a mesma observação gravada (com prefixo da OC)
+            invoice_notes: composeInvoiceNotesWithPurchaseOrder(invoiceNotes, purchaseOrderNumber),
             frete,
             frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
             frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome : '',
