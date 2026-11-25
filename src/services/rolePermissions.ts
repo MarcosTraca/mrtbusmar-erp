@@ -176,6 +176,13 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     description: 'EMISSÃO, PROGRAMAÇÃO E CONTROLE DE EXECUÇÃO DE OS',
   },
   {
+    key: 'os_historico_retirada',
+    name: 'HISTÓRICO DE RETIRADA (OS)',
+    path: '/ordens-servico',
+    category: 'PRINCIPAL',
+    description: 'VISUALIZAR, IMPRIMIR, INCLUIR E EDITAR RETIRADAS DE PEÇAS NA OS (CARD 10)',
+  },
+  {
     key: 'propostas',
     name: 'PROPOSTAS DE SERVIÇO (PS)',
     path: '/propostas',
@@ -392,6 +399,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     analise_credito: false,
     colaboradores: false,
     ordens_servico: true,
+    os_historico_retirada: true,
     propostas: false,
     itens: true,
     etiquetas: true,
@@ -438,6 +446,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     analise_credito: true,
     colaboradores: true,
     ordens_servico: true,
+    os_historico_retirada: true,
     propostas: true,
     itens: true,
     etiquetas: false,
@@ -484,6 +493,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     analise_credito: true,
     colaboradores: true,
     ordens_servico: true,
+    os_historico_retirada: true,
     propostas: true,
     itens: true,
     etiquetas: true,
@@ -530,6 +540,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     analise_credito: false,
     colaboradores: false,
     ordens_servico: true,
+    os_historico_retirada: true,
     propostas: true,
     itens: true,
     etiquetas: true,
@@ -564,6 +575,25 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
  * Regra do usuário: COMERCIAL vê e ENVIA/COMPARTILHA dados bancários (Bancos) e
  * localização (Unidades), mas NÃO edita, NÃO exclui e NÃO desativa.
  */
+/**
+ * [0.0.971] Ações padrão do módulo HISTÓRICO DE RETIRADA (OS) por cargo.
+ * Mantém, como fallback (quando não há registro gravado na matriz), exatamente
+ * o comportamento anterior aos gates configuráveis:
+ * - Admin: sempre tudo (fora da matriz, nunca bloqueado)
+ * - Financeiro: edita/visualiza/imprime (não inclui)
+ * - Comercial e Administrativo (Gerência): incluem/visualizam/imprimem
+ * - Produção: somente visualiza
+ */
+export const WITHDRAWAL_HISTORY_ACTION_DEFAULTS: Record<
+  string,
+  { can_add: boolean; can_edit: boolean; can_print: boolean }
+> = {
+  PRODUÇÃO: { can_add: false, can_edit: false, can_print: false },
+  FINANCEIRO: { can_add: false, can_edit: true, can_print: true },
+  ADMINISTRATIVO: { can_add: true, can_edit: false, can_print: false },
+  COMERCIAL: { can_add: true, can_edit: false, can_print: true },
+}
+
 export const ROLE_ACTION_OVERRIDES: Record<
   string,
   Record<string, Partial<RoleModulePermissionRules>>
@@ -688,14 +718,18 @@ export async function getRoleDetailedPermissionsMap(
   const result: Record<string, RoleModulePermissionRules> = {}
   SYSTEM_MODULES.forEach((mod) => {
     const canViewDefault = defaultViews[mod.key] ?? false
+    // [0.0.971] HISTÓRICO DE RETIRADA (OS): ações padrão por cargo (fallback = regra
+    // anterior); ações sem efeito nesse módulo (remover/salvar/exportar) nascem falsas.
+    const isWithdrawalModule = mod.key === 'os_historico_retirada'
+    const whActions = WITHDRAWAL_HISTORY_ACTION_DEFAULTS[normRole]
     result[mod.key] = {
       can_view: canViewDefault,
-      can_add: canViewDefault,
-      can_delete: canViewDefault,
-      can_edit: canViewDefault,
-      can_save: canViewDefault,
-      can_print: canViewDefault,
-      can_export: canViewDefault,
+      can_add: isWithdrawalModule && whActions ? whActions.can_add : canViewDefault,
+      can_delete: !isWithdrawalModule && canViewDefault,
+      can_edit: isWithdrawalModule && whActions ? whActions.can_edit : canViewDefault,
+      can_save: !isWithdrawalModule && canViewDefault,
+      can_print: isWithdrawalModule && whActions ? whActions.can_print : canViewDefault,
+      can_export: !isWithdrawalModule && canViewDefault,
       can_view_totals: normRole !== 'PRODUÇÃO',
       can_send: canViewDefault,
       can_deactivate: canViewDefault,
