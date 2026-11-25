@@ -907,7 +907,27 @@ export async function uploadOrderAttachment(
   }
 }
 
-export async function deleteServiceOrder(id: string): Promise<boolean> {
+export async function deleteServiceOrder(
+  id: string,
+  options?: { deletedBy?: string },
+): Promise<boolean> {
+  // [0.0.976] antes de excluir a OS, localiza as alocações de DISTRIBUIÇÃO DE
+  // PRODUÇÃO vinculadas (production_allocations.service_order = OS) — apagando a OS
+  // sozinha, elas ficariam órfãs na tela de Produção > Distribuição.
+  let allocationIds: string[] = []
+  try {
+    const allocs = await pb.collection('production_allocations').getFullList<{ id: string }>({
+      filter: `service_order = '${id}'`,
+      fields: 'id',
+    })
+    allocationIds = (allocs || []).map((a: any) => a.id).filter(Boolean)
+  } catch (allocErr) {
+    console.warn(
+      `Não foi possível listar alocações da OS ${id} (seguindo com a exclusão):`,
+      allocErr,
+    )
+  }
+
   // 0.0.756: antes de excluir a OS, localiza a proposta vinculada (via findOrderLinkedProposal,
   // que cobre ref_proposal_number da OS e o fallback ref_order_number da proposta) e limpa o
   // ref_order_number denormalizado dela — evita o "vínculo fantasma" que bloqueava a exclusão
@@ -921,6 +941,32 @@ export async function deleteServiceOrder(id: string): Promise<boolean> {
       `Não foi possível localizar a proposta vinculada à OS ${id} (seguindo com a exclusão):`,
       lookupErr,
     )
+  }
+
+  // [0.0.976] registro do histórico ANTES da exclusão (a order_history aponta para a
+  // OS por relation — depois que a OS sai, o histórico dela não é mais consultável).
+  try {
+    await pb.collection('order_history').create({
+      order_id: id,
+      usuario: (options?.deletedBy || 'SISTEMA').toUpperCase().trim(),
+      acao: 'EXCLUSÃO',
+      detalhe: allocationIds.length
+        ? `ORDEM DE SERVIÇO E DISTRIBUIÇÃO DE PRODUÇÃO EXCLUÍDAS (${allocationIds.length} ALOCAÇÃO(ÕES)) PELO USUÁRIO LOGADO`
+        : 'ORDEM DE SERVIÇO EXCLUÍDA PELO USUÁRIO LOGADO (SEM DISTRIBUIÇÃO VINCULADA)',
+    })
+  } catch (histErr) {
+    console.warn(`Não foi possível registrar o histórico de exclusão da OS ${id}:`, histErr)
+  }
+
+  // [0.0.976] apaga TODAS as alocações de produção/distribuição da OS (por peça/setor)
+  // ANTES da própria OS — se a alocação apagasse depois e falhasse no meio, a OS
+  // já teria ido embora e a alocação ficaria órfã de novo.
+  for (const allocId of allocationIds) {
+    try {
+      await pb.collection('production_allocations').delete(allocId)
+    } catch (allocDelErr) {
+      console.warn(`Falha ao apagar alocação ${allocId} da OS ${id} (seguindo):`, allocDelErr)
+    }
   }
 
   const deleted = await pb.collection('service_orders').delete(id)

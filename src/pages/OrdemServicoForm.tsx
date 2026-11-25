@@ -4705,10 +4705,13 @@ export function OrdemServicoForm() {
         console.warn('Erro ao remover contas a receber da OS excluída:', finDelErr)
       }
 
-      await deleteServiceOrder(id)
+      // [0.0.976] apagar a OS apaga também a DISTRIBUIÇÃO DE PRODUÇÃO vinculada
+      await deleteServiceOrder(id, {
+        deletedBy: user?.name || user?.email || 'Usuário',
+      })
       toast({
         title: 'Ordem de Serviço excluída',
-        description: 'A OS foi removida com sucesso.',
+        description: 'A OS e a distribuição de produção vinculada foram removidas com sucesso.',
       })
       navigate('/ordens-servico')
     } catch (err: any) {
@@ -10135,6 +10138,11 @@ export function OrdemServicoForm() {
               Tem certeza que deseja remover permanentemente a OS{' '}
               <strong className="text-[#22301E]">{officialNumber}</strong>?
             </DialogDescription>
+            {/* [0.0.976] aviso: apagar a OS apaga também a distribuição de produção */}
+            <div className="p-2.5 rounded-xl bg-[#FFF8F7] border border-[#F6C6C0] text-[11px] text-[#C76A5A] font-semibold flex items-center gap-1.5 uppercase">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[#C76A5A]" />
+              <span>A DISTRIBUIÇÃO DE PRODUÇÃO VINCULADA (SE HOUVER) SERÁ APAGADA JUNTO.</span>
+            </div>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0 mt-4">
             <Button

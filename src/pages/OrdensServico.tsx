@@ -856,10 +856,15 @@ export default function OrdensServico() {
     if (!orderToDelete) return
     setDeleting(true)
     try {
-      await deleteServiceOrder(orderToDelete.id)
+      // [0.0.976] apagar a OS apaga também a DISTRIBUIÇÃO DE PRODUÇÃO vinculada
+      await deleteServiceOrder(orderToDelete.id, {
+        deletedBy: user?.name || user?.email || 'Usuário',
+      })
       toast({
         title: 'ORDEM EXCLUÍDA',
-        description: 'A ORDEM DE SERVIÇO FOI REMOVIDA COM SUCESSO.',
+        description: allocations.some((a) => String(a.service_order) === orderToDelete.id)
+          ? 'A ORDEM DE SERVIÇO E A DISTRIBUIÇÃO DE PRODUÇÃO VINCULADA FORAM REMOVIDAS COM SUCESSO.'
+          : 'A ORDEM DE SERVIÇO FOI REMOVIDA COM SUCESSO.',
       })
       setDeleteModalOpen(false)
       setOrderToDelete(null)
@@ -2519,6 +2524,14 @@ export default function OrdensServico() {
                 </span>
               </div>
             )}
+            {/* [0.0.976] aviso: apagar a OS apaga também a distribuição de produção */}
+            {orderToDelete &&
+              allocations.some((a) => String(a.service_order) === orderToDelete.id) && (
+                <div className="p-2.5 rounded-xl bg-[#FFF8F7] border border-[#F6C6C0] text-[11px] text-[#C76A5A] font-semibold flex items-center gap-1.5 uppercase">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#C76A5A]" />
+                  <span>ESTA ORDEM POSSUI DISTRIBUIÇÃO DE PRODUÇÃO — ELA SERÁ APAGADA JUNTO.</span>
+                </div>
+              )}
           </DialogHeader>
 
           <DialogFooter className="pt-2 gap-2 sm:gap-0">
