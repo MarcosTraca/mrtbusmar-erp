@@ -1,0 +1,310 @@
+import { createPortal } from 'react-dom'
+import { Printer } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { CompanyLogoImage } from '@/components/CompanyLogoImage'
+import { formatDateTime2Digits, formatZeroPad } from '@/lib/formatters'
+import type { CompanyProfileModel } from '@/services/companyProfile'
+import type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
+import type { ClientModel } from '@/services/clients'
+
+/**
+ * [0.0.965] Folha de impressão dedicada do HISTÓRICO DE RETIRADAS da OS.
+ *
+ * Renderizada via Portal em document.body (FORA da subárvore do Dialog — mesmo
+ * padrão do ReciboPagamentoModal, evita removeChild do Radix). Na tela fica
+ * oculta (classe hidden-print); ao imprimir, o CSS global de impressão esconde
+ * TODO o app e exibe apenas `.withdrawal-print-portal` (ver main.css).
+ */
+
+export interface WithdrawalHistoryPrintModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Linhas consolidadas de retirada (item + registro) */
+  rows: Array<{ itemLabel: string; w: OsItemWithdrawal }>
+  /** Número oficial da OS (ex.: "123/26") */
+  officialNumber: string
+  /** Cliente da OS (para a linha de referência) */
+  client: ClientModel | null
+  companyProfile: CompanyProfileModel | null
+}
+
+export function WithdrawalHistoryPrintModal({
+  open,
+  onOpenChange,
+  rows,
+  officialNumber,
+  client,
+  companyProfile,
+}: WithdrawalHistoryPrintModalProps) {
+  const companyTradeName = (companyProfile?.trade_name || '').trim().toUpperCase()
+  const companyLegalName = (companyProfile?.legal_name || '').trim().toUpperCase()
+  const companyHeaderName = (companyTradeName || companyLegalName).toUpperCase()
+  const companyCnpj = (companyProfile?.cnpj || '').trim().toUpperCase()
+  const companyCity = (companyProfile?.city || '').trim().toUpperCase()
+  const companyState = (companyProfile?.state || '').trim().toUpperCase()
+  const companyCityState = [companyCity, companyState].filter(Boolean).join(' - ')
+  const companyPhone = (companyProfile?.phone || '').trim().toUpperCase()
+  const companyWhatsApp = (companyProfile?.whatsapp || '').trim().toUpperCase()
+  const companyEmail = (companyProfile?.email || '').trim().toUpperCase()
+
+  const companyAddressParts: string[] = []
+  if (companyProfile?.address?.trim()) {
+    let street = companyProfile.address.trim()
+    if (companyProfile.number?.trim()) street += `, ${companyProfile.number.trim()}`
+    if (companyProfile.complement?.trim()) street += ` - ${companyProfile.complement.trim()}`
+    companyAddressParts.push(street)
+  }
+  if (companyProfile?.neighborhood?.trim()) {
+    companyAddressParts.push(companyProfile.neighborhood.trim())
+  }
+  if (companyCityState) companyAddressParts.push(companyCityState)
+  if (companyProfile?.postal_code?.trim()) {
+    companyAddressParts.push(`CEP ${companyProfile.postal_code.trim()}`)
+  }
+  const companyFullAddress = companyAddressParts.join(' · ').toUpperCase()
+
+  const companyContacts = [
+    companyPhone ? `TEL: ${companyPhone}` : '',
+    companyWhatsApp ? `WHATSAPP: ${companyWhatsApp}` : '',
+    companyEmail ? `E-MAIL: ${companyEmail}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  const clientName = (client?.trade_name || client?.name || '').toUpperCase()
+
+  const totalPieces = rows.reduce((sum, r) => sum + (Number(r.w.quantity) || 0), 0)
+  const printDate = formatDateTime2Digits(new Date())
+
+  const handlePrint = () => {
+    const originalTitle = document.title
+    const docPrefix = companyTradeName || companyLegalName || 'OS'
+    document.title = `${docPrefix} - HISTORICO DE RETIRADAS ${officialNumber || ''}`.toUpperCase()
+    document.body.classList.add('printing-withdrawal-history')
+
+    setTimeout(() => {
+      try {
+        window.print()
+      } finally {
+        setTimeout(() => {
+          document.title = originalTitle
+          document.body.classList.remove('printing-withdrawal-history')
+        }, 1000)
+      }
+    }, 200)
+  }
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="w-[95vw] sm:max-w-3xl max-h-[92vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white uppercase flex items-center gap-2">
+              <Printer className="h-5 w-5 text-[#2070A0]" />
+              IMPRIMIR HISTÓRICO DE RETIRADAS
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+              FOLHA DE IMPRESSÃO INSTITUCIONAL DO HISTÓRICO DE RETIRADAS DESTA ORDEM DE SERVIÇO.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="pt-2 text-xs text-[#6E7A68] dark:text-[#9AAB96] uppercase space-y-1">
+            <p>
+              <span className="font-bold text-[#22301E] dark:text-white">ORDEM DE SERVIÇO:</span>{' '}
+              {officialNumber || '—'}
+            </p>
+            <p>
+              <span className="font-bold text-[#22301E] dark:text-white">CLIENTE:</span>{' '}
+              {clientName || '—'}
+            </p>
+            <p>
+              <span className="font-bold text-[#22301E] dark:text-white">REGISTROS:</span>{' '}
+              {rows.length} ·{' '}
+              <span className="font-bold text-[#22301E] dark:text-white">PEÇAS:</span> {totalPieces}
+            </p>
+          </div>
+
+          <DialogFooter className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-bold uppercase"
+            >
+              FECHAR
+            </Button>
+            <Button
+              type="button"
+              onClick={handlePrint}
+              disabled={rows.length === 0}
+              className="h-10 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-bold uppercase inline-flex items-center gap-1.5"
+            >
+              <Printer className="h-4 w-4" />
+              IMPRIMIR AGORA
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Documento de impressão — Portal direto no document.body (FORA do Dialog:
+          o Radix remove nós do portal durante a animação de saída e dispara
+          "Failed to execute 'removeChild'"). Oculto na tela; visível só na
+          impressão pelo CSS global (printing-withdrawal-history). */}
+      {typeof document !== 'undefined' &&
+        open &&
+        createPortal(
+          <div className="withdrawal-print-portal" id="withdrawal-history-print-area">
+            <div className="text-black bg-white p-6 font-sans max-w-[194mm] mx-auto text-xs">
+              {/* Cabeçalho institucional (mesmo padrão das demais impressões do sistema) */}
+              <div className="border-b-2 border-black pb-3 mb-4 flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3 flex-1 min-w-0">
+                  <CompanyLogoImage profile={companyProfile} boxClassName="h-16 w-28" />
+                  <div className="space-y-0.5 min-w-0">
+                    {companyHeaderName && (
+                      <h1 className="font-bold text-base tracking-wide uppercase leading-tight">
+                        {companyHeaderName}
+                      </h1>
+                    )}
+                    {companyLegalName &&
+                      companyTradeName &&
+                      companyLegalName !== companyTradeName && (
+                        <p className="text-[10px] uppercase text-gray-700">{companyLegalName}</p>
+                      )}
+                    {(companyCnpj || companyCityState) && (
+                      <p className="text-[10px] font-mono uppercase">
+                        {[companyCnpj ? `CNPJ: ${companyCnpj}` : '', companyCityState]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
+                    {companyFullAddress && (
+                      <p className="text-[9.5px] uppercase text-gray-700">{companyFullAddress}</p>
+                    )}
+                    {companyContacts && (
+                      <p className="text-[9px] uppercase text-gray-600">{companyContacts}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="text-right font-mono shrink-0">
+                  <span className="text-sm font-bold block">
+                    {officialNumber ? `OS nº ${officialNumber}` : 'ORDEM DE SERVIÇO'}
+                  </span>
+                  <span className="text-[10px] block">{printDate}</span>
+                </div>
+              </div>
+
+              {/* Título do documento */}
+              <div className="text-center my-4 py-2 border-y border-black bg-gray-50">
+                <h2 className="font-bold text-sm tracking-widest uppercase">
+                  HISTÓRICO DE RETIRADAS
+                </h2>
+              </div>
+
+              {/* Linha de referência (cliente) */}
+              <div className="mb-3 flex flex-col sm:flex-row justify-between gap-2 font-mono text-[11px] uppercase">
+                <span>
+                  <strong>CLIENTE:</strong> {clientName || '—'}
+                </span>
+                <span>
+                  <strong>EMITIDO EM:</strong> {printDate}
+                </span>
+              </div>
+
+              {/* Tabela do histórico */}
+              <table className="w-full text-left text-[11px] border-collapse">
+                <thead>
+                  <tr className="bg-gray-100 border-b-2 border-black">
+                    <th className="py-2 px-2 border border-black font-bold">ITEM</th>
+                    <th className="py-2 px-2 border border-black font-bold w-14 text-center">
+                      QTD
+                    </th>
+                    <th className="py-2 px-2 border border-black font-bold">
+                      RESPONSÁVEL PELA RETIRADA
+                    </th>
+                    <th className="py-2 px-2 border border-black font-bold">CPF</th>
+                    <th className="py-2 px-2 border border-black font-bold">PLACA</th>
+                    <th className="py-2 px-2 border border-black font-bold">MARCADO POR</th>
+                    <th className="py-2 px-2 border border-black font-bold">DATA/HORA</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="py-4 text-center border border-black text-gray-600 uppercase"
+                      >
+                        NENHUMA RETIRADA REGISTRADA PARA ESTA ORDEM DE SERVIÇO.
+                      </td>
+                    </tr>
+                  ) : (
+                    rows.map((r, i) => (
+                      <tr key={r.w.id || i} className="break-inside-avoid">
+                        <td className="py-1.5 px-2 border border-black uppercase">{r.itemLabel}</td>
+                        <td className="py-1.5 px-2 border border-black text-center font-mono font-bold">
+                          {Number(r.w.quantity) || 0}
+                        </td>
+                        <td className="py-1.5 px-2 border border-black uppercase">
+                          {r.w.picked_up_by || '—'}
+                        </td>
+                        <td className="py-1.5 px-2 border border-black font-mono">
+                          {r.w.picked_up_cpf || '—'}
+                        </td>
+                        <td className="py-1.5 px-2 border border-black font-mono">
+                          {r.w.picked_up_placa || '—'}
+                        </td>
+                        <td className="py-1.5 px-2 border border-black uppercase">
+                          {r.w.marked_by_name || r.w.marked_by || '—'}
+                        </td>
+                        <td className="py-1.5 px-2 border border-black font-mono">
+                          {formatDateTime2Digits(r.w.marked_at) || '—'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+                {rows.length > 0 && (
+                  <tfoot>
+                    <tr className="bg-gray-100">
+                      <td
+                        colSpan={2}
+                        className="py-2 px-2 border border-black font-bold uppercase text-right"
+                      >
+                        TOTAL DE PEÇAS
+                      </td>
+                      <td colSpan={5} className="py-2 px-2 border border-black font-mono font-bold">
+                        {totalPieces}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+
+              {/* Rodapé de assinatura */}
+              <div className="mt-10 flex flex-col sm:flex-row justify-between gap-6 text-[10px] uppercase">
+                <div className="text-center min-w-[200px]">
+                  <div className="border-b border-black w-48 mx-auto mb-1" />
+                  <span className="font-bold block">RESPONSÁVEL PELA ENTREGA</span>
+                </div>
+                <div className="text-center min-w-[200px]">
+                  <div className="border-b border-black w-48 mx-auto mb-1" />
+                  <span className="font-bold block">RESPONSÁVEL PELA RETIRADA</span>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}

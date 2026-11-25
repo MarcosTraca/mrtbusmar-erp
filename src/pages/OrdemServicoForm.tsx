@@ -144,6 +144,7 @@ import {
   findOrderLinkedProposal,
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
+import { WithdrawalHistoryPrintModal } from '@/components/WithdrawalHistoryPrintModal'
 import { exportOrderToPdf } from '@/lib/pdfExport'
 import {
   isPrintSuppressingToasts,
@@ -832,6 +833,157 @@ export function OrdemServicoForm() {
 
   // [0.0.936] RETIRADA PARCIAL DE ITENS — permissão (Comercial/Gerência/Admin) e estado do modal
   const canWithdraw = canMarkWithdrawal({ isAdmin: Boolean(isAdmin), role: canonicalUserRole })
+
+  // [0.0.965] Permissões do HISTÓRICO DE RETIRADAS (pedido do usuário):
+  // Administrador/Financeiro: EDITAR + VISUALIZAR + IMPRIMIR; Comercial: INCLUIR + VISUALIZAR + IMPRIMIR.
+  const isFinanceiroUser = canonicalUserRole === 'FINANCEIRO'
+  const canEditWithdrawalHistory = Boolean(isAdmin) || isFinanceiroUser
+  const canPrintWithdrawalHistory =
+    Boolean(isAdmin) || isFinanceiroUser || canonicalUserRole === 'COMERCIAL'
+  const [withdrawalHistoryPrintOpen, setWithdrawalHistoryPrintOpen] = useState(false)
+  // Edição de um registro de retirada existente (quem buscou, CPF, placa, data/hora, qtd)
+  const [editingWithdrawal, setEditingWithdrawal] = useState<{
+    itemIndex: number
+    withdrawalId: string
+  } | null>(null)
+  const [editWQty, setEditWQty] = useState('')
+  const [editWPickedBy, setEditWPickedBy] = useState('')
+  const [editWPickedCpf, setEditWPickedCpf] = useState('')
+  const [editWPickedPlaca, setEditWPickedPlaca] = useState('')
+  const [editWDateTime, setEditWDateTime] = useState('')
+  const [savingWithdrawalEdit, setSavingWithdrawalEdit] = useState(false)
+
+  // [0.0.965] Linhas consolidadas do histórico para a folha de impressão
+  const withdrawalPrintRows: Array<{ itemLabel: string; w: OsItemWithdrawal }> = useMemo(() => {
+    const rows: Array<{ itemLabel: string; w: OsItemWithdrawal }> = []
+    ;(items as OsItemWithStatus[]).forEach((it2, idx2) => {
+      const label = it2.name || it2.description || `ITEM ${formatZeroPad(idx2 + 1, 2)}`
+      for (const w2 of it2.withdrawals || []) {
+        rows.push({ itemLabel: label, w: w2 })
+      }
+    })
+    return rows
+  }, [items])
+
+  const openWithdrawalEdit = (itemIndex: number, w: OsItemWithdrawal) => {
+    const it = items[itemIndex] as OsItemWithStatus | undefined
+    if (!it) return
+    setEditingWithdrawal({ itemIndex, withdrawalId: w.id })
+    setEditWQty(String(Number(w.quantity) || 0))
+    setEditWPickedBy(w.picked_up_by || '')
+    setEditWPickedCpf((w as any).picked_up_cpf || '')
+    setEditWPickedPlaca((w as any).picked_up_placa || '')
+    // datetime-local usa horário local "yyyy-MM-ddTHH:mm"
+    const d = new Date(w.marked_at)
+    if (!Number.isNaN(d.getTime())) {
+      const pad = (n: number) => String(n).padStart(2, '0')
+      setEditWDateTime(
+        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      )
+    } else {
+      setEditWDateTime('')
+    }
+  }
+  const closeWithdrawalEdit = () => {
+    setEditingWithdrawal(null)
+    setEditWQty('')
+    setEditWPickedBy('')
+    setEditWPickedCpf('')
+    setEditWPickedPlaca('')
+    setEditWDateTime('')
+  }
+
+  // Salva a edição do registro de retirada PERSISTINDO IMEDIATAMENTE na OS
+  // (mesmo modelo de dados de osItemWithdrawal — array withdrawals dentro do item).
+  // Histórico permanente preservado: o registro é ALTERADO, nunca removido.
+  const handleSaveWithdrawalEdit = async () => {
+    if (!editingWithdrawal) return
+    const { itemIndex, withdrawalId } = editingWithdrawal
+    const it = items[itemIndex] as OsItemWithStatus | undefined
+    if (!it) return
+    const qty = Math.floor(Number(editWQty) || 0)
+    if (qty <= 0) {
+      toast({
+        title: 'Aviso',
+        description: 'Informe a quantidade de peças retiradas.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const who = editWPickedBy.trim().toUpperCase()
+    if (!who) {
+      toast({
+        title: 'Aviso',
+        description: 'Informe o RESPONSÁVEL PELA RETIRADA.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const markedAtIso = editWDateTime
+      ? new Date(editWDateTime).toISOString()
+      : new Date().toISOString()
+    const itemName = (it.name || it.description || 'ITEM').toUpperCase()
+    setSavingWithdrawalEdit(true)
+    try {
+      // Recalcula o status do item a partir das retiradas editadas
+      const editedWithdrawals = (it.withdrawals || []).map((w) =>
+        w.id === withdrawalId
+          ? {
+              ...w,
+              quantity: qty,
+              picked_up_by: who,
+              picked_up_cpf: editWPickedCpf.trim().toUpperCase(),
+              picked_up_placa: editWPickedPlaca.trim().toUpperCase(),
+              marked_at: markedAtIso,
+            }
+          : w,
+      )
+      const nextItemBase: OsItemWithStatus = { ...it, withdrawals: editedWithdrawals }
+      nextItemBase.item_status =
+        getRemainingQuantity(nextItemBase) === 0
+          ? 'RETIRADO'
+          : nextItemBase.item_status || 'FINALIZADO'
+      const nextItems = items.map((x, i) =>
+        i === itemIndex ? (nextItemBase as ServiceOrderItem) : x,
+      )
+      if (isEditing && id) {
+        const updated = await updateServiceOrder(id, { items: nextItems } as any)
+        setOrderRecord((prev) => (prev ? { ...prev, ...updated } : updated))
+        setInitialOrderState((prev: any) =>
+          prev ? { ...prev, items: JSON.parse(JSON.stringify(updated.items || [])) } : prev,
+        )
+        try {
+          await recordOrderHistory({
+            order_id: id,
+            usuario: user?.name || user?.email || 'SISTEMA',
+            acao: 'RETIRADA',
+            detalhe: `EDIÇÃO DE RETIRADA DE "${itemName}" — QTD: ${qty}, RESPONSÁVEL: ${who}`,
+          })
+          loadHistory(id)
+        } catch (hErr) {
+          console.warn('Erro ao gravar histórico da edição de retirada:', hErr)
+        }
+      }
+      setItems(nextItems)
+      toast({
+        title: isEditing ? 'Retirada atualizada e gravada' : 'Retirada atualizada',
+        description: isEditing
+          ? `Registro de "${itemName}" atualizado — ${qty} peça(s), responsável: ${who}.`
+          : `Registro de "${itemName}" atualizado. Salve a OS para gravar no histórico permanente.`,
+      })
+      closeWithdrawalEdit()
+    } catch (err: any) {
+      console.error('Erro ao salvar edição da retirada:', err)
+      toast({
+        title: 'Falha ao salvar edição',
+        description:
+          err?.message || 'Não foi possível salvar a edição da retirada. Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingWithdrawalEdit(false)
+    }
+  }
   const [withdrawalModalIndex, setWithdrawalModalIndex] = useState<number | null>(null)
   const [withdrawalQty, setWithdrawalQty] = useState('')
   const [withdrawalPickedBy, setWithdrawalPickedBy] = useState('')
@@ -5587,7 +5739,62 @@ export function OrdemServicoForm() {
                       DATA/HORA E QUANTIDADE POR PEÇA
                     </p>
                   </div>
-                  {renderSectionToggle(10)}
+                  {/* [0.0.965] IMPRIMIR (Admin/Financeiro/Comercial) + EDITAR (Admin/Financeiro) */}
+                  <div className="flex items-center gap-2">
+                    {canPrintWithdrawalHistory && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setWithdrawalHistoryPrintOpen(true)
+                        }}
+                        className="h-8 px-2.5 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[11px] font-bold text-[#2070A0] inline-flex items-center gap-1.5 shadow-2xs"
+                        title="Abre a folha de impressão institucional do histórico de retiradas"
+                      >
+                        <Printer className="h-3.5 w-3.5 text-[#2070A0]" />
+                        <span>IMPRIMIR</span>
+                      </Button>
+                    )}
+                    {canEditWithdrawalHistory && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          // Edita o registro de retirada mais RECENTE (maior marked_at)
+                          const allRows: Array<{ itemIndex: number; w: OsItemWithdrawal }> = []
+                          ;(items as OsItemWithStatus[]).forEach((it2, idx2) => {
+                            for (const w2 of it2.withdrawals || []) {
+                              allRows.push({ itemIndex: idx2, w: w2 })
+                            }
+                          })
+                          if (allRows.length === 0) {
+                            toast({
+                              title: 'Aviso',
+                              description: 'Nenhuma retirada registrada para editar nesta OS.',
+                            })
+                            return
+                          }
+                          const latest = allRows.reduce((acc, cur) =>
+                            new Date(cur.w.marked_at).getTime() >
+                            new Date(acc.w.marked_at).getTime()
+                              ? cur
+                              : acc,
+                          )
+                          openWithdrawalEdit(latest.itemIndex, latest.w)
+                        }}
+                        className="h-8 px-2.5 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[11px] font-bold text-[#2070A0] inline-flex items-center gap-1.5 shadow-2xs"
+                        title="Edita o registro de retirada mais recente (quem buscou, CPF, placa, data/hora e quantidade)"
+                      >
+                        <Pencil className="h-3.5 w-3.5 text-[#2070A0]" />
+                        <span>EDITAR</span>
+                      </Button>
+                    )}
+                    {renderSectionToggle(10)}
+                  </div>
                 </div>
                 {!isSectionCollapsed(10) && (
                   <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
@@ -5602,6 +5809,9 @@ export function OrdemServicoForm() {
                             <th className="py-3 px-3">PLACA</th>
                             <th className="py-3 px-3">MARCADO POR</th>
                             <th className="py-3 px-3">DATA/HORA</th>
+                            {canEditWithdrawalHistory && (
+                              <th className="py-3 px-2 w-14 text-center">AÇÕES</th>
+                            )}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F0F5EE]">
@@ -5620,6 +5830,19 @@ export function OrdemServicoForm() {
                                 owner?.description ||
                                 `ITEM ${formatZeroPad(idx2 + 1, 2)}`
                               )
+                            }
+                            const itemIndexOf = (wid: string) => {
+                              const owner = (items as OsItemWithStatus[]).find((it2) =>
+                                (it2.withdrawals || []).some((w2) => w2.id === wid),
+                              )
+                              return owner ? items.indexOf(owner) : -1
+                            }
+                            // Formatador local do corpo IIFE (mesmo formato dd/mm/aaaa hh:mm)
+                            const fmtWDateTime = (iso: string) => {
+                              const d = new Date(iso)
+                              if (Number.isNaN(d.getTime())) return ''
+                              const pad = (n: number) => String(n).padStart(2, '0')
+                              return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
                             }
                             allWithdrawals.forEach((w) =>
                               rows.push({ itemLabel: itemLabelOf(w.id), w }),
@@ -5654,8 +5877,23 @@ export function OrdemServicoForm() {
                                   {r.w.marked_by_name || r.w.marked_by || '—'}
                                 </td>
                                 <td className="py-2.5 px-3 font-mono text-[#22301E]">
-                                  {formatWithdrawalDateTime(r.w.marked_at) || '—'}
+                                  {fmtWDateTime(r.w.marked_at) || '—'}
                                 </td>
+                                {canEditWithdrawalHistory && (
+                                  <td className="py-2.5 px-2 text-center">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => openWithdrawalEdit(itemIndexOf(r.w.id), r.w)}
+                                      className="h-7 px-2 rounded-lg border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center gap-1"
+                                      title="Editar este registro de retirada"
+                                    >
+                                      <Pencil className="h-3 w-3" />
+                                      <span className="sr-only">EDITAR</span>
+                                    </Button>
+                                  </td>
+                                )}
                               </tr>
                             ))
                           })()}
@@ -9933,6 +10171,132 @@ export function OrdemServicoForm() {
         loading={fiscalDocsLoading}
         title="Enviar NF / XML / Boleto da OS"
       />
+
+      {/* [0.0.965] IMPRIMIR HISTÓRICO DE RETIRADAS — folha institucional (Admin/Financeiro/Comercial) */}
+      <WithdrawalHistoryPrintModal
+        open={withdrawalHistoryPrintOpen}
+        onOpenChange={setWithdrawalHistoryPrintOpen}
+        rows={withdrawalPrintRows}
+        officialNumber={officialNumber === 'OS-NOVA' ? 'NOVA' : officialNumber}
+        client={selectedClient}
+        companyProfile={companyProfile}
+      />
+
+      {/* [0.0.965] EDITAR RETIRADA — apenas Administrador e Financeiro */}
+      <Dialog
+        open={Boolean(editingWithdrawal)}
+        onOpenChange={(o) => {
+          if (!o) closeWithdrawalEdit()
+        }}
+      >
+        <DialogContent className="w-[95vw] sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white uppercase flex items-center gap-2">
+              <Pencil className="h-5 w-5 text-[#2070A0]" />
+              EDITAR RETIRADA
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+              ALTERE OS DADOS DO REGISTRO DE RETIRADA — O HISTÓRICO PERMANENTE É PRESERVADO.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="pt-2 space-y-3.5">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold uppercase text-[#22301E] dark:text-white">
+                QUANTIDADE DE PEÇAS
+              </Label>
+              <Input
+                type="number"
+                min={1}
+                inputMode="numeric"
+                value={editWQty}
+                onChange={(e) => setEditWQty(e.target.value)}
+                className="h-10 rounded-xl"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold uppercase text-[#22301E] dark:text-white">
+                RESPONSÁVEL PELA RETIRADA
+              </Label>
+              <Input
+                type="text"
+                value={editWPickedBy}
+                onChange={(e) => setEditWPickedBy(e.target.value)}
+                placeholder="NOME DE QUEM BUSCOU AS PEÇAS"
+                className="h-10 rounded-xl uppercase"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase text-[#22301E] dark:text-white">
+                  CPF
+                </Label>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  value={editWPickedCpf}
+                  onChange={(e) => setEditWPickedCpf(e.target.value)}
+                  placeholder="000.000.000-00"
+                  className="h-10 rounded-xl"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase text-[#22301E] dark:text-white">
+                  PLACA
+                </Label>
+                <Input
+                  type="text"
+                  value={editWPickedPlaca}
+                  onChange={(e) => setEditWPickedPlaca(e.target.value)}
+                  placeholder="ABC1D23"
+                  className="h-10 rounded-xl uppercase"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold uppercase text-[#22301E] dark:text-white">
+                DATA E HORA DA RETIRADA
+              </Label>
+              <Input
+                type="datetime-local"
+                value={editWDateTime}
+                onChange={(e) => setEditWDateTime(e.target.value)}
+                className="h-10 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={closeWithdrawalEdit}
+              disabled={savingWithdrawalEdit}
+              className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-bold uppercase"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSaveWithdrawalEdit}
+              disabled={savingWithdrawalEdit}
+              className="h-10 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-bold uppercase inline-flex items-center gap-1.5"
+            >
+              {savingWithdrawalEdit ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>SALVANDO…</span>
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  <span>SALVAR</span>
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

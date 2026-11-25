@@ -1347,7 +1347,8 @@ aside nav button {
    da logo para baixo, sem cabeçalho do sistema).
    ========================================================================== */
 .proposal-print-portal,
-.receipt-print-portal {
+.receipt-print-portal,
+.withdrawal-print-portal {
   display: none;
 }
 
@@ -1356,20 +1357,32 @@ aside nav button {
   body:has(#receipt-print-area) #root,
   body:has(.receipt-print-portal) #root,
   body.printing-receipt [role='dialog'],
-  body.printing-receipt [data-radix-portal] {
+  body.printing-receipt [data-radix-portal],
+  body.printing-withdrawal-history #root,
+  body:has(#withdrawal-history-print-area) #root,
+  body:has(.withdrawal-print-portal) #root {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  body.printing-withdrawal-history [role='dialog'],
+  body.printing-withdrawal-history [data-radix-portal] {
     display: none !important;
     visibility: hidden !important;
   }
 
   body.printing-receipt,
-  body:has(.receipt-print-portal) {
+  body:has(.receipt-print-portal),
+  body.printing-withdrawal-history,
+  body:has(.withdrawal-print-portal) {
     background: #ffffff !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
   .proposal-print-portal,
-  .receipt-print-portal {
+  .receipt-print-portal,
+  .withdrawal-print-portal {
     display: block !important;
     visibility: visible !important;
     position: static !important;
