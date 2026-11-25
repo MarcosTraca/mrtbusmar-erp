@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Download, Printer, MessageCircle, Mail, Copy, FileText, Paperclip } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
+import pb from '@/lib/pocketbase/client'
 import {
   type FinanceEntryModel,
   type FinanceAttachmentCategory,
@@ -20,6 +21,9 @@ import {
   parseFinanceAttachmentsMeta,
 } from '@/services/finance'
 import { composeFinanceDocLine } from '@/lib/financeDescription'
+import { ensureNfShareToken } from '@/services/nfPublic'
+import { getCurrentAuthUserName, recordFinanceHistory } from '@/services/financeHistory'
+import { buildNfSendHistoryAppend } from '@/services/nfPublic'
 import type { ClientModel } from '@/services/clients'
 import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
 import { CompanyLogoImage } from '@/components/CompanyLogoImage'
@@ -98,7 +102,27 @@ export const FiscalDocsSendModal: React.FC<FiscalDocsSendModalProps> = ({
   const resolveClient = (entry: FinanceEntryModel): ClientModel | undefined =>
     fixedClient || entry.expand?.client || clients.find((c) => c.id === entry.client)
 
-  const handleCopyEmailMessage = (doc: FiscalDocItem) => {
+  // [0.0.963] Token do link público /nota/<token>: gerado UMA VEZ e persistido
+  // (idempotente) antes de montar a mensagem, para NF, XML e Boleto; reenvio
+  // reaproveita o mesmo token. Também registra o envio no nf_send_history.
+  const ensureNfEntryToken = async (entry: FinanceEntryModel): Promise<FinanceEntryModel> => {
+    const token = await ensureNfShareToken(entry)
+    if (!token) return entry
+    try {
+      const hist = buildNfSendHistoryAppend(entry.nf_send_history, {
+        sent_at: new Date().toISOString(),
+        channel: 'whatsapp',
+        recipient: 'preparo-de-mensagem',
+        user: getCurrentAuthUserName(),
+      })
+      await pb.collection('finance_entries').update(entry.id, { nf_send_history: hist })
+    } catch (err) {
+      console.warn('Erro ao registrar nf_send_history:', err)
+    }
+    return { ...entry, nf_share_token: token }
+  }
+
+  const handleCopyEmailMessage = async (doc: FiscalDocItem) => {
     const client = resolveClient(doc.entry)
     if (!client) {
       toast({
@@ -108,8 +132,9 @@ export const FiscalDocsSendModal: React.FC<FiscalDocsSendModalProps> = ({
       })
       return
     }
+    const workingEntry = await ensureNfEntryToken(doc.entry)
     const { subject, body } = buildFinanceAttachmentMessage(
-      doc.entry,
+      workingEntry,
       doc.fileName,
       doc.category,
       client,
@@ -127,11 +152,12 @@ export const FiscalDocsSendModal: React.FC<FiscalDocsSendModalProps> = ({
       .catch(() => toast({ title: 'Não foi possível copiar', variant: 'destructive' }))
   }
 
-  const handleOpenWhatsApp = (doc: FiscalDocItem) => {
+  const handleOpenWhatsApp = async (doc: FiscalDocItem) => {
     const client = resolveClient(doc.entry)
-    const url = client
-      ? buildFinanceAttachmentWhatsAppUrl(doc.entry, doc.fileName, doc.category, client)
-      : null
+    if (!client) return
+    // [0.0.963] Gera/reaproveita o token ANTES de montar a mensagem (idempotente)
+    const workingEntry = await ensureNfEntryToken(doc.entry)
+    const url = buildFinanceAttachmentWhatsAppUrl(workingEntry, doc.fileName, doc.category, client)
     if (!url) {
       toast({
         title: 'WhatsApp não cadastrado',

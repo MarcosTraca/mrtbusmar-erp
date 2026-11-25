@@ -122,7 +122,12 @@ import { convertGmpeRow, extractPaidDateFromNotes } from '@/lib/financeImport'
 import pb from '@/lib/pocketbase/client'
 import { getFinanceHistory, type FinanceHistoryModel } from '@/services/financeHistory'
 import { recordFinanceHistory, getCurrentAuthUserName } from '@/services/financeHistory'
-import { buildNfSendHistoryAppend } from '@/services/nfPublic'
+import {
+  buildNfPublicLink,
+  buildNfSendHistoryAppend,
+  ensureNfShareToken,
+  generateNfShareToken,
+} from '@/services/nfPublic'
 import {
   buildFinanceAttachmentWhatsAppUrl,
   buildFinanceAttachmentMailtoUrl,
@@ -1038,14 +1043,6 @@ export default function Financeiro() {
   const [nfPromptOpen, setNfPromptOpen] = useState(false)
   const [nfPromptEntry, setNfPromptEntry] = useState<FinanceEntryModel | null>(null)
 
-  // Mesmo padrão do share_token da OS/Proposta: alfanumérico de 8 caracteres
-  const generateNfShareToken = (): string => {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
-    let out = ''
-    for (let i = 0; i < 8; i++) out += chars.charAt(Math.floor(Math.random() * chars.length))
-    return out
-  }
-
   // Enviar mensagens é permitido a Comercial/Financeiro/Administrativo/Admin
   // (cargo canônico — nunca 'GERÊNCIA', que não existe em sellers)
   const canSendNfMessages = (role: string): boolean =>
@@ -1071,18 +1068,11 @@ export default function Financeiro() {
     try {
       const nowIso = new Date().toISOString()
       const userName = getCurrentAuthUserName()
-      // Salvaguarda: se o token vier vazio no record retornado (ex.: campo oculto
-      // na API), gera na hora e persiste antes de montar o link /nota/...
-      let token = (entry.nf_share_token || '').trim()
-      if (!token) {
-        token = generateNfShareToken()
-        try {
-          await pb.collection('finance_entries').update(entry.id, { nf_share_token: token })
-        } catch (tokenErr) {
-          console.warn('Erro ao persistir nf_share_token:', tokenErr)
-        }
-      }
-      const publicUrl = `${window.location.origin}/nota/${token}`
+      // [0.0.963] Salvaguarda idempotente: se o lançamento não tem
+      // nf_share_token, gera e persiste ANTES de montar o link /nota/...;
+      // se já tem, reaproveita (reenvio não gera token novo).
+      const token = await ensureNfShareToken(entry)
+      const publicUrl = buildNfPublicLink({ nf_share_token: token })
       const histAppend = (channel: any, recipient: string) =>
         buildNfSendHistoryAppend(entry.nf_send_history, {
           sent_at: nowIso,
@@ -1128,7 +1118,7 @@ export default function Financeiro() {
 
       if (choice === 'whatsapp') {
         const url = buildFinanceAttachmentWhatsAppUrl(
-          entry,
+          token ? { ...entry, nf_share_token: token } : entry,
           fileName,
           'Nota Fiscal',
           client,
@@ -1170,7 +1160,7 @@ export default function Financeiro() {
 
       // E-mail
       const mailUrl = buildFinanceAttachmentMailtoUrl(
-        entry,
+        token ? { ...entry, nf_share_token: token } : entry,
         fileName,
         'Nota Fiscal',
         client,
@@ -1309,7 +1299,7 @@ export default function Financeiro() {
       formType === 'receivable' && savedNfNumber !== '' && savedNfNumber !== previousNfNumber
     const nfShareTokenForPayload =
       formType === 'receivable' && savedNfNumber
-        ? editingEntry?.nf_share_token || generateNfShareToken()
+        ? (editingEntry?.nf_share_token || '').trim() || generateNfShareToken()
         : undefined
 
     let savedEntry: FinanceEntryModel | null = null

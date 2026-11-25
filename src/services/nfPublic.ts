@@ -44,16 +44,80 @@ export function parseNfSendHistory(raw: any): NfSendHistoryItem[] {
 }
 
 /**
- * [0.0.960] Monta o link público da NF a partir do lançamento financeiro:
- * `origin/nota/<nf_share_token>` quando o lançamento tem token; string vazia
- * caso contrário (o chamador aplica o fallback — URL do anexo, origem do painel).
+ * [0.0.963] Origem pública de PRODUÇÃO do app (mesma do index.html/ogMetaTags).
+ * O link da NF que vai para o CLIENTE deve apontar sempre para cá — nunca para
+ * hosts de preview (*.shrd01.internal.goskip.dev) nem para a origem interna do
+ * painel, que quebrariam o cartão de prévia do WhatsApp e a confirmação.
+ */
+const NF_PUBLIC_PROD_ORIGIN = 'https://mrt-busmar-app-344b9.goskip.app'
+
+/** Hosts que NUNCA podem vazar no link da NF enviada ao cliente. */
+function isInternalNfHost(hostname: string): boolean {
+  return (
+    hostname.includes('.shrd01.internal.') ||
+    hostname.includes('localhost') ||
+    hostname === '127.0.0.1' ||
+    hostname.includes('internal.goskip')
+  )
+}
+
+/**
+ * [0.0.960/0.0.963] Monta o link público da NF a partir do lançamento financeiro:
+ * `https://mrt-busmar-app-344b9.goskip.app/nota/<nf_share_token>` quando o
+ * lançamento tem token; string vazia caso contrário (o chamador aplica o
+ * fallback — URL do anexo, origem do painel).
  */
 export function buildNfPublicLink(entry: { nf_share_token?: string } | null | undefined): string {
   const token = (entry?.nf_share_token || '').trim()
   if (!token) return ''
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''
-  return `${origin}/nota/${encodeURIComponent(token)}`
+
+  // Se estivermos no domínio de produção, usa a própria origem; em qualquer
+  // outro host (preview/internal/localhost) força a origem de produção.
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    try {
+      const host = new URL(window.location.origin).hostname
+      if (!isInternalNfHost(host) && host.endsWith('.goskip.app')) {
+        return `${window.location.origin}/nota/${encodeURIComponent(token)}`
+      }
+    } catch {
+      /* cai no fallback de produção abaixo */
+    }
+  }
+  return `${NF_PUBLIC_PROD_ORIGIN}/nota/${encodeURIComponent(token)}`
+}
+
+/**
+ * [0.0.963] Gera um nf_share_token novo (padrão do projeto: 8 chars alfanum,
+ * mesmo alfabeto do share_token de proposta/OS — sem caracteres ambíguos).
+ */
+export function generateNfShareToken(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
+  let out = ''
+  for (let i = 0; i < 8; i++) out += chars.charAt(Math.floor(Math.random() * chars.length))
+  return out
+}
+
+/**
+ * [0.0.963] Garante que o lançamento tenha nf_share_token ANTES de montar a
+ * mensagem de envio da NF. Idempotente: se já existe token, reaproveita (um
+ * reenvio NÃO gera token novo); se não existe, gera e persiste no
+ * finance_entries. Devolve sempre o token em vigor (string vazia só se a
+ * persistência falhar — o chamador aplica o fallback de anexo).
+ */
+export async function ensureNfShareToken(
+  entry: { id: string; nf_share_token?: string } | null | undefined,
+): Promise<string> {
+  const existing = (entry?.nf_share_token || '').trim()
+  if (existing) return existing
+  if (!entry?.id) return ''
+  const token = generateNfShareToken()
+  try {
+    await pb.collection('finance_entries').update(entry.id, { nf_share_token: token })
+    return token
+  } catch (err) {
+    console.warn('Erro ao persistir nf_share_token:', err)
+    return ''
+  }
 }
 
 /** Busca pública dos dados da NF pelo token (hook GET /backend/v1/mrt/nf-public/:token) */

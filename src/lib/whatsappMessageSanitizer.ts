@@ -40,6 +40,9 @@ const ANY_URL_PATTERN = /https?:\/\/[^\s)>\]]+/gi
 function isUsefulUrl(url: string): boolean {
   const u = url.toLowerCase()
   if (/\/(nota|os)\/[a-z0-9]/i.test(u)) return true
+  // [0.0.963] Link público de produção da NF (cartão de prévia do WhatsApp):
+  // o domínio do app publicado nunca é tratado como URL de backend solta.
+  if (u.includes('mrt-busmar-app-344b9.goskip.app')) return true
   if (/\.pdf(\?|#|$)/.test(u)) return true
   if (/(waze\.com|google\.[a-z.]+\/maps|maps\.google|wa\.me|whatsapp\.com)/.test(u)) return true
   if (IMAGE_EXT_PATTERN.test(u)) return false
