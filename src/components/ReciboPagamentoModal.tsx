@@ -261,7 +261,13 @@ export function ReciboPagamentoModal({
   // [0.0.845] Balão NF CLIENTE — só com os 3 campos da OS preenchidos
   const invoiceBalloon = serviceOrder
     ? {
-        number: (serviceOrder.invoice_client_number || '').trim(),
+        // [0.0.982] Campo único da NF do cliente (decisão 0.0.979): invoice_number
+        // com fallback para o legado invoice_client_number
+        number: (
+          (serviceOrder as any).invoice_number ||
+          serviceOrder.invoice_client_number ||
+          ''
+        ).trim(),
         type: (serviceOrder.invoice_client_type || '').trim(),
         cfop: (serviceOrder.invoice_client_cfop || '').trim(),
       }

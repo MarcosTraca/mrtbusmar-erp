@@ -1662,11 +1662,25 @@ export async function exportOrderToPdf(
       color: COLOR_DARK,
     })
   }
+  // [0.0.982] Observação no corpo da nota (espelho da PS) — linha única abaixo do
+  // SOLICITANTE, mesmo padrão: ausente = nada é desenhado e nada é deslocado.
+  const obsNotes = ((order as any).invoice_notes || '').toUpperCase().trim()
+  const obsShift = obsNotes ? 11 : 0
+  if (obsNotes) {
+    doc.drawText({
+      text: `OBS. DA NOTA: ${obsNotes}`.slice(0, 48),
+      x: colRightX,
+      y: currentY + 69 + ocShift,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+  }
   const freteStr = (order.frete || 'FOB').toUpperCase()
   doc.drawText({
     text: `TRANSPORTE / FRETE: ${freteStr}`,
     x: colRightX,
-    y: currentY + 69 + ocShift,
+    y: currentY + 69 + ocShift + obsShift,
     fontSize: 7.5,
     font: 'F2',
     color: COLOR_DARK,
@@ -1682,7 +1696,7 @@ export async function exportOrderToPdf(
   if (balInvCfop) clientInvoiceLines.push(['CFOP', balInvCfop])
   let balBottom = -1
   if (clientInvoiceLines.length > 0) {
-    const balY = currentY + 70 + ocShift
+    const balY = currentY + 70 + ocShift + obsShift
     const balH = 18 + clientInvoiceLines.length * 11
     const colRightW = halfW - 8
     balBottom = balY + balH
