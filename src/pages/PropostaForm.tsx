@@ -246,6 +246,30 @@ function parseLegacyServices(_desc?: string): string[] {
   return []
 }
 
+// Casamento tolerante entre o texto gravado da condição de pagamento e as formas
+// cadastradas: remove sufixo entre parênteses (ex.: " (2X)"), trim e comparação
+// case-insensitive/sem acentos. Usado na carga de proposta existente e na duplicação.
+const stripPaymentTermParenSuffix = (s: string) => (s || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim()
+const normalizePaymentTermText = (s: string) =>
+  normalizeSearch(stripPaymentTermParenSuffix(s || ''))
+    .replace(/\s+/g, ' ')
+    .trim()
+const matchPaymentMethodByText = (
+  raw: string | null | undefined,
+  list: PaymentMethodModel[],
+): PaymentMethodModel | undefined => {
+  const target = normalizePaymentTermText(raw || '')
+  if (!target) return undefined
+  let match = list.find((pm) => normalizePaymentTermText(pm.name || '') === target)
+  if (!match) {
+    match = list.find((pm) => {
+      const nm = normalizePaymentTermText(pm.name || '')
+      return nm !== '' && (nm.includes(target) || target.includes(nm))
+    })
+  }
+  return match
+}
+
 export default function PropostaForm() {
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
@@ -1062,7 +1086,8 @@ export default function PropostaForm() {
   useEffect(() => {
     loadDependencies().then((deps) => {
       const todayStr = new Date().toISOString().slice(0, 10)
-      const in10Days = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10)
+      // Fix: validade de proposta nova = emissão + 5 dias
+      const in5Days = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)
 
       if (isEditing && id) {
         setLoading(true)
@@ -1084,7 +1109,7 @@ export default function PropostaForm() {
             )
             setRefOrderNumber(prop.ref_order_number || '')
             setExecutionDeadline(prop.execution_deadline || '02 a 04 dias úteis')
-            setValidUntil(prop.valid_until ? prop.valid_until.slice(0, 10) : in10Days)
+            setValidUntil(prop.valid_until ? prop.valid_until.slice(0, 10) : in5Days)
             setServiceType(prop.service_type || 'Corte a Laser')
             setStatus(prop.status || 'rascunho')
             const loadedCommercial =
@@ -1092,8 +1117,12 @@ export default function PropostaForm() {
             const loadedPayment = displayTerm(
               prop.payment_term || (deps?.pms[0]?.name ?? 'À VISTA INTEGRAL'),
             )
+            // Fix: casa o texto gravado (ex.: "50% SINAL + 50% RETIRADA (2X)") com a forma
+            // cadastrada para o dropdown mostrar a forma em vez de "NENHUMA FORMA CADASTRADA"
+            const matchedLoadedPm = matchPaymentMethodByText(prop.payment_term, deps?.pms || [])
+            const resolvedPaymentTerm = matchedLoadedPm?.name?.trim() || loadedPayment
             setCommercialStatus(loadedCommercial)
-            setPaymentTerm(loadedPayment)
+            setPaymentTerm(resolvedPaymentTerm)
             setPaymentModality(prop.payment_modality || '')
             setCardBrand(prop.card_brand || '')
 
@@ -1265,7 +1294,44 @@ export default function PropostaForm() {
 
             // Parcelas salvas no registro
             const parsedInsts = parseProposalInstallments(prop.installments_data)
-            if (parsedInsts && parsedInsts.length > 0) {
+            if (isDuplicate) {
+              // DUPLICAÇÃO: NÃO trata como editado manualmente — recalcula as parcelas
+              // pela regra da forma casada sobre o total ATUAL dos itens (quantidades
+              // que a usuária alterou). Regra 50/50 => 2 parcelas (novo total / 2 cada)
+              isInstallmentsManuallyEditedRef.current = false
+              lastPaymentTermRef.current = ''
+              lastTotalAmountRef.current = 0
+              const dupTotal =
+                Math.round(
+                  loadedItems.reduce(
+                    (acc, it) =>
+                      acc +
+                      (Number(it.subtotal) ||
+                        (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0)),
+                    0,
+                  ) * 100,
+                ) / 100
+              if (matchedLoadedPm) {
+                const dupBaseDate = prop.issue_date
+                  ? new Date(`${prop.issue_date.slice(0, 10)}T12:00:00`)
+                  : new Date()
+                applyPaymentMethodInstallments(matchedLoadedPm, dupTotal, dupBaseDate)
+              } else if (parsedInsts && parsedInsts.length > 1) {
+                const part = Math.floor((dupTotal / parsedInsts.length) * 100) / 100
+                const recalc = parsedInsts.map((inst, i) => {
+                  const val =
+                    i === parsedInsts.length - 1
+                      ? Math.round((dupTotal - part * (parsedInsts.length - 1)) * 100) / 100
+                      : part
+                  return { ...inst, amount: val, receipt_amount: val }
+                })
+                setInstallments(recalc)
+              } else if (parsedInsts && parsedInsts.length === 1) {
+                setInstallments([{ ...parsedInsts[0], amount: dupTotal, receipt_amount: dupTotal }])
+              } else {
+                setInstallments([])
+              }
+            } else if (parsedInsts && parsedInsts.length > 0) {
               setInstallments(parsedInsts)
               isInstallmentsManuallyEditedRef.current = true
             }
@@ -1290,7 +1356,7 @@ export default function PropostaForm() {
         })
 
         setIssueDate(todayStr)
-        setValidUntil(in10Days)
+        setValidUntil(in5Days)
         setExecutionDeadline('02 a 04 dias úteis')
         setServiceType('Corte a Laser')
         setStatus('rascunho')
@@ -1854,7 +1920,13 @@ export default function PropostaForm() {
       (matchingPm.permite_dividir || (matchingPm.installments && matchingPm.installments > 1))
     ) {
       lastPaymentTermRef.current = paymentTerm
+      // Fix: enquanto as parcelas NÃO forem editadas manualmente, mudanças no total
+      // (quantidades alteradas, criação nova) recalculam as parcelas pela regra da forma
+      const totalChangedNow = Math.abs(lastTotalAmountRef.current - totalAmount) >= 0.01
       lastTotalAmountRef.current = totalAmount
+      if (!isInstallmentsManuallyEditedRef.current && totalChangedNow && totalAmount > 0) {
+        applyPaymentMethodInstallments(matchingPm, totalAmount)
+      }
       return
     }
 
@@ -2175,8 +2247,10 @@ export default function PropostaForm() {
   const applyPaymentMethodInstallments = (
     pm: PaymentMethodModel,
     targetTotal: number = totalAmount,
+    baseDateOverride?: Date,
   ) => {
-    const baseDate = issueDate ? new Date(`${issueDate}T12:00:00`) : new Date()
+    const baseDate =
+      baseDateOverride || (issueDate ? new Date(`${issueDate}T12:00:00`) : new Date())
     const instCount = Math.max(1, pm.installments || 1)
 
     // Caso 1: À VISTA COM DIVISÃO (SINAL + RETIRADA)
