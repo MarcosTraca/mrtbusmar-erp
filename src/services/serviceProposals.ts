@@ -995,9 +995,13 @@ export function normalizeResponseChannel(channel?: string): string | undefined {
 
 /**
  * Registra a aprovação da proposta pelo cliente na tela pública.
- * Grava client_response='Aprovado', status comercial='Aprovado', status operacional='aceita',
- * dispara a geração automática da Ordem de Serviço (espelho) se ainda não existir,
+ * Grava client_response='Aprovado', status comercial='Aprovado', status operacional='aceita'
  * e notifica o vendedor responsável no sino 🔔.
+ *
+ * [0.0.973] A aprovação NÃO gera mais Ordem de Serviço automaticamente (nem contas a
+ * receber): a proposta fica apenas APROVADA. A OS é criada MANUALMENTE pelo botão
+ * "GERAR OS" na tela da proposta (PropostaForm -> handleGenerateOrder ->
+ * createMirrorServiceOrder), que também gera a distribuição/produção como antes.
  */
 export async function approveProposalByClient(
   proposalIdOrToken: string,
@@ -1010,105 +1014,6 @@ export async function approveProposalByClient(
   }
 
   const nowIso = new Date().toISOString()
-  let generatedOrderNumber: string | undefined = proposal.ref_order_number
-
-  // Disparar geração automática da OS espelho se não houver
-  if (!generatedOrderNumber) {
-    try {
-      const canonicalProductionTypes = await getCanonicalProductionTypeNames()
-      const { createServiceOrder, getNextServiceOrderNumber, formatOrderOfficialNumber } =
-        await import('./serviceOrders')
-      const currentYear = new Date().getFullYear()
-      const nextOs = await getNextServiceOrderNumber(currentYear)
-      const formattedOsNum = formatOrderOfficialNumber(nextOs.number, nextOs.seq, nextOs.year)
-
-      const officialProposalNumber = formatProposalOfficialNumber(
-        proposal.number,
-        proposal.proposal_seq,
-        proposal.proposal_year,
-      )
-
-      const items = parseProposalItems(proposal.items, canonicalProductionTypes)
-      const installments = parseProposalInstallments(proposal.installments_data)
-      const attachments = parseProposalAttachments(proposal.attachments_data)
-      const internalComments = parseProposalInternalComments(proposal.internal_comments)
-
-      const newOrder = await createServiceOrder({
-        number: formattedOsNum,
-        order_seq: nextOs.seq,
-        order_year: nextOs.year,
-        client: proposal.client,
-        status: 'Enviado a Produção',
-        commercial_status: 'Aprovada',
-        internal_comments: internalComments,
-        print_observacoes:
-          typeof (proposal as any).print_observacoes === 'boolean'
-            ? (proposal as any).print_observacoes
-            : true,
-        print_comentarios:
-          typeof (proposal as any).print_comentarios === 'boolean'
-            ? (proposal as any).print_comentarios
-            : false,
-        service_type: proposal.service_type || 'Corte e Dobra',
-        description: `MRT BUSMAR - Prop. Serv nº ${officialProposalNumber} (Aprovada pelo cliente)`,
-        ref_proposal_number: officialProposalNumber,
-        execution_deadline: proposal.execution_deadline || '5 dias úteis',
-        order_responsible: proposal.order_responsible || proposal.responsible || 'Comercial',
-        purchase_order_number: proposal.purchase_order_number || '',
-        invoice_type: proposal.invoice_type || 'Beneficiamento de Material',
-        invoice_number: proposal.invoice_number || '',
-        frete: proposal.frete || 'FOB',
-        items: items.map((it) => ({
-          itemId: it.itemId,
-          name: it.name,
-          unit: it.unit,
-          quantity: it.quantity,
-          unitPrice: it.unitPrice,
-          subtotal: it.subtotal,
-          // [0.0.779] sem fallback para o nome do item (evita "balão" duplicado na impressão)
-          description: (it.description || '').trim(),
-          serviceTypes: sanitizeServiceTypeNames(it.serviceTypes || [], [
-            ...canonicalProductionTypes,
-          ]),
-        })),
-        total: proposal.total || 0,
-        installments_data: installments,
-        attachments_data: attachments,
-        value_composition: proposal.value_composition || undefined,
-        notes: proposal.notes || '',
-        payment_term: proposal.payment_term || 'À vista',
-        payment_modality: proposal.payment_modality || '',
-        // [0.0.771] propaga a lista completa de formas de quitação para a OS gerada
-        payment_modalities: normalizeModalitiesList(
-          (proposal as any).payment_modalities ?? proposal.payment_modality,
-        ),
-        card_brand: proposal.card_brand || '',
-        responsible: proposal.order_responsible || proposal.responsible || 'Comercial',
-      })
-
-      generatedOrderNumber = newOrder.number || formattedOsNum
-
-      // Geração automática de Contas a Receber no Financeiro ao aprovar
-      try {
-        const { generateReceivablesFromServiceOrder } = await import('./finance')
-        await generateReceivablesFromServiceOrder({
-          orderId: newOrder.id,
-          orderNumber: newOrder.number || formattedOsNum,
-          client: proposal.client,
-          total: proposal.total || 0,
-          paymentTerm: proposal.payment_term || 'À vista',
-          installmentsData: installments,
-          refProposalNumber: officialProposalNumber,
-          issueDate: new Date().toISOString(),
-          responsibleName: proposal.order_responsible || proposal.responsible || 'Comercial',
-        })
-      } catch (finErr) {
-        console.warn('Erro ao gerar contas a receber na aprovação da proposta:', finErr)
-      }
-    } catch (osErr) {
-      console.error('Erro ao gerar Ordem de Serviço na aprovação pelo cliente:', osErr)
-    }
-  }
 
   const normalizedChannel = normalizeResponseChannel(channel)
 
@@ -1118,7 +1023,7 @@ export async function approveProposalByClient(
     client_response_channel: normalizedChannel,
     status: 'aceita',
     commercial_status: 'Aprovada',
-    ref_order_number: generatedOrderNumber || proposal.ref_order_number,
+    ref_order_number: proposal.ref_order_number,
   })
 
   // Disparar notificação no sino 🔔 para matriz e vendedor responsável sem duplicata
@@ -1140,13 +1045,13 @@ export async function approveProposalByClient(
       status: 'Aprovada',
       responsibleName: proposal.responsible || proposal.order_responsible,
       localExecucao: proposal.local_execucao || 'Matriz',
-      orderNumber: generatedOrderNumber || proposal.ref_order_number,
+      orderNumber: proposal.ref_order_number,
     })
   } catch (notifErr) {
     console.error('Erro ao criar notificação de proposta aprovada:', notifErr)
   }
 
-  return { proposal: updatedProposal, orderNumber: generatedOrderNumber }
+  return { proposal: updatedProposal, orderNumber: proposal.ref_order_number }
 }
 
 /**

@@ -164,13 +164,7 @@ import {
   normalizeCommercialStatusName,
 } from '@/services/commercialStatuses'
 import { recordProposalSentOrPrinted } from '@/services/serviceProposals'
-import {
-  getServiceOrders,
-  createServiceOrder,
-  getNextServiceOrderNumber,
-  formatOrderOfficialNumber,
-  type ServiceOrderModel,
-} from '@/services/serviceOrders'
+import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
 import { logProposalBillingValidation } from '@/services/creditAnalysis'
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
 import {
@@ -178,11 +172,7 @@ import {
   verifyManagerOrAdminPassword,
   type ManagerOrAdminOption,
 } from '@/services/proposalCancellation'
-import {
-  getClientDebtSummary,
-  generateReceivablesFromServiceOrder,
-  type ClientDebtSummary,
-} from '@/services/finance'
+import { getClientDebtSummary, type ClientDebtSummary } from '@/services/finance'
 import {
   getCreditAnalysisHistory,
   requestBillingReleaseFromProposal,
@@ -3153,8 +3143,6 @@ export default function PropostaForm() {
         ...clientDocsAttachments,
       ]
 
-      let generatedOrderInfo: string | null = null
-
       // Bloqueio rigoroso: se proposta for cancelada, jamais gera OS
       if (isApprovedStatus && isCancelled) {
         toast({
@@ -3166,145 +3154,10 @@ export default function PropostaForm() {
         return
       }
 
-      // Regra de negócio: Liberação de faturamento/crédito só por financeiro ou administrador.
-      // Sem liberação ("Faturamento Liberado" ou regra automática Aprovada + À Vista), não pode gerar Ordem de Serviço com aviso amigável.
-      if (isApprovedStatus && !currentRefOrder) {
-        const clientData = selectedClient || clients.find((c) => c.id === clientId)
-
-        const isCreditLimitAuthorized =
-          authorizationStatus === 'Liberado por Limite de Crédito' ||
-          authorizationStatus === 'Crédito Aprovado' ||
-          effectiveAuthStatus === 'Liberado por Limite de Crédito' ||
-          effectiveAuthStatus === 'Faturamento Liberado' ||
-          (((clientData?.credit_status as string) === 'approved' ||
-            clientData?.credit_status === 'liberado_limite') &&
-            !clientData?.has_overdue_debts)
-
-        const isBillingAuthorized =
-          isCreditLimitAuthorized || (isApprovedStatus && isPaymentTermCash(paymentTerm))
-
-        if (!isBillingAuthorized) {
-          toast({
-            title: 'Liberação de faturamento necessária',
-            description:
-              authorizationStatus === 'Bloqueado por Débito' ||
-              authorizationStatus === 'CONTA DÉBITO' ||
-              authorizationStatus === 'CONSTA DÉBITO'
-                ? 'Cliente possui débitos em atraso no Financeiro. A Ordem de Serviço não pode ser gerada até a regularização e liberação pelo Financeiro ou Administrador.'
-                : 'A geração de Ordem de Serviço requer liberação de faturamento pelo Financeiro ou Administrador. Solicite a liberação ou envie para Análise de Crédito.',
-            variant: 'destructive',
-          })
-          setSaving(false)
-          return
-        }
-
-        try {
-          const currentYear = new Date().getFullYear()
-          const nextOs = await getNextServiceOrderNumber(currentYear)
-          const formattedOsNum = formatOrderOfficialNumber(nextOs.number, nextOs.seq, nextOs.year)
-
-          const osCreated = await createServiceOrder({
-            number: formattedOsNum,
-            order_seq: nextOs.seq,
-            order_year: nextOs.year,
-            client: clientId,
-            status: 'Enviado a Produção',
-            commercial_status: 'Aprovada',
-            service_type: serviceType,
-            description: `MRT BUSMAR - Prop. Serv nº ${officialNumber}`,
-            ref_proposal_number: officialNumber,
-            execution_deadline: executionDeadline,
-            order_responsible: orderResponsible,
-            purchase_order_number: purchaseOrderNumber,
-            invoice_type: invoiceType,
-            invoice_number: invoiceNumber,
-            frete,
-            frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
-            frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
-            frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
-            frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
-            frete_terceirizado_telefone:
-              frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
-            frete_incluso_mercadoria: freteInclusoMercadoria,
-            transporte_id: transporteId || undefined,
-            transporte_nome: transporteNome.trim().toUpperCase() || undefined,
-            numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
-            data_pedido_coleta: dataPedidoColeta || undefined,
-            nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
-            valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
-            volume_items: volumeItems,
-            items: sanitizeProposalItemsServiceTypes(
-              items.map((it) => ({
-                itemId: it.itemId,
-                name: it.name,
-                unit: it.unit,
-                quantity: it.quantity,
-                unit_price: it.unitPrice,
-                unitPrice: it.unitPrice,
-                total_price: it.subtotal,
-                subtotal: it.subtotal,
-                unitPriceBase: it.unitPriceBase,
-                originalUnitPrice: it.originalUnitPrice,
-                freteRateadoUnitario: it.freteRateadoUnitario,
-                serviceTypes: Array.isArray(it.serviceTypes) ? it.serviceTypes : [],
-                // [0.0.779] NÃO copia o nome do item para a description: a impressão
-                // (Proposta/OS) renderizava a description como linha extra, duplicando
-                // a descrição ("balão repetido"). Só salva descrição textual real.
-                description: (it.description || '').trim(),
-              })),
-              availableServiceTypeNames,
-            ),
-            total: totalAmount,
-            installments_data: installments,
-            attachments_data: allAttachments,
-            // [0.0.764] OS herda a condição de pagamento EXATA da proposta (0.0.763: os
-            // campos ficavam de fora e a OS nascia sem condição → exibia À VISTA INTEGRAL)
-            payment_term: paymentTerm,
-            payment_modality: paymentModality,
-            card_brand: cardBrand,
-            notes: notes.trim(),
-            responsible: user?.name || user?.email || 'Comercial',
-          })
-
-          currentRefOrder = osCreated.number || formattedOsNum
-          setRefOrderNumber(currentRefOrder)
-          generatedOrderInfo = currentRefOrder
-
-          // Toast específico se gerou por limite de crédito
-          if (isCreditLimitAuthorized && !isPaymentTermCash(paymentTerm)) {
-            toast({
-              title: 'ORDEM DE SERVIÇO GERADA AUTOMATICAMENTE',
-              description: `Proposta aprovada com crédito liberado. OS nº ${formattedOsNum} criada e vinculada com sucesso.`,
-            })
-          }
-
-          // Geração automática de Contas a Receber no Financeiro
-          try {
-            await generateReceivablesFromServiceOrder({
-              orderId: osCreated.id,
-              orderNumber: osCreated.number || formattedOsNum,
-              client: clientId,
-              total: totalAmount,
-              paymentTerm: paymentTerm.trim(),
-              installmentsData: installments,
-              refProposalNumber: officialNumber,
-              issueDate: issueDate || new Date().toISOString(),
-              responsibleName: user?.name || user?.email || 'Comercial',
-            })
-          } catch (finErr) {
-            console.warn('Erro ao gerar contas a receber para a OS espelho:', finErr)
-          }
-        } catch (osErr: any) {
-          console.error('Falha ao gerar Ordem de Serviço espelho:', osErr)
-          toast({
-            title: 'Aviso sobre Ordem de Serviço',
-            description:
-              osErr?.message ||
-              'Não foi possível gerar a OS automaticamente (verifique liberação de faturamento). A proposta foi salva.',
-            variant: 'destructive',
-          })
-        }
-      }
+      // [0.0.973] Aprovação NÃO gera mais Ordem de Serviço automaticamente (nem contas
+      // a receber): aprovou, a proposta fica apenas APROVADA. A OS nasce só pelo botão
+      // "GERAR OS" (handleGenerateOrder -> createMirrorServiceOrder), que valida a
+      // liberação de faturamento no clique e gera a distribuição/produção como antes.
 
       const payload: Partial<ServiceProposalModel> = {
         number: officialNumber,
@@ -3523,7 +3376,7 @@ export default function PropostaForm() {
                 localExecucao:
                   (prev?.local_execucao as string) ||
                   (user?.unidade === 'FILIAL' ? 'Filial' : 'Matriz'),
-                orderNumber: currentRefOrder || generatedOrderInfo,
+                orderNumber: currentRefOrder,
               })
             } catch (notifErr) {
               console.warn('Erro ao disparar notificação de aprovação:', notifErr)
@@ -3598,9 +3451,7 @@ export default function PropostaForm() {
 
         const successDesc = syncedOsInfo
           ? `Proposta salva — OS nº ${syncedOsInfo.orderNumber} atualizada automaticamente.`
-          : generatedOrderInfo
-            ? `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva! OS ${generatedOrderInfo} gerada automaticamente.`
-            : `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva com sucesso.`
+          : `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva com sucesso.`
 
         toast({
           title: 'Proposta atualizada',
@@ -3627,7 +3478,7 @@ export default function PropostaForm() {
               localExecucao:
                 (saved?.local_execucao as string) ||
                 (user?.unidade === 'FILIAL' ? 'Filial' : 'Matriz'),
-              orderNumber: currentRefOrder || generatedOrderInfo,
+              orderNumber: currentRefOrder,
             })
           } catch (notifErr) {
             console.warn('Erro ao disparar notificação de aprovação na criação:', notifErr)
@@ -3648,9 +3499,7 @@ export default function PropostaForm() {
 
         toast({
           title: 'Proposta de Serviço gerada',
-          description: generatedOrderInfo
-            ? `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} cadastrada! OS ${generatedOrderInfo} gerada automaticamente.`
-            : `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} cadastrada com sucesso.`,
+          description: `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} cadastrada com sucesso.`,
         })
         navigate(`/propostas/${saved.id}`, { replace: true })
       }
@@ -3693,6 +3542,32 @@ export default function PropostaForm() {
       return
     }
 
+    // [0.0.973] Nunca gerar OS duplicada: proposta já vinculada a uma OS existente
+    if (refOrderNumber.trim()) {
+      toast({
+        title: 'PROPOSTA JÁ POSSUI OS VINCULADA',
+        description: `JÁ EXISTE A ORDEM DE SERVIÇO ${refOrderNumber.trim()} VINCULADA A ESTA PROPOSTA — NÃO É POSSÍVEL GERAR OUTRA.`,
+        variant: 'destructive',
+      })
+      return
+    }
+    if (isEditing && id && id !== 'nova' && id !== 'novo') {
+      try {
+        const linked = await checkProposalLinkedServiceOrder(id)
+        if (linked) {
+          setRefOrderNumber(linked.number)
+          toast({
+            title: 'PROPOSTA JÁ POSSUI OS VINCULADA',
+            description: `JÁ EXISTE A ORDEM DE SERVIÇO ${linked.number} VINCULADA A ESTA PROPOSTA — NÃO É POSSÍVEL GERAR OUTRA.`,
+            variant: 'destructive',
+          })
+          return
+        }
+      } catch (linkErr) {
+        console.warn('Erro ao verificar OS vinculada antes de gerar:', linkErr)
+      }
+    }
+
     // Regra TAREFA A: validação da condição de faturamento do cliente
     const rawClientCond = (selectedClient?.billing_condition || '').trim().toUpperCase()
     if (rawClientCond === 'BLOQUEADO' || rawClientCond.includes('BLOQUEADO')) {
@@ -3719,6 +3594,42 @@ export default function PropostaForm() {
       return
     }
 
+    // [0.0.973] Liberação de faturamento/crédito exigida NO CLIQUE do botão GERAR OS
+    // (antes essa validação rodava na aprovação automática durante o salvamento, que
+    // deixou de existir — a aprovação agora para na proposta APROVADA).
+    const clientData = selectedClient || clients.find((c) => c.id === clientId)
+    const isApprovedNow = isApprovedCommercialStatus(commercialStatus)
+    const autoResNow = resolveAutomaticAuthorization(
+      commercialStatus,
+      paymentTerm,
+      authorizationStatus,
+    )
+    const effectiveAuthNow = autoResNow.isAuto ? autoResNow.targetAuth : authorizationStatus
+    const isCreditLimitAuthorizedNow =
+      authorizationStatus === 'Liberado por Limite de Crédito' ||
+      authorizationStatus === 'Crédito Aprovado' ||
+      effectiveAuthNow === 'Liberado por Limite de Crédito' ||
+      effectiveAuthNow === 'Faturamento Liberado' ||
+      (((clientData?.credit_status as string) === 'approved' ||
+        clientData?.credit_status === 'liberado_limite') &&
+        !clientData?.has_overdue_debts)
+    const isBillingAuthorizedNow =
+      isCreditLimitAuthorizedNow || (isApprovedNow && isPaymentTermCash(paymentTerm))
+
+    if (!isBillingAuthorizedNow) {
+      toast({
+        title: 'Liberação de faturamento necessária',
+        description:
+          authorizationStatus === 'Bloqueado por Débito' ||
+          authorizationStatus === 'CONTA DÉBITO' ||
+          authorizationStatus === 'CONSTA DÉBITO'
+            ? 'Cliente possui débitos em atraso no Financeiro. A Ordem de Serviço não pode ser gerada até a regularização e liberação pelo Financeiro ou Administrador.'
+            : 'A geração de Ordem de Serviço requer liberação de faturamento pelo Financeiro ou Administrador. Solicite a liberação ou envie para Análise de Crédito.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     // Blindagem de estado local: preserva items e composição antes da geração da OS.
     // NÃO sanitiza os serviceTypes contra a lista canônica aqui: manter exatamente o
     // que está marcado na tela (a sanitização canônica fica no salvamento/persistência).
@@ -3736,7 +3647,15 @@ export default function PropostaForm() {
     try {
       let targetProposal: ServiceProposalModel | null = null
 
-      if (!isEditing || !id || id === 'nova' || id === 'novo') {
+      if (effectiveReadOnly) {
+        // [0.0.973] Somente leitura: não salva (o salvamento é bloqueado para o cargo),
+        // carrega o registro direto para poder gerar a OS a partir da proposta aprovada.
+        try {
+          targetProposal = await getServiceProposalById(id as string)
+        } catch {
+          targetProposal = proposalRecord
+        }
+      } else if (!isEditing || !id || id === 'nova' || id === 'novo') {
         // Proposta nova: salva primeiro
         const saved = await handleSaveProposal()
         if (!saved || !saved.id) {
@@ -3844,6 +3763,14 @@ export default function PropostaForm() {
       setGeneratingOrder(false)
     }
   }
+
+  // [0.0.973] O botão GERAR OS só existe para proposta APROVADA (manual ou pelo link do
+  // cliente) que ainda NÃO possui OS vinculada — nunca gera duplicada.
+  const canGenerateOrderNow =
+    isApprovedCommercialStatus(commercialStatus) &&
+    !refOrderNumber.trim() &&
+    !isCancelled &&
+    Boolean(clientId)
 
   // Atualiza título da aba do navegador para o formato padrão da empresa
   useEffect(() => {
@@ -5158,8 +5085,8 @@ export default function PropostaForm() {
               </Button>
             )}
 
-            {/* Botão GERAR OS (apenas ícone no topo) */}
-            {!effectiveReadOnly && (
+            {/* Botão GERAR OS (apenas ícone no topo) — só para proposta APROVADA sem OS */}
+            {canGenerateOrderNow && (
               <Button
                 type="button"
                 variant="outline"
@@ -5243,7 +5170,7 @@ export default function PropostaForm() {
 
           {proposalRecord.ref_order_number && (
             <p className="text-xs text-[#22301E] font-medium pt-2">
-              Ordem de Serviço gerada automaticamente:{' '}
+              Ordem de Serviço vinculada:{' '}
               <strong className="font-mono text-[#2E7D32]">
                 {proposalRecord.ref_order_number}
               </strong>
@@ -9360,8 +9287,8 @@ export default function PropostaForm() {
             </Button>
           )}
 
-          {/* Botão GERAR OS no rodapé ENTRE Imprimir e Salvar */}
-          {!effectiveReadOnly && (
+          {/* Botão GERAR OS no rodapé ENTRE Imprimir e Salvar — só APROVADA sem OS */}
+          {canGenerateOrderNow && (
             <Button
               type="button"
               disabled={generatingOrder || saving || duplicating}
