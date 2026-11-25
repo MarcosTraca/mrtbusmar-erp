@@ -165,6 +165,8 @@ export interface ServiceProposalModel extends RecordModel {
   service_type?: string
   ref_order_number?: string
   payment_term?: string
+  // [0.0.986] referência à forma cadastrada em Comercial → Condição de Pagamento (ID)
+  payment_method_id?: string
   payment_modality?: string
   // [0.0.771] lista completa de formas de quitação (códigos MODALITY_BY_FORMA ou forma única legada)
   payment_modalities?: string[]
@@ -1326,6 +1328,8 @@ export async function createMirrorServiceOrder(
       typeof proposal.print_comentarios === 'boolean' ? proposal.print_comentarios : false,
     value_composition: valueComp,
     payment_term: proposal.payment_term,
+    // [0.0.986] espelha a referência à forma cadastrada na OS gerada
+    payment_method_id: proposal.payment_method_id,
     payment_modality: proposal.payment_modality,
     // [0.0.771] espelha a lista completa de formas na OS gerada (fallback: modalidade única)
     payment_modalities: normalizeModalitiesList(
@@ -1454,6 +1458,8 @@ export async function duplicateServiceProposal(
     issue_date: new Date().toISOString(),
     valid_until: new Date(Date.now() + 10 * 86400000).toISOString(),
     payment_term: sourceProposal.payment_term || 'À vista',
+    // [0.0.986] duplicação preserva a referência à forma cadastrada
+    payment_method_id: sourceProposal.payment_method_id || '',
     payment_modality: sourceProposal.payment_modality || '',
     // [0.0.771] duplicação da proposta preserva a lista completa de formas
     payment_modalities: normalizeModalitiesList(

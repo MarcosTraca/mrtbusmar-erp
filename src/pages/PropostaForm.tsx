@@ -270,6 +270,21 @@ const matchPaymentMethodByText = (
   return match
 }
 
+// [0.0.986] Referência por ID: resolve a forma de pagamento cadastrada pelo ID salvo na
+// proposta quando existir; propostas antigas (salvas só com texto) caem no casamento
+// tolerante por texto como fallback.
+const findPaymentMethodRef = (
+  term: string | null | undefined,
+  list: PaymentMethodModel[],
+  byId?: string,
+): PaymentMethodModel | undefined => {
+  if (byId) {
+    const byIdMatch = list.find((pm) => pm.id === byId)
+    if (byIdMatch) return byIdMatch
+  }
+  return matchPaymentMethodByText(term, list)
+}
+
 export default function PropostaForm() {
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
@@ -346,6 +361,8 @@ export default function PropostaForm() {
   const [clients, setClients] = useState<ClientModel[]>([])
   const [catalogItems, setCatalogItems] = useState<ItemModel[]>([])
   const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodModel[]>([])
+  // [0.0.986] ID da forma de pagamento cadastrada selecionada (referência, não texto congelado)
+  const [paymentMethodId, setPaymentMethodId] = useState<string>('')
   const [productionTypesList, setProductionTypesList] = useState<ProductionTypeModel[]>([])
   const [commercialStatusesList, setCommercialStatusesList] = useState<CommercialStatusModel[]>([])
   const [availableOrders, setAvailableOrders] = useState<ServiceOrderModel[]>([])
@@ -1117,12 +1134,18 @@ export default function PropostaForm() {
             const loadedPayment = displayTerm(
               prop.payment_term || (deps?.pms[0]?.name ?? 'À VISTA INTEGRAL'),
             )
-            // Fix: casa o texto gravado (ex.: "50% SINAL + 50% RETIRADA (2X)") com a forma
-            // cadastrada para o dropdown mostrar a forma em vez de "NENHUMA FORMA CADASTRADA"
-            const matchedLoadedPm = matchPaymentMethodByText(prop.payment_term, deps?.pms || [])
+            // Fix: casa a proposta com a forma cadastrada — ID salvo primeiro (referência),
+            // texto tolerante como fallback (propostas antigas salvas só com texto)
+            const matchedLoadedPm = findPaymentMethodRef(
+              prop.payment_term,
+              deps?.pms || [],
+              prop.payment_method_id,
+            )
             const resolvedPaymentTerm = matchedLoadedPm?.name?.trim() || loadedPayment
             setCommercialStatus(loadedCommercial)
             setPaymentTerm(resolvedPaymentTerm)
+            // [0.0.986] guarda a referência (ID) da forma casada para o dropdown e o recálculo
+            setPaymentMethodId(matchedLoadedPm?.id || '')
             setPaymentModality(prop.payment_modality || '')
             setCardBrand(prop.card_brand || '')
 
@@ -1333,7 +1356,9 @@ export default function PropostaForm() {
               }
             } else if (parsedInsts && parsedInsts.length > 0) {
               setInstallments(parsedInsts)
-              isInstallmentsManuallyEditedRef.current = true
+              // [0.0.986] com forma casada, NÃO marca como edição manual: o useEffect de
+              // recálculo regenera as parcelas pela ESTRUTURA atual da forma cadastrada
+              isInstallmentsManuallyEditedRef.current = !matchedLoadedPm
             }
           })
           .catch((err) => {
@@ -1912,19 +1937,38 @@ export default function PropostaForm() {
 
     // Se a forma selecionada tiver parcelas pré-configuradas (múltiplas parcelas ou divisão sinal+retirada),
     // NÃO sobrescrever com parcela única
-    const matchingPm = paymentMethodsList.find(
-      (p) => (p.name || '').trim().toUpperCase() === (paymentTerm || '').trim().toUpperCase(),
-    )
+    // [0.0.986] casamento por referência: ID salvo na proposta primeiro, texto tolerante como fallback
+    const matchingPm = findPaymentMethodRef(paymentTerm, paymentMethodsList, paymentMethodId)
     if (
       matchingPm &&
       (matchingPm.permite_dividir || (matchingPm.installments && matchingPm.installments > 1))
     ) {
       lastPaymentTermRef.current = paymentTerm
-      // Fix: enquanto as parcelas NÃO forem editadas manualmente, mudanças no total
-      // (quantidades alteradas, criação nova) recalculam as parcelas pela regra da forma
       const totalChangedNow = Math.abs(lastTotalAmountRef.current - totalAmount) >= 0.01
       lastTotalAmountRef.current = totalAmount
-      if (!isInstallmentsManuallyEditedRef.current && totalChangedNow && totalAmount > 0) {
+      // [0.0.986] Regenera pela ESTRUTURA da forma (nº de parcelas / percentual do sinal)
+      // sempre que divergir — INDEPENDENTE de a soma bater com o total (bug central: uma
+      // parcela única com valor == total nunca era regenerada para 50% SINAL + 50% RETIRADA)
+      let structureDiverges = false
+      if (totalAmount > 0 && !isInstallmentsManuallyEditedRef.current) {
+        const expectedCount = matchingPm.permite_dividir
+          ? 2
+          : Math.max(1, matchingPm.installments || 1)
+        if (installments.length !== expectedCount) {
+          structureDiverges = true
+        } else if (matchingPm.permite_dividir && installments.length === 2) {
+          const divided = calculateDividedCashAmounts(totalAmount, matchingPm)
+          if (Math.abs((Number(installments[0]?.amount) || 0) - divided.sinalAmount) >= 0.01) {
+            structureDiverges = true
+          }
+        }
+      }
+      if (
+        !isInstallmentsManuallyEditedRef.current &&
+        totalAmount > 0 &&
+        (totalChangedNow || structureDiverges)
+      ) {
+        // Regeneração automática NÃO marca edição manual (applyPaymentMethodInstallments zera o ref)
         applyPaymentMethodInstallments(matchingPm, totalAmount)
       }
       return
@@ -1987,7 +2031,7 @@ export default function PropostaForm() {
       ])
       return
     }
-  }, [issueDate, totalAmount, paymentDaysInfo, paymentTerm])
+  }, [issueDate, totalAmount, paymentDaysInfo, paymentTerm, paymentMethodId, installments])
 
   // Recálculo idempotente do rateio de frete nas peças e do item "TRANSPORTE" automático
   // Regra 1 (Rateio ativo): Quando frete for CIF ou TERCEIRIZADO e freteInclusoMercadoria === true e valorTransporte > 0:
@@ -2383,6 +2427,8 @@ export default function PropostaForm() {
   // Seleciona uma forma de pagamento vinda do cadastro de SISTEMA
   const handleSelectPaymentMethod = (pm: PaymentMethodModel) => {
     const chosenName = (pm.name || '').trim().toUpperCase()
+    // [0.0.986] vincula a referência (ID) da forma escolhida no cadastro
+    setPaymentMethodId(pm.id || '')
     handlePaymentTermChange(chosenName)
     applyPaymentMethodInstallments(pm, totalAmount)
     setPaymentTermDropdownOpen(false)
@@ -2431,6 +2477,13 @@ export default function PropostaForm() {
   // Manipulador de mudança na Condição de Pagamento
   const handlePaymentTermChange = (newTerm: string) => {
     setPaymentTerm(newTerm)
+    // [0.0.986] mantém a referência por ID coerente com o texto digitado/escolhido:
+    // só permanece vinculada quando o texto casa EXATAMENTE com uma forma cadastrada
+    const upperForRef = (newTerm || '').trim().toUpperCase()
+    const exactPmForRef = paymentMethodsList.find(
+      (p) => (p.name || '').trim().toUpperCase() === upperForRef,
+    )
+    setPaymentMethodId(exactPmForRef ? exactPmForRef.id : '')
     // Se a forma mudou para uma categoria incompatível, limpa os campos extras
     const upper = (newTerm || '').trim().toUpperCase()
     const isCard = upper.includes('CARTÃO') || upper.includes('CARTAO') || upper.includes('LINK')
@@ -3274,6 +3327,8 @@ export default function PropostaForm() {
         issue_date: issueDate ? new Date(issueDate).toISOString() : undefined,
         valid_until: validUntil ? new Date(validUntil).toISOString() : undefined,
         payment_term: paymentTerm.trim(),
+        // [0.0.986] persiste a referência à forma cadastrada (condição por ID, não texto congelado)
+        payment_method_id: paymentMethodId || undefined,
         payment_modality: paymentModality,
         card_brand: cardBrand,
         authorization_status: effectiveAuthStatus,
