@@ -557,8 +557,12 @@ export function OrdemServicoForm() {
   const [orderResponsible, setOrderResponsible] = useState<string>('')
   const [invoiceNumber, setInvoiceNumber] = useState<string>('')
   const [invoiceType, setInvoiceType] = useState<string>('NFS-e')
+  // [0.0.980] campo ÚNICO de NF do cliente (invoice_number) — o legado
+  // invoice_client_number NÃO tem mais estado: só fallback de LEITURA ao carregar.
+  // [0.0.980] solicitante + observação no corpo da nota (espelho da PS)
+  const [requesterName, setRequesterName] = useState<string>('')
+  const [invoiceNotes, setInvoiceNotes] = useState<string>('')
   // [0.0.837] Dados fiscais informados PELO CLIENTE — texto livre, nascem em branco
-  const [invoiceClientNumber, setInvoiceClientNumber] = useState<string>('')
   const [invoiceClientType, setInvoiceClientType] = useState<string>('')
   const [invoiceClientCfop, setInvoiceClientCfop] = useState<string>('')
   const [frete, setFrete] = useState<
@@ -2423,9 +2427,12 @@ export function OrdemServicoForm() {
         setRefProposalNumber(ord.ref_proposal_number || '')
         setPurchaseOrderNumber(ord.purchase_order_number || '')
         setOrderResponsible(ord.order_responsible || ord.responsible || '')
-        setInvoiceNumber(ord.invoice_number || '')
+        // [0.0.980] campo único de NF do cliente: invoice_number com fallback de
+        // LEITURA para o campo legado invoice_client_number (nunca gravado de volta)
+        setInvoiceNumber(ord.invoice_number || (ord as any).invoice_client_number || '')
         setInvoiceType(ord.invoice_type || 'NFS-e')
-        setInvoiceClientNumber(ord.invoice_client_number || '')
+        setRequesterName((ord as any).requester_name || '')
+        setInvoiceNotes((ord as any).invoice_notes || '')
         setInvoiceClientType(ord.invoice_client_type || '')
         setInvoiceClientCfop(ord.invoice_client_cfop || '')
         setFrete((ord.frete as any) || 'SEM FRETE')
@@ -4191,8 +4198,10 @@ export function OrdemServicoForm() {
         responsible: finalResponsible,
         invoice_number: invoiceNumber.trim(),
         invoice_type: invoiceType,
+        // [0.0.980] solicitante + observação no corpo da nota (espelho da PS)
+        requester_name: requesterName.trim().toUpperCase(),
+        invoice_notes: invoiceNotes.trim(),
         // [0.0.837] dados fiscais informados pelo cliente
-        invoice_client_number: invoiceClientNumber.trim(),
         invoice_client_type: invoiceClientType.trim(),
         invoice_client_cfop: invoiceClientCfop.trim(),
         frete,
@@ -4581,8 +4590,10 @@ export function OrdemServicoForm() {
         order_responsible: (orderResponsible.trim() || user?.name || user?.email || '').trim(),
         invoice_number: '',
         invoice_type: invoiceType || 'NFS-e',
+        // [0.0.980] duplicação: solicitante + obs da nota nascem em branco na nova OS
+        requester_name: '',
+        invoice_notes: '',
         // [0.0.837] duplicação: campos do cliente nascem em branco na nova OS
-        invoice_client_number: '',
         invoice_client_type: '',
         invoice_client_cfop: '',
         frete,
@@ -4762,8 +4773,9 @@ export function OrdemServicoForm() {
       order_responsible: orderResponsible.trim() || user?.name || user?.email?.split('@')[0] || '',
       invoice_number: invoiceNumber,
       invoice_type: invoiceType,
-      // [0.0.837] dados fiscais do cliente vão para PDF/impressão
-      invoice_client_number: invoiceClientNumber,
+      // [0.0.980] solicitante + observação no corpo da nota vão para PDF/impressão
+      requester_name: requesterName.trim().toUpperCase(),
+      invoice_notes: invoiceNotes.trim(),
       invoice_client_type: invoiceClientType,
       invoice_client_cfop: invoiceClientCfop,
       payment_term: paymentTerm,
@@ -4895,8 +4907,9 @@ export function OrdemServicoForm() {
               orderResponsible.trim() || user?.name || user?.email?.split('@')[0] || '',
             invoice_number: invoiceNumber,
             invoice_type: invoiceType,
-            // [0.0.837] dados fiscais do cliente vão para a impressão
-            invoice_client_number: invoiceClientNumber,
+            // [0.0.980] solicitante + observação no corpo da nota vão para a impressão
+            requester_name: requesterName.trim().toUpperCase(),
+            invoice_notes: invoiceNotes.trim(),
             invoice_client_type: invoiceClientType,
             invoice_client_cfop: invoiceClientCfop,
             payment_term: paymentTerm,
@@ -5702,21 +5715,38 @@ export function OrdemServicoForm() {
                         />
                       </div>
 
-                      {/* [0.0.955] NF CLIENTE Nº — número da nota emitida PELO CLIENTE,
-                          cadastrado na OS; exibido no balão fiscal do contas a receber */}
+                      {/* [0.0.980] SOLICITANTE — espelhado da PS no GERAR OS (o campo
+                          duplicado NF CLIENTE Nº foi unificado no NOTA FISCAL acima) */}
                       <div className="space-y-1.5">
                         <Label
-                          htmlFor="invoice_client_number"
+                          htmlFor="order_requester_name"
                           className="text-xs font-semibold text-[#22301E] uppercase"
                         >
-                          NF CLIENTE Nº
+                          SOLICITANTE
                         </Label>
                         <Input
-                          id="invoice_client_number"
-                          placeholder="EX: 4567"
-                          value={invoiceClientNumber}
-                          onChange={(e) => setInvoiceClientNumber(e.target.value.toUpperCase())}
-                          className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                          id="order_requester_name"
+                          placeholder="EX: JOÃO DA SILVA"
+                          value={requesterName}
+                          onChange={(e) => setRequesterName(e.target.value.toUpperCase())}
+                          className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                        />
+                      </div>
+
+                      {/* [0.0.980] OBSERVAÇÃO NO CORPO DA NOTA — espelhada da PS no GERAR OS */}
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor="order_invoice_notes"
+                          className="text-xs font-semibold text-[#22301E] uppercase"
+                        >
+                          OBSERVAÇÃO NO CORPO DA NOTA
+                        </Label>
+                        <Input
+                          id="order_invoice_notes"
+                          placeholder="EX: NOTA SEM DESTAQUE DE ICMS"
+                          value={invoiceNotes}
+                          onChange={(e) => setInvoiceNotes(e.target.value.toUpperCase())}
+                          className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
                         />
                       </div>
 
