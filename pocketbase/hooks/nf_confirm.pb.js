@@ -20,12 +20,14 @@ routerAdd('GET', '/backend/v1/mrt/nf-public/{token}', (e) => {
       .replace(/'/g, "''")
     if (!token) return e.json(400, { error: 'token ausente' })
 
+    // [0.0.964] Filtro por interpolação direta (padrão do proposal_public_client.pb.js):
+    // a forma com params {:t} não localizava o registro no Goja e a página pública
+    // caía em "Nota fiscal não encontrada" mesmo com o token existente no banco.
     let entry = null
     try {
-      entry = $app.findFirstRecordByFilter('finance_entries', "nf_share_token = '{:t}'", {
-        t: token,
-      })
-    } catch (_) {
+      entry = $app.findFirstRecordByFilter('finance_entries', "nf_share_token = '" + token + "'")
+    } catch (errFind) {
+      console.log('[NF_PUBLIC] filtro sem resultado para o token:', token, errFind)
       entry = null
     }
     if (!entry) return e.json(404, { error: 'Nota fiscal não encontrada' })
@@ -103,12 +105,12 @@ routerAdd('POST', '/backend/v1/mrt/nf-confirm/{token}', (e) => {
       return e.json(400, { error: 'Informe o nome de quem está confirmando o recebimento.' })
     }
 
+    // [0.0.964] Mesma correção da leitura: interpolação direta em vez de params {:t}.
     let entry = null
     try {
-      entry = $app.findFirstRecordByFilter('finance_entries', "nf_share_token = '{:t}'", {
-        t: token,
-      })
-    } catch (_) {
+      entry = $app.findFirstRecordByFilter('finance_entries', "nf_share_token = '" + token + "'")
+    } catch (errFind) {
+      console.log('[NF_CONFIRM] filtro sem resultado para o token:', token, errFind)
       entry = null
     }
     if (!entry) return e.json(404, { error: 'Nota fiscal não encontrada' })
