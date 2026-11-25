@@ -1599,11 +1599,27 @@ export async function exportOrderToPdf(
     })
   }
 
+  // [0.0.978] OC (Pedido de Compra) da OS — vem da proposta no GERAR OS (card 2) ou
+  // digitado direto na OS. Mesma ordem da impressão: Ref. Proposta → Pedido de
+  // Compra → Prazo → Responsável → Frete. Ausente = nada é desenhado (sem linha vazia).
+  const ocStr = String(order.purchase_order_number || '').trim()
+  const ocShift = ocStr ? 11 : 0
+  if (ocStr) {
+    doc.drawText({
+      text: `ORDEM DE COMPRA: ${ocStr}`.toUpperCase().slice(0, 48),
+      x: colRightX,
+      y: currentY + 36,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+  }
+
   const orderPrazo = (order.execution_deadline || 'A COMBINAR').toUpperCase()
   doc.drawText({
     text: `PRAZO: ${orderPrazo}`.slice(0, 48),
     x: colRightX,
-    y: currentY + 36,
+    y: currentY + 36 + ocShift,
     fontSize: 7.5,
     font: 'F1',
     color: COLOR_DARK,
@@ -1622,7 +1638,7 @@ export async function exportOrderToPdf(
   doc.drawText({
     text: `RESPONSÁVEL: ${respStr}`.slice(0, 48),
     x: colRightX,
-    y: currentY + 47,
+    y: currentY + 47 + ocShift,
     fontSize: 7.5,
     font: 'F1',
     color: COLOR_DARK,
@@ -1632,7 +1648,7 @@ export async function exportOrderToPdf(
   doc.drawText({
     text: `TRANSPORTE / FRETE: ${freteStr}`,
     x: colRightX,
-    y: currentY + 58,
+    y: currentY + 58 + ocShift,
     fontSize: 7.5,
     font: 'F2',
     color: COLOR_DARK,
@@ -1653,7 +1669,7 @@ export async function exportOrderToPdf(
     ])
   let balBottom = -1
   if (clientInvoiceLines.length > 0) {
-    const balY = currentY + 70
+    const balY = currentY + 70 + ocShift
     const balH = 18 + clientInvoiceLines.length * 11
     const colRightW = halfW - 8
     balBottom = balY + balH
