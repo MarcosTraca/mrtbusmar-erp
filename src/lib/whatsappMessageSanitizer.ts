@@ -14,6 +14,8 @@
  * mensagem (resto de URL da logo). Links ÚTEIS são preservados:
  * - link público da nota (/nota/..., /os/..., propostas, PDFs e outros links
  *   de documento/página);
+ * - URL do ARQUIVO de anexo do backend (api/files/...) que não seja imagem —
+ *   docx/xlsx/xml etc. É o link real "visualizar / baixar o anexo" [0.0.959];
  * - links de mapa/localização (Waze/Maps) e wa.me/whatsapp.
  */
 
@@ -38,9 +40,15 @@ const ANY_URL_PATTERN = /https?:\/\/[^\s)>\]]+/gi
 function isUsefulUrl(url: string): boolean {
   const u = url.toLowerCase()
   if (/\/(nota|os)\/[a-z0-9]/i.test(u)) return true
-  if (IMAGE_EXT_PATTERN.test(u)) return false
   if (/\.pdf(\?|#|$)/.test(u)) return true
   if (/(waze\.com|google\.[a-z.]+\/maps|maps\.google|wa\.me|whatsapp\.com)/.test(u)) return true
+  if (IMAGE_EXT_PATTERN.test(u)) return false
+  // [0.0.959] Arquivo de backend que NÃO é imagem (docx, xlsx, xml, boleto…)
+  // é o ANEXO REAL do documento enviado — o link "Clique no link abaixo para
+  // visualizar / baixar o anexo:" aponta para ele e NUNCA pode ser removido.
+  // Antes da 0.0.959 essa URL era apagada como "URL de backend inútil" e a
+  // mensagem do WhatsApp saía sem link nenhum depois da frase.
+  if (/\/api\/(data\/)?files\//.test(u)) return true
   return false
 }
 

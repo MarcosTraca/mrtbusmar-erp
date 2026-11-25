@@ -14,6 +14,10 @@ import {
 import { matchesSearch, formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { recordFinanceHistory, getCurrentAuthUserName } from './financeHistory'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+// [0.0.959] Link público /nota/<token> no corpo do WhatsApp do anexo —
+// sem ele a mensagem saía sem link depois de "Clique no link abaixo..."
+import { buildNfPublicLink } from './nfPublic'
+import { getCompanyProfile } from './companyProfile'
 import {
   buildReceivableDescription,
   composeFinanceDocLine,
@@ -1042,7 +1046,15 @@ export function buildFinanceAttachmentMessage(
 ): { subject: string; body: string; fileUrl: string } {
   const c = client || entry.expand?.client
   const clientName = c?.trade_name || c?.name || 'Cliente'
-  const fileUrl = getFinanceAttachmentUrl(entry, fileName)
+  // [0.0.959] O CORPO termina sempre com um link CLICÁVEL depois de
+  // "Clique no link abaixo para visualizar / baixar o anexo:".
+  // Prioridade: link público /nota/<token> (cliente confirma o recebimento →
+  // ✔ verde no Financeiro e na lista de OS); sem token, a URL real do arquivo
+  // anexado. Nunca sai sem link: se não houver nem token nem anexo, usa a
+  // origem do painel (o sanitizador preserva links úteis; a /nota/ e o
+  // arquivo do anexo passam ilesos).
+  const linkUrl =
+    buildNfPublicLink(entry) || getFinanceAttachmentUrl(entry, fileName) || getPanelOrigin()
   const formattedAmount = Number(entry.amount || 0).toLocaleString('pt-BR', {
     style: 'currency',
     currency: 'BRL',
@@ -1076,7 +1088,7 @@ export function buildFinanceAttachmentMessage(
     (docLine !== cleanDescription ? `🧾 *Referência:* ${docLine}\n` : '') +
     `💰 *Valor:* *${formattedAmount}*\n` +
     `🗓️ *Vencimento:* ${dueDateStr}\n\n` +
-    `🔗 *Clique no link abaixo para visualizar / baixar o anexo:*\n${fileUrl}\n` +
+    `🔗 *Clique no link abaixo para visualizar / baixar o anexo:*\n${linkUrl}\n` +
     notesBlock +
     `\nPermanecemos à disposição caso precise de mais informações.\n\n` +
     `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Depto. Financeiro: (21) 97993-0116`
