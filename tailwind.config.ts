@@ -27,6 +27,24 @@ try {
   console.error('[REPAIR-OS-FORM] exceção ao executar o reparo:', e?.message || e)
 }
 
+// [REPAIR-PROPOSTA-FORM 0.0.985] mesmo mecanismo do reparo acima: restaura o
+// src/pages/PropostaForm.tsx corrompido (marcadores de merge) do último commit
+// com conteúdo limpo — uma única vez, marcado por .repair-proposta-form-done.
+try {
+  const here = dirname(fileURLToPath(import.meta.url))
+  const repairScript = resolve(here, 'scripts', 'repair-proposta-form.mjs')
+  const marker = resolve(here, '.repair-proposta-form-done')
+  if (existsSync(repairScript) && !existsSync(marker)) {
+    const res = spawnSync(process.execPath, [repairScript], { stdio: 'inherit' })
+    if (res.error) {
+      console.error('[REPAIR-PROPOSTA-FORM] falha ao executar o reparo:', res.error.message)
+    }
+    // nunca aborta o build: o log acima carrega o erro exato para investigação
+  }
+} catch (e) {
+  console.error('[REPAIR-PROPOSTA-FORM] exceção ao executar o reparo:', e?.message || e)
+}
+
 export default {
   darkMode: ['class'],
   content: [

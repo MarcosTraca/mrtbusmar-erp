@@ -1,12 +1,4 @@
-  }, [installments])
-
-  const installmentsDifference = useMemo(() => {
-=======
-  const isPaymentFaturado = useMemo(() => {  }, [installments])  }, [installments])
-
-  const installmentsDifference = useMemo(() => {
-=======
-  const isPaymentFaturado = useMemo(() => {import React, { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import {
@@ -1842,74 +1834,7 @@ export default function PropostaForm() {
     return { isCash: false, days: [], text: '', count: 0 }
   }, [paymentTerm])
 
-  // Verifica se as parcelas atuais correspondem à ESTRUTURA da forma cadastrada
-  // (nº de parcelas e percentuais/valores por parcela sobre o total atual).
-  // Usado para regenerar as parcelas mesmo quando a soma já bate com o total —
-  // ex.: forma "50% SINAL + 50% P/RETIRADA (2X)" com parcela única de 100%.
-  const installmentsMatchPaymentMethodStructure = (
-    insts: ProposalInstallment[],
-    pm: PaymentMethodModel,
-    total: number,
-  ): boolean => {
-    const rounded = (v: number) => Math.round((Number(v) || 0) * 100) / 100
-    // Caso 1: À VISTA COM DIVISÃO (SINAL + RETIRADA) — espera exatamente 2 parcelas
-    // com os valores de sinal/restante da forma sobre o total atual
-    if (pm.permite_dividir) {
-      if (!insts || insts.length !== 2) return false
-      const { sinalAmount, restanteAmount } = calculateDividedCashAmounts(total, pm)
-      return (
-        Math.abs(rounded(insts[0]?.amount) - rounded(sinalAmount)) < 0.01 &&
-        Math.abs(rounded(insts[1]?.amount) - rounded(restanteAmount)) < 0.01
-      )
-    }
-    // Caso 2: FORMA COM MÚLTIPLAS PARCELAS — espera N parcelas iguais (resto na última)
-    const instCount = Math.max(1, pm.installments || 1)
-    if (instCount <= 1) return true
-    if (!insts || insts.length !== instCount) return false
-    const baseVal = Math.floor((total / instCount) * 100) / 100
-    const remainder = Math.round((total - baseVal * instCount) * 100) / 100
-    for (let i = 0; i < instCount; i++) {
-      const expected = i === instCount - 1 ? Math.round((baseVal + remainder) * 100) / 100 : baseVal
-      if (Math.abs(rounded(insts[i]?.amount) - expected) >= 0.01) return false
-    }
-    return true
-  }
-
-  const isPaymentFaturado = useMemo(() => {
-    if (!paymentDaysInfo.isCash) return true
-    const term = (paymentTerm || '').trim().toLowerCase()
-    if (!term) return false
-    if (term.includes('vista') || term === '0') return false
-    return true
-  }, [paymentDaysInfo.isCash, paymentTerm])
-
-  // Validação da soma das parcelas vs valor total da proposta
-  const installmentsSum = useMemo(() => {
-    if (!installments || installments.length === 0) return 0
-    const sum = installments.reduce((acc, inst) => acc + (Number(inst.amount) || 0), 0)
-    return Math.round(sum * 100) / 100
-  }, [installments])
-
-  }, [installmentsSum, totalAmount])
-
-  const isInstallmentsSumValid = useMemo(() => {
-    if (!paymentTerm || !paymentTerm.trim()) return true
-    if (installments.length === 0) return totalAmount <= 0
-    return Math.abs(installmentsSum - totalAmount) < 0.01
-  }, [paymentTerm, installments.length, installmentsSum, totalAmount])
-=======
-  }, [installmentsSum, totalAmount])
-
-  const isInstallmentsSumValid = useMemo(() => {
-    if (!paymentTerm || !paymentTerm.trim()) return true
-    if (installments.length === 0) return totalAmount <= 0
-    return Math.abs(installmentsSum - totalAmount) < 0.01
-  }, [paymentTerm, installments.length, installmentsSum, totalAmount])
-=======
-  }, [installments])
-
-  const installmentsDifference = useMemo(() => {
-=======
+  // Determina se a condição atual de pagamento é faturada (a prazo / desdobrada)
   const isPaymentFaturado = useMemo(() => {
     if (!paymentDaysInfo.isCash) return true
     const term = (paymentTerm || '').trim().toLowerCase()

@@ -52,6 +52,33 @@ function dump2Once() {
   runOnce(DUMP2_MARKER, DUMP2_SCRIPT, 'DUMP2-0905')
 }
 
+const PROPOSTA_MARKER = join(ROOT, '.repair-proposta-form-done')
+const PROPOSTA_TARGET = join(ROOT, 'src', 'pages', 'PropostaForm.tsx')
+
+function repairPropostaOnce() {
+  try {
+    if (existsSync(PROPOSTA_MARKER)) return
+    if (!existsSync(PROPOSTA_TARGET)) return
+    const content = readFileSync(PROPOSTA_TARGET).toString()
+    // corrupção confirmada por conteúdo (não só no slice inicial)
+    if (
+      !content.includes('=======') &&
+      !/^\s*const isPaymentFaturado = useMemo\(\(\) => \{import React/m.test(content)
+    )
+      return // não está corrompido
+  } catch (e) {
+    return
+  }
+  // delega para o script completo (mesma lógica do repair-os-form, reutilizada)
+  const res = spawnSync(process.execPath, [join(ROOT, 'scripts', 'repair-proposta-form.mjs')], {
+    cwd: ROOT,
+    stdio: 'inherit',
+  })
+  if (res.error) {
+    console.error('[REPAIR-PROPOSTA-FORM] falha ao executar o reparo:', res.error.message)
+  }
+}
+
 const GIT_STATUS_SCRIPT = join(ROOT, 'scripts', 'git-status.mjs')
 
 function gitStatusEvery() {
@@ -103,6 +130,7 @@ function repairOnce() {
 module.exports = {
   hooks: {
     readPackage(pkg) {
+      repairPropostaOnce()
       repairOnce()
       extractOnce()
       inspectOnce()
