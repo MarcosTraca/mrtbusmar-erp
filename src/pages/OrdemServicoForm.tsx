@@ -1917,6 +1917,23 @@ export function OrdemServicoForm() {
         // Comercial, Administrador e Gerência (cargo canônico 'ADMINISTRATIVO', mesma
         // regra de ConfigAgentes). FINANCEIRO e PRODUÇÃO ficam fora do seletor.
         setOsResponsibleOptions(buildOsResponsibleOptions(sls))
+        // [0.0.977] VENDEDOR / RESPONSÁVEL (bloco 1) pré-preenchido com o vendedor
+        // logado (parte 6 do pacote) — mesmo padrão da Parte 3 na PROPOSTA
+        // (0.0.974): só no modo CRIAÇÃO (edição nunca sobrescreve o valor gravado
+        // do registro); vínculo user_account === user.id OU e-mail igual ao do
+        // usuário autenticado; sem correspondência (ex.: admin/gerência sem
+        // vínculo de vendedor) o campo permanece em branco e editável.
+        if (!isEditing) {
+          const userEmailClean = (user?.email || '').trim().toLowerCase()
+          if (userEmailClean || user?.id) {
+            const match = sls.find(
+              (s) =>
+                (s.user_account && user?.id && s.user_account === user.id) ||
+                (s.email && userEmailClean && s.email.trim().toLowerCase() === userEmailClean),
+            )
+            setOrderResponsible((prev) => prev || (match?.name?.trim() ? match.name.trim() : ''))
+          }
+        }
         setManagersAndAdminsList(admins)
         setTransportadorasList(transps)
         if (admins.length > 0) {
