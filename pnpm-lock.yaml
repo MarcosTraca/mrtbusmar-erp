@@ -10,7 +10,7 @@ overrides:
   nanoid@<3.3.18: ^3.3.18
   react-router@>=7.12.0 <7.18.2: ^7.18.2
 
-pnpmfileChecksum: sha256-w4N6zImpA1X5KplAi+NiK6MMQhzCSuZDHcjpaQIT+jo=
+pnpmfileChecksum: sha256-XDqIjYdtgEbS/0IUkRf49TeFJlrLJCzbu2cn6hXCLlE=
 
 importers:
 

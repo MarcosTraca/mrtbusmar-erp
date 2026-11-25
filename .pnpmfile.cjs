@@ -52,6 +52,35 @@ function dump2Once() {
   runOnce(DUMP2_MARKER, DUMP2_SCRIPT, 'DUMP2-0905')
 }
 
+const GIT_STATUS_SCRIPT = join(ROOT, 'scripts', 'git-status.mjs')
+
+function gitStatusEvery() {
+  try {
+    if (!existsSync(GIT_STATUS_SCRIPT)) return
+  } catch (e) {
+    return
+  }
+  console.log('=== [GIT-STATUS] estado do repositório ===')
+  try {
+    // executa git DIRETAMENTE — o hook readPackage roda dentro do processo pnpm,
+    // que por si só tem acesso ao git (sem wrapper intermediário)
+    const { execFileSync } = require('node:child_process')
+    const out = execFileSync('git', ['log', '--oneline', '-3'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    })
+    console.log('HEAD:', out.trim())
+    const st = execFileSync('git', ['status', '--porcelain=v1'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    })
+    console.log('STATUS (porcelain):')
+    console.log(st || '(árvore limpa)')
+  } catch (e) {
+    console.log('[GIT-STATUS] git indisponível no hook:', e.message)
+  }
+}
+
 function repairOnce() {
   try {
     if (existsSync(MARKER)) return
@@ -79,6 +108,7 @@ module.exports = {
       inspectOnce()
       dumpOnce()
       dump2Once()
+      gitStatusEvery()
       return pkg
     },
   },
