@@ -2945,8 +2945,10 @@ export default function PropostaForm() {
         ref_order_number: '',
         execution_deadline: executionDeadline,
         issue_date: new Date().toISOString(),
-        valid_until: new Date(Date.now() + 10 * 86400000).toISOString(),
+        valid_until: new Date(Date.now() + 5 * 86400000).toISOString(),
         payment_term: paymentTerm,
+        // [0.0.986] duplicação preserva a referência (ID) à forma cadastrada
+        payment_method_id: paymentMethodId || undefined,
         payment_modality: paymentModality,
         card_brand: cardBrand,
         authorization_status: authorizationStatus,
