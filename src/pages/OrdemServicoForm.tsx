@@ -178,6 +178,7 @@ import {
 import { getOrderHistory, recordOrderHistory, OrderHistoryModel } from '@/services/orderHistory'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
 import { useSendItemPermission } from '@/hooks/useSendItemPermission'
+import { useWithdrawalHistoryPermissions } from '@/hooks/use-withdrawal-history-permissions'
 import {
   SendRecipientModal,
   SendChannel,
@@ -831,15 +832,28 @@ export function OrdemServicoForm() {
     },
   ])
 
-  // [0.0.936] RETIRADA PARCIAL DE ITENS — permissão (Comercial/Gerência/Admin) e estado do modal
-  const canWithdraw = canMarkWithdrawal({ isAdmin: Boolean(isAdmin), role: canonicalUserRole })
-
-  // [0.0.965] Permissões do HISTÓRICO DE RETIRADAS (pedido do usuário):
+  // [0.0.972] Permissões do HISTÓRICO DE RETIRADAS passam a OBEDECER à matriz
+  // "PERMISSÕES DE ACESSO" (módulo "HISTÓRICO DE RETIRADA (OS)", card 10).
+  // Sem registro gravado na matriz, mantém o fallback fixo do 0.0.965:
   // Administrador/Financeiro: EDITAR + VISUALIZAR + IMPRIMIR; Comercial: INCLUIR + VISUALIZAR + IMPRIMIR.
+  const {
+    canView: canViewWithdrawalHistory,
+    canAdd: canAddWithdrawalHistory,
+    canEdit: canEditWithdrawalHistory,
+    canPrint: canPrintWithdrawalHistory,
+    isLoading: withdrawalPermsLoading,
+  } = useWithdrawalHistoryPermissions()
   const isFinanceiroUser = canonicalUserRole === 'FINANCEIRO'
-  const canEditWithdrawalHistory = Boolean(isAdmin) || isFinanceiroUser
-  const canPrintWithdrawalHistory =
-    Boolean(isAdmin) || isFinanceiroUser || canonicalUserRole === 'COMERCIAL'
+
+  // [0.0.936] RETIRADA PARCIAL DE ITENS — permissão (Comercial/Gerência/Admin) e estado do modal.
+  // [0.0.972] INCLUIR retirada também obedece à matriz (can_add do módulo HISTÓRICO
+  // DE RETIRADA); sem registro gravado, o fallback do hook mantém a regra 0.0.965.
+  const canWithdraw =
+    canMarkWithdrawal({ isAdmin: Boolean(isAdmin), role: canonicalUserRole }) &&
+    (Boolean(isAdmin) || canAddWithdrawalHistory)
+  // Enquanto a permissão carrega, os gates do card 10 NÃO escondem conteúdo
+  // (evita flash de sumir/aparecer); a matriz responde ou cai no fallback em 8s.
+  const withdrawalGatesReady = Boolean(isAdmin) || !withdrawalPermsLoading
   const [withdrawalHistoryPrintOpen, setWithdrawalHistoryPrintOpen] = useState(false)
   // Edição de um registro de retirada existente (quem buscou, CPF, placa, data/hora, qtd)
   const [editingWithdrawal, setEditingWithdrawal] = useState<{
@@ -5739,9 +5753,10 @@ export function OrdemServicoForm() {
                       DATA/HORA E QUANTIDADE POR PEÇA
                     </p>
                   </div>
-                  {/* [0.0.965] IMPRIMIR (Admin/Financeiro/Comercial) + EDITAR (Admin/Financeiro) */}
+                  {/* [0.0.972] IMPRIMIR e EDITAR obedecem à matriz PERMISSÕES DE ACESSO
+                      (módulo HISTÓRICO DE RETIRADA (OS)); fallback fixo 0.0.965 */}
                   <div className="flex items-center gap-2">
-                    {canPrintWithdrawalHistory && (
+                    {withdrawalGatesReady && canPrintWithdrawalHistory && (
                       <Button
                         type="button"
                         variant="outline"
@@ -5757,7 +5772,7 @@ export function OrdemServicoForm() {
                         <span>IMPRIMIR</span>
                       </Button>
                     )}
-                    {canEditWithdrawalHistory && (
+                    {withdrawalGatesReady && canEditWithdrawalHistory && (
                       <Button
                         type="button"
                         variant="outline"
@@ -5796,112 +5811,118 @@ export function OrdemServicoForm() {
                     {renderSectionToggle(10)}
                   </div>
                 </div>
-                {!isSectionCollapsed(10) && (
-                  <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[700px] text-left text-xs">
-                        <thead>
-                          <tr className="bg-[#2070A0] border-b border-[#185880] text-white font-semibold">
-                            <th className="py-3 px-4">ITEM</th>
-                            <th className="py-3 px-3 w-20 text-center">QTD</th>
-                            <th className="py-3 px-3">RESPONSÁVEL PELA RETIRADA</th>
-                            <th className="py-3 px-3">CPF</th>
-                            <th className="py-3 px-3">PLACA</th>
-                            <th className="py-3 px-3">MARCADO POR</th>
-                            <th className="py-3 px-3">DATA/HORA</th>
-                            {canEditWithdrawalHistory && (
-                              <th className="py-3 px-2 w-14 text-center">AÇÕES</th>
-                            )}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F0F5EE]">
-                          {(() => {
-                            const rows: Array<{ itemLabel: string; w: OsItemWithdrawal }> = []
-                            const allWithdrawals = collectOrderWithdrawals(
-                              items as ServiceOrderItem[],
-                            )
-                            const itemLabelOf = (wid: string) => {
-                              const owner = (items as OsItemWithStatus[]).find((it2) =>
-                                (it2.withdrawals || []).some((w2) => w2.id === wid),
-                              )
-                              const idx2 = owner ? items.indexOf(owner) : -1
-                              return (
-                                owner?.name ||
-                                owner?.description ||
-                                `ITEM ${formatZeroPad(idx2 + 1, 2)}`
-                              )
-                            }
-                            const itemIndexOf = (wid: string) => {
-                              const owner = (items as OsItemWithStatus[]).find((it2) =>
-                                (it2.withdrawals || []).some((w2) => w2.id === wid),
-                              )
-                              return owner ? items.indexOf(owner) : -1
-                            }
-                            // Formatador local do corpo IIFE (mesmo formato dd/mm/aaaa hh:mm)
-                            const fmtWDateTime = (iso: string) => {
-                              const d = new Date(iso)
-                              if (Number.isNaN(d.getTime())) return ''
-                              const pad = (n: number) => String(n).padStart(2, '0')
-                              return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-                            }
-                            allWithdrawals.forEach((w) =>
-                              rows.push({ itemLabel: itemLabelOf(w.id), w }),
-                            )
-                            if (rows.length === 0) {
-                              return (
-                                <tr>
-                                  <td colSpan={7} className="py-6 text-center text-[#6E7A68]">
-                                    NENHUMA RETIRADA REGISTRADA PARA ESTA OS.
-                                  </td>
-                                </tr>
-                              )
-                            }
-                            return rows.map((r, i) => (
-                              <tr key={r.w.id || i} className="bg-white">
-                                <td className="py-2.5 px-4 font-medium text-[#22301E] uppercase">
-                                  {r.itemLabel}
-                                </td>
-                                <td className="py-2.5 px-3 text-center font-mono font-bold text-[#22301E]">
-                                  {r.w.quantity}
-                                </td>
-                                <td className="py-2.5 px-3 text-[#22301E] uppercase">
-                                  {r.w.picked_up_by || '—'}
-                                </td>
-                                <td className="py-2.5 px-3 font-mono text-[#22301E]">
-                                  {(r.w as any).picked_up_cpf || '—'}
-                                </td>
-                                <td className="py-2.5 px-3 font-mono text-[#22301E]">
-                                  {(r.w as any).picked_up_placa || '—'}
-                                </td>
-                                <td className="py-2.5 px-3 text-[#6E7A68] uppercase">
-                                  {r.w.marked_by_name || r.w.marked_by || '—'}
-                                </td>
-                                <td className="py-2.5 px-3 font-mono text-[#22301E]">
-                                  {fmtWDateTime(r.w.marked_at) || '—'}
-                                </td>
+                {/* [0.0.972] VISUALIZAR=false na matriz esconde o card inteiro;
+                    enquanto carrega, mantém (withdrawalGatesReady) */}
+                {withdrawalGatesReady && !canViewWithdrawalHistory
+                  ? null
+                  : !isSectionCollapsed(10) && (
+                      <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[700px] text-left text-xs">
+                            <thead>
+                              <tr className="bg-[#2070A0] border-b border-[#185880] text-white font-semibold">
+                                <th className="py-3 px-4">ITEM</th>
+                                <th className="py-3 px-3 w-20 text-center">QTD</th>
+                                <th className="py-3 px-3">RESPONSÁVEL PELA RETIRADA</th>
+                                <th className="py-3 px-3">CPF</th>
+                                <th className="py-3 px-3">PLACA</th>
+                                <th className="py-3 px-3">MARCADO POR</th>
+                                <th className="py-3 px-3">DATA/HORA</th>
                                 {canEditWithdrawalHistory && (
-                                  <td className="py-2.5 px-2 text-center">
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => openWithdrawalEdit(itemIndexOf(r.w.id), r.w)}
-                                      className="h-7 px-2 rounded-lg border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center gap-1"
-                                      title="Editar este registro de retirada"
-                                    >
-                                      <Pencil className="h-3 w-3" />
-                                      <span className="sr-only">EDITAR</span>
-                                    </Button>
-                                  </td>
+                                  <th className="py-3 px-2 w-14 text-center">AÇÕES</th>
                                 )}
                               </tr>
-                            ))
-                          })()}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
+                            </thead>
+                            <tbody className="divide-y divide-[#F0F5EE]">
+                              {(() => {
+                                const rows: Array<{ itemLabel: string; w: OsItemWithdrawal }> = []
+                                const allWithdrawals = collectOrderWithdrawals(
+                                  items as ServiceOrderItem[],
+                                )
+                                const itemLabelOf = (wid: string) => {
+                                  const owner = (items as OsItemWithStatus[]).find((it2) =>
+                                    (it2.withdrawals || []).some((w2) => w2.id === wid),
+                                  )
+                                  const idx2 = owner ? items.indexOf(owner) : -1
+                                  return (
+                                    owner?.name ||
+                                    owner?.description ||
+                                    `ITEM ${formatZeroPad(idx2 + 1, 2)}`
+                                  )
+                                }
+                                const itemIndexOf = (wid: string) => {
+                                  const owner = (items as OsItemWithStatus[]).find((it2) =>
+                                    (it2.withdrawals || []).some((w2) => w2.id === wid),
+                                  )
+                                  return owner ? items.indexOf(owner) : -1
+                                }
+                                // Formatador local do corpo IIFE (mesmo formato dd/mm/aaaa hh:mm)
+                                const fmtWDateTime = (iso: string) => {
+                                  const d = new Date(iso)
+                                  if (Number.isNaN(d.getTime())) return ''
+                                  const pad = (n: number) => String(n).padStart(2, '0')
+                                  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+                                }
+                                allWithdrawals.forEach((w) =>
+                                  rows.push({ itemLabel: itemLabelOf(w.id), w }),
+                                )
+                                if (rows.length === 0) {
+                                  return (
+                                    <tr>
+                                      <td colSpan={7} className="py-6 text-center text-[#6E7A68]">
+                                        NENHUMA RETIRADA REGISTRADA PARA ESTA OS.
+                                      </td>
+                                    </tr>
+                                  )
+                                }
+                                return rows.map((r, i) => (
+                                  <tr key={r.w.id || i} className="bg-white">
+                                    <td className="py-2.5 px-4 font-medium text-[#22301E] uppercase">
+                                      {r.itemLabel}
+                                    </td>
+                                    <td className="py-2.5 px-3 text-center font-mono font-bold text-[#22301E]">
+                                      {r.w.quantity}
+                                    </td>
+                                    <td className="py-2.5 px-3 text-[#22301E] uppercase">
+                                      {r.w.picked_up_by || '—'}
+                                    </td>
+                                    <td className="py-2.5 px-3 font-mono text-[#22301E]">
+                                      {(r.w as any).picked_up_cpf || '—'}
+                                    </td>
+                                    <td className="py-2.5 px-3 font-mono text-[#22301E]">
+                                      {(r.w as any).picked_up_placa || '—'}
+                                    </td>
+                                    <td className="py-2.5 px-3 text-[#6E7A68] uppercase">
+                                      {r.w.marked_by_name || r.w.marked_by || '—'}
+                                    </td>
+                                    <td className="py-2.5 px-3 font-mono text-[#22301E]">
+                                      {fmtWDateTime(r.w.marked_at) || '—'}
+                                    </td>
+                                    {canEditWithdrawalHistory && (
+                                      <td className="py-2.5 px-2 text-center">
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() =>
+                                            openWithdrawalEdit(itemIndexOf(r.w.id), r.w)
+                                          }
+                                          className="h-7 px-2 rounded-lg border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center gap-1"
+                                          title="Editar este registro de retirada"
+                                        >
+                                          <Pencil className="h-3 w-3" />
+                                          <span className="sr-only">EDITAR</span>
+                                        </Button>
+                                      </td>
+                                    )}
+                                  </tr>
+                                ))
+                              })()}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
               </div>
 
               {/* CARD 2: ITENS DA ORDEM DE SERVIÇO */}
