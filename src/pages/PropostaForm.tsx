@@ -129,6 +129,7 @@ import {
   type ClientContactPerson,
 } from '@/services/clients'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
+import { getSellers } from '@/services/sellers'
 import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
@@ -404,7 +405,8 @@ export default function PropostaForm() {
   const canDelete = effectiveReadOnly ? false : isAdmin || rawCanDelete
 
   // 2. Novos campos solicitados pelo Marcos
-  // VENDEDOR inicia EM BRANCO em nova proposta (sem auto-preenchimento com o usuário logado)
+  // VENDEDOR inicia EM BRANCO em nova proposta; auto-preenchido com o vendedor
+  // logado em seguida (apenas modo criação — [0.0.974])
   const [orderResponsible, setOrderResponsible] = useState('')
   const [purchaseOrderNumber, setPurchaseOrderNumber] = useState('')
   const [requesterName, setRequesterName] = useState('')
@@ -1313,7 +1315,27 @@ export default function PropostaForm() {
             dimensao: '',
           },
         ])
+        // VENDEDOR (card 2) pré-preenchido com o vendedor logado (parte 3 do pacote):
+        // busca o colaborador em `sellers` pelo e-mail ou vínculo user_account do
+        // usuário autenticado; se não houver correspondência (ex.: admin/gerência),
+        // o campo permanece em branco e editável. Só no modo CRIAÇÃO — nunca
+        // sobrescreve propostas existentes (edição preserva o valor gravado).
         setOrderResponsible('')
+        const userEmailClean = (user?.email || '').trim().toLowerCase()
+        if (userEmailClean || user?.id) {
+          getSellers()
+            .then((sellers) => {
+              const match = sellers.find(
+                (s) =>
+                  (s.user_account && user?.id && s.user_account === user.id) ||
+                  (s.email && userEmailClean && s.email.trim().toLowerCase() === userEmailClean),
+              )
+              setOrderResponsible((prev) => prev || (match?.name?.trim() ? match.name.trim() : ''))
+            })
+            .catch((e) => {
+              console.warn('Erro ao buscar vendedor logado para auto-preenchimento:', e)
+            })
+        }
         setRequesterName('')
         setRequesterContact('')
         setRequesterPhone('')
