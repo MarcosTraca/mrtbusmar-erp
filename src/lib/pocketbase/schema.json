@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-25T15:52:39.447Z",
+  "generatedAt": "2026-11-25T21:11:24.833Z",
   "collections": [
     {
       "name": "users",
@@ -1835,6 +1835,18 @@
         {
           "name": "item_withdrawals",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "requester_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "invoice_notes",
+          "type": "text",
           "required": false,
           "system": false
         }

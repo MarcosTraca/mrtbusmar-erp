@@ -2016,7 +2016,8 @@ export default function Financeiro() {
       // [0.0.838] Balão NF CLIENTE (beneficiamento/remessa) — dados da OS de origem.
       // Aparece só quando a OS vinculada tem os 3 campos preenchidos (mesma regra
       // do balão na impressão da OS: OrderPrintView.tsx).
-      const invNum = (matchedSo?.invoice_client_number || '').trim()
+      // [0.0.981] campo único: invoice_number com fallback legado invoice_client_number
+      const invNum = (matchedSo?.invoice_number || matchedSo?.invoice_client_number || '').trim()
       const invType = (matchedSo?.invoice_client_type || '').trim()
       const invCfop = (matchedSo?.invoice_client_cfop || '').trim()
       if (formType === 'receivable' && invNum && invType && invCfop) {
@@ -4196,7 +4197,11 @@ export default function Financeiro() {
                   Mesma regra do balão no PDF do lançamento e na impressão da OS:
                   só aparece com os 3 campos da OS preenchidos. */}
               {formType === 'receivable' &&
-                (editMatchedSo?.invoice_client_number || '').trim() &&
+                (
+                  editMatchedSo?.invoice_number ||
+                  editMatchedSo?.invoice_client_number ||
+                  ''
+                ).trim() &&
                 (editMatchedSo?.invoice_client_type || '').trim() &&
                 (editMatchedSo?.invoice_client_cfop || '').trim() && (
                   <div className="p-3 rounded-xl border-2 border-[#2070A0] bg-[#EFF5FA] dark:bg-[#16222E] dark:border-[#64B5F6]/60 space-y-2">
@@ -4209,7 +4214,11 @@ export default function Financeiro() {
                           Nº DA NF CLIENTE
                         </span>
                         <span className="text-xs font-bold text-[#22301E] dark:text-white">
-                          {(editMatchedSo?.invoice_client_number || '').trim()}
+                          {(
+                            editMatchedSo?.invoice_number ||
+                            editMatchedSo?.invoice_client_number ||
+                            ''
+                          ).trim()}
                         </span>
                       </div>
                       <div>

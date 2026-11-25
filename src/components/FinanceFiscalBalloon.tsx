@@ -10,16 +10,16 @@ import { ClientModel } from '@/services/clients'
  * o TIPO DE NOTA e o CFOP — dados vindos preferencialmente do CADASTRO do
  * cliente; TIPO DE NOTA e CFOP caem para os valores da OS vinculada quando
  * o cadastro do cliente não os traz.
- * [0.0.955] Nova linha NF CLIENTE Nº: número da nota emitida PELO CLIENTE
- * (campo invoice_client_number da OS — cadastro no formulário da Ordem de
- * Serviço). Omitida quando vazio.
+ * [0.0.955] Linha NF CLIENTE Nº: número da nota do cliente gravado na OS.
+ * [0.0.981] Campo ÚNICO de NF do cliente: lê invoice_number da OS com
+ * fallback para o legado invoice_client_number (OS antigas). Omitida quando vazio.
  */
 
 export interface ClientFiscalInfo {
   note?: string
   noteType?: string
   cfop?: string
-  /** [0.0.955] Número da NF emitida PELO CLIENTE (invoice_client_number da OS) */
+  /** [0.0.981] Número da NF emitida PELO CLIENTE (campo único da OS: invoice_number) */
   invoiceClientNumber?: string
 }
 
@@ -59,8 +59,9 @@ export function extractClientFiscalInfo(
   const cfop =
     pick(c, ['cfop', 'cfop_padrao', 'cfop_default']) || pick(o, ['invoice_client_cfop', 'cfop'])
 
-  // [0.0.955] NF emitida PELO CLIENTE — gravada na OS (campo de texto livre)
-  const invoiceClientNumber = pick(o, ['invoice_client_number'])
+  // [0.0.981] NF emitida PELO CLIENTE — campo ÚNICO da OS: invoice_number,
+  // com fallback para o legado invoice_client_number (OS antigas)
+  const invoiceClientNumber = pick(o, ['invoice_number', 'invoice_client_number'])
 
   return { note, noteType, cfop, invoiceClientNumber }
 }
@@ -119,6 +120,27 @@ export const FinanceFiscalBalloon: React.FC<FinanceFiscalBalloonProps> = ({ clie
               </span>
             </div>
           ))}
+          {/* [0.0.981] Solicitante e observação da nota gravados na OS (espelho da PS) */}
+          {(order as unknown as Record<string, unknown> | undefined)?.requester_name && (
+            <div className="flex flex-col gap-0.5">
+              <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96]">
+                SOLICITANTE
+              </span>
+              <span className="text-[11px] text-[#22301E] dark:text-[#E2ECE0] break-words">
+                {String((order as any).requester_name)}
+              </span>
+            </div>
+          )}
+          {(order as unknown as Record<string, unknown> | undefined)?.invoice_notes && (
+            <div className="flex flex-col gap-0.5">
+              <span className="text-[9px] font-bold uppercase text-[#6E7A68] dark:text-[#9AAB96]">
+                OBSERVAÇÃO NO CORPO DA NOTA
+              </span>
+              <span className="text-[11px] text-[#22301E] dark:text-[#E2ECE0] whitespace-pre-wrap break-words">
+                {String((order as any).invoice_notes)}
+              </span>
+            </div>
+          )}
         </div>
       </PopoverContent>
     </Popover>

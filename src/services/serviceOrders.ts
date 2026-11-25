@@ -139,7 +139,8 @@ export interface ServiceOrderModel extends RecordModel {
   view_count?: number
 
   requester_name?: string
-  solicitante?: string
+  // [0.0.981] Observação no corpo da nota fiscal (espelho da PS no GERAR OS)
+  invoice_notes?: string
 
   // [0.0.904] Retirada parcial de itens: histórico permanente (JSON)
   item_withdrawals?: OsItemWithdrawal[] | string

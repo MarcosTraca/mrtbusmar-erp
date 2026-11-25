@@ -431,41 +431,42 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 )}
                 {/* [0.0.842] Balão NF CLIENTE (beneficiamento/remessa) — a linha
                   "Nota Fiscal: X (tipo)" do formulário entra DENTRO do balão */}
-                {(order.invoice_client_number ||
-                  order.invoice_client_type ||
-                  order.invoice_client_cfop ||
-                  order.invoice_number) && (
-                  <div className="mt-2 rounded-lg border-2 border-dashed border-[#2070A0]/60 bg-[#EFF6FA] px-3 py-2">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-0.5">
-                      NF Cliente (Beneficiamento / Remessa)
+                {/* [0.0.981] Número ÚNICO de NF do cliente: invoice_number com fallback
+                    para o legado invoice_client_number — nunca os dois impressos */}
+                {(() => {
+                  const nfCliente = (
+                    order.invoice_number ||
+                    order.invoice_client_number ||
+                    ''
+                  ).trim()
+                  if (!nfCliente && !order.invoice_client_type && !order.invoice_client_cfop)
+                    return null
+                  return (
+                    <div className="mt-2 rounded-lg border-2 border-dashed border-[#2070A0]/60 bg-[#EFF6FA] px-3 py-2">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-0.5">
+                        NF Cliente (Beneficiamento / Remessa)
+                      </div>
+                      <div className="text-[11px] text-gray-700 uppercase">
+                        {nfCliente && (
+                          <p>
+                            <span className="font-semibold">Nº da NF Cliente:</span> {nfCliente}
+                          </p>
+                        )}
+                        {order.invoice_client_type && (
+                          <p>
+                            <span className="font-semibold">Tipo de NF Cliente:</span>{' '}
+                            {order.invoice_client_type}
+                          </p>
+                        )}
+                        {order.invoice_client_cfop && (
+                          <p>
+                            <span className="font-semibold">CFOP:</span> {order.invoice_client_cfop}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-gray-700 uppercase">
-                      {order.invoice_client_number && (
-                        <p>
-                          <span className="font-semibold">Nº da NF Cliente:</span>{' '}
-                          {order.invoice_client_number}
-                        </p>
-                      )}
-                      {order.invoice_client_type && (
-                        <p>
-                          <span className="font-semibold">Tipo de NF Cliente:</span>{' '}
-                          {order.invoice_client_type}
-                        </p>
-                      )}
-                      {order.invoice_client_cfop && (
-                        <p>
-                          <span className="font-semibold">CFOP:</span> {order.invoice_client_cfop}
-                        </p>
-                      )}
-                      {order.invoice_number && (
-                        <p>
-                          <span className="font-semibold">Nota Fiscal:</span> {order.invoice_number}{' '}
-                          ({order.invoice_type || 'Beneficiamento'})
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
+                  )
+                })()}
                 <p className="text-gray-700">
                   {/* [0.0.895] Responsável = VENDEDOR gravado (proposta de origem grava o
                       VENDEDOR; OS direta grava o vendedor que criou) — nunca um texto
@@ -477,6 +478,19 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                     (pb.authStore.model as { name?: string } | null)?.name ||
                     '—'}
                 </p>
+                {/* [0.0.981] Solicitante e observação no corpo da nota (espelho da PS) */}
+                {(order as any).requester_name && (
+                  <p className="text-gray-700">
+                    <span className="font-semibold">Solicitante:</span>{' '}
+                    {(order as any).requester_name}
+                  </p>
+                )}
+                {(order as any).invoice_notes && (
+                  <p className="text-gray-700">
+                    <span className="font-semibold">Observação no corpo da nota:</span>{' '}
+                    {(order as any).invoice_notes}
+                  </p>
+                )}
                 <p className="text-gray-700">
                   <span className="font-semibold">Frete:</span>{' '}
                   {order.frete === 'SEM FRETE'

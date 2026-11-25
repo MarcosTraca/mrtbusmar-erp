@@ -1240,7 +1240,10 @@ export async function createMirrorServiceOrder(
     purchase_order_number: proposal.purchase_order_number,
     invoice_type: proposal.invoice_type,
     invoice_number: proposal.invoice_number,
+    // [0.0.981] Espelho PS→OS: solicitante + observação no corpo da nota fiscal
+    // (o registro da OS recebe os MESMOS valores digitados na Proposta de Serviço)
     requester_name: proposal.requester_name,
+    invoice_notes: proposal.invoice_notes,
     requester_phone: proposal.requester_phone,
     requester_whatsapp: (proposal as any).requester_whatsapp,
     requester_email: proposal.requester_email,

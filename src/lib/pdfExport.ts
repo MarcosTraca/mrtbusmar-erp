@@ -1561,9 +1561,15 @@ export async function exportOrderToPdf(
   }
 
   // [0.0.842] NF cliente informada no formulário + campos do balão (para o balão)
-  const formInvoiceNum = (order as any).invoice_number || ''
+  // [0.0.981] Número ÚNICO de NF do cliente: invoice_number com fallback para o
+  // legado invoice_client_number — nunca os dois impressos no papel/PDF.
+  const formInvoiceNum = (
+    (order as any).invoice_number ||
+    (order as any).invoice_client_number ||
+    ''
+  ).trim()
   const formInvoiceType = (order as any).invoice_type || ''
-  const balInvNum = String((order as any).invoice_client_number ?? '').trim()
+  const balInvNum = formInvoiceNum
   const balInvType = String((order as any).invoice_client_type ?? '').trim()
   const balInvCfop = String((order as any).invoice_client_cfop ?? '').trim()
 
@@ -1644,11 +1650,23 @@ export async function exportOrderToPdf(
     color: COLOR_DARK,
   })
 
+  // [0.0.981] Solicitante (espelho da PS) — linha única, acima do FRETE
+  const reqStr = ((order as any).requester_name || '').toUpperCase().trim()
+  if (reqStr) {
+    doc.drawText({
+      text: `SOLICITANTE: ${reqStr}`.slice(0, 48),
+      x: colRightX,
+      y: currentY + 58 + ocShift,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+  }
   const freteStr = (order.frete || 'FOB').toUpperCase()
   doc.drawText({
     text: `TRANSPORTE / FRETE: ${freteStr}`,
     x: colRightX,
-    y: currentY + 58 + ocShift,
+    y: currentY + 69 + ocShift,
     fontSize: 7.5,
     font: 'F2',
     color: COLOR_DARK,
@@ -1657,16 +1675,11 @@ export async function exportOrderToPdf(
   // [0.0.837/0.0.842] Balão NF CLIENTE (beneficiamento/remessa) — a linha
   // "Nota Fiscal: X (tipo)" do formulário entra DENTRO do balão (pedido do usuário)
   const clientInvoiceLines: Array<[string, string]> = []
+  // [0.0.981] UM único número de NF do cliente: só a linha Nº DA NF CLIENTE
+  // (a antiga 2ª linha "NOTA FISCAL: X" duplicava o mesmo número)
   if (balInvNum) clientInvoiceLines.push(['Nº DA NF CLIENTE', balInvNum])
   if (balInvType) clientInvoiceLines.push(['TIPO DE NF CLIENTE', balInvType])
   if (balInvCfop) clientInvoiceLines.push(['CFOP', balInvCfop])
-  if (formInvoiceNum.trim())
-    clientInvoiceLines.push([
-      'NOTA FISCAL',
-      formInvoiceType.trim()
-        ? `${formInvoiceNum.trim()} (${formInvoiceType.trim()})`
-        : formInvoiceNum.trim(),
-    ])
   let balBottom = -1
   if (clientInvoiceLines.length > 0) {
     const balY = currentY + 70 + ocShift
