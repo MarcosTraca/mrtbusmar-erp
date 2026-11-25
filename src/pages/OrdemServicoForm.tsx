@@ -189,6 +189,7 @@ import {
   type SendExtras,
 } from '@/lib/sendPayloads'
 import { collectClientRecipients } from '@/lib/clientRecipients'
+import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import { getActiveBanks, type BankModel } from '@/services/banks'
 import {
   computePickupWindows,
@@ -3520,7 +3521,11 @@ export function OrdemServicoForm() {
         (publicLink ? `\n\n🔗 Acompanhe sua OS: ${publicLink}` : '')
     }
 
-    return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
+    // [0.0.958] Corpo do WhatsApp da finalização da OS passa pelo sanitizador
+    // (mesmo tratamento do envio de NF no Financeiro): remove URLs cruas de
+    // imagem/backend, preserva /nota/…, /os/…, PDFs, mapas e wa.me.
+    const cleanMessage = sanitizeWhatsAppBody(message)
+    return `https://wa.me/${phone}?text=${encodeURIComponent(cleanMessage)}`
   }
 
   const buildOrderFinishedMailtoUrl = async (
@@ -3801,7 +3806,8 @@ export function OrdemServicoForm() {
           collaboratorSignature,
           selectedContactName,
         )
-        url = `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`
+        // [0.0.958] corpo recomposto (extras/saudação) também sanitizado
+        url = `https://wa.me/${recipient}?text=${encodeURIComponent(sanitizeWhatsAppBody(message))}`
       }
       if (url) {
         window.open(url, '_blank', 'noopener,noreferrer')
