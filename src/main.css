@@ -260,6 +260,42 @@
     display: none !important;
   }
 
+  /* [0.0.995] CORREÇÃO DA PÁGINA EM BRANCO na página pública da proposta
+     (/p/:token): as réguas globais "header, footer, nav" e "#root:has(> :first-child
+     header)" NÃO podem ocultar a página pública inteira — nela o header é o
+     PRIMEIRO FILHO DE #root (a página não tem Layout/sidebar) eProposalPrintView
+     usa <header>/<footer> SEMÂNTICOS no meio do conteúdo. Sem este contra-embate,
+     #root inteiro saía display:none e a folha saía 100% em branco. */
+  @page:has (#proposal-print-area) header,
+  @page:has(#proposal-print-area) footer,
+  @page:has(#proposal-print-area) nav,
+  @page:has(#proposal-print-area) aside,
+  @page:has(#proposal-print-area) #root,
+  @page:has(#proposal-print-area) body > *:not(script):not(style),
+  @page body.printing-proposal header,
+  @page body.printing-proposal footer,
+  @page body.printing-proposal nav,
+  @page body.printing-proposal aside,
+  @page body.printing-proposal #root {
+    display: revert !important;
+    visibility: revert !important;
+  }
+
+  /* [0.0.995] Na página pública, os únicos blocos que saem do papel são a barra
+     de ações do topo e o rodapé informativo (ambos marcados .print:hidden no TSX). */
+  @page:has (#proposal-print-area) .print\:hidden {
+    display: none !important;
+  }
+
+  /* [0.0.995] A folha da página pública não pode ser cortada por rounded/overflow
+     do cartão de leitura. */
+  @page:has (#proposal-print-area) .proposal-print-root,
+  @page:has(#proposal-print-area) #proposal-print-area {
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+  }
+
   @page {
     size: A4 portrait;
     margin: 8mm 8mm 10mm 8mm;
