@@ -593,6 +593,60 @@
   }
 
   /* ==========================================================================
+     [0.0.1000] TABELA DE ITENS DA PS — BORDA DIREITA/INFERIOR QUE NÃO FECHA.
+     Defeito relatado na PS 7/26 (versões 0.0.997 e 0.0.999): o traço à direita
+     da coluna QTD não fecha na linha do item, na impressão em papel. Causa: a
+     tabela usa border-collapse:collapse e a regra global de impressão impõe
+     break-inside:avoid em tr/td (acima) — no Chromium, quando a linha da
+     tabela é tratada como candidato a quebra, o desenho das bordas COLAPSADAS
+     da última coluna fica órfão (borda direita/inferior sumida). A OS não
+     sofre porque a mesma sessão de impressão a desenha de forma dedicada.
+     Correção: na PS a grade passa a ser desenhada por CÉLULA (border-collapse:
+     separate + border-spacing 0): cada th/td desenha a própria caixa de 1px
+     (left+right+bottom; top só na 1ª linha, que é o thead), e a caixa da tabela
+     deixa de ter borda própria para não duplicar o contorno. Com borda própria
+     por célula o Chromium não faz pintura de borda colapsada e o traço direito
+     da última coluna (QTD no modo SEM VALORES; SUBTOTAL no COM VALORES) fecha
+     em qualquer variante. Válido para a PS interna (portal) e para a página
+     pública /p/:token — ambas renderizam #proposal-print-area.
+     ========================================================================== */
+  #proposal-print-area table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    border: none !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+
+  /* ==========================================================================
      [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
      valores. A raiz da impressão da OS ganha min-height = área útil da folha
      (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer

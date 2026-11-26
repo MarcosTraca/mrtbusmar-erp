@@ -518,7 +518,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               <h3 className="font-bold text-[11px] text-[#2070A0] uppercase tracking-wider mb-1.5 pb-0.5">
                 PRODUTOS E SERVIÇOS
               </h3>
-              <table className="w-full text-left border-collapse border border-[#DCE8D6] text-[10.5px]">
+              <table className="ps-items-table w-full text-left border-collapse border border-[#DCE8D6] text-[10.5px]">
                 <thead>
                   <tr className="bg-[#F8FAF7] text-[#22301E] font-semibold border-b border-[#DCE8D6]">
                     {hasAnyCode && (
