@@ -1921,6 +1921,17 @@ export default function PropostaForm() {
   const isInstallmentsManuallyEditedRef = useRef<boolean>(false)
   const lastPaymentTermRef = useRef<string>('')
   const lastTotalAmountRef = useRef<number>(totalAmount)
+  // [0.0.988] Assinatura da última regeneração aplicada (forma + total). Garante que o
+  // efeito de recálculo rode UMA vez por mudança real de condição/total — nunca em loop
+  // (React #185: máximo de profundidade de atualização excedido ao trocar a condição
+  // de pagamento numa proposta já cadastrada).
+  const lastAppliedStructureRef = useRef<string>('')
+  // Espelho das parcelas em ref: permite ao efeito comparar a estrutura atual sem
+  // depender do estado `installments` no array de dependências (evita re-disparo).
+  const installmentsRef = useRef<ProposalInstallment[]>(installments)
+  installmentsRef.current = installments
+  // Nenhuma inicialização adicional necessária: lastAppliedStructureRef começa vazio,
+  // então a primeira execução do efeito em modo edição/duplicação/criação regenera uma vez.
 
   // Recalcular as parcelas automaticamente quando há condição de pagamento preenchida
   // Regra MUDANÇA 3: apenas quando À VISTA regera parcela única; qualquer outra condição não sobrescreve parcelas manuais
@@ -1944,8 +1955,15 @@ export default function PropostaForm() {
       (matchingPm.permite_dividir || (matchingPm.installments && matchingPm.installments > 1))
     ) {
       lastPaymentTermRef.current = paymentTerm
-      const totalChangedNow = Math.abs(lastTotalAmountRef.current - totalAmount) >= 0.01
       lastTotalAmountRef.current = totalAmount
+      // [0.0.988] Chave da condição atual (forma + total). O efeito só regenera quando esta
+      // chave MUDA — nunca a cada render. Sem isso, editar a condição numa proposta
+      // cadastrada entrava em loop infinito de setState (React #185).
+      const appliedKey = `${paymentMethodId || ''}|${paymentTerm.trim().toUpperCase()}|${Math.round(totalAmount * 100)}`
+      if (appliedKey === lastAppliedStructureRef.current) {
+        return
+      }
+      lastAppliedStructureRef.current = appliedKey
       // [0.0.986] Regenera pela ESTRUTURA da forma (nº de parcelas / percentual do sinal)
       // sempre que divergir — INDEPENDENTE de a soma bater com o total (bug central: uma
       // parcela única com valor == total nunca era regenerada para 50% SINAL + 50% RETIRADA)
@@ -1954,20 +1972,17 @@ export default function PropostaForm() {
         const expectedCount = matchingPm.permite_dividir
           ? 2
           : Math.max(1, matchingPm.installments || 1)
-        if (installments.length !== expectedCount) {
+        const currentInsts = installmentsRef.current
+        if (currentInsts.length !== expectedCount) {
           structureDiverges = true
-        } else if (matchingPm.permite_dividir && installments.length === 2) {
+        } else if (matchingPm.permite_dividir && currentInsts.length === 2) {
           const divided = calculateDividedCashAmounts(totalAmount, matchingPm)
-          if (Math.abs((Number(installments[0]?.amount) || 0) - divided.sinalAmount) >= 0.01) {
+          if (Math.abs((Number(currentInsts[0]?.amount) || 0) - divided.sinalAmount) >= 0.01) {
             structureDiverges = true
           }
         }
       }
-      if (
-        !isInstallmentsManuallyEditedRef.current &&
-        totalAmount > 0 &&
-        (totalChangedNow || structureDiverges)
-      ) {
+      if (!isInstallmentsManuallyEditedRef.current && totalAmount > 0 && structureDiverges) {
         // Regeneração automática NÃO marca edição manual (applyPaymentMethodInstallments zera o ref)
         applyPaymentMethodInstallments(matchingPm, totalAmount)
       }
@@ -2031,7 +2046,7 @@ export default function PropostaForm() {
       ])
       return
     }
-  }, [issueDate, totalAmount, paymentDaysInfo, paymentTerm, paymentMethodId, installments])
+  }, [issueDate, totalAmount, paymentDaysInfo, paymentTerm, paymentMethodId])
 
   // Recálculo idempotente do rateio de frete nas peças e do item "TRANSPORTE" automático
   // Regra 1 (Rateio ativo): Quando frete for CIF ou TERCEIRIZADO e freteInclusoMercadoria === true e valorTransporte > 0:
