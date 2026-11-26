@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   formatProposalOfficialNumber,
@@ -99,6 +99,57 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         .then((txt) => setPrintDizeres(txt))
         .catch(() => null)
     }, [])
+
+    // [0.0.994] Correção do PDF/impressão em branco: quando a proposta tem link de
+    // aprovação enviado ao cliente, a impressão saía em branco porque a visibilidade
+    // do wrapper .proposal-print-portal dependia de uma classe externa no <body>
+    // ("printing-proposal") que nem sempre era aplicada antes do print.
+    // Aqui o próprio componente GARANTE a ativação por três caminhos:
+    // (1) eventos nativos beforeprint/afterprint;
+    // (2) matchMedia('print') — cobre o Chrome moderno, que pode não emitir beforeprint;
+    // (3) estilo inline direto no wrapper, que vence a regra CSS display:none.
+    const printPortalRef = useRef<HTMLDivElement>(null)
+
+    useEffect(() => {
+      if (isPublicView) return
+      const activate = () => {
+        if (printPortalRef.current) printPortalRef.current.style.display = 'block'
+      }
+      const deactivate = () => {
+        // Atraso curto: o Chrome pode montar o preview de impressão ainda durante o afterprint
+        window.setTimeout(() => {
+          if (!window.matchMedia('print').matches && printPortalRef.current) {
+            printPortalRef.current.style.display = ''
+          }
+        }, 300)
+      }
+
+      window.addEventListener('beforeprint', activate)
+      window.addEventListener('afterprint', deactivate)
+      const cleanups: Array<() => void> = [
+        () => window.removeEventListener('beforeprint', activate),
+        () => window.removeEventListener('afterprint', deactivate),
+      ]
+
+      try {
+        const mql = window.matchMedia('print')
+        const onChange = (e: MediaQueryListEvent) => (e.matches ? activate() : deactivate())
+        if (mql.addEventListener) {
+          mql.addEventListener('change', onChange)
+          cleanups.push(() => mql.removeEventListener('change', onChange))
+        } else if ((mql as any).addListener) {
+          ;(mql as any).addListener(onChange)
+          cleanups.push(() => (mql as any).removeListener(onChange))
+        }
+      } catch {
+        /* navegador sem matchMedia('print') — coberto por beforeprint/afterprint */
+      }
+
+      return () => {
+        cleanups.forEach((fn) => fn())
+        if (printPortalRef.current) printPortalRef.current.style.display = ''
+      }
+    }, [isPublicView])
 
     const officialNum = formatProposalOfficialNumber(
       proposal.number,
@@ -814,7 +865,9 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
     // aparecendo apenas durante a impressão (@media print) — nunca no fim do formulário.
     if (typeof document !== 'undefined') {
       return createPortal(
-        <div className="proposal-print-portal">{printContent}</div>,
+        <div ref={printPortalRef} className="proposal-print-portal">
+          {printContent}
+        </div>,
         document.body,
       )
     }
