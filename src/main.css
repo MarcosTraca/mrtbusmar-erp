@@ -260,41 +260,16 @@
     display: none !important;
   }
 
-  /* [0.0.995] CORREÇÃO DA PÁGINA EM BRANCO na página pública da proposta
-     (/p/:token): as réguas globais "header, footer, nav" e "#root:has(> :first-child
-     header)" NÃO podem ocultar a página pública inteira — nela o header é o
-     PRIMEIRO FILHO DE #root (a página não tem Layout/sidebar) eProposalPrintView
-     usa <header>/<footer> SEMÂNTICOS no meio do conteúdo. Sem este contra-embate,
-     #root inteiro saía display:none e a folha saía 100% em branco. */
-  @page:has (#proposal-print-area) header,
-  @page:has(#proposal-print-area) footer,
-  @page:has(#proposal-print-area) nav,
-  @page:has(#proposal-print-area) aside,
-  @page:has(#proposal-print-area) #root,
-  @page:has(#proposal-print-area) body > *:not(script):not(style),
-  @page body.printing-proposal header,
-  @page body.printing-proposal footer,
-  @page body.printing-proposal nav,
-  @page body.printing-proposal aside,
-  @page body.printing-proposal #root {
-    display: revert !important;
-    visibility: revert !important;
-  }
-
-  /* [0.0.995] Na página pública, os únicos blocos que saem do papel são a barra
-     de ações do topo e o rodapé informativo (ambos marcados .print:hidden no TSX). */
-  @page:has (#proposal-print-area) .print\:hidden {
-    display: none !important;
-  }
-
-  /* [0.0.995] A folha da página pública não pode ser cortada por rounded/overflow
-     do cartão de leitura. */
-  @page:has (#proposal-print-area) .proposal-print-root,
-  @page:has(#proposal-print-area) #proposal-print-area {
-    overflow: visible !important;
-    max-height: none !important;
-    height: auto !important;
-  }
+  /* [0.0.996] Os blocos "@page:has(...)" da 0.0.995 foram REMOVIDOS daqui:
+     @page não aceita :has() (as regras nunca aplicavam) e o seletor composto
+     quebrava o parser do lightningcss ("Unexpected token Colon"), derrubando
+     o build inteiro. O contra-embate correto contra o ocultamento de #root
+     na página pública da proposta (/p/:token) fica no bloco "IMPRESSÃO DA
+     PROPOSTA COMERCIAL" (mais abaixo): #root:not(:has(#proposal-print-area))
+     — nessa página o impresso vive DENTRO de #root (ProposalPrintView com
+     isPublicView renderiza no fluxo, sem portal), então #root NÃO é ocultado
+     e a folha sai com conteúdo; no interno o portal vive em document.body,
+     FORA de #root, e o #root continua sendo ocultado como na 0.0.994. */
 
   @page {
     size: A4 portrait;
@@ -665,11 +640,11 @@
 
   /* ==========================================================================
      TOASTS/OVERLAYS FORA DO PAPEL (0.0.868)
-     O toast "PDF EXPORTADO COM SUCESSO — O ARQUIVO ... FOI BAIXADO." aparecia
-     IMPRESSO NO MEIO DA FOLHA na pré-visualização do navegador: o usuário
-     clicava em IMPRIMIR/PDF e, durante o window.print(), o toast montado após
-     o download era capturado no papel. Nenhum toast/overlay/notificação
-     flutuante pode existir na folha — em impressão TODOS são removidos.
+     O toast "PDF EXPORTADO COM SUCESSO" aparecia IMPRESSO NO MEIO DA FOLHA na
+     pré-visualização do navegador: o usuário clicava em IMPRIMIR/PDF e, durante
+     o window.print(), o toast montado após o download era capturado no papel.
+     Nenhum toast/overlay/notificação flutuante pode existir na folha — em
+     impressão TODOS são removidos.
      ========================================================================== */
   /* [0.0.875] O contêiner REAL dos toasts shadcn/radix é um <ol> com
      data-radix-toast-viewport (o seletor antigo [data-radix-toast] NUNCA
@@ -1323,11 +1298,18 @@ aside nav button {
    O componente ProposalPrintView é renderizado via Portal direto em document.body,
    portanto ao imprimir uma proposta todo o layout da aplicação (#root) é
    completamente ocultado, e todo elemento fora da área de impressão é suprimido.
+   [0.0.996] EXCEÇÃO — PÁGINA PÚBLICA DA PROPOSTA (/p/:token): nela o
+   #proposal-print-area vive DENTRO de #root (ProposalPrintView com
+   isPublicView renderiza no fluxo normal, sem portal). Ocultar #root ali
+   apagava a folha inteira (página 100% em branco). O seletor de ocultamento
+   ganha :not(:has(#proposal-print-area)): só esconde #root quando o impresso
+   está FORA dele (portal do sistema interno). Sem elemento <header>/<footer>/
+   <nav>/<aside> na página pública, nada mais a esconde.
    ========================================================================== */
 @media print {
   /* Quando imprimindo proposta (seja com a classe no body ou pela presença do documento) */
   body.printing-proposal #root,
-  body:has(#proposal-print-area:not([aria-hidden='true'])) #root {
+  body:has(#proposal-print-area:not([aria-hidden='true'])) #root:not(:has(#proposal-print-area)) {
     display: none !important;
     visibility: hidden !important;
   }
@@ -1698,21 +1680,131 @@ header.bg-white span.font-serif {
 
 /* 6. Regra raiz de contraste: Modais e caixas de diálogo sempre com texto escuro sobre fundo claro */
 [role='dialog'],
-[data-slot='dialog-content'],
-[data-state='open'] > [role='dialog'] {
-  color: #0f172a !important;
+[role='alertdialog'],
+[role='dialog'] p,
+[role='alertdialog'] p,
+[role='dialog']
+  span:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+[role='alertdialog']
+  span:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+[role='dialog'] label,
+[role='alertdialog'] label,
+[role='dialog'] td,
+[role='alertdialog'] td,
+[role='dialog']
+  li:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+[role='alertdialog']
+  li:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']) {
+  color: #1e293b;
 }
 
-/* Títulos, labels e textos gerais dentro de modais claros */
-[role='dialog'] label,
-[role='dialog'] .text-foreground,
+.dark [role='dialog'],
+.dark [role='alertdialog'],
+.dark [role='dialog'] p,
+.dark [role='alertdialog'] p,
+.dark
+  [role='dialog']
+  span:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+.dark [role='dialog'] label,
+.dark [role='dialog'] td,
+.dark
+  [role='dialog']
+  li:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']) {
+  color: #e2e8f0;
+}
+
+/* 6b. Texto dentro de modais: herda a cor do painel (fundo claro = texto escuro).
+   Cobre casos de herança quebrada por regras de contraste globais; NÃO pinta
+   elementos que já declaram cor própria (text-white, text-[#...], etc.). */
 [role='dialog']
-  p:not([class*='text-white']):not([class*='text-amber-']):not([class*='text-emerald-']):not(
-    [class*='text-red-']
-  ):not([class*='text-blue-']):not([class*='text-slate-']):not([class*='text-gray-']):not(
-    [class*='text-[#']
-  ) {
-  color: #1e293b !important;
+  div:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+[role='alertdialog']
+  div:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']) {
+  color: #1e293b;
+}
+
+.dark
+  [role='dialog']
+  div:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+.dark
+  [role='alertdialog']
+  div:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']) {
+  color: #e2e8f0;
+}
+
+/* 6c. Elementos neutros (h1/h2/p/strong) sem cor própria dentro de modais claros */
+[role='dialog']
+  h1:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+[role='alertdialog']
+  h1:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+[role='dialog']
+  h2:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+[role='alertdialog']
+  h2:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+[role='dialog']
+  h3:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+[role='alertdialog']
+  h3:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+[role='dialog']
+  h4:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+[role='alertdialog']
+  h4:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']) {
+  color: #1e293b;
+}
+
+.dark
+  h1:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+.dark
+  h2:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+.dark
+  h3:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']),
+.dark
+  h4:not([class*='text-white']):not([class*='text-blue-']):not([class*='text-slate-']):not(
+    [class*='text-gray-']
+  ):not([class*='text-[#']) {
+  color: #e2e8f0;
 }
 
 /* 7. Elementos com fundo branco em qualquer lugar: NUNCA herdar texto branco */
@@ -1861,7 +1953,7 @@ select optgroup {
   color: #ffffff !important;
 }
 
-/* 8b. Aba ATIVA: fundo. Global: azul oficial #2070A0; nas tablists AZUIS
+/* 8b. Aba ATIVA: fundo. Global: azul oficial #2070A0; nas tablists AZULES
    (proposal-tablist), a aba ativa usa bg-white/25 translúcido definido no JSX
    (0.0.643) — o !important do fundo azul sólido apagava esse destaque. */
 [role='tablist']:not(.proposal-tablist) [role='tab'][data-state='active'] {
