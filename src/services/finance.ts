@@ -11,7 +11,14 @@ import {
   calculateDividedCashAmounts,
   calculateSingleDueDate,
 } from './paymentMethods'
-import { matchesSearch, formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
+import {
+  matchesSearch,
+  formatCurrencyBRL,
+  formatDate2Digits,
+  parseDateSafe,
+  toIsoDateSafe,
+  dueDatePtBrSafe,
+} from '@/lib/formatters'
 import { recordFinanceHistory, getCurrentAuthUserName } from './financeHistory'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 // [0.0.959] Link público /nota/<token> no corpo do WhatsApp do anexo —
@@ -168,10 +175,12 @@ export function deriveFinanceStatus(entry: {
   // Com data de pagamento preenchida -> Quitado (pago)
   if (entry.paid_at && String(entry.paid_at).trim() !== '') return 'pago'
   // Sem data de pagamento: a vencer ou vencido
+  // [0.0.991] due_date vazio/inválido nunca lança RangeError "Invalid time value"
   if (!entry.due_date) return 'aberto'
+  const due = parseDateSafe(entry.due_date)
+  if (!due) return 'aberto'
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  const due = new Date(entry.due_date)
   due.setHours(0, 0, 0, 0)
   if (due.getTime() < today.getTime()) {
     return 'vencido'
@@ -858,9 +867,9 @@ export async function getClientFinanceOverview(clientId: string): Promise<Client
       openTotal += amt
       return
     }
-    const due = new Date(e.due_date)
-    due.setHours(0, 0, 0, 0)
-    if (due.getTime() < today.getTime()) {
+    // [0.0.991] due_date vazio/inválido cai para "em aberto" (nunca Invalid time value)
+    const due = parseDateSafe(e.due_date)
+    if (!due || due.getTime() < today.getTime()) {
       overdueCount += 1
       overdueTotal += amt
     } else {
@@ -902,9 +911,9 @@ export async function getClientDebtSummary(clientId: string): Promise<ClientDebt
   const overdueList = entries.filter((e) => {
     if (e.paid_at) return false
     if (!e.due_date) return false
-    const due = new Date(e.due_date)
-    due.setHours(0, 0, 0, 0)
-    return due.getTime() < today.getTime()
+    // [0.0.991] due_date vazio/inválido nunca entra como vencido (Invalid time value)
+    const due = parseDateSafe(e.due_date)
+    return !!due && due.getTime() < today.getTime()
   })
 
   const overdueTotal = overdueList.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0)
@@ -1006,13 +1015,14 @@ export async function getFinanceMetrics(): Promise<FinanceSummaryMetrics> {
   allEntries.forEach((entry) => {
     const amount = Number(entry.amount) || 0
     const isPaid = Boolean(entry.paid_at)
-    const due = entry.due_date ? new Date(entry.due_date) : null
+    // [0.0.991] due/paid vazio ou inválido não lança Invalid time value
+    const due = parseDateSafe(entry.due_date)
     if (due) due.setHours(0, 0, 0, 0)
     const isOverdue = !isPaid && due ? due.getTime() < today.getTime() : false
 
     if (entry.type === 'receivable') {
       if (isPaid && entry.paid_at) {
-        const pDate = new Date(entry.paid_at)
+        const pDate = parseDateSafe(entry.paid_at) || new Date()
         if (pDate.getFullYear() === currentYear && pDate.getMonth() === currentMonth) {
           totalReceivablePaidThisMonth += amount
         }
@@ -1071,13 +1081,7 @@ export function buildFinanceAttachmentMessage(
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })
-  const dueDateStr = entry.due_date
-    ? new Date(entry.due_date).toLocaleDateString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      })
-    : 'Conforme documento'
+  const dueDateStr = dueDatePtBrSafe(entry.due_date) || 'Conforme documento'
 
   // 0.0.715: descrição normalizada (sem "OS OS"/"PS PS") e sem repetir NF/OS que já estão nela
   const docLine = composeFinanceDocLine(entry.description, entry.invoice_number, entry.order_number)
@@ -1319,7 +1323,8 @@ async function buildExpectedReceivablesForOrder(
       const instNum = index + 1
       const instAmount = Number(inst.amount) || Number((total / totalInst).toFixed(2))
       const rawDue = inst.dueDate || inst.vencimento
-      let dueDateIso = rawDue ? new Date(rawDue).toISOString() : baseDateIso
+      // [0.0.991] due vazio/inválido nunca lança RangeError "Invalid time value" ao abrir a OS
+      const dueDateIso = toIsoDateSafe(rawDue) || baseDateIso
 
       const instLabel = inst.label || `Parcela ${instNum}/${totalInst}`
       const instForma = String(inst.forma_pagamento || '').trim()
@@ -1352,7 +1357,8 @@ async function buildExpectedReceivablesForOrder(
   } else if (parsedInstallments.length === 1) {
     const inst = parsedInstallments[0]
     const rawDue = inst.dueDate || inst.vencimento
-    const dueDateIso = rawDue ? new Date(rawDue).toISOString() : baseDateIso
+    // [0.0.991] due vazio/inválido nunca lança RangeError "Invalid time value" ao abrir a OS
+    const dueDateIso = toIsoDateSafe(rawDue) || baseDateIso
     entriesToCreate.push({
       type: 'receivable',
       client: clientId,
@@ -1577,7 +1583,8 @@ export async function getOrderReceivablesSummary(
     const amt = Number(ent.amount) || 0
     totalAmount += amt
     const isPaid = Boolean(ent.paid_at)
-    const due = ent.due_date ? new Date(ent.due_date) : null
+    // [0.0.991] due vazio/inválido não lança Invalid time value
+    const due = parseDateSafe(ent.due_date)
     if (due) due.setHours(0, 0, 0, 0)
     const isOverdue = !isPaid && due ? due.getTime() < today.getTime() : false
 
@@ -1886,11 +1893,10 @@ export async function syncReceivablesFromServiceOrder(
       }
 
       if (currExpected.due_date) {
-        const expDue = new Date(currExpected.due_date).toISOString().slice(0, 10)
-        const curDue = currExisting.due_date
-          ? new Date(currExisting.due_date).toISOString().slice(0, 10)
-          : ''
-        if (expDue !== curDue) {
+        // [0.0.991] conversões tolerantes: due_date vazio/inválido não lança RangeError
+        const expDue = toIsoDateSafe(currExpected.due_date)
+        const curDue = toIsoDateSafe(currExisting.due_date)
+        if (expDue && expDue !== curDue) {
           patchPayload.due_date = currExpected.due_date
         }
       }

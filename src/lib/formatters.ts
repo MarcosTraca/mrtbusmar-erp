@@ -363,3 +363,17 @@ export function parseDateSafe(value?: string | Date | null): Date | null {
     return null
   }
 }
+
+/**
+ * [0.0.991] Data em formato pt-BR (DD/MM/AAAA) com segurança — para textos de
+ * mensagem/e-mail. Vazio/inválido retorna '' (nunca lança RangeError).
+ */
+export function dueDatePtBrSafe(value?: string | null): string {
+  const d = parseDateSafe(value)
+  if (!d) return ''
+  return d.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+}
