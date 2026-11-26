@@ -592,29 +592,210 @@
     page-break-inside: avoid !important;
   }
 
-  /* ==========================================================================
-     [0.0.1000] TABELA DE ITENS DA PS — BORDA DIREITA/INFERIOR QUE NÃO FECHA.
-     Defeito relatado na PS 7/26 (versões 0.0.997 e 0.0.999): o traço à direita
-     da coluna QTD não fecha na linha do item, na impressão em papel. Causa: a
-     tabela usa border-collapse:collapse e a regra global de impressão impõe
-     break-inside:avoid em tr/td (acima) — no Chromium, quando a linha da
-     tabela é tratada como candidato a quebra, o desenho das bordas COLAPSADAS
-     da última coluna fica órfão (borda direita/inferior sumida). A OS não
-     sofre porque a mesma sessão de impressão a desenha de forma dedicada.
-     Correção: na PS a grade passa a ser desenhada por CÉLULA (border-collapse:
-     separate + border-spacing 0): cada th/td desenha a própria caixa de 1px
-     (left+right+bottom; top só na 1ª linha, que é o thead), e a caixa da tabela
-     deixa de ter borda própria para não duplicar o contorno. Com borda própria
-     por célula o Chromium não faz pintura de borda colapsada e o traço direito
-     da última coluna (QTD no modo SEM VALORES; SUBTOTAL no COM VALORES) fecha
-     em qualquer variante. Válido para a PS interna (portal) e para a página
-     pública /p/:token — ambas renderizam #proposal-print-area.
-     ========================================================================== */
+=======
     border-top: 1px solid #dce8d6 !important;
   }
 
   /* ==========================================================================
      [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+     (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
+     (.os-print-fill-spacer) absorve a sobra ENTRE o conteúdo (tabela de itens)
+     e o rodapé (.os-print-tail = valores/parcelas/observações/assinatura —
+     [0.0.868] NOTAS saem APENAS no PDF), que desce e fica ANCORADO AO RODAPÉ
+     da folha. Fora de @media print as regras abaixo não existem: nada muda na
+     tela. IMPORTANTE: a raiz NÃO tem altura EXATA nem quebra forçada — o
+     conteúdo flui normalmente para as folhas 2+ (sem folhas em branco;
+     cabeçalho de continuação continua saindo do @page margin boxes de
+     orderPrintPageRule).
+     ========================================================================== */
+  #os-print-area[data-os-print-fill='true'] {
+=======
+  #proposal-print-area table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    border: none !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+     (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
+     (.os-print-fill-spacer) absorve a sobra ENTRE o conteúdo (tabela de itens)
+     e o rodapé (.os-print-tail = valores/parcelas/observações/assinatura —
+     [0.0.868] NOTAS saem APENAS no PDF), que desce e fica ANCORADO AO RODAPÉ
+     da folha. Fora de @media print as regras abaixo não existem: nada muda na
+     tela. IMPORTANTE: a raiz NÃO tem altura EXATA nem quebra forçada — o
+     conteúdo flui normalmente para as folhas 2+ (sem folhas em branco;
+     cabeçalho de continuação continua saindo do @page margin boxes de
+     orderPrintPageRule).
+     ========================================================================== */
+  #os-print-area[data-os-print-fill='true'] {
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+=======
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+     (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
+=======
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+     (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
+=======
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+     (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+=======
+  /* ==========================================================================
+     [0.0.1002] TABELA DE ITENS DA PS (.ps-items-table) — BORDA DIREITA/INFERIOR QUE NÃO FECHA.
+     Defeito relatado na PS 7/26 (versões 0.0.997 e 0.0.999): o traço à direita
+     da coluna QTD não fecha na linha do item, na impressão em papel. Causa: a
+     tabela usa border-collapse:collapse (classe no markup) e a regra global de
+     impressão impõe break-inside:avoid em tr/td (acima) — no Chromium, quando
+     a linha da tabela é tratada como candidato a quebra, o desenho das bordas
+     COLAPSADAS da última coluna fica órfão (borda direita/inferior sumida).
+     A OS não sofre porque tem regra dedicada (#os-print-area table tbody tr,
+     acima). Correção (mesmo padrão da OS): na PS a grade passa a ser desenhada
+     por CÉLULA (border-collapse:separate + border-spacing 0): cada th/td
+     desenha a própria borda de 1px (right+bottom; top só no thead; left só na
+     1ª coluna) e a caixa da tabela deixa de ter borda própria para não
+     duplicar o contorno. Com borda por célula o Chromium não faz pintura de
+     borda colapsada e o traço direito da última coluna (QTD no modo SEM
+     VALORES; SUBTOTAL no COM VALORES) fecha em qualquer variante. Válido para
+     a PS interna (portal) e para a página pública /p/:token — ambas renderizam
+     #proposal-print-area. Nada muda na tela (fora de @media print).
+     ========================================================================== */
+  #proposal-print-area table.ps-items-table,
+  table.ps-items-table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    border: none !important;
+  }
+
+  #proposal-print-area table.ps-items-table th,
+  #proposal-print-area table.ps-items-table td,
+  table.ps-items-table th,
+  table.ps-items-table td {
+    border-top: none !important;
+    border-left: none !important;
+    border-right: 1px solid #dce8d6 !important;
+    border-bottom: 1px solid #dce8d6 !important;
+  }
+
+  #proposal-print-area table.ps-items-table thead th,
+  table.ps-items-table thead th {
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  #proposal-print-area table.ps-items-table th:first-child,
+  #proposal-print-area table.ps-items-table td:first-child,
+  table.ps-items-table th:first-child,
+  table.ps-items-table td:first-child {
+    border-left: 1px solid #dce8d6 !important;
+  }
 =======
 =======
     border-top: 1px solid #dce8d6 !important;
@@ -885,8 +1066,8 @@
     border-top: 1px solid #dce8d6 !important;
   }
 
-  /* ==========================================================================
-     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+  /* Cabeçalho da tabela repete nativamente em cada folha A4 na impressão e
+     nunca quebra no meio */
   thead {
     display: table-header-group !important;
     break-inside: avoid !important;
