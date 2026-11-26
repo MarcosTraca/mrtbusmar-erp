@@ -610,6 +610,78 @@
      em qualquer variante. Válido para a PS interna (portal) e para a página
      pública /p/:token — ambas renderizam #proposal-print-area.
      ========================================================================== */
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+     (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
+     (.os-print-fill-spacer) absorve a sobra ENTRE o conteúdo (tabela de itens)
+     e o rodapé (.os-print-tail = valores/parcelas/observações/assinatura —
+     [0.0.868] NOTAS saem APENAS no PDF), que desce e fica ANCORADO AO RODAPÉ
+     da folha. Fora de @media print as regras abaixo não existem: nada muda na
+     tela. IMPORTANTE: a raiz NÃO tem altura EXATA nem quebra forçada — o
+     conteúdo flui normalmente para as folhas 2+ (sem folhas em branco;
+     cabeçalho de continuação continua saindo do @page margin boxes de
+     orderPrintPageRule).
+     ========================================================================== */
+  #os-print-area[data-os-print-fill='true'] {
+=======
   #proposal-print-area table {
     border-collapse: separate !important;
     border-spacing: 0 !important;
@@ -618,6 +690,58 @@
 
   /* ==========================================================================
      [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+     (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
+     (.os-print-fill-spacer) absorve a sobra ENTRE o conteúdo (tabela de itens)
+     e o rodapé (.os-print-tail = valores/parcelas/observações/assinatura —
+     [0.0.868] NOTAS saem APENAS no PDF), que desce e fica ANCORADO AO RODAPÉ
+     da folha. Fora de @media print as regras abaixo não existem: nada muda na
+     tela. IMPORTANTE: a raiz NÃO tem altura EXATA nem quebra forçada — o
+     conteúdo flui normalmente para as folhas 2+ (sem folhas em branco;
+     cabeçalho de continuação continua saindo do @page margin boxes de
+     orderPrintPageRule).
+     ========================================================================== */
+  #os-print-area[data-os-print-fill='true'] {
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+=======
+    border-top: 1px solid #dce8d6 !important;
+  }
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+=======
+
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+=======
+=======
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+     (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
+=======
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+     (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
+=======
+     valores. A raiz da impressão da OS ganha min-height = área útil da folha
+     (297mm A4 − margens @page 8/10mm) e o corpo vira flex-col: o spacer
 =======
 =======
     border-top: 1px solid #dce8d6 !important;
@@ -758,9 +882,11 @@
 
   .report-print-table > tbody > tr > td {
     padding: 0 !important;
-    border: none !important;
+    border-top: 1px solid #dce8d6 !important;
   }
 
+  /* ==========================================================================
+     [0.0.866] FILL-LAYOUT DA FOLHA 1 — sem espaço em branco entre conteúdo e
   thead {
     display: table-header-group !important;
     break-inside: avoid !important;
