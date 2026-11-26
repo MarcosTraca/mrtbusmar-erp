@@ -900,6 +900,29 @@ export async function updateServiceProposal(
   data: Partial<ServiceProposalModel>,
 ): Promise<ServiceProposalModel> {
   const payload: any = { ...data }
+
+  // [0.0.992] Coerência client_response ↔ commercial_status no caminho ÚNICO de
+  // escrita da proposta (o mesmo usado pela tela pública). A tela pública decide
+  // o que mostra só pelo client_response: se o status comercial REAL deixou de ser
+  // "Aprovada" (ex.: equipe marcou "Não Aprovada" depois do cliente ter respondido
+  // Aprovado), o client_response legado é limpo para que a proposta volte a poder
+  // ser aprovada pelo link. Proposta cancelada → limpa também o client_response.
+  // Campos enviados explicitamente no payload têm precedência.
+  if (payload.client_response === undefined) {
+    const commNorm = String(payload.commercial_status ?? '')
+      .trim()
+      .toLowerCase()
+    const effectiveComm =
+      commNorm ||
+      String((data as any).commercial_status ?? '')
+        .trim()
+        .toLowerCase()
+    if (effectiveComm === 'cancelada') {
+      payload.client_response = ''
+    } else if (effectiveComm && effectiveComm !== 'aprovada') {
+      payload.client_response = ''
+    }
+  }
   if (
     typeof payload.showInstallmentsOnPrint === 'boolean' &&
     payload.show_installments_on_print === undefined
@@ -2751,6 +2774,28 @@ export async function getPublicServiceProposalByToken(
     record = await pb.collection('service_proposals').getOne<ServiceProposalModel>(cleanToken, {
       expand: 'client',
     })
+  }
+
+  // [0.0.992] Coerência de status na leitura pública: a tela de aprovação decide o
+  // que mostra só pelo client_response. Se o status comercial REAL da proposta não é
+  // mais "Aprovada" (ex.: equipe marcou "Não Aprovada" ou "Cancelada" DEPOIS de o
+  // cliente já ter respondido Aprovado pelo link), o client_response gravado ficou
+  // desatualizado e NÃO pode dizer "aprovada" para o cliente — a tela volta a
+  // oferecer os botões APROVADO/NÃO APROVADO refletindo o status real.
+  {
+    const response = String((record as any).client_response || '').trim()
+    const commStatus = String((record as any).commercial_status || '')
+      .trim()
+      .toLowerCase()
+    const opStatus = String((record as any).status || '')
+      .trim()
+      .toLowerCase()
+    const isCancelled = commStatus === 'cancelada' || opStatus === 'cancelada'
+    if (response && isCancelled) {
+      ;(record as any).client_response = ''
+    } else if (response === 'Aprovado' && commStatus && commStatus !== 'aprovada') {
+      ;(record as any).client_response = ''
+    }
   }
 
   // 0.0.825: o expand do cliente falha silenciosamente para visitantes anônimos quando

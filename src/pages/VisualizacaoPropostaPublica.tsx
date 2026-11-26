@@ -109,6 +109,17 @@ export default function VisualizacaoPropostaPublica() {
           const nowIso = new Date().toISOString()
           const currentComm = (prop.commercial_status || '').trim().toLowerCase()
           // Nova etapa: "Visualizada" (apenas se estiver em "Enviada" ou "Enviada aguardando aprovação", nunca rebaixando status finais)
+          // [0.0.992] client_response desatualizado é ignorado aqui da MESMA forma que em
+          // getPublicServiceProposalByToken — evita piscar "Resposta registrada: Aprovada"
+          // no instante em que o status comercial real não é mais Aprovada/Cancelada.
+          const staleApprovedResponse =
+            (prop.client_response || '').trim() === 'Aprovado' &&
+            !!currentComm &&
+            currentComm !== 'aprovada'
+          const effectiveClientResponse = staleApprovedResponse
+            ? ''
+            : (prop.client_response || '').trim()
+
           const isEnviada =
             currentComm === 'enviada' ||
             currentComm === 'enviada aguardando aprovação' ||
@@ -153,9 +164,10 @@ export default function VisualizacaoPropostaPublica() {
         }
 
         // Se veio com query param de ação (ex: ?acao=aprovar ou ?acao=rejeitar) e ainda não foi respondida
+        // ([0.0.992] usando o client_response EFETIVO, com resposta desatualizada já invalidada)
         const acao = searchParams.get('acao')
         const canal = searchParams.get('canal') || undefined
-        if (acao === 'aprovar' && !prop.client_response) {
+        if (acao === 'aprovar' && !effectiveClientResponse) {
           try {
             setResponding(true)
             const res = await approveProposalByClient(token, canal)
@@ -168,7 +180,7 @@ export default function VisualizacaoPropostaPublica() {
           } finally {
             setResponding(false)
           }
-        } else if (acao === 'rejeitar' && !prop.client_response) {
+        } else if (acao === 'rejeitar' && !effectiveClientResponse) {
           setShowRejectForm(true)
         }
       })
@@ -185,8 +197,26 @@ export default function VisualizacaoPropostaPublica() {
     }
   }, [token, searchParams])
 
+  // [0.0.992] Client_response EFETIVO para os handlers: resposta "Aprovado" desatualizada
+  // (status comercial real não é mais "Aprovada") NÃO bloqueia nova resposta — a tela
+  // volta a oferecer os botões, refletindo o status comercial real. Resposta não-aprovado
+  // (cliente recusou) continua válida e mantém a tela bloqueada para nova resposta.
+  const commNorm = (proposal?.commercial_status || '').trim().toLowerCase()
+  const staleApproved =
+    (proposal?.client_response || '').trim() === 'Aprovado' && !!commNorm && commNorm !== 'aprovada'
+  const staleNotApproved =
+    ((proposal?.client_response || '').trim() === 'Não Aprovado' ||
+      (proposal?.client_response || '').trim() === 'Não Aprovada') &&
+    !!commNorm &&
+    commNorm.startsWith('aprovad')
+  const effectiveClientResponse = proposal
+    ? staleApproved || staleNotApproved
+      ? ''
+      : (proposal.client_response || '').trim()
+    : ''
+
   const handleApprove = async () => {
-    if (!token || responding || proposal?.client_response) return
+    if (!token || responding || effectiveClientResponse) return
     setResponding(true)
     try {
       const canal = searchParams.get('canal') || undefined
@@ -203,7 +233,7 @@ export default function VisualizacaoPropostaPublica() {
 
   const handleRejectSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!token || responding || proposal?.client_response) return
+    if (!token || responding || effectiveClientResponse) return
     const cleanReason = rejectReason.trim()
     if (!cleanReason) {
       setRejectError('Por favor, informe o motivo da não aprovação.')
@@ -457,33 +487,36 @@ export default function VisualizacaoPropostaPublica() {
               </p>
             </div>
 
-            {/* Estado já registrado se houver */}
-            {proposal.client_response && (
+            {/* Estado já registrado se houver — [0.0.992] usa o client_response EFETIVO
+                (resposta Aprovado desatualizada perante o status comercial real não
+                aparece como "Resposta registrada" e não bloqueia a aprovação) */}
+            {effectiveClientResponse && (
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${
-                  proposal.client_response === 'Aprovado' || proposal.client_response === 'Aprovada'
+                  effectiveClientResponse === 'Aprovado' || effectiveClientResponse === 'Aprovada'
                     ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
                     : 'bg-[#FDF0EE] text-[#C76A5A] border-[#F6C6C0]'
                 }`}
               >
-                {proposal.client_response === 'Aprovado' ||
-                proposal.client_response === 'Aprovada' ? (
+                {effectiveClientResponse === 'Aprovado' ||
+                effectiveClientResponse === 'Aprovada' ? (
                   <CheckCircle className="h-3.5 w-3.5 stroke-[2.5]" />
                 ) : (
                   <XCircle className="h-3.5 w-3.5 stroke-[2.5]" />
                 )}
                 Resposta registrada:{' '}
-                {proposal.client_response === 'Aprovado'
+                {effectiveClientResponse === 'Aprovado'
                   ? 'Aprovada'
-                  : proposal.client_response === 'Não Aprovado'
+                  : effectiveClientResponse === 'Não Aprovado'
                     ? 'Não Aprovada'
-                    : proposal.client_response}
+                    : effectiveClientResponse}
               </span>
             )}
           </div>
 
-          {/* Se o cliente ainda NÃO respondeu: exibir botões de ação */}
-          {!proposal.client_response ? (
+          {/* Se o cliente ainda NÃO respondeu: exibir botões de ação — [0.0.992]
+              client_response EFETIVO (resposta desatualizada = botões voltam) */}
+          {!effectiveClientResponse ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-3">
                 <Button
@@ -579,15 +612,15 @@ export default function VisualizacaoPropostaPublica() {
             /* Estado já respondido */
             <div
               className={`p-4 rounded-2xl border ${
-                proposal.client_response === 'Aprovado' || proposal.client_response === 'Aprovada'
+                effectiveClientResponse === 'Aprovado' || effectiveClientResponse === 'Aprovada'
                   ? 'bg-[#F4F9F2] border-[#C8E6C9]'
                   : 'bg-[#FFF8F7] border-[#FFCDD2]'
               } space-y-2`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#22301E]">
-                  {proposal.client_response === 'Aprovado' ||
-                  proposal.client_response === 'Aprovada' ? (
+                  {effectiveClientResponse === 'Aprovado' ||
+                  effectiveClientResponse === 'Aprovada' ? (
                     <>
                       <CheckCircle className="h-4 w-4 text-[#2E7D32]" />
                       <span className="text-[#2E7D32]">Proposta aprovada por você</span>
@@ -614,8 +647,7 @@ export default function VisualizacaoPropostaPublica() {
                 )}
               </div>
 
-              {(proposal.client_response === 'Aprovado' ||
-                proposal.client_response === 'Aprovada') &&
+              {(effectiveClientResponse === 'Aprovado' || effectiveClientResponse === 'Aprovada') &&
                 proposal.ref_order_number && (
                   <p className="text-xs text-[#2E7D32] font-medium">
                     Ordem de Serviço vinculada gerada:{' '}
@@ -624,8 +656,8 @@ export default function VisualizacaoPropostaPublica() {
                   </p>
                 )}
 
-              {(proposal.client_response === 'Não Aprovado' ||
-                proposal.client_response === 'Não Aprovada') &&
+              {(effectiveClientResponse === 'Não Aprovado' ||
+                effectiveClientResponse === 'Não Aprovada') &&
                 proposal.rejection_reason && (
                   <div className="pt-2 border-t border-[#F6C6C0]/50 text-xs text-[#22301E]">
                     <span className="font-bold text-[#C76A5A] block text-[11px] uppercase tracking-wider">
