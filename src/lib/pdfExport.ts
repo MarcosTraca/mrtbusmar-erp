@@ -831,23 +831,27 @@ export async function exportProposalToPdf(
       })
 
       // Unitário do Item (preço unitário do item permanece em ambas as variantes)
-      doc.drawText({
-        text: formatCurrencyPdf(it.unitPrice),
-        x: colX.unit,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F1',
-        color: COLOR_DARK,
-      })
-      // Subtotal do Item (subtotal do item permanece em ambas as variantes)
-      doc.drawText({
-        text: formatCurrencyPdf(it.subtotal),
-        x: colX.total,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F2',
-        color: COLOR_DARK,
-      })
+      // 0.0.997: o gate do cabeçalho (hidePrices) foi estendido às células da
+      // linha — na variante SEM VALORES os valores não eram impressos.
+      if (!hidePrices) {
+        doc.drawText({
+          text: formatCurrencyPdf(it.unitPrice),
+          x: colX.unit,
+          y: currentY + 11,
+          fontSize: 7.5,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+        // Subtotal do Item (subtotal do item permanece em ambas as variantes)
+        doc.drawText({
+          text: formatCurrencyPdf(it.subtotal),
+          x: colX.total,
+          y: currentY + 11,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+      }
 
       currentY += itH
     }
