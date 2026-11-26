@@ -342,19 +342,30 @@ export function parseProposalInstallments(data: any): ProposalInstallment[] {
     return []
   }
 
-  // [0.0.998] Normaliza cada parcela: parcelas gravadas por versões antigas usavam
+  // [0.0.998/0.0.999] Normaliza cada parcela: parcelas gravadas por versões antigas usavam
   // apenas "valor"/"receipt_amount" (sem "amount"), e o consumidor (impressão da PS,
-  // PDF e tela) lê inst.amount — saía R$ 0,00. Deriva amount do primeiro campo numérico.
+  // PDF e tela) lê inst.amount — saía R$ 0,00. Também trata amount NULO/"0" como ausente
+  // quando existe um valor real em "valor" (caso PS 7/26: amount: 0 + valor: 360 saía 0,00).
   return list.map((raw: any, idx: number) => {
     if (!raw || typeof raw !== 'object') return raw
-    const hasAmount = typeof raw.amount === 'number' || (raw.amount && !isNaN(Number(raw.amount)))
-    if (hasAmount) return raw
+    const toNum = (v: any) => {
+      if (typeof v === 'number') return isNaN(v) ? NaN : v
+      if (typeof v === 'string' && v.trim() !== '') {
+        // aceita "1.234,56" (pt-BR) além de "1234.56"
+        const br = v.includes(',') ? Number(v.replace(/\./g, '').replace(',', '.')) : Number(v)
+        if (!isNaN(br)) return br
+      }
+      return NaN
+    }
+    const amountNum = toNum(raw.amount)
     const fallbacks = [raw.valor, raw.receipt_amount, raw.value, raw.total]
-    const val = fallbacks.find(
-      (v) => typeof v === 'number' || (v !== undefined && v !== null && !isNaN(Number(v))),
-    )
-    if (val === undefined) return raw
-    return { ...raw, amount: Math.round(Number(val) * 100) / 100 }
+    const fallbackNum = fallbacks.map(toNum).find((v) => !isNaN(v))
+    // amount válido: número finito > 0 (ou um amount que seja o ÚNICO dado existente)
+    const hasRealAmount = !isNaN(amountNum) && (amountNum > 0 || isNaN(fallbackNum))
+    const val = hasRealAmount ? amountNum : fallbackNum
+    if (isNaN(val)) return raw
+    const norm = Math.round(val * 100) / 100
+    return { ...raw, amount: norm }
   })
 }
 
