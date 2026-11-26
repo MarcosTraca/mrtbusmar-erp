@@ -83,7 +83,9 @@ export function calcOverdueFees(
 ): { days: number; juros: number; mora: number; total: number } {
   const base = Number(entry.amount ?? entry.original_value ?? 0) || 0
   const due = entry.due_date ? new Date(entry.due_date + 'T00:00:00') : null
-  if (!due || base <= 0) return { days: 0, juros: 0, mora: 0, total: base }
+  // [0.0.992] due vazio/garbage => Invalid Date (truthy!) — getTime() NaN propagaria
+  // juros/mora NaN para a tela. Trata como sem vencimento.
+  if (!due || isNaN(due.getTime()) || base <= 0) return { days: 0, juros: 0, mora: 0, total: base }
   const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
   const days = Math.max(0, Math.floor((startOfToday.getTime() - due.getTime()) / 86400000))
   if (days <= 0) return { days: 0, juros: 0, mora: 0, total: base }

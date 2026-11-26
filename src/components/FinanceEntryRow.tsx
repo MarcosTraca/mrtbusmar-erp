@@ -315,7 +315,7 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
       <td className="py-3 px-4 text-[#6E7A68] dark:text-[#9AAB96] whitespace-nowrap font-mono text-[11px]">
         <div className="flex items-center gap-1.5">
           <Calendar className="h-3.5 w-3.5 text-[#8FB887]" />
-          <span>{formatDate(entry.due_date)}</span>
+          <span>{formatDate((entry.due_date || '').slice(0, 10) || undefined)}</span>
         </div>
         {isPaid && entry.paid_at && (
           <span className="text-[10px] text-[#2E7D32] dark:text-[#81C784] font-medium uppercase">
