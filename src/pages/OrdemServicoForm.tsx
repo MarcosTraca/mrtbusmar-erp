@@ -168,6 +168,8 @@ import {
   formatDate2Digits,
   formatInstallmentLabel,
   formatDateTime2Digits,
+  toIsoDateSafe,
+  parseDateSafe,
 } from '@/lib/formatters'
 import { createNotification } from '@/services/notifications'
 import {
@@ -942,9 +944,8 @@ export function OrdemServicoForm() {
       })
       return
     }
-    const markedAtIso = editWDateTime
-      ? new Date(editWDateTime).toISOString()
-      : new Date().toISOString()
+    // [0.0.990] data/hora da edição tolerante: entrada inválida cai para agora
+    const markedAtIso = parseDateSafe(editWDateTime)?.toISOString() || new Date().toISOString()
     const itemName = (it.name || it.description || 'ITEM').toUpperCase()
     setSavingWithdrawalEdit(true)
     try {
@@ -1807,17 +1808,17 @@ export function OrdemServicoForm() {
       if (prev.length > 0) {
         const lastDueDate = prev[prev.length - 1].vencimento
         if (lastDueDate) {
-          const d = new Date(lastDueDate)
-          if (!isNaN(d.getTime())) {
+          const d = parseDateSafe(lastDueDate)
+          if (d) {
             d.setDate(d.getDate() + 30)
-            nextDueDateStr = d.toISOString().split('T')[0]
+            nextDueDateStr = toIsoDateSafe(d)
           }
         }
       }
       if (!nextDueDateStr) {
-        const base = issueDate ? new Date(issueDate) : new Date()
+        const base = parseDateSafe(issueDate) || new Date()
         base.setDate(base.getDate() + 30)
-        nextDueDateStr = base.toISOString().split('T')[0]
+        nextDueDateStr = toIsoDateSafe(base)
       }
 
       const currentSum = prev.reduce((acc, inst) => acc + (Number(inst.valor) || 0), 0)
@@ -1866,11 +1867,11 @@ export function OrdemServicoForm() {
     }
 
     if (installments.length === 0) {
-      const baseDate = issueDate ? new Date(issueDate) : new Date()
+      const baseDate = parseDateSafe(issueDate) || new Date()
       setInstallments([
         {
           parcela: 1,
-          vencimento: baseDate.toISOString().split('T')[0],
+          vencimento: toIsoDateSafe(baseDate),
           valor: totalAmount,
           forma_pagamento: 'Boleto Bancário',
           documento_numero: '',
@@ -2138,10 +2139,12 @@ export function OrdemServicoForm() {
   // comportamento da proposta (PropostaForm): a condição parcelada traz os prazos
   // já preenchidos (ex.: "50% sinal + 50% faturado 10 dd" → 2 prazos) sem o usuário
   // precisar clicar em INSERIR PARCELA. À vista integral NÃO cria parcelas.
+  // [0.0.990] parse/serialização tolerantes: issueDate vazio/inválido nunca lança
+  // RangeError "Invalid time value" (new Date('').toISOString()) — cai para hoje.
   const computeDueDate = (dayOffset: number): string => {
-    const base = issueDate ? new Date(issueDate + 'T12:00:00') : new Date()
+    const base = parseDateSafe(issueDate ? `${issueDate}T12:00:00` : '') || new Date()
     base.setDate(base.getDate() + (Number(dayOffset) || 0))
-    return base.toISOString().split('T')[0]
+    return toIsoDateSafe(base)
   }
 
   // Rótulo da parcela a partir do cadastro da condição (ex.: "SINAL", "FATURADO 10 DD")
@@ -2288,7 +2291,7 @@ export function OrdemServicoForm() {
       const gruposQuitacao = resolveQuitacaoPorParcela(t, paymentMethodsList)
       const formaSinal = gruposQuitacao.avista[0] || 'Boleto Bancário'
       const formaRetirada = gruposQuitacao.faturado[0] || formaSinal
-      const baseDate = issueDate ? new Date(`${issueDate}T12:00:00`) : new Date()
+      const baseDate = parseDateSafe(issueDate ? `${issueDate}T12:00:00` : '') || new Date()
       const offsets = calculateInstallmentDayOffsets({
         installments: 2,
         intervalo_dias: pm.intervalo_dias,
@@ -2296,10 +2299,8 @@ export function OrdemServicoForm() {
         intervalos_custom: pm.intervalos_custom,
       })
       const dueDates = calculateDueDatePreviews(baseDate, offsets)
-      const due1 = dueDates[0]
-        ? dueDates[0].toISOString().slice(0, 10)
-        : baseDate.toISOString().slice(0, 10)
-      const due2 = dueDates[1] ? dueDates[1].toISOString().slice(0, 10) : due1
+      const due1 = toIsoDateSafe(dueDates[0]) || toIsoDateSafe(baseDate)
+      const due2 = toIsoDateSafe(dueDates[1]) || due1
       setInstallments([
         {
           parcela: 1,
@@ -2330,7 +2331,8 @@ export function OrdemServicoForm() {
     if (pm && pmCount > 1) {
       // [0.0.831] data base com fallback: issueDate vazio gerava Invalid Date
       // (vencimentos "NaN-NaN-NaN") e travava o desmembramento
-      const baseMulti = issueDate ? new Date(`${issueDate}T12:00:00`) : new Date()
+      // [0.0.990] parse tolerante: nunca Invalid Date
+      const baseMulti = parseDateSafe(issueDate ? `${issueDate}T12:00:00` : '') || new Date()
       dayOffsets = calculateInstallmentDayOffsets(pm, baseMulti)
       labels = dayOffsets.map((_, i) => getInstallmentLabel(pm, i))
     } else {
@@ -3148,8 +3150,8 @@ export function OrdemServicoForm() {
       return
     }
 
-    const baseDate = issueDate ? new Date(issueDate) : new Date()
-    const dueStr = baseDate.toISOString().split('T')[0]
+    const baseDate = parseDateSafe(issueDate) || new Date()
+    const dueStr = toIsoDateSafe(baseDate)
 
     setInstallments([
       {

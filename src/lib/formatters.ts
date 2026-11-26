@@ -333,3 +333,33 @@ export function numberToWordsBRL(value?: number | string | null): string {
 
   return resultadoFinal.toUpperCase().trim()
 }
+
+/**
+ * [0.0.990] Converte uma data (ISO ou Date) para 'AAAA-MM-DD' com segurança.
+ * Retorna '' quando a data é vazia/inválida — NUNCA lança RangeError
+ * ("Invalid time value"), que quebrava a abertura da OS com data em branco.
+ */
+export function toIsoDateSafe(value?: string | Date | null): string {
+  if (!value) return ''
+  try {
+    const d = value instanceof Date ? value : new Date(String(value).trim())
+    if (isNaN(d.getTime())) return ''
+    return d.toISOString().split('T')[0]
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * [0.0.990] Parse tolerante de data: retorna null quando vazia/inválida (nunca lança).
+ * Use `parseDateSafe(x) || new Date()` onde antes ia `new Date(x)` direto.
+ */
+export function parseDateSafe(value?: string | Date | null): Date | null {
+  if (!value) return null
+  try {
+    const d = value instanceof Date ? value : new Date(String(value).trim())
+    return isNaN(d.getTime()) ? null : d
+  } catch {
+    return null
+  }
+}

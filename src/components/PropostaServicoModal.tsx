@@ -34,6 +34,7 @@ import {
 import type { ClientModel } from '@/services/clients'
 import type { ItemModel } from '@/services/items'
 import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
+import { toIsoDateSafe, parseDateSafe } from '@/lib/formatters'
 
 export const PRODUCTION_TYPES = [
   'CORTE A LASER',
@@ -256,8 +257,11 @@ export function PropostaServicoModal({
   }, [paymentTerm])
 
   // Recalcular as parcelas automaticamente
+  // [0.0.990] Recalcular as parcelas automaticamente — parse/serialização tolerantes:
+  // issueDate vazio/inválido não produz Invalid Date nem lança RangeError
+  // ("Invalid time value") no toISOString; vencimento cai em string vazia.
   useEffect(() => {
-    const baseDate = issueDate ? new Date(issueDate) : new Date()
+    const baseDate = parseDateSafe(issueDate) || new Date()
     const { isCash, days, count } = paymentDaysInfo
 
     if (isCash || count <= 1) {
@@ -270,7 +274,7 @@ export function PropostaServicoModal({
         label: 'Parcela única',
         discount: 0,
         amount: totalAmount,
-        dueDate: d.toISOString().slice(0, 10),
+        dueDate: toIsoDateSafe(d),
         status: 'Pendente',
       }
       setInstallments([singleInstallment])
@@ -294,7 +298,7 @@ export function PropostaServicoModal({
         label: `Parcela ${String(idx + 1).padStart(2, '0')} de ${String(count).padStart(2, '0')}`,
         discount: 0,
         amount: currentAmount,
-        dueDate: d.toISOString().slice(0, 10),
+        dueDate: toIsoDateSafe(d),
         status: 'Pendente',
       }
     })

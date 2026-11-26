@@ -215,7 +215,14 @@ export function formatVencimentoUnicoLabel(method: {
  * Calcula as datas de vencimento resultantes a partir de uma data base
  */
 export function calculateDueDatePreviews(baseDate: Date | string, offsets: number[]): Date[] {
-  const base = typeof baseDate === 'string' ? new Date(baseDate) : new Date(baseDate.getTime())
+  // [0.0.990] base tolerante: data vazia/inválida nunca produz Invalid Date
+  // (que lançava RangeError "Invalid time value" no toISOString dos chamadores)
+  const parsed =
+    typeof baseDate === 'string'
+      ? new Date(`${String(baseDate).slice(0, 10)}T12:00:00`)
+      : new Date(baseDate.getTime())
+  if (isNaN(parsed.getTime())) return []
+  const base = parsed
   // Garante que o cálculo de data não sofra com fusos horários locais
   return offsets.map((off) => {
     const d = new Date(base)
