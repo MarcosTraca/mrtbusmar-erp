@@ -4,7 +4,11 @@ import type { ClientModel } from './clients'
 import type { ProposalInstallment, ProposalAttachmentItem } from './serviceProposals'
 import { matchesSearch } from '@/lib/formatters'
 import { DEFAULT_PRODUCTION_TYPES, sanitizeServiceTypeNames } from './productionTypes'
-import { findOrderLinkedProposal, isCashOrDividedCash } from './serviceProposals'
+import {
+  findOrderLinkedProposal,
+  isCashOrDividedCash,
+  parseProposalInstallments,
+} from './serviceProposals'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
 
@@ -306,17 +310,9 @@ export function serializeOrderWithdrawals(data: OsItemWithdrawal[] | string | un
 }
 
 export function parseOrderInstallments(data: any): ProposalInstallment[] {
-  if (!data) return []
-  if (Array.isArray(data)) return data
-  if (typeof data === 'string') {
-    try {
-      const parsed = JSON.parse(data)
-      return Array.isArray(parsed) ? parsed : []
-    } catch {
-      return []
-    }
-  }
-  return []
+  // [0.0.998] reaproveita a normalização da PS: parcelas antigas sem "amount" mas com
+  // "valor"/"receipt_amount" saíam R$ 0,00 na impressão da OS (consumidor lê inst.amount)
+  return parseProposalInstallments(data)
 }
 
 /**

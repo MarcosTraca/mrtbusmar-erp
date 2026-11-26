@@ -328,17 +328,34 @@ export function parseProposalItems(items: any, canonicalTypes?: string[]): Propo
 }
 
 export function parseProposalInstallments(data: any): ProposalInstallment[] {
-  if (!data) return []
-  if (Array.isArray(data)) return data
-  if (typeof data === 'string') {
+  let list: any[] = []
+  if (Array.isArray(data)) {
+    list = data
+  } else if (typeof data === 'string') {
     try {
       const parsed = JSON.parse(data)
-      return Array.isArray(parsed) ? parsed : []
+      list = Array.isArray(parsed) ? parsed : []
     } catch {
       return []
     }
+  } else {
+    return []
   }
-  return []
+
+  // [0.0.998] Normaliza cada parcela: parcelas gravadas por versões antigas usavam
+  // apenas "valor"/"receipt_amount" (sem "amount"), e o consumidor (impressão da PS,
+  // PDF e tela) lê inst.amount — saía R$ 0,00. Deriva amount do primeiro campo numérico.
+  return list.map((raw: any, idx: number) => {
+    if (!raw || typeof raw !== 'object') return raw
+    const hasAmount = typeof raw.amount === 'number' || (raw.amount && !isNaN(Number(raw.amount)))
+    if (hasAmount) return raw
+    const fallbacks = [raw.valor, raw.receipt_amount, raw.value, raw.total]
+    const val = fallbacks.find(
+      (v) => typeof v === 'number' || (v !== undefined && v !== null && !isNaN(Number(v))),
+    )
+    if (val === undefined) return raw
+    return { ...raw, amount: Math.round(Number(val) * 100) / 100 }
+  })
 }
 
 export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
