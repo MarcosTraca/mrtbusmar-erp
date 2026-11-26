@@ -2424,6 +2424,14 @@ export async function syncOrderToLinkedProposal(
       updatePayload.payment_modality = sourceOrder.payment_modality
     }
 
+    // [0.0.989] sync reverso do vínculo por ID da condição de pagamento
+    if (
+      (sourceOrder as any).payment_method_id !== undefined &&
+      (sourceOrder as any).payment_method_id !== (propRec as any).payment_method_id
+    ) {
+      updatePayload.payment_method_id = (sourceOrder as any).payment_method_id
+    }
+
     // [0.0.771] sync reverso da lista completa de formas (json em string estável)
     if ((sourceOrder as any).payment_modalities !== undefined) {
       const srcModalJson = JSON.stringify(

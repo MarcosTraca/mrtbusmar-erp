@@ -596,6 +596,11 @@ export function OrdemServicoForm() {
 
   // 0.0.760: condição padrão de OS nova exibida/gravada como 'À VISTA INTEGRAL'
   const [paymentTerm, setPaymentTerm] = useState<string>('À VISTA INTEGRAL')
+  // [0.0.989] vínculo por ID com a forma cadastrada (Comercial → Condição de Pagamento)
+  const [paymentMethodId, setPaymentMethodId] = useState<string>('')
+  // [0.0.989] gate por assinatura (formaId|total|estrutura) do efeito de parcelas —
+  // evita loop infinito (o erro #185 da proposta não pode se repetir aqui)
+  const lastAppliedStructureRef = useRef<string>('')
   const [paymentModality, setPaymentModality] = useState<string>('')
   const [cardBrand, setCardBrand] = useState<string>('')
   const [notes, setNotes] = useState<string>('')
@@ -2205,11 +2210,39 @@ export function OrdemServicoForm() {
     return { dayOffsets, labels }
   }
 
+  // [0.0.989] casamento por ID com fallback tolerante por texto (OS antigas gravadas
+  // sem ID): igualdade exata em maiúsculas OU sem o sufixo legado tipo "(2X)".
+  const stripPaymentTermParenSuffix = (s: string) =>
+    (s || '')
+      .replace(/\s*\(\d+X\)\s*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase()
+  const findPaymentMethodRef = (pmId?: string, term?: string): PaymentMethodModel | null => {
+    const idKey = (pmId || '').trim()
+    if (idKey) {
+      const byId = paymentMethodsList.find((p) => p.id === idKey)
+      if (byId) return byId
+    }
+    const t = (term || '').trim().toUpperCase()
+    if (!t) return null
+    return (
+      paymentMethodsList.find((p) => (p.name || '').trim().toUpperCase() === t) ||
+      paymentMethodsList.find(
+        (p) =>
+          stripPaymentTermParenSuffix((p.name || '').trim()) === stripPaymentTermParenSuffix(t),
+      ) ||
+      null
+    )
+  }
+  const resolvePaymentMethodIdFromText = (term?: string): string =>
+    findPaymentMethodRef('', term)?.id || ''
+
   const applyConditionInstallments = (term: string) => {
-    if (isEditing) return // só em OS nova (edição preserva o que foi gravado)
     const t = (term || '').trim()
     const upper = t.toUpperCase()
-    const pm = paymentMethodsList.find((p) => (p.name || '').trim().toUpperCase() === upper)
+    // [0.0.989] casa por ID (payment_method_id herdado/gravado) com fallback por texto
+    const pm = findPaymentMethodRef(paymentMethodId, t)
     const totalNum = totalAmount
 
     // À vista (condição cadastrada sem parcelas OU nome contendo "VISTA" sem parcelas):
@@ -2338,13 +2371,44 @@ export function OrdemServicoForm() {
   // proposta): reage à mudança da condição sem depender do clique no select.
   // Declarado ANTES do efeito da parcela única à vista (que roda depois e
   // prevalece no à vista integral, mantendo o comportamento atual).
+  // [0.0.989] Efeito de parcelas com GATE POR ASSINATURA (padrão do fix 0.0.988 na
+  // proposta): regenera pela ESTRUTURA da forma vinculada (nº de parcelas / sinal+
+  // retirada) UMA vez por mudança real (forma|total|estrutura em ref) — sem loop
+  // infinito. Roda também em EDIÇÃO (OS herdada da proposta), corrigindo OS antigas
+  // gravadas com estrutura errada; edição manual de parcelas continua respeitada
+  // (applyConditionInstallments checa isInstallmentsManuallyEditedRef).
   useEffect(() => {
-    if (isEditing) return
     const t = (paymentTerm || '').trim()
     if (!t) return
+    const matchingPm = findPaymentMethodRef(paymentMethodId, t)
+    let structureDiverges = false
+    if (matchingPm && totalAmount > 0) {
+      if (matchingPm.permite_dividir) {
+        const divided = calculateDividedCashAmounts(totalAmount, matchingPm)
+        structureDiverges =
+          installments.length !== 2 ||
+          Math.abs((Number(installments[0]?.valor) || 0) - divided.sinalAmount) >= 0.01
+      } else {
+        const count = Math.max(1, Number(matchingPm.installments) || 1)
+        if (count > 1) {
+          const per = Math.floor((totalAmount / count) * 100) / 100
+          structureDiverges =
+            installments.length !== count ||
+            Math.abs(
+              (Number(installments[count - 1]?.valor) || 0) -
+                Math.round((totalAmount - per * (count - 1)) * 100) / 100,
+            ) >= 0.01
+        }
+      }
+    }
+    const signature = `${matchingPm?.id || ''}|${Number(totalAmount) || 0}|${
+      structureDiverges ? 'R' : 'S'
+    }`
+    if (signature === lastAppliedStructureRef.current) return
+    lastAppliedStructureRef.current = signature
     applyConditionInstallments(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paymentTerm, paymentMethodsList, totalAmount, issueDate, isEditing])
+  }, [paymentTerm, paymentMethodId, totalAmount, paymentMethodsList, issueDate])
 
   // [0.0.765] Sincroniza os chips quando a condição chega (auto-preenchimento da
   // análise de crédito OU condição herdada da proposta ao abrir a OS). Em EDIÇÃO
@@ -2513,6 +2577,9 @@ export function OrdemServicoForm() {
             console.warn('Erro ao herdar condição de pagamento da proposta vinculada:', propTermErr)
           }
         }
+        // [0.0.989] resolve o vínculo por ID: payment_method_id gravado na OS (herdado
+        // da proposta); OS antigas sem ID caem no fallback tolerante pelo texto
+        setPaymentMethodId(ord.payment_method_id || resolvePaymentMethodIdFromText(loadedTerm))
         // 0.0.760: fallback de exibição legado 'À Vista' -> 'À VISTA INTEGRAL'
         setPaymentTerm(loadedTerm || '')
         setPaymentModality(loadedModality)
@@ -4237,6 +4304,8 @@ export function OrdemServicoForm() {
         volume_items: volumeItems,
 
         payment_term: paymentTerm.trim(),
+        // [0.0.989] grava o vínculo por ID com a forma cadastrada
+        payment_method_id: paymentMethodId,
         payment_modality: paymentModality,
         // [0.0.771] grava a LISTA COMPLETA de formas marcadas (códigos MODALITY_BY_FORMA;
         // formas sem código canônico gravam o próprio nome) — compatível com o campo
@@ -4495,6 +4564,8 @@ export function OrdemServicoForm() {
               }, 0),
               volume_items: volumeItems,
               payment_term: paymentTerm.trim(),
+              // [0.0.989] sincronização leva o vínculo por ID
+              payment_method_id: paymentMethodId,
               payment_modality: paymentModality,
               card_brand: cardBrand,
               installments_data: installments,
@@ -4626,6 +4697,8 @@ export function OrdemServicoForm() {
         }, 0),
         volume_items: volumeItems,
         payment_term: paymentTerm.trim(),
+        // [0.0.989] duplicação leva o vínculo por ID
+        payment_method_id: paymentMethodId,
         payment_modality: paymentModality,
         // [0.0.771] duplicação leva a lista completa de formas de quitação
         payment_modalities: selectedQuitacaoFormas.map((f) => MODALITY_BY_FORMA[f] || f),
@@ -7583,6 +7656,11 @@ export function OrdemServicoForm() {
                               value={paymentTerm}
                               onValueChange={(val) => {
                                 setPaymentTerm(val)
+                                // [0.0.989] grava o vínculo por ID da forma selecionada
+                                const pmSel = paymentMethodsList.find((p) => p.name === val)
+                                setPaymentMethodId(
+                                  pmSel ? pmSel.id : resolvePaymentMethodIdFromText(val),
+                                )
                                 const upper = (val || '').trim().toUpperCase()
                                 const isCard =
                                   upper.includes('CARTÃO') ||

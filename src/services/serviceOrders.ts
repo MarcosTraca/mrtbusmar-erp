@@ -64,6 +64,8 @@ export interface ServiceOrderModel extends RecordModel {
   service_type?: string
   execution_deadline?: string
   payment_term?: string
+  // [0.0.989] vínculo por ID com a forma cadastrada (Comercial → Condição de Pagamento)
+  payment_method_id?: string
   payment_modality?: string
   // [0.0.771] Lista completa das formas de quitação (multi) — espelho de payment_modality
   payment_modalities?: string[] | string
