@@ -82,6 +82,29 @@ function formatCurrencyPdf(value?: number | string | null): string {
     .trim()
 }
 
+/**
+ * [0.0.1013] Localiza a entrada de composição de UM item em itemsComposition —
+ * MESMA lógica da folha HTML (OrderPrintView.findCompForItem): casa por
+ * itemIndex/itemId/nome e, na falta, pela posição; só aceita entradas com
+ * dados reais (entradas vazias do legado caem no fallback da proposta).
+ */
+function findCompForItem(data: any, item: any, idx: number): any | null {
+  const entries = data?.itemsComposition
+  if (!Array.isArray(entries) || entries.length === 0) return null
+  const matches = (c: any) =>
+    c.itemIndex === idx ||
+    (c.itemId && (c.itemId === item.itemId || c.itemId === item.code)) ||
+    (c.itemName && c.itemName === item.name)
+  const hasData = (c: any) =>
+    !!c &&
+    (c.materialValue !== undefined || (c.serviceValues && Object.keys(c.serviceValues).length > 0))
+  const byMatch = entries.find((c: any) => matches(c))
+  if (byMatch && hasData(byMatch)) return byMatch
+  const byIndex = entries[idx]
+  if (byIndex && hasData(byIndex)) return byIndex
+  return null
+}
+
 // Cores canônicas em RGB 0..1
 const COLOR_BLUE: [number, number, number] = [0x20 / 255, 0x70 / 255, 0xa0 / 255] // #2070A0
 const COLOR_DARK: [number, number, number] = [0x22 / 255, 0x30 / 255, 0x1e / 255]
@@ -2047,6 +2070,101 @@ export async function exportOrderToPdf(
       } else {
         currentY += itH
       }
+    }
+  }
+
+  // [0.0.1013] COMPOSIÇÃO DO ITEM — MESMO bloco e MESMA regra de valores da folha
+  // HTML (OrderPrintView, 0.0.1012): para cada item com composição detalhada,
+  // MATERIAL = valor unitário do item − soma dos serviços (mínimo 0) e
+  // TOTAL COMPOSIÇÃO = material + serviços. O materialValue GRAVADO não é usado
+  // (pode estar defasado — era a causa do total inflado na tela).
+  if (!hidePrices) {
+    // Composição gravada na própria OS + fallback na proposta vinculada (igual à folha)
+    const orderCompData = parseValueComposition((order as any).value_composition)
+    let proposalCompData: any = null
+    const refNum = String(order.ref_proposal_number || '').trim()
+    if (refNum) {
+      try {
+        const pb = (await import('@/lib/pocketbase/client')).default
+        const recs = await pb
+          .collection('service_proposals')
+          .getFullList({ filter: `number = '${refNum.replace(/'/g, "''")}'`, sort: '-created' })
+        if (recs.length > 0) {
+          proposalCompData = parseValueComposition((recs[0] as any).value_composition)
+        }
+      } catch {
+        /* sem proposta vinculada: mantém apenas a composição da própria OS */
+      }
+    }
+
+    for (let i = 0; i < rawItems.length; i++) {
+      const item = rawItems[i]
+      const itemComp =
+        findCompForItem(orderCompData, item, i) || findCompForItem(proposalCompData, item, i)
+      if (!itemComp) continue
+      const svcVals = itemComp.serviceValues || {}
+      const svcQtys = itemComp.serviceQuantities || {}
+      const svcNames = Object.keys(svcVals).filter(
+        (k) => svcVals[k] !== undefined && svcVals[k] !== null && !isNaN(Number(svcVals[k])),
+      )
+      if (svcNames.length === 0) continue
+
+      const servicesTotal = svcNames.reduce((acc, sName) => {
+        const uVal = Number(svcVals[sName]) || 0
+        const qty = Number(svcQtys[sName]) > 0 ? Number(svcQtys[sName]) : 1
+        return acc + uVal * qty
+      }, 0)
+      // [0.0.1012] MESMA regra da folha: sempre derivado de unitPrice − serviços
+      // (unit_price é o campo da OS; unitPrice o da proposta — como na tabela)
+      const unitPriceItem = Number((item as any).unit_price ?? (item as any).unitPrice) || 0
+      const materialVal = Math.max(0, unitPriceItem - servicesTotal)
+      const compositionTotal = materialVal + servicesTotal
+
+      const compLines: string[] = []
+      compLines.push(`• MATERIAL (MATÉRIA-PRIMA): ${formatCurrencyPdf(materialVal)}`)
+      svcNames.forEach((svc) => {
+        const uVal = Number(svcVals[svc]) || 0
+        const q = Number(svcQtys[svc]) > 0 ? Number(svcQtys[svc]) : 1
+        compLines.push(
+          `• ${svc.toUpperCase()}${q > 1 ? ` (${q}X ${formatCurrencyPdf(uVal)})` : ''}: ${formatCurrencyPdf(uVal * q)}`,
+        )
+      })
+      compLines.push(`TOTAL COMPOSIÇÃO (UNITÁRIO): ${formatCurrencyPdf(compositionTotal)}`)
+
+      const compBoxH = 20 + compLines.length * 11
+      if (currentY + compBoxH > doc.pageHeight - 60) {
+        drawContinuationHeader()
+      }
+      doc.drawRoundedRect({
+        x: marginX,
+        y: currentY,
+        width: contentWidth,
+        height: compBoxH,
+        fillColor: [1, 1, 1],
+        strokeColor: COLOR_BORDER,
+        lineWidth: 0.5,
+        radius: 6,
+      })
+      doc.drawText({
+        text: `COMPOSIÇÃO DO ITEM ${formatZeroPad(i + 1, 2)} — ${(item.name || 'ITEM').toUpperCase().slice(0, 60)}`,
+        x: marginX + 8,
+        y: currentY + 12,
+        fontSize: 8,
+        font: 'F2',
+        color: COLOR_BLUE,
+      })
+      compLines.forEach((line, li) => {
+        const isTotal = li === compLines.length - 1
+        doc.drawText({
+          text: line,
+          x: marginX + 8 + (isTotal ? 0 : 4),
+          y: currentY + 24 + li * 11,
+          fontSize: isTotal ? 8 : 7,
+          font: isTotal ? 'F2' : 'F1',
+          color: COLOR_DARK,
+        })
+      })
+      currentY += compBoxH + 6
     }
   }
 

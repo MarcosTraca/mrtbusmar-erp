@@ -447,6 +447,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 </p>
               )}
               {(() => {
+                // [0.0.1013] Balão NF/CFOP desceu para a caixa de PARÂMETROS (mesma
+                // grade DADOS DO CLIENTE / PARÂMETROS): o espaço que ele
+                // ocupava antes da tabela agora é do balão de OBSERVAÇÃO (acima),
+                // que passou a vir antes dele a pedido do usuário.
                 const nfCliente = (order.invoice_number || order.invoice_client_number || '').trim()
                 if (!nfCliente && !order.invoice_client_type && !order.invoice_client_cfop)
                   return null
@@ -525,7 +529,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
           )}
           {/* [0.0.1012] Observação da nota fiscal repete o SOLICITANTE (pedido do
               usuário). Renderização apenas — nada é alterado no banco. A linha do
-              solicitante aparece mesmo quando a observação está vazia. */}
+              solicitante aparece mesmo quando a observação está vazia.
+              [0.0.1013] ORDEM TROCADA a pedido do usuário: o balão de OBSERVAÇÃO
+              vem ANTES do balão de CFOP (que desce para dentro dos PARÂMETROS) e
+              com MIN-HEIGHT 3× maior (min-h-[90px]) para o texto respirar. */}
           {(() => {
             const obsNotes = String((order as any).invoice_notes || '').trim()
             const obsRequester = String((order as any).requester_name || '')
@@ -533,7 +540,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               .toUpperCase()
             if (!obsNotes && !obsRequester) return null
             return (
-              <div className="mb-3 text-[10.5px] text-gray-700 bg-gray-50 p-2 rounded-lg border border-gray-200 break-inside-avoid">
+              <div className="mb-3 text-[10.5px] text-gray-700 bg-gray-50 p-2 rounded-lg border border-gray-200 break-inside-avoid min-h-[90px] flex flex-col">
                 <strong className="block text-[10px] text-gray-800">
                   Observação no corpo da nota fiscal:
                 </strong>
