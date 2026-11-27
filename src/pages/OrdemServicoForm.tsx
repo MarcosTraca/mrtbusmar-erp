@@ -1255,7 +1255,7 @@ export function OrdemServicoForm() {
         `item-${i + 1}` === a.service_order_item_id,
     )
     const tags = itemRef ? getItemServiceTags(itemRef as any) : []
-    const tagScopes: Record<string, string> = { ...(a.tag_scopes || {}) }
+    const tagScopes: TagScopeMap = { ...(a.tag_scopes || {}) }
     tags.forEach((tg) => {
       tagScopes[tg] = realignTagScopeSaved(tg, tagScopes[tg])
     })
