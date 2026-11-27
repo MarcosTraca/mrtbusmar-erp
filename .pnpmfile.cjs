@@ -8,10 +8,7 @@ const { join, resolve } = require('node:path')
 const ROOT = __dirname
 const MARKER = join(ROOT, '.repair-os-form-done')
 const TARGET = join(ROOT, 'src', 'pages', 'OrdemServicoForm.tsx')
-
-const CSS_MARKER = join(ROOT, '.repair-main-css-done')
-const CSS_TARGET = join(ROOT, 'src', 'main.css')
-const CSS_SCRIPT = join(ROOT, 'scripts', 'repair-main-css.mjs')
+// [0.0.1002] gancho repair-main-css removido — abortava o QA (commit v0.0.999 não localizado)
 
 const EXTRACT_MARKER = join(ROOT, '.extract-0905-done')
 const EXTRACT_SCRIPT = join(ROOT, 'scripts', 'extract-0905-blocks.mjs')
@@ -58,24 +55,6 @@ function dump2Once() {
 
 const PROPOSTA_MARKER = join(ROOT, '.repair-proposta-form-done')
 const PROPOSTA_TARGET = join(ROOT, 'src', 'pages', 'PropostaForm.tsx')
-
-function repairMainCssOnce() {
-  try {
-    if (existsSync(CSS_MARKER)) return
-    if (!existsSync(CSS_SCRIPT)) return
-    if (!existsSync(CSS_TARGET)) return
-    if (!readFileSync(CSS_TARGET).toString().includes('=======')) return
-  } catch (e) {
-    return
-  }
-  const res = spawnSync(process.execPath, [join(ROOT, 'scripts', 'repair-main-css.mjs')], {
-    cwd: ROOT,
-    stdio: 'inherit',
-  })
-  if (res.error) {
-    console.error('[repair-main-css] falha ao executar o reparo:', res.error.message)
-  }
-}
 
 function repairPropostaOnce() {
   try {
@@ -152,7 +131,6 @@ function repairOnce() {
 module.exports = {
   hooks: {
     readPackage(pkg) {
-      repairMainCssOnce()
       repairPropostaOnce()
       repairOnce()
       extractOnce()
