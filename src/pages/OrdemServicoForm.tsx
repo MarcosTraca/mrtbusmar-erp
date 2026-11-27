@@ -3764,6 +3764,29 @@ export function OrdemServicoForm() {
 
     const publicLink = await resolveOrderPublicLink(order)
 
+    // [0.0.1006] Itens/serviços no corpo do WhatsApp da OS — descrição, QTD,
+    // valor unitário e total de cada item (mesmo modelo lean do envio da proposta).
+    const orderItems = Array.isArray((order as any).items) ? (order as any).items : []
+    const itemsText =
+      orderItems.length > 0
+        ? '\n📦 *Itens / Serviços:*\n' +
+          orderItems
+            .map((it: any, idx: number) => {
+              const num = String(idx + 1).padStart(2, '0')
+              const desc = String(it?.name || it?.description || 'Item').trim()
+              const qty = Number(it?.quantity) > 0 ? Number(it.quantity) : 1
+              const unit = Number(it?.unitPrice) || 0
+              const sub = Number(it?.subtotal) || qty * unit
+              let line = `  ${num}. *${desc}*\n     QTD: ${qty} · UNIT: ${formatCurrencyBRL(unit)} · TOTAL: *${formatCurrencyBRL(sub)}*`
+              if (Array.isArray(it?.serviceTypes) && it.serviceTypes.length > 0) {
+                line += `\n     └ ${it.serviceTypes.join(' · ')}`
+              }
+              return line
+            })
+            .join('\n') +
+          '\n'
+        : ''
+
     let message = ''
     if (customTemplate && customTemplate.trim()) {
       message = customTemplate
@@ -3772,11 +3795,12 @@ export function OrdemServicoForm() {
         .replace(/\{total\}/g, totalFormatted)
         .replace(/\{vendedor\}/g, sellerName)
         .replace(/\{item\}/g, firstItem)
+        .replace(/\{itens\}/g, itemsText.trim())
         .replace(/\{link\}/g, publicLink)
     } else {
       const term = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
       message =
-        `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Condição de Pagamento: *${term}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${sellerName}* · MRT Busmar Corte e Dobra` +
+        `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Condição de Pagamento: *${term}*\n• Status: *Pronta / Finalizada*\n${itemsText}\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${sellerName}* · MRT Busmar Corte e Dobra` +
         (publicLink ? `\n\n🔗 Acompanhe sua OS: ${publicLink}` : '')
     }
 
@@ -3811,13 +3835,33 @@ export function OrdemServicoForm() {
 
     const subject = `OS ${orderNum} Pronta / Finalizada — MRT Busmar Corte e Dobra`
     const term = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
-    let body = `Olá, ${clientName},\n\nSua Ordem de Serviço ${orderNum} foi concluída com sucesso na MRT Busmar Corte e Dobra RJ.\n\nResumo da Ordem de Serviço:\n- Número: ${orderNum}\n- Valor Total: ${totalFormatted}\n- Condição de Pagamento: ${term}\n- Status: Pronta / Finalizada\n\nSeus materiais estão liberados para faturamento e expedição.`
+
+    // [0.0.1006] Mesmos itens (descrição/QTD/UNIT/TOTAL) no corpo do E-MAIL da OS
+    const mailItems = Array.isArray((order as any).items) ? (order as any).items : []
+    const mailItemsText =
+      mailItems.length > 0
+        ? '\nItens / Serviços:\n' +
+          mailItems
+            .map((it: any, idx: number) => {
+              const num = String(idx + 1).padStart(2, '0')
+              const desc = String(it?.name || it?.description || 'Item').trim()
+              const qty = Number(it?.quantity) > 0 ? Number(it.quantity) : 1
+              const unit = Number(it?.unitPrice) || 0
+              const sub = Number(it?.subtotal) || qty * unit
+              return `  ${num}. ${desc} — QTD: ${qty} · UNIT: ${formatCurrencyBRL(unit)} · TOTAL: ${formatCurrencyBRL(sub)}`
+            })
+            .join('\n') +
+          '\n'
+        : ''
+
+    let body = `Olá, ${clientName},\n\nSua Ordem de Serviço ${orderNum} foi concluída com sucesso na MRT Busmar Corte e Dobra RJ.\n\nResumo da Ordem de Serviço:\n- Número: ${orderNum}\n- Valor Total: ${totalFormatted}\n- Condição de Pagamento: ${term}\n- Status: Pronta / Finalizada\n${mailItemsText}\nSeus materiais estão liberados para faturamento e expedição.`
     if (customTemplate && customTemplate.trim()) {
       body = customTemplate
         .replace(/\{numero\}/g, orderNum)
         .replace(/\{cliente\}/g, clientName)
         .replace(/\{total\}/g, totalFormatted)
         .replace(/\{vendedor\}/g, sellerName)
+        .replace(/\{itens\}/gi, mailItemsText.trim())
         .replace(/\{link\}/g, publicLink)
     }
     body =
