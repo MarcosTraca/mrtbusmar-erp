@@ -2,7 +2,7 @@
 // ANTES do lint/tsc/format. É o único ponto de execução disponível,
 // já que package.json e vite.config.ts são protegidos pela plataforma.
 const { readFileSync, writeFileSync, existsSync } = require('node:fs')
-const { spawnSync } = require('node:child_process')
+const { spawnSync, execFileSync } = require('node:child_process')
 const { join, resolve } = require('node:path')
 
 const ROOT = __dirname
