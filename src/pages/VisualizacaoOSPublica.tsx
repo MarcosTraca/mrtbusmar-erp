@@ -12,6 +12,7 @@ import {
 } from '@/services/companyProfile'
 import { registerServiceOrderViewPublic } from '@/services/serviceOrders'
 import { setOgMetaTags } from '@/lib/ogMetaTags'
+import { buildWhatsAppHref } from '@/lib/whatsappPhoneLink'
 import { Loader2, FileText, Printer, Eye } from 'lucide-react'
 
 /**
@@ -171,7 +172,22 @@ export default function VisualizacaoOSPublica() {
             style={{ color: AZUL }}
           >
             Em caso de dúvidas, consulte nossa equipe de vendas:{' '}
-            {companyProfile?.phone || '(21) 97993-0116'}
+            {(() => {
+              const telefone = companyProfile?.phone || '(21) 97993-0116'
+              const href = buildWhatsAppHref(telefone)
+              return href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:underline focus-visible:underline focus-visible:outline-none"
+                >
+                  {telefone}
+                </a>
+              ) : (
+                telefone
+              )
+            })()}
           </div>
         </div>
       </div>
@@ -219,7 +235,23 @@ export default function VisualizacaoOSPublica() {
           <div className="text-right hidden sm:block">
             <span className="text-[11px] text-[#6E7A68]">Atendimento Comercial</span>
             <p className="text-xs font-bold text-[#22301E]">
-              {companyProfile?.phone || companyProfile?.whatsapp || '(21) 97993-0116'}
+              {(() => {
+                const telefone =
+                  companyProfile?.phone || companyProfile?.whatsapp || '(21) 97993-0116'
+                const href = buildWhatsAppHref(telefone)
+                return href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:underline focus-visible:underline focus-visible:outline-none"
+                  >
+                    {telefone}
+                  </a>
+                ) : (
+                  telefone
+                )
+              })()}
             </p>
           </div>
         </div>
@@ -319,14 +351,14 @@ export default function VisualizacaoOSPublica() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-[#DCE8D6]">
-                    <th className="text-left py-2 pr-3 text-[#6E7A68] font-semibold">Descrição</th>
-                    <th className="text-center py-2 px-2 text-[#6E7A68] font-semibold">Qtd.</th>
+                  <tr className="border-b border-[#DCE8D6] bg-[#2070A0] text-white">
+                    <th className="text-left py-2 pr-3 text-white font-semibold">Descrição</th>
+                    <th className="text-center py-2 px-2 text-white font-semibold">Qtd.</th>
                     {items.some((i) => i.unitPrice != null) && (
-                      <th className="text-right py-2 px-2 text-[#6E7A68] font-semibold">Unit.</th>
+                      <th className="text-right py-2 px-2 text-white font-semibold">Unit.</th>
                     )}
                     {items.some((i) => i.subtotal != null) && (
-                      <th className="text-right py-2 pl-2 text-[#6E7A68] font-semibold">Total</th>
+                      <th className="text-right py-2 pl-2 text-white font-semibold">Total</th>
                     )}
                   </tr>
                 </thead>

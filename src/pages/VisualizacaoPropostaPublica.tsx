@@ -10,6 +10,7 @@ import {
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
 import { ProposalPrintView } from '@/components/ProposalPrintView'
+import { buildWhatsAppHref } from '@/lib/whatsappPhoneLink'
 import { createNotification } from '@/services/notifications'
 import {
   getCompanyProfile,
@@ -427,7 +428,23 @@ export default function VisualizacaoPropostaPublica() {
           <div className="text-right hidden sm:block">
             <span className="text-[11px] text-[#6E7A68]">Atendimento Comercial</span>
             <p className="text-xs font-bold text-[#22301E]">
-              {companyProfile?.phone || companyProfile?.whatsapp || '(21) 97993-0116'}
+              {(() => {
+                const telefone =
+                  companyProfile?.phone || companyProfile?.whatsapp || '(21) 97993-0116'
+                const href = buildWhatsAppHref(telefone)
+                return href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:underline focus-visible:underline focus-visible:outline-none"
+                  >
+                    {telefone}
+                  </a>
+                ) : (
+                  telefone
+                )
+              })()}
             </p>
           </div>
         </div>
