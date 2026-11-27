@@ -719,10 +719,24 @@ export default function ProducaoDistribuicao() {
           serviceTags[0] || order.service_type || '',
         )
 
-        const defaultScope: ProductionExecScope = existing ? existing.exec_scope : autoScopeForItem
+        // [0.0.1015] OS 10/26: alocação salva com o MATRIZ-padrão da geração antiga
+        // (nunca ajustada manualmente) é realinhada ao LOCAL do cadastro do serviço.
+        // Registro touched (ajuste manual) tem o destino PRESERVADO.
+        const realignSavedScope = (saved: ProductionExecScope): ProductionExecScope =>
+          !existing?.touched && saved === 'MATRIZ' && autoScopeForItem !== 'MATRIZ'
+            ? autoScopeForItem
+            : saved
+
+        const defaultScope: ProductionExecScope = realignSavedScope(
+          existing ? existing.exec_scope : autoScopeForItem,
+        )
 
         const defaultExecUnit = existing?.exec_unit
-          ? existing.exec_unit
+          ? defaultScope !== existing.exec_scope
+            ? defaultScope === 'FILIAL'
+              ? filialUnit?.id
+              : matrizUnit?.id
+            : existing.exec_unit
           : defaultScope === 'FILIAL'
             ? filialUnit?.id
             : matrizUnit?.id
@@ -746,6 +760,16 @@ export default function ProducaoDistribuicao() {
           // Garante escopos válidos (MATRIZ, FILIAL, TERCEIRIZADO; converte AMBOS para MATRIZ)
           Object.keys(parsedTagScopes).forEach((k) => {
             const rawVal = String(parsedTagScopes[k] || '').toUpperCase()
+            // [0.0.1015] MATRIZ-padrão salvo (registro não ajustado) volta ao LOCAL
+            // do cadastro do serviço — ex.: corte a laser cadastrado FILIAL
+            if (
+              !existing?.touched &&
+              (rawVal === 'MATRIZ' || rawVal === '') &&
+              resolveDefaultScopeForService(k) !== 'MATRIZ'
+            ) {
+              parsedTagScopes[k] = resolveDefaultScopeForService(k)
+              return
+            }
             if (rawVal === 'AMBOS') {
               parsedTagScopes[k] = 'MATRIZ'
             } else if (rawVal !== 'FILIAL' && rawVal !== 'MATRIZ' && rawVal !== 'TERCEIRIZADO') {
@@ -797,7 +821,12 @@ export default function ProducaoDistribuicao() {
             parsedTagStatuses[tag] = defaultItemStatus
           }
           if (!parsedTagDeliveries[tag]) {
-            parsedTagDeliveries[tag] = defaultDeliveryUnit || matrizUnit?.id || ''
+            // [0.0.1015] entrega da tag segue o LOCAL do cadastro do serviço
+            const tagScope = String(parsedTagScopes[tag] || '').toUpperCase()
+            parsedTagDeliveries[tag] =
+              tagScope === 'FILIAL'
+                ? filialUnit?.id || defaultDeliveryUnit || matrizUnit?.id || ''
+                : defaultDeliveryUnit || matrizUnit?.id || ''
           }
         })
 

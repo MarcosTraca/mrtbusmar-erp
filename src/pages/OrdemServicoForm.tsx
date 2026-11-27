@@ -212,6 +212,7 @@ import {
   type ProductionAllocationModel,
   type ProductionExecScope,
   type ProductionAllocationStatus,
+  type TagScopeMap,
 } from '@/services/production'
 import { getUserCanonicalRole, normalizeCanonicalRole } from '@/services/rolePermissions'
 import {
@@ -1223,6 +1224,57 @@ export function OrdemServicoForm() {
       (p) => p.name && p.name.trim().toUpperCase() === (tagName || '').trim().toUpperCase(),
     )
     return (pt?.execution || 'MATRIZ') as ProductionExecScope
+  }
+
+  // [0.0.1015] OS 10/26: destino salvo "MATRIZ-padrão" é realinhado ao LOCAL do
+  // cadastro do tipo de serviço. Escopo salvo DIFERENTE de MATRIZ (FILIAL/
+  // TERCEIRIZADO) é escolha manual do usuário — preservado.
+  const realignTagScopeSaved = (tagName: string, saved: unknown): ProductionExecScope => {
+    const cad = deriveTagScopeFromCadastro(tagName)
+    const savedUp = String(saved || '')
+      .trim()
+      .toUpperCase()
+    if ((!savedUp || savedUp === 'MATRIZ') && cad !== 'MATRIZ') return cad
+    return (savedUp || 'MATRIZ') as ProductionExecScope
+  }
+
+  // [0.0.1015] Realinha exec_scope / exec_unit / tag_scopes de UMA alocação:
+  // item com tag de serviço cadastrada em FILIAL nasce/volta para a FILIAL,
+  // mesmo que a alocação gravada tenha o MATRIZ-padrão antigo.
+  const realignAllocationScopes = (
+    a: any,
+  ): {
+    exec_scope: ProductionExecScope
+    exec_unit?: string
+    tag_scopes: TagScopeMap
+  } => {
+    const itemRef = items.find(
+      (x: any, i: number) =>
+        String(x.id || '') === String(a.service_order_item_id || '') ||
+        `item-${i}` === a.service_order_item_id ||
+        `item-${i + 1}` === a.service_order_item_id,
+    )
+    const tags = itemRef ? getItemServiceTags(itemRef as any) : []
+    const tagScopes: Record<string, string> = { ...(a.tag_scopes || {}) }
+    tags.forEach((tg) => {
+      tagScopes[tg] = realignTagScopeSaved(tg, tagScopes[tg])
+    })
+    const autoItemScope = itemRef
+      ? deriveItemScopeFromTags(itemRef as any)
+      : ('MATRIZ' as ProductionExecScope)
+    const savedScope = String(a.exec_scope || '')
+      .trim()
+      .toUpperCase()
+    const execScope: ProductionExecScope =
+      (!savedScope || savedScope === 'MATRIZ') && autoItemScope !== 'MATRIZ'
+        ? autoItemScope
+        : ((savedScope || 'MATRIZ') as ProductionExecScope)
+    let execUnit: string | undefined = a.exec_unit
+    if (execScope !== savedScope) {
+      const un = productionUnitsList.find((u) => u.tipo === execScope)
+      if (un) execUnit = un.id
+    }
+    return { exec_scope: execScope, exec_unit: execUnit, tag_scopes: tagScopes }
   }
 
   // Helper para alternar tipo de serviço em um item específico da OS.
@@ -2774,7 +2826,16 @@ export function OrdemServicoForm() {
                   a.service_type.toUpperCase() === (it.description || it.name || '').toUpperCase()),
             )
             const isTouched = Boolean(found?.touched)
-            const scope: ProductionExecScope = found ? found.exec_scope : 'MATRIZ'
+            // [0.0.1015] LOCAL do item deriva do cadastro do tipo de serviço —
+            // MATRIZ-padrão salvo é realinhado (nunca MATRIZ automático para todos)
+            const derivedScope = deriveItemScopeFromTags(it as any)
+            const savedScope = String(found?.exec_scope || '')
+              .trim()
+              .toUpperCase()
+            const scope: ProductionExecScope =
+              found && savedScope && savedScope !== 'MATRIZ'
+                ? (savedScope as ProductionExecScope)
+                : derivedScope
             const parsedTags =
               found?.tag_scopes && typeof found.tag_scopes === 'string'
                 ? JSON.parse(found.tag_scopes)
@@ -2793,7 +2854,12 @@ export function OrdemServicoForm() {
               service_order_item_id: key,
               service_type: it.name || it.description || `ITEM ${idx + 1}`,
               exec_scope: scope,
-              exec_unit: found?.exec_unit || (scope === 'FILIAL' ? filialU?.id : matrizU?.id),
+              exec_unit:
+                found?.exec_unit && savedScope === scope
+                  ? found.exec_unit
+                  : scope === 'FILIAL'
+                    ? filialU?.id
+                    : matrizU?.id,
               delivery_unit: found?.delivery_unit || matrizU?.id,
               status: found?.status || 'PENDENTE',
               observacoes: found?.observacoes || '',
@@ -2808,6 +2874,8 @@ export function OrdemServicoForm() {
             }
           })
           // Preenche tags ausentes (tag_scopes_auto) pelo cadastro antes de setar o estado
+          // [0.0.1015] também grava em tag_scopes (destino real) e realinha o
+          // MATRIZ-padrão salvo ao LOCAL do cadastro do serviço
           for (const a of allocsMapped) {
             const itemRef = itemsList.find((it: any) => (it.id || '') === a.service_order_item_id)
             const tags = getItemServiceTags({
@@ -2816,7 +2884,16 @@ export function OrdemServicoForm() {
               description: itemRef?.description,
             } as any)
             for (const tg of tags) {
-              if (!a.tag_scopes_auto[tg]) a.tag_scopes_auto[tg] = deriveTagScopeFromCadastro(tg)
+              const cadScope = deriveTagScopeFromCadastro(tg)
+              if (!a.tag_scopes_auto[tg]) a.tag_scopes_auto[tg] = cadScope
+              if (!a.tag_scopes[tg]) {
+                a.tag_scopes[tg] = cadScope
+              } else if (
+                String(a.tag_scopes[tg] || '').toUpperCase() === 'MATRIZ' &&
+                cadScope !== 'MATRIZ'
+              ) {
+                a.tag_scopes[tg] = cadScope
+              }
             }
           }
           setOrderAllocations(allocsMapped)
@@ -4482,23 +4559,27 @@ export function OrdemServicoForm() {
           if (orderAllocations.length > 0) {
             await saveAllocationsForOrder(
               saved.id,
-              orderAllocations.map((a: any) => ({
-                id: a.id,
-                service_order_item_id: a.service_order_item_id,
-                service_type: a.service_type,
-                exec_scope: a.exec_scope,
-                exec_unit: a.exec_unit,
-                delivery_unit: a.delivery_unit,
-                status: a.status,
-                observacoes: a.observacoes,
-                responsavel: a.responsavel,
-                // [0.0.796] touched SEMPRE definido: alocação que o form já tinha com
-                // id (registro real) preserva touched:true; linha nova do form = false
-                touched: Boolean(a.touched) || Boolean(a.id),
-                tag_scopes: a.tag_scopes,
-                tag_statuses: a.tag_statuses,
-                tag_deliveries: a.tag_deliveries,
-              })),
+              orderAllocations.map((a: any) => {
+                // [0.0.1015] realinha destino MATRIZ-padrão ao LOCAL do cadastro
+                const rl = realignAllocationScopes(a)
+                return {
+                  id: a.id,
+                  service_order_item_id: a.service_order_item_id,
+                  service_type: a.service_type,
+                  exec_scope: rl.exec_scope,
+                  exec_unit: rl.exec_unit,
+                  delivery_unit: a.delivery_unit,
+                  status: a.status,
+                  observacoes: a.observacoes,
+                  responsavel: a.responsavel,
+                  // [0.0.796] touched SEMPRE definido: alocação que o form já tinha com
+                  // id (registro real) preserva touched:true; linha nova do form = false
+                  touched: Boolean(a.touched) || Boolean(a.id),
+                  tag_scopes: rl.tag_scopes,
+                  tag_statuses: a.tag_statuses,
+                  tag_deliveries: a.tag_deliveries,
+                }
+              }),
             )
           }
         } catch (allocErr) {
@@ -4522,21 +4603,25 @@ export function OrdemServicoForm() {
           if (orderAllocations.length > 0) {
             await saveAllocationsForOrder(
               saved.id,
-              orderAllocations.map((a: any) => ({
-                service_order_item_id: a.service_order_item_id,
-                service_type: a.service_type,
-                exec_scope: a.exec_scope,
-                exec_unit: a.exec_unit,
-                delivery_unit: a.delivery_unit,
-                status: a.status,
-                observacoes: a.observacoes,
-                responsavel: a.responsavel,
-                // [0.0.796] touched SEMPRE definido (id = registro real carregado do banco)
-                touched: Boolean(a.touched) || Boolean(a.id),
-                tag_scopes: a.tag_scopes,
-                tag_statuses: a.tag_statuses,
-                tag_deliveries: a.tag_deliveries,
-              })),
+              orderAllocations.map((a: any) => {
+                // [0.0.1015] realinha destino MATRIZ-padrão ao LOCAL do cadastro
+                const rl = realignAllocationScopes(a)
+                return {
+                  service_order_item_id: a.service_order_item_id,
+                  service_type: a.service_type,
+                  exec_scope: rl.exec_scope,
+                  exec_unit: rl.exec_unit,
+                  delivery_unit: a.delivery_unit,
+                  status: a.status,
+                  observacoes: a.observacoes,
+                  responsavel: a.responsavel,
+                  // [0.0.796] touched SEMPRE definido (id = registro real carregado do banco)
+                  touched: Boolean(a.touched) || Boolean(a.id),
+                  tag_scopes: rl.tag_scopes,
+                  tag_statuses: a.tag_statuses,
+                  tag_deliveries: a.tag_deliveries,
+                }
+              }),
             )
           }
         } catch (allocErr) {
