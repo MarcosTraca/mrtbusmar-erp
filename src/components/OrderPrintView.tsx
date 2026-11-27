@@ -166,6 +166,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     // OS geradas antes da correção carregam itemsComposition só do item 01;
     // os demais itens buscam a composição na proposta de origem (PS ref.).
     const [proposalComp, setProposalComp] = useState<ValueCompositionData | null>(null)
+    // [0.0.1010] Proposta vinculada (registro completo) — alimenta o CARD de
+    // "proposta aprovada pelo cliente" na impressão da OS, igual ao da PS.
+    // Sem proposta vinculada (ou não aprovada): o card não é renderizado.
+    const [linkedProposal, setLinkedProposal] = useState<any | null>(null)
     // [0.0.781] LOCAL do serviço por tag (cadastro de Tipos de Serviço: campo LOCAL/Execução)
     const [tagLocalMap, setTagLocalMap] = useState<Record<string, string>>({})
     // [0.0.868] O bloco NOTAS NÃO é mais renderizado na IMPRESSÃO HTML — o
@@ -184,6 +188,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
           })
           if (!cancelled && recs.length > 0) {
             setProposalComp(parseValueComposition((recs[0] as any).value_composition))
+            setLinkedProposal(recs[0] as any)
           }
         } catch {
           /* sem proposta vinculada: mantém apenas a composição da própria OS */
@@ -259,7 +264,9 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         <div className="os-print-body flex flex-col">
           {/* CABEÇALHO */}
           <div className="flex justify-between items-start border-b-2 border-[#2070A0] pb-3 mb-4">
-            <div className="flex items-start gap-4 flex-1 min-w-0">
+            {/* [0.0.1010] flex-1 na coluna direita: a PS usa gap-3 com coluna esquerda
+                flex-1 — mantém o número sempre no canto direito, sem estourar */}
+            <div className="flex items-start gap-3 flex-1 min-w-0">
               {(() => {
                 const logoUrl = getCompanyLogoUrl(companyProfile)
                 if (logoUrl && !logoFailed) {
@@ -332,167 +339,177 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             </div>
 
             <div className="text-right shrink-0">
-              <div className="text-xl font-bold font-mono text-[#154C6D] leading-tight">
-                {officialNumber}
-              </div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mt-0.5">
-                Ordem de Serviço (OS)
-              </div>
-              <div className="text-[10px] text-gray-500 mt-1 font-medium">
-                Data: {formattedDate}
+              {/* [0.0.1010] Caixa de número no padrão da PS (caixa com borda azul) */}
+              <div className="inline-block px-3 py-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg text-right">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-[#2070A0] block">
+                  ORDEM DE SERVIÇO
+                </span>
+                <span className="font-mono font-bold text-sm text-[#22301E] block leading-tight">
+                  {officialNumber}
+                </span>
               </div>
               {hidePrices && (
-                <span className="inline-block mt-1 px-2 py-0.5 bg-amber-50 text-amber-800 border border-amber-300 rounded text-[9px] font-bold uppercase">
-                  Versão Técnica (Sem Valores)
-                </span>
+                <div className="mt-1 flex justify-end">
+                  <span className="inline-block px-2 py-0.5 bg-amber-50 text-amber-800 border border-amber-300 rounded text-[9px] font-bold uppercase tracking-wider">
+                    Versão Técnica (Sem Valores)
+                  </span>
+                </div>
               )}
+              <p className="text-[9.5px] text-gray-500 mt-0.5 font-medium uppercase">
+                EMISSÃO: {formattedDate}
+              </p>
             </div>
           </div>
 
-          {/* DADOS DO CLIENTE & DADOS TÉCNICOS */}
-          <div className="grid grid-cols-2 gap-4 mb-5">
+          {/* [0.0.1010] DADOS DO CLIENTE & DADOS TÉCNICOS — grade igual à da PS
+              (bg-[#F8FAF7] border-[#DCE8D6] rounded-xl, títulos azuis #2070A0) */}
+          <div className="grid grid-cols-2 gap-3 bg-[#F8FAF7] p-2.5 rounded-xl border border-[#DCE8D6] mb-3 break-inside-avoid">
             {/* Cliente */}
-            <div className="border border-gray-200 rounded-lg p-3 bg-gray-50/50">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1 border-b border-gray-200 pb-1">
-                Dados do Cliente
-              </div>
-              <div className="space-y-0.5">
-                <p className="font-bold text-gray-900 text-[11px]">{client?.name || 'Cliente'}</p>
-                {client?.cnpj && <p className="text-gray-600">CNPJ: {client.cnpj}</p>}
-                {client?.cpf && <p className="text-gray-600">CPF: {client.cpf}</p>}
-                {client?.state_registration && (
-                  <p className="text-gray-600">Insc. Estadual: {client.state_registration}</p>
-                )}
-                {client?.address && (
-                  <p className="text-gray-600">
-                    {client.address}
-                    {client.number ? `, ${client.number}` : ''}
-                    {client.neighborhood ? ` - ${client.neighborhood}` : ''}
-                  </p>
-                )}
-                {(client?.city || client?.state) && (
-                  <p className="text-gray-600">
-                    {client.city || 'Rio de Janeiro'} - {client.state || 'RJ'}
-                  </p>
-                )}
-                <p className="text-gray-600">
-                  Contato: {client?.contact_person || 'Comercial'}{' '}
-                  {client?.phone || client?.whatsapp ? `· ${client.phone || client.whatsapp}` : ''}
+            <div className="space-y-0.5">
+              <h3 className="font-bold text-[10px] text-[#2070A0] uppercase tracking-wider mb-0.5">
+                DADOS DO CLIENTE
+              </h3>
+              <p className="font-bold text-xs text-gray-900 leading-tight uppercase">
+                {client?.trade_name || client?.name || 'CLIENTE NÃO INFORMADO'}
+              </p>
+              {client?.cnpj && (
+                <p className="text-[10px] text-gray-700 leading-tight uppercase">
+                  CNPJ: {client.cnpj}
                 </p>
-              </div>
+              )}
+              {client?.cpf && (
+                <p className="text-[10px] text-gray-700 leading-tight uppercase">
+                  CPF: {client.cpf}
+                </p>
+              )}
+              {client?.state_registration && (
+                <p className="text-[10px] text-gray-700 leading-tight uppercase">
+                  INSC. ESTADUAL: {client.state_registration}
+                </p>
+              )}
+              {client?.address && (
+                <p className="text-[10px] text-gray-700 leading-tight uppercase">
+                  {client.address}
+                  {client.number ? `, Nº ${client.number}` : ''}
+                  {client.neighborhood ? ` - ${client.neighborhood}` : ''}
+                </p>
+              )}
+              {(client?.city || client?.state) && (
+                <p className="text-[10px] text-gray-700 leading-tight uppercase">
+                  {client.city || 'RIO DE JANEIRO'} / {client.state || 'RJ'}
+                </p>
+              )}
+              {(client?.phone || client?.whatsapp || client?.email) && (
+                <p className="text-[10px] text-gray-700 leading-tight uppercase">
+                  CONTATO:{' '}
+                  {[client.phone || client.whatsapp, client.email].filter(Boolean).join(' · ')}
+                </p>
+              )}
             </div>
 
             {/* Dados da OS */}
-            <div className="border border-gray-200 rounded-lg p-3 bg-gray-50/50">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1 border-b border-gray-200 pb-1">
-                Condições & Prazos da OS
-              </div>
-              <div className="space-y-0.5">
-                {order.ref_proposal_number && (
-                  <p className="text-gray-700">
-                    <span className="font-semibold">Ref. Proposta:</span>{' '}
-                    {order.ref_proposal_number}
-                  </p>
-                )}
-                {order.purchase_order_number && (
-                  <p className="text-gray-700">
-                    <span className="font-semibold">Pedido de Compra:</span>{' '}
-                    {order.purchase_order_number}
-                  </p>
-                )}
-                <p className="text-gray-700">
-                  <span className="font-semibold">Prazo de Execução:</span>{' '}
-                  {order.execution_deadline || order.due_date || 'A combinar'}
+            <div className="space-y-0.5 text-right">
+              <h3 className="font-bold text-[10px] text-[#2070A0] uppercase tracking-wider mb-0.5">
+                PARÂMETROS DA ORDEM DE SERVIÇO
+              </h3>
+              {order.execution_deadline && (
+                <p className="text-[10px] text-gray-700 leading-tight uppercase">
+                  <strong className="text-gray-900">PRAZO DE EXECUÇÃO:</strong>{' '}
+                  {order.execution_deadline.toUpperCase()}
                 </p>
-                {!hidePaymentTerms && (
-                  <p className="text-gray-700 uppercase">
-                    <span className="font-semibold">CONDIÇÃO DE PAGAMENTO:</span>{' '}
-                    {displayPaymentTermLabel(
-                      order.payment_term || 'À VISTA INTEGRAL',
-                    ).toUpperCase()}
-                    {order.payment_modality && (
-                      <span className="ml-1 font-semibold text-[#2070A0]">
-                        · MODALIDADE:{' '}
-                        {order.payment_modality === 'CREDITO'
-                          ? 'CRÉDITO'
-                          : order.payment_modality === 'DEBITO'
-                            ? 'DÉBITO'
-                            : order.payment_modality === 'TRANSFERENCIA'
-                              ? 'TRANSFERÊNCIA BANCÁRIA'
-                              : order.payment_modality}
-                      </span>
-                    )}
-                    {order.card_brand && (
-                      <span className="ml-1 font-semibold text-[#2070A0]">
-                        · BANDEIRA: {order.card_brand.toUpperCase()}
-                      </span>
-                    )}
-                  </p>
-                )}
-                {/* [0.0.842] Balão NF CLIENTE (beneficiamento/remessa) — a linha
-                  "Nota Fiscal: X (tipo)" do formulário entra DENTRO do balão */}
-                {/* [0.0.981] Número ÚNICO de NF do cliente: invoice_number com fallback
-                    para o legado invoice_client_number — nunca os dois impressos */}
-                {(() => {
-                  const nfCliente = (
-                    order.invoice_number ||
-                    order.invoice_client_number ||
-                    ''
-                  ).trim()
-                  if (!nfCliente && !order.invoice_client_type && !order.invoice_client_cfop)
-                    return null
-                  return (
-                    <div className="mt-2 rounded-lg border-2 border-dashed border-[#2070A0]/60 bg-[#EFF6FA] px-3 py-2">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-0.5">
-                        NF Cliente (Beneficiamento / Remessa)
-                      </div>
-                      <div className="text-[11px] text-gray-700 uppercase">
-                        {nfCliente && (
-                          <p>
-                            <span className="font-semibold">Nº da NF Cliente:</span> {nfCliente}
-                          </p>
-                        )}
-                        {order.invoice_client_type && (
-                          <p>
-                            <span className="font-semibold">Tipo de NF Cliente:</span>{' '}
-                            {order.invoice_client_type}
-                          </p>
-                        )}
-                        {order.invoice_client_cfop && (
-                          <p>
-                            <span className="font-semibold">CFOP:</span> {order.invoice_client_cfop}
-                          </p>
-                        )}
-                      </div>
+              )}
+              {order.ref_proposal_number && (
+                <p className="text-[10px] text-gray-700 leading-tight uppercase">
+                  <strong className="text-gray-900">REF. PROPOSTA Nº:</strong>{' '}
+                  {order.ref_proposal_number.toUpperCase()}
+                </p>
+              )}
+              {order.purchase_order_number && (
+                <p className="text-[10px] text-gray-700 leading-tight uppercase">
+                  <strong className="text-gray-900">ORDEM DE COMPRA:</strong>{' '}
+                  {order.purchase_order_number.toUpperCase()}
+                </p>
+              )}
+              <p className="text-[10px] text-gray-700 leading-tight uppercase">
+                <strong className="text-gray-900">RESPONSÁVEL:</strong>{' '}
+                {(
+                  order.order_responsible ||
+                  order.responsible ||
+                  order.expand?.responsible_user?.name ||
+                  (pb.authStore.model as { name?: string } | null)?.name ||
+                  '—'
+                ).toUpperCase()}
+              </p>
+              {(order as any).requester_name && (
+                <p className="text-[10px] text-gray-700 leading-tight uppercase">
+                  <strong className="text-gray-900">SOLICITANTE:</strong>{' '}
+                  {(order as any).requester_name.toUpperCase()}
+                </p>
+              )}
+              {(() => {
+                const nfCliente = (order.invoice_number || order.invoice_client_number || '').trim()
+                if (!nfCliente && !order.invoice_client_type && !order.invoice_client_cfop)
+                  return null
+                return (
+                  <div className="mt-1 rounded-lg border-2 border-dashed border-[#2070A0]/60 bg-[#EFF6FA] px-3 py-1.5 text-left">
+                    <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#2070A0] mb-0.5">
+                      NF Cliente (Beneficiamento / Remessa)
                     </div>
-                  )
-                })()}
-                <p className="text-gray-700">
-                  {/* [0.0.895] Responsável = VENDEDOR gravado (proposta de origem grava o
-                      VENDEDOR; OS direta grava o vendedor que criou) — nunca um texto
-                      fixo de empresa; '—' quando nada foi gravado. */}
-                  <span className="font-semibold">Responsável:</span>{' '}
-                  {order.order_responsible ||
-                    order.responsible ||
-                    order.expand?.responsible_user?.name ||
-                    (pb.authStore.model as { name?: string } | null)?.name ||
-                    '—'}
+                    <div className="text-[10px] text-gray-700 uppercase leading-tight">
+                      {nfCliente && (
+                        <p>
+                          <span className="font-semibold">Nº da NF Cliente:</span> {nfCliente}
+                        </p>
+                      )}
+                      {order.invoice_client_type && (
+                        <p>
+                          <span className="font-semibold">Tipo de NF Cliente:</span>{' '}
+                          {order.invoice_client_type}
+                        </p>
+                      )}
+                      {order.invoice_client_cfop && (
+                        <p>
+                          <span className="font-semibold">CFOP:</span> {order.invoice_client_cfop}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )
+              })()}
+            </div>
+          </div>
+
+          {/* [0.0.1010] CONDIÇÃO DE PAGAMENTO — bloco igual ao da PS, APENAS na versão
+              COM VALOR (a versão técnica já era sem condição de pagamento) */}
+          {!hidePaymentTerms && (
+            <div className="mb-3 bg-[#F8FAF7] p-2.5 rounded-xl border border-[#DCE8D6] break-inside-avoid">
+              <h3 className="font-bold text-[11px] text-[#2070A0] uppercase tracking-wider mb-1">
+                CONDIÇÕES COMERCIAIS & PAGAMENTO
+              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-700 mb-1.5 uppercase">
+                <p>
+                  <strong>CONDIÇÃO ACORDADA:</strong>{' '}
+                  {displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()}
+                  {order.payment_modality && (
+                    <span className="ml-1 font-semibold text-[#2070A0]">
+                      · MODALIDADE:{' '}
+                      {order.payment_modality === 'CREDITO'
+                        ? 'CRÉDITO'
+                        : order.payment_modality === 'DEBITO'
+                          ? 'DÉBITO'
+                          : order.payment_modality === 'TRANSFERENCIA'
+                            ? 'TRANSFERÊNCIA BANCÁRIA'
+                            : order.payment_modality}
+                    </span>
+                  )}
+                  {order.card_brand && (
+                    <span className="ml-1 font-semibold text-[#2070A0]">
+                      · BANDEIRA: {order.card_brand.toUpperCase()}
+                    </span>
+                  )}
                 </p>
-                {/* [0.0.981] Solicitante e observação no corpo da nota (espelho da PS) */}
-                {(order as any).requester_name && (
-                  <p className="text-gray-700">
-                    <span className="font-semibold">Solicitante:</span>{' '}
-                    {(order as any).requester_name}
-                  </p>
-                )}
-                {(order as any).invoice_notes && (
-                  <p className="text-gray-700">
-                    <span className="font-semibold">Observação no corpo da nota:</span>{' '}
-                    {(order as any).invoice_notes}
-                  </p>
-                )}
-                <p className="text-gray-700">
-                  <span className="font-semibold">Frete:</span>{' '}
+                <p>
+                  <strong className="text-gray-900">FRETE:</strong>{' '}
                   {order.frete === 'SEM FRETE'
                     ? 'SEM FRETE — RETIRA NO BALCÃO'
                     : order.frete === 'RETIRADA NA FILIAL'
@@ -505,34 +522,55 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 </p>
               </div>
             </div>
-          </div>
+          )}
+          {(order as any).invoice_notes && (
+            <div className="mb-3 text-[10.5px] text-gray-700 bg-gray-50 p-2 rounded-lg border border-gray-200 break-inside-avoid">
+              <strong className="block text-[10px] text-gray-800">
+                Observação no corpo da nota fiscal:
+              </strong>
+              <p className="whitespace-pre-line text-gray-700 mt-0.5 uppercase">
+                {(order as any).invoice_notes}
+              </p>
+            </div>
+          )}
 
           {/* [0.0.874] TABELA DE ITENS — sem break-inside-avoid no wrapper: ele tornava
              a tabela INTEIRA inquebrável e, com vários itens, a folha 1 saía só com o
              cabeçalho e a tabela inteira pulava para a folha 2. As linhas <tr> já têm
              break-inside-avoid, então cada item continua sem ser cortado ao meio. */}
           <div className="mb-5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1.5 flex justify-between items-center border-b border-gray-300 pb-1">
-              <span>ITENS E SERVIÇOS DISCRIMINADOS</span>
+            {/* [0.0.1010] Título no padrão da PS (azul #2070A0, sem linha cinza) */}
+            <div className="font-bold text-[11px] text-[#2070A0] uppercase tracking-wider mb-1.5 pb-0.5 flex justify-between items-center">
+              <span>PRODUTOS E SERVIÇOS</span>
               <span className="text-gray-500 text-[9px] font-normal font-mono">
                 {items.length} {items.length === 1 ? 'item' : 'itens'}
               </span>
             </div>
-            <table className="w-full border-collapse border border-gray-300 text-[11px]">
+            {/* [0.0.1010] Grade no padrão da PS (.ps-items-table + bordas #DCE8D6):
+                herda a correção de impressão da borda QTD [0.0.1002] */}
+            <table className="ps-items-table w-full text-left border-collapse border border-[#DCE8D6] text-[10.5px]">
               <thead>
-                <tr className="bg-gray-50 text-gray-800 font-semibold border-b border-gray-300 text-left">
-                  <th className="border border-gray-300 py-2 px-2.5 w-12 text-center">Item</th>
-                  <th className="border border-gray-300 py-2 px-2.5 w-24 text-center">Código</th>
-                  <th className="border border-gray-300 py-2 px-3">
+                <tr className="bg-[#F8FAF7] text-[#22301E] font-semibold border-b border-[#DCE8D6] text-left">
+                  <th className="border border-[#DCE8D6] py-1.5 px-2.5 w-12 text-center uppercase text-[9.5px]">
+                    Item
+                  </th>
+                  <th className="border border-[#DCE8D6] py-1.5 px-2.5 w-24 text-center uppercase text-[9.5px]">
+                    Código
+                  </th>
+                  <th className="border border-[#DCE8D6] py-1.5 px-2.5 uppercase text-[9.5px]">
                     Descrição dos Serviços / Peças
                   </th>
-                  <th className="border border-gray-300 py-2 px-3 w-24 text-center">Quantidade</th>
+                  <th className="border border-[#DCE8D6] py-1.5 px-2 w-24 text-center uppercase text-[9.5px]">
+                    Quantidade
+                  </th>
                   {!hidePrices && (
                     <>
-                      <th className="border border-gray-300 py-2 px-3 w-28 text-right">
+                      <th className="border border-[#DCE8D6] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
                         Valor Unitário
                       </th>
-                      <th className="border border-gray-300 py-2 px-3 w-28 text-right">Subtotal</th>
+                      <th className="border border-[#DCE8D6] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                        Subtotal
+                      </th>
                     </>
                   )}
                 </tr>
@@ -808,13 +846,14 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               </tbody>
             </table>
 
-            {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (SEM LINHAS EXTRAS) */}
+            {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (SEM LINHAS EXTRAS)
+                [0.0.1010] Caixa de valor total no padrão da PS */}
             {!hidePrices && (
-              <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-1">
-                <span className="font-bold text-xs uppercase text-gray-900 tracking-wide">
-                  Valor Total da OS:
+              <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-3 mt-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg">
+                <span className="font-bold text-[11px] uppercase text-[#22301E] tracking-wide">
+                  VALOR TOTAL DA OS:
                 </span>
-                <span className="font-mono font-bold text-base text-[#2E7D32]">
+                <span className="font-mono font-bold text-sm text-[#2E7D32]">
                   {formatCurrencyBRL(order.total || 0)}
                 </span>
               </div>
@@ -832,6 +871,50 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             rodapé da área útil da folha 1 (fluxo normal — sem quebras forçadas,
             sem folhas em branco). NOTAS saem apenas no PDF (pdfExport.ts). */}
           <div className="os-print-tail">
+            {/* [0.0.1010] CARD DE PROPOSTA APROVADA — mesmo card da impressão da PS,
+                exibido quando a OS está vinculada a uma proposta APROVADA pelo
+                cliente (client_response Aprovado/Aprovada). Sem proposta vinculada
+                ou sem aprovação: nada é renderizado (impressão normal). */}
+            {(() => {
+              const resp = String(linkedProposal?.client_response || '')
+                .trim()
+                .toUpperCase()
+              const aprovada = resp === 'APROVADO' || resp === 'APROVADA'
+              if (!linkedProposal || !aprovada) return null
+              const ch = String(linkedProposal.client_response_channel || '').trim()
+              const dt = linkedProposal.client_response_date
+                ? new Date(linkedProposal.client_response_date)
+                : null
+              return (
+                <div className="mb-5 text-[10.5px] p-2 rounded-lg border break-inside-avoid print:break-inside-avoid bg-green-50/70 border-green-300 text-green-900">
+                  <div className="flex items-center justify-between">
+                    <strong className="block uppercase text-[9.5px] font-bold tracking-wider">
+                      {ch ? `✓ Autorizado por ${ch}` : '✓ Proposta Aprovada pelo Cliente'}
+                    </strong>
+                    {dt && !isNaN(dt.getTime()) && (
+                      <span className="text-[9.5px] opacity-75">
+                        {ch
+                          ? `em ${dt.toLocaleDateString('pt-BR')} às ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                          : dt.toLocaleString('pt-BR', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                      </span>
+                    )}
+                  </div>
+                  {linkedProposal.number && (
+                    <p className="mt-0.5 text-green-800 text-[9.5px]">
+                      Proposta de Serviço origem:{' '}
+                      <strong className="font-mono">{linkedProposal.number}</strong>
+                    </p>
+                  )}
+                </div>
+              )
+            })()}
+
             {/* PARCELAMENTO / FATURAMENTO — [0.0.943] sai APENAS na versão COM VALOR:
               a versão técnica (SEM VALORES) não exibe mais a programação de pagamento */}
             {!hidePaymentTerms &&
@@ -906,15 +989,18 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 </div>
               )}
 
-            {/* OBSERVAÇÕES — [0.0.791] só sai na impressão se print_observacoes !== false (mesmo gate do PDF) */}
-            {(order as any).print_observacoes !== false && order.notes && (
-              <div className="mb-6 border border-gray-200 rounded-lg p-3 bg-gray-50/30">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1">
-                  Observações Técnicas e de Produção
+            {/* OBSERVAÇÕES — [0.0.791] só sai na impressão se print_observacoes !== false (mesmo gate do PDF)
+                [0.0.1010] no mesmo card padrão da PS (borda #DCE8D6, título azul) */}
+            {(order as any).print_observacoes !== false && order.notes && order.notes.trim() && (
+              <div className="mb-5 text-[10.5px] text-gray-700 break-inside-avoid">
+                <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6]">
+                  <strong className="block text-[#2070A0] uppercase text-[9.5px] font-bold tracking-wider mb-1">
+                    OBSERVAÇÕES (INSTRUÇÕES COMPLEMENTARES)
+                  </strong>
+                  <p className="whitespace-pre-line text-gray-800 text-[10px] uppercase leading-relaxed font-sans">
+                    {order.notes.trim()}
+                  </p>
                 </div>
-                <p className="text-gray-700 whitespace-pre-line text-[11px] leading-relaxed">
-                  {order.notes}
-                </p>
               </div>
             )}
 
@@ -926,28 +1012,30 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               if ((order as any).print_comentarios !== true || printOrderComments.length === 0)
                 return null
               return (
-                <div className="mb-6 border border-gray-200 rounded-lg p-3 bg-gray-50/30">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1">
-                    Comentários Internos
-                  </div>
-                  <div className="space-y-1.5">
-                    {printOrderComments.map((c) => (
-                      <p
-                        key={c.id}
-                        className="text-gray-700 whitespace-pre-line text-[10.5px] leading-relaxed"
-                      >
-                        <span className="font-bold text-[#2070A0]">
-                          [{formatDate2Digits(c.created_at || '')} ·{' '}
-                          {(c.author_name || '').toUpperCase()}]
-                        </span>{' '}
-                        {c.content.trim()}
-                        {c.attachments && c.attachments.length > 0 && (
-                          <span className="block text-[9px] text-gray-500 mt-0.5">
-                            ANEXOS: {c.attachments.map((a) => a.name).join(', ')}
-                          </span>
-                        )}
-                      </p>
-                    ))}
+                <div className="mb-5 text-[10.5px] text-gray-700 break-inside-avoid">
+                  <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6]">
+                    <strong className="block text-[#2070A0] uppercase text-[9.5px] font-bold tracking-wider mb-1">
+                      COMENTÁRIOS INTERNOS
+                    </strong>
+                    <div className="space-y-1.5 mt-1">
+                      {printOrderComments.map((c) => (
+                        <p
+                          key={c.id}
+                          className="text-gray-800 text-[9.5px] uppercase leading-relaxed font-sans whitespace-pre-line"
+                        >
+                          <span className="font-bold text-[#2070A0]">
+                            [{formatDate2Digits(c.created_at || '')} ·{' '}
+                            {(c.author_name || '').toUpperCase()}]
+                          </span>{' '}
+                          {c.content.trim()}
+                          {c.attachments && c.attachments.length > 0 && (
+                            <span className="block text-[9px] text-gray-500 mt-0.5">
+                              ANEXOS: {c.attachments.map((a) => a.name).join(', ')}
+                            </span>
+                          )}
+                        </p>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )
