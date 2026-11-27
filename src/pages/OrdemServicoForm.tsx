@@ -5852,24 +5852,8 @@ export function OrdemServicoForm() {
                         />
                       </div>
 
-                      {/* [0.0.980] OBSERVAÇÃO NO CORPO DA NOTA — espelhada da PS no GERAR OS */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="order_invoice_notes"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          OBSERVAÇÃO NO CORPO DA NOTA
-                        </Label>
-                        <Input
-                          id="order_invoice_notes"
-                          placeholder="EX: NOTA SEM DESTAQUE DE ICMS"
-                          value={invoiceNotes}
-                          onChange={(e) => setInvoiceNotes(e.target.value.toUpperCase())}
-                          className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
-                        />
-                      </div>
-
-                      {/* Tipo de Nota (Cliente) — texto livre, nasce em branco (0.0.837) */}
+                      {/* [0.0.1014] Tipo de Nota (Cliente) — texto livre, nasce em branco (0.0.837);
+                          subiu para a grade onde a observação estava, ao lado do CFOP */}
                       <div className="space-y-1.5">
                         <Label
                           htmlFor="invoice_type"
@@ -5886,7 +5870,7 @@ export function OrdemServicoForm() {
                         />
                       </div>
 
-                      {/* CFOP — ao lado do Tipo de Nota (Cliente), texto livre (0.0.837) */}
+                      {/* [0.0.1014] CFOP — texto livre (0.0.837), subiu ao lado do Tipo de Nota */}
                       <div className="space-y-1.5">
                         <Label
                           htmlFor="invoice_client_cfop"
@@ -5900,6 +5884,27 @@ export function OrdemServicoForm() {
                           value={invoiceClientCfop}
                           onChange={(e) => setInvoiceClientCfop(e.target.value.toUpperCase())}
                           className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                        />
+                      </div>
+
+                      {/* [0.0.980] OBSERVAÇÃO NO CORPO DA NOTA — espelhada da PS no GERAR OS.
+                          [0.0.1014] desceu para a linha de baixo ocupando o span largo onde
+                          estavam TIPO DE NOTA + CFOP; AutoGrowingTextarea (padrão do campo
+                          NOTAS desde 0.0.869) — só tela, impressão/PDF não mudam. */}
+                      <div className="space-y-1.5 md:col-span-2 lg:col-span-2">
+                        <Label
+                          htmlFor="order_invoice_notes"
+                          className="text-xs font-semibold text-[#22301E] uppercase"
+                        >
+                          OBSERVAÇÃO NO CORPO DA NOTA
+                        </Label>
+                        <AutoGrowingTextarea
+                          id="order_invoice_notes"
+                          minRows={3}
+                          placeholder="EX: NOTA SEM DESTAQUE DE ICMS"
+                          value={invoiceNotes}
+                          onChange={(v) => setInvoiceNotes(v.toUpperCase())}
+                          className="rounded-xl border-[#DCE8D6] text-xs uppercase"
                         />
                       </div>
                     </div>
