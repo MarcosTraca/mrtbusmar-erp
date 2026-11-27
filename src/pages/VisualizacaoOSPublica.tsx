@@ -12,7 +12,7 @@ import {
 } from '@/services/companyProfile'
 import { registerServiceOrderViewPublic } from '@/services/serviceOrders'
 import { setOgMetaTags } from '@/lib/ogMetaTags'
-import { buildWhatsAppHref } from '@/lib/whatsappPhoneLink'
+import { getCompanyAtendimentoLink } from '@/lib/companyContact'
 import { Loader2, FileText, Printer, Eye } from 'lucide-react'
 
 /**
@@ -173,8 +173,7 @@ export default function VisualizacaoOSPublica() {
           >
             Em caso de dúvidas, consulte nossa equipe de vendas:{' '}
             {(() => {
-              const telefone = companyProfile?.phone || '(21) 97993-0116'
-              const href = buildWhatsAppHref(telefone)
+              const { telefone, href } = getCompanyAtendimentoLink(companyProfile)
               return href ? (
                 <a
                   href={href}
@@ -236,9 +235,7 @@ export default function VisualizacaoOSPublica() {
             <span className="text-[11px] text-[#6E7A68]">Atendimento Comercial</span>
             <p className="text-xs font-bold text-[#22301E]">
               {(() => {
-                const telefone =
-                  companyProfile?.phone || companyProfile?.whatsapp || '(21) 97993-0116'
-                const href = buildWhatsAppHref(telefone)
+                const { telefone, href } = getCompanyAtendimentoLink(companyProfile)
                 return href ? (
                   <a
                     href={href}
@@ -279,6 +276,81 @@ export default function VisualizacaoOSPublica() {
             <Printer className="h-4 w-4" />
             Imprimir / Salvar PDF
           </button>
+        </div>
+      </div>
+
+      {/* [0.0.1009] Cabeçalho ONLY na impressão (print:block / hidden na tela):
+          logo + dados da empresa na folha — na tela o cabeçalho segue sendo
+          a barra superior (barra de ações), nada muda visualmente. */}
+      <div className="max-w-4xl mx-auto hidden print:block mb-3">
+        <div
+          className="flex items-center justify-between gap-4 pb-2 border-b-2"
+          style={{ borderColor: AZUL }}
+        >
+          <div className="flex items-center gap-3">
+            {validLogoUrl ? (
+              <img
+                src={validLogoUrl}
+                alt={companyProfile?.legal_name || 'MRT Busmar'}
+                className="h-14 w-auto max-w-[180px] object-contain"
+              />
+            ) : (
+              <div
+                className="h-14 w-14 rounded-xl text-white flex items-center justify-center font-serif italic font-bold text-xl"
+                style={{ backgroundColor: AZUL }}
+              >
+                MB
+              </div>
+            )}
+            <div>
+              <p className="font-bold text-sm text-[#22301E] leading-tight">
+                {companyProfile?.legal_name || 'MRT Busmar'}
+              </p>
+              <p className="text-[11px] font-medium leading-tight" style={{ color: AZUL }}>
+                Solução em Corte e Dobra RJ
+              </p>
+              <p className="text-[10px] text-[#6E7A68] leading-tight mt-0.5">
+                {[
+                  [companyProfile?.address, companyProfile?.number].filter(Boolean).join(', '),
+                  companyProfile?.neighborhood,
+                  [companyProfile?.city, companyProfile?.state].filter(Boolean).join(' - '),
+                ]
+                  .filter((p) => String(p || '').trim())
+                  .join(' · ')}
+              </p>
+              <p className="text-[10px] text-[#6E7A68] leading-tight">
+                {[
+                  companyProfile?.cnpj ? `CNPJ: ${companyProfile.cnpj}` : '',
+                  companyProfile?.phone ? `Fone: ${companyProfile.phone}` : '',
+                  companyProfile?.email || '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </div>
+          </div>
+          <div className="text-right shrink-0">
+            <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: AZUL }}>
+              Atendimento Comercial
+            </p>
+            <p className="text-xs font-bold text-[#22301E]">
+              {(() => {
+                const { telefone, href } = getCompanyAtendimentoLink(companyProfile)
+                return href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:underline focus-visible:underline focus-visible:outline-none"
+                  >
+                    {telefone}
+                  </a>
+                ) : (
+                  telefone
+                )
+              })()}
+            </p>
+          </div>
         </div>
       </div>
 
