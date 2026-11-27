@@ -580,7 +580,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                   <tr>
                     <td
                       colSpan={hidePrices ? 4 : 6}
-                      className="border border-gray-300 p-4 text-center text-gray-500 italic"
+                      className="border border-[#DCE8D6] p-4 text-center text-gray-500 italic"
                     >
                       Nenhum item discriminado.
                     </td>
@@ -589,16 +589,16 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                   items.map((item, idx) => (
                     <tr
                       key={idx}
-                      className="border-b border-gray-300 align-middle break-inside-avoid print:break-inside-avoid"
+                      className="border-b border-[#DCE8D6] align-middle break-inside-avoid print:break-inside-avoid"
                       style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
                     >
-                      <td className="border border-gray-300 py-2 px-2 text-center text-gray-900 font-mono font-bold">
+                      <td className="border border-[#DCE8D6] py-2 px-2 text-center text-gray-900 font-mono font-bold">
                         {formatZeroPad(idx + 1, 2)}
                       </td>
-                      <td className="border border-gray-300 py-2 px-2 text-center font-mono text-[10px] text-gray-700">
+                      <td className="border border-[#DCE8D6] py-2 px-2 text-center font-mono text-[10px] text-gray-700">
                         {item.code || '-'}
                       </td>
-                      <td className="border border-gray-300 py-2 px-3 font-medium text-gray-900">
+                      <td className="border border-[#DCE8D6] py-2 px-3 font-medium text-gray-900">
                         {item.name}
                         {(() => {
                           // [0.0.779] A description NÃO entra mais como "serviço/tag":
@@ -827,15 +827,15 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                           )
                         })()}
                       </td>
-                      <td className="border border-gray-300 py-2 px-3 text-center font-mono text-gray-800">
+                      <td className="border border-[#DCE8D6] py-2 px-3 text-center font-mono text-gray-800">
                         {item.quantity} {item.unit || 'un'}
                       </td>
                       {!hidePrices && (
                         <>
-                          <td className="border border-gray-300 py-2 px-3 text-right font-mono text-gray-800">
+                          <td className="border border-[#DCE8D6] py-2 px-3 text-right font-mono text-gray-800">
                             {formatCurrencyBRL(item.unitPrice)}
                           </td>
-                          <td className="border border-gray-300 py-2 px-3 text-right font-mono font-bold text-gray-900">
+                          <td className="border border-[#DCE8D6] py-2 px-3 text-right font-mono font-bold text-gray-900">
                             {formatCurrencyBRL(item.subtotal)}
                           </td>
                         </>
