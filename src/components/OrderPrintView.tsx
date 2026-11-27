@@ -523,16 +523,31 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               </div>
             </div>
           )}
-          {(order as any).invoice_notes && (
-            <div className="mb-3 text-[10.5px] text-gray-700 bg-gray-50 p-2 rounded-lg border border-gray-200 break-inside-avoid">
-              <strong className="block text-[10px] text-gray-800">
-                Observação no corpo da nota fiscal:
-              </strong>
-              <p className="whitespace-pre-line text-gray-700 mt-0.5 uppercase">
-                {(order as any).invoice_notes}
-              </p>
-            </div>
-          )}
+          {/* [0.0.1012] Observação da nota fiscal repete o SOLICITANTE (pedido do
+              usuário). Renderização apenas — nada é alterado no banco. A linha do
+              solicitante aparece mesmo quando a observação está vazia. */}
+          {(() => {
+            const obsNotes = String((order as any).invoice_notes || '').trim()
+            const obsRequester = String((order as any).requester_name || '')
+              .trim()
+              .toUpperCase()
+            if (!obsNotes && !obsRequester) return null
+            return (
+              <div className="mb-3 text-[10.5px] text-gray-700 bg-gray-50 p-2 rounded-lg border border-gray-200 break-inside-avoid">
+                <strong className="block text-[10px] text-gray-800">
+                  Observação no corpo da nota fiscal:
+                </strong>
+                {obsRequester && (
+                  <p className="text-gray-800 font-semibold mt-0.5 uppercase">
+                    SOLICITANTE: {obsRequester}
+                  </p>
+                )}
+                {obsNotes && (
+                  <p className="whitespace-pre-line text-gray-700 mt-0.5 uppercase">{obsNotes}</p>
+                )}
+              </div>
+            )
+          })()}
 
           {/* [0.0.874] TABELA DE ITENS — sem break-inside-avoid no wrapper: ele tornava
              a tabela INTEIRA inquebrável e, com vários itens, a folha 1 saía só com o
@@ -653,11 +668,16 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                             return acc + uVal * qty
                           }, 0)
 
-                          const materialVal =
-                            itemComp?.materialValue !== undefined &&
-                            !isNaN(Number(itemComp.materialValue))
-                              ? Number(itemComp.materialValue)
-                              : Math.max(0, (Number(item.unitPrice) || 0) - servicesTotal)
+                          // [0.0.1012] MATERIAL segue a MESMA regra da tela do formulário
+                          // ("MATÉRIA-PRIMA AUTOMÁTICA: VALOR UNITÁRIO − SERVIÇOS; 0,00 SE
+                          // SERVIÇOS ≥ UNITÁRIO"): SEMPRE derivado de unitPrice − serviços.
+                          // Antes preferia o materialValue gravado na composição (podia estar
+                          // defasado = valor unitário cheio) e o total saía inflado
+                          // (240 + 20 = 260 em vez de 240).
+                          const materialVal = Math.max(
+                            0,
+                            (Number(item.unitPrice) || 0) - servicesTotal,
+                          )
 
                           return (
                             <>

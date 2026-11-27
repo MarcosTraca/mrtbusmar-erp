@@ -1668,9 +1668,25 @@ export async function exportOrderToPdf(
   }
   // [0.0.982] Observação no corpo da nota (espelho da PS) — linha única abaixo do
   // SOLICITANTE, mesmo padrão: ausente = nada é desenhado e nada é deslocado.
+  // [0.0.1012] A linha OBS. DA NOTA repete o SOLICITANTE (pedido do usuário,
+  // espelho da folha HTML) e aparece mesmo com a observação vazia. Quando há
+  // solicitante E observação gravada, a observação vai em 2ª linha (nada se perde).
+  const reqUpper = reqStr
   const obsNotes = ((order as any).invoice_notes || '').toUpperCase().trim()
-  const obsShift = obsNotes ? 11 : 0
-  if (obsNotes) {
+  const hasObsReq = !!reqUpper
+  const hasObsNotes = !!obsNotes
+  const obsShift = hasObsReq || hasObsNotes ? 11 : 0
+  const obsShift2 = hasObsReq && hasObsNotes ? 11 : 0
+  if (hasObsReq) {
+    doc.drawText({
+      text: `OBS. DA NOTA: SOLICITANTE: ${reqUpper}`.slice(0, 48),
+      x: colRightX,
+      y: currentY + 69 + ocShift,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+  } else if (hasObsNotes) {
     doc.drawText({
       text: `OBS. DA NOTA: ${obsNotes}`.slice(0, 48),
       x: colRightX,
@@ -1680,11 +1696,21 @@ export async function exportOrderToPdf(
       color: COLOR_DARK,
     })
   }
+  if (hasObsReq && hasObsNotes) {
+    doc.drawText({
+      text: obsNotes.slice(0, 48),
+      x: colRightX + 8,
+      y: currentY + 80 + ocShift,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+  }
   const freteStr = (order.frete || 'FOB').toUpperCase()
   doc.drawText({
     text: `TRANSPORTE / FRETE: ${freteStr}`,
     x: colRightX,
-    y: currentY + 69 + ocShift + obsShift,
+    y: currentY + 69 + ocShift + obsShift + obsShift2,
     fontSize: 7.5,
     font: 'F2',
     color: COLOR_DARK,
@@ -1700,7 +1726,7 @@ export async function exportOrderToPdf(
   if (balInvCfop) clientInvoiceLines.push(['CFOP', balInvCfop])
   let balBottom = -1
   if (clientInvoiceLines.length > 0) {
-    const balY = currentY + 70 + ocShift + obsShift
+    const balY = currentY + 70 + ocShift + obsShift + obsShift2
     const balH = 18 + clientInvoiceLines.length * 11
     const colRightW = halfW - 8
     balBottom = balY + balH
