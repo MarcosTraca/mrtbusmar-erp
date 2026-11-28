@@ -3193,7 +3193,18 @@ export default function ProducaoDistribuicao() {
                                                         : 'bg-[#B45309] !text-white border-[#B45309] hover:bg-[#92400e]'
                                                   }`}
                                                 >
-                                                  <SelectValue />
+                                                  {/* [0.0.1020] O span do SelectValue do Radix NÃO recebe className/style
+                                                      (o primitive descarta) nem atributo data-slot — e a regra global de
+                                                      contraste de modal ([role='dialog'] span → #1e293b, main.css) pinta esse
+                                                      span com cor DIRETA, vencendo o text-white herdado do trigger. O valor
+                                                      é renderizado como children com estilo INLINE branco, que vence qualquer
+                                                      regra de autor sem !important — à prova de especificidade. O "● " mantém
+                                                      o formato do item do dropdown (ex.: "● MATRIZ"). */}
+                                                  <SelectValue>
+                                                    <span style={{ color: '#FFFFFF' }}>
+                                                      ● {safeTagScope}
+                                                    </span>
+                                                  </SelectValue>
                                                 </SelectTrigger>
                                                 <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[150px] z-50 uppercase">
                                                   <SelectItem

@@ -1654,6 +1654,22 @@ input[class*='bg-white']:not([class*='bg-white/'])::placeholder {
   color: #ffffff !important;
 }
 
+/* 1c) [0.0.1020] REDE DE SEGURANÇA — o DOM REAL do Radix Select NÃO tem
+   data-slot="select-trigger"/"select-value" (o Trigger é um <button role="combobox">;
+   o SelectValue é um <span> SEM classe e SEM data-slot — o primitive descarta
+   className/style). As regras acima com [data-slot] nunca casam nele, e a regra
+   global de contraste de modal ([role='dialog'] span → #1e293b, especificidade
+   0,5,1) pinta o span do valor com cor DIRETA. Esta regra casa a estrutura REAL
+   (button[role=combobox] → span filho DIRETO) com maior especificidade que a
+   global de modal e com !important. NÃO usa .text-white para não sobrepor
+   variantes hover:/focus: nem o dropdown aberto (SelectContent/SelectItem:
+   fundo branco com texto escuro por design — regra [role='listbox']). */
+[role='combobox'][class*='bg-[#1B5E86]'] > span,
+[role='combobox'][class*='bg-[#B45309]'] > span,
+[role='combobox'][class*='bg-[#2070A0]'] > span {
+  color: #ffffff !important;
+}
+
 /* 2) Campo de data translúcido/claro dentro da faixa azul: texto escuro
    legível e ícone do calendário visível (Saúde Financeira DE/ATÉ). */
 [class*='from-[#2070A0]'] input[type='date'][class*='bg-white/'],
