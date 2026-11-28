@@ -36,22 +36,6 @@ import type { ItemModel } from '@/services/items'
 import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
 import { toIsoDateSafe, parseDateSafe } from '@/lib/formatters'
 
-export const PRODUCTION_TYPES = [
-  'CORTE A LASER',
-  'PLASMA HD',
-  'HIDROJATO',
-  'GUILHOTINA',
-  'DOBRA CNC',
-  'DOBRA DE TUBO',
-  'CALANDRA',
-  'CALHAS E RUFOS',
-  'SOLDA LASER',
-  'SOLDA TIG',
-  'SOLDA MAG',
-  'USINAGEM',
-  'MONTAGEM',
-]
-
 interface PropostaServicoModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
