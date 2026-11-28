@@ -1638,6 +1638,22 @@ input[class*='bg-white']:not([class*='bg-white/'])::placeholder {
   opacity: 1 !important;
 }
 
+/* 1b) Triggers de SELECT com fundo escuro SÓLIDO (ex.: LOCAL da Distribuição da
+   OS: MATRIZ #1B5E86 / FILIAL #B45309 / TERCEIRIZADO #2070A0) dentro de modais:
+   o valor selecionado e o placeholder ficam BRANCOS com !important. A regra
+   global [role='dialog'] span → #1e293b pinta o span interno do SelectValue
+   com cor DIRETA (vence a herança do text-white do trigger) — aqui devolvemos
+   o contraste sem tocar no dropdown aberto (SelectContent), que continua com
+   fundo branco e texto escuro por design. */
+[data-slot='select-trigger'][class*='!text-white'] [data-slot='select-value'],
+[data-slot='select-trigger'][class*='!text-white'] span[data-slot='select-value'],
+[data-slot='select-trigger'][class*='!text-white'] .text-muted-foreground,
+[data-slot='select-trigger'][class*='text-white'] [data-slot='select-value'],
+[data-slot='select-trigger'][class*='text-white'] span[data-slot='select-value'],
+[data-slot='select-trigger'][class*='text-white'] .text-muted-foreground {
+  color: #ffffff !important;
+}
+
 /* 2) Campo de data translúcido/claro dentro da faixa azul: texto escuro
    legível e ícone do calendário visível (Saúde Financeira DE/ATÉ). */
 [class*='from-[#2070A0]'] input[type='date'][class*='bg-white/'],

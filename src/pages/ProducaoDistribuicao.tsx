@@ -3187,10 +3187,10 @@ export default function ProducaoDistribuicao() {
                                                       : ''
                                                   }${
                                                     isTerceirizado
-                                                      ? 'bg-[#2070A0] text-white border-[#2070A0] hover:bg-[#185880]'
+                                                      ? 'bg-[#2070A0] !text-white border-[#2070A0] hover:bg-[#185880]'
                                                       : isMatriz
-                                                        ? 'bg-[#1B5E86] text-white border-[#1B5E86] hover:bg-[#154C6D]'
-                                                        : 'bg-[#B45309] text-white border-[#B45309] hover:bg-[#92400e]'
+                                                        ? 'bg-[#1B5E86] !text-white border-[#1B5E86] hover:bg-[#154C6D]'
+                                                        : 'bg-[#B45309] !text-white border-[#B45309] hover:bg-[#92400e]'
                                                   }`}
                                                 >
                                                   <SelectValue />
