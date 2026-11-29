@@ -1786,6 +1786,18 @@ header.bg-white span.font-serif {
   color: #1e293b;
 }
 
+/* 6d. Texto de SPANS dentro de BUTTONs de modal: herda a cor do PRÓPRIO botão.
+   A regra 6 acima (especificidade 0-6-1) vencia o text-white do botão no span
+   interno sem classe de cor, deixando letra ESCURA em botões de fundo azul/verde
+   da empresa (ficha do colaborador: COPIAR PARA OUTROS, APLICAR A TODOS OS DIAS,
+   IMPRIMIR FICHA/HOLERITE/ESPELHO/RELATÓRIO, SALVAR FICHA). Spans que declaram
+   cor própria (classe text-*) continuam intactos. !important porque a regra 6
+   tem especificidade maior e não pode vencer aqui. */
+[role='dialog'] button span:not([class*='text-']),
+[role='alertdialog'] button span:not([class*='text-']) {
+  color: inherit !important;
+}
+
 .dark [role='dialog'],
 .dark [role='alertdialog'],
 .dark [role='dialog'] p,

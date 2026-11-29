@@ -2243,6 +2243,7 @@ export default function Vendedores() {
                                 ? 'bg-[#3F6B37] text-white'
                                 : 'bg-[#E8EEE6] text-[#556350]'
                             }`}
+                            style={summary.hasRestriction ? { color: '#FFFFFF' } : undefined}
                           >
                             {summary.badgeText}
                           </span>
@@ -2530,7 +2531,7 @@ export default function Vendedores() {
                   title="SALVAR FICHA SEM SAIR DA TELA"
                 >
                   <Save className="h-4 w-4" />
-                  <span>{saving ? 'GRAVANDO...' : 'SALVAR'}</span>
+                  <span style={{ color: '#FFFFFF' }}>{saving ? 'GRAVANDO...' : 'SALVAR'}</span>
                 </Button>
 
                 {editingCollaborator && (
@@ -2995,6 +2996,7 @@ export default function Vendedores() {
                               ? 'bg-[#3F6B37] text-white border-[#3F6B37]'
                               : 'bg-amber-50 text-amber-800 border-amber-200'
                           }`}
+                          style={isActive ? { color: '#FFFFFF' } : undefined}
                         >
                           {d.label} {isActive ? '(Trabalho)' : '(Folga)'}
                         </button>
@@ -3087,7 +3089,7 @@ export default function Vendedores() {
                         className="h-9 px-3.5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 uppercase"
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5" />
-                        <span>RELATÓRIO & GRÁFICOS</span>
+                        <span style={{ color: '#FFFFFF' }}>RELATÓRIO & GRÁFICOS</span>
                       </Button>
                     )}
                   </div>
@@ -3184,7 +3186,7 @@ export default function Vendedores() {
                       <RotateCw
                         className={`h-3.5 w-3.5 ${loadingCommission ? 'animate-spin' : ''}`}
                       />
-                      <span>
+                      <span style={{ color: '#FFFFFF' }}>
                         {loadingCommission ? 'APURANDO VENDAS...' : 'CALCULAR COMISSÃO DO MÊS'}
                       </span>
                     </Button>
@@ -3283,7 +3285,9 @@ export default function Vendedores() {
                         className="h-8 px-3 rounded-xl bg-[#3F6B37] hover:bg-[#2D5A27] text-white text-xs font-semibold shrink-0"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                        <span>{savingCommissionRecord ? 'Salvando...' : 'Gravar Fechamento'}</span>
+                        <span style={{ color: '#FFFFFF' }}>
+                          {savingCommissionRecord ? 'Salvando...' : 'Gravar Fechamento'}
+                        </span>
                       </Button>
                     </div>
 
@@ -4296,7 +4300,7 @@ export default function Vendedores() {
                       className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 uppercase"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>
+                      <span style={{ color: '#FFFFFF' }}>
                         {savingPayroll
                           ? 'GRAVANDO FECHAMENTO...'
                           : 'GRAVAR HOLERITE DESTA COMPETÊNCIA'}
@@ -4393,6 +4397,7 @@ export default function Vendedores() {
                               ? 'bg-[#3F6B37] text-white shadow-xs'
                               : 'text-[#4A5545] hover:text-[#22301E]'
                           }`}
+                          style={docCategoryTab === 'admissao' ? { color: '#FFFFFF' } : undefined}
                         >
                           DOCUMENTOS DE ADMISSÃO
                         </button>
@@ -4408,6 +4413,7 @@ export default function Vendedores() {
                               ? 'bg-[#3F6B37] text-white shadow-xs'
                               : 'text-[#4A5545] hover:text-[#22301E]'
                           }`}
+                          style={docCategoryTab === 'mensal' ? { color: '#FFFFFF' } : undefined}
                         >
                           ARQUIVO MENSAL (COMPETÊNCIA)
                         </button>
@@ -4612,7 +4618,9 @@ export default function Vendedores() {
                           className="h-9 px-4 rounded-xl bg-[#2D5A27] hover:bg-[#22301E] text-white text-xs font-bold uppercase flex items-center justify-center gap-1.5 shadow-xs shrink-0"
                         >
                           <Upload className="h-3.5 w-3.5" />
-                          <span>{uploadingDoc ? 'ENVIANDO...' : 'ENVIAR DOCUMENTO'}</span>
+                          <span style={{ color: '#FFFFFF' }}>
+                            {uploadingDoc ? 'ENVIANDO...' : 'ENVIAR DOCUMENTO'}
+                          </span>
                         </Button>
                       </div>
                     </form>
@@ -4780,7 +4788,10 @@ export default function Vendedores() {
                         title="COPIAR HORÁRIOS DESTE COLABORADOR PARA OUTROS"
                       >
                         <Copy className="h-3.5 w-3.5" />
-                        <span className="truncate max-w-[200px] sm:max-w-none">
+                        <span
+                          className="truncate max-w-[200px] sm:max-w-none"
+                          style={{ color: '#FFFFFF' }}
+                        >
                           COPIAR PARA OUTROS
                         </span>
                       </Button>
@@ -4898,7 +4909,7 @@ export default function Vendedores() {
                       title="CARREGA ESTES HORÁRIOS EM TODOS OS DIAS MARCADOS COMO TRABALHO"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>APLICAR A TODOS OS DIAS</span>
+                      <span style={{ color: '#FFFFFF' }}>APLICAR A TODOS OS DIAS</span>
                     </Button>
                   </div>
 
@@ -5142,11 +5153,17 @@ export default function Vendedores() {
                     </span>
                   </div>
                   {editingCollaborator?.pin_ponto ? (
-                    <span className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-bold text-[10.5px] uppercase shrink-0">
+                    <span
+                      className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-bold text-[10.5px] uppercase shrink-0"
+                      style={{ color: '#FFFFFF' }}
+                    >
                       PIN ATIVO
                     </span>
                   ) : (
-                    <span className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold text-[10.5px] uppercase shrink-0">
+                    <span
+                      className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold text-[10.5px] uppercase shrink-0"
+                      style={{ color: '#FFFFFF' }}
+                    >
                       SEM PIN
                     </span>
                   )}
@@ -5479,7 +5496,7 @@ export default function Vendedores() {
                       title="IMPRIMIR ESPELHO DE PONTO"
                     >
                       <Printer className="h-4 w-4" />
-                      <span>IMPRIMIR ESPELHO DE PONTO</span>
+                      <span style={{ color: '#FFFFFF' }}>IMPRIMIR ESPELHO DE PONTO</span>
                     </Button>{' '}
                   </div>
                   <RelatorioPontoConsolidado
@@ -5510,7 +5527,7 @@ export default function Vendedores() {
               className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-bold flex items-center justify-center gap-1.5 uppercase shadow-xs"
             >
               <Save className="h-4 w-4" />
-              <span>
+              <span style={{ color: '#FFFFFF' }}>
                 {saving
                   ? 'GRAVANDO...'
                   : editingCollaborator
@@ -5736,7 +5753,7 @@ export default function Vendedores() {
                 className="h-10 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-[0_4px_14px_rgba(91,140,81,0.25)] shrink-0"
               >
                 <Printer className="h-4 w-4" />
-                <span>IMPRIMIR RELATÓRIO</span>
+                <span style={{ color: '#FFFFFF' }}>IMPRIMIR RELATÓRIO</span>
               </Button>
             </div>
           </DialogHeader>
@@ -5762,7 +5779,7 @@ export default function Vendedores() {
               className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-bold uppercase flex items-center gap-1.5"
             >
               <Printer className="h-4 w-4" />
-              <span>IMPRIMIR AGORA</span>
+              <span style={{ color: '#FFFFFF' }}>IMPRIMIR AGORA</span>
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -6031,7 +6048,7 @@ export default function Vendedores() {
               className="rounded-xl bg-[#3F6B37] hover:bg-[#2D5A27] text-white text-xs font-bold uppercase flex items-center justify-center gap-1.5 shadow-xs"
             >
               <CheckCircle2 className="h-4 w-4" />
-              <span>
+              <span style={{ color: '#FFFFFF' }}>
                 {migratingClients
                   ? 'MIGRANDO...'
                   : `CONFIRMAR MIGRAÇÃO (${
@@ -6215,7 +6232,7 @@ export default function Vendedores() {
               className="rounded-xl bg-[#3F6B37] hover:bg-[#2D5A27] text-white text-xs font-bold uppercase flex items-center justify-center gap-1.5 shadow-xs"
             >
               <Copy className="h-4 w-4" />
-              <span>
+              <span style={{ color: '#FFFFFF' }}>
                 {copyingSchedule ? 'COPIANDO...' : `COPIAR (${copyTargetCollabIds.length})`}
               </span>
             </Button>
@@ -6244,7 +6261,7 @@ export default function Vendedores() {
                 className="h-10 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-[0_4px_14px_rgba(91,140,81,0.25)] shrink-0"
               >
                 <Printer className="h-4 w-4" />
-                <span>IMPRIMIR FICHA</span>
+                <span style={{ color: '#FFFFFF' }}>IMPRIMIR FICHA</span>
               </Button>
             </div>
           </DialogHeader>
@@ -6274,7 +6291,7 @@ export default function Vendedores() {
               className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-bold uppercase flex items-center gap-1.5"
             >
               <Printer className="h-4 w-4" />
-              <span>IMPRIMIR AGORA</span>
+              <span style={{ color: '#FFFFFF' }}>IMPRIMIR AGORA</span>
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -6301,7 +6318,7 @@ export default function Vendedores() {
                 className="h-10 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-[0_4px_14px_rgba(91,140,81,0.25)] shrink-0"
               >
                 <Printer className="h-4 w-4" />
-                <span>IMPRIMIR AGORA</span>
+                <span style={{ color: '#FFFFFF' }}>IMPRIMIR AGORA</span>
               </Button>
             </div>
           </DialogHeader>
