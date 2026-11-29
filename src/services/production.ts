@@ -654,13 +654,19 @@ export function consolidateProductionStatusFromAllocations(
     serviceTypes?: unknown
   }>,
 ): ConsolidatedProductionStatus {
-  // [0.0.1022] OS 3/26: alocações órfãs (referenciando itens ANTIGOS que já não
-  // existem no JSON de itens da OS) não entram na consolidação do status.
-  let effective = allocations
+  // [0.0.1024] Blindagem de runtime: este cálculo roda no loadData da Distribuição
+  // e da listagem de OS — uma exceção aqui derruba as duas telas inteiras. Entrada
+  // indefesa (lista ausente/não-array, item nulo) é ignorada em vez de lançar
+  // "Cannot read properties of undefined/null". O critério da 0.0.1023 permanece.
+  const safeAllocations = Array.isArray(allocations)
+    ? allocations.filter((a) => a && typeof a === 'object')
+    : []
+  let effective = safeAllocations
   if (currentItems && currentItems.length > 0) {
     const idSet = new Set<string>()
     const nameSet = new Set<string>()
     currentItems.forEach((it, idx) => {
+      if (!it || typeof it !== 'object') return
       const id = String(it?.id || '').trim()
       if (id) idSet.add(id)
       idSet.add(`item-${idx}`)
@@ -682,7 +688,7 @@ export function consolidateProductionStatusFromAllocations(
         })
       }
     })
-    effective = allocations.filter((a) => {
+    effective = safeAllocations.filter((a) => {
       const itemKey = String(a.service_order_item_id || '').trim()
       if (itemKey && idSet.has(itemKey)) return true
       const svc = String(a.service_type || '')
