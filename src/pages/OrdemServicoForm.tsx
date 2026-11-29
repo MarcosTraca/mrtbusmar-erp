@@ -5583,416 +5583,428 @@ export function OrdemServicoForm() {
                   </div>
 
                   {!isSectionCollapsed(1) && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      {/* Seleção do Cliente com botão de cadastro rápido (+) */}
-                      <div className="space-y-1.5 lg:col-span-2">
-                        <div className="flex items-center justify-between">
-                          <Label
-                            htmlFor="client_id"
-                            className="text-xs font-semibold text-[#22301E] uppercase"
-                          >
-                            CLIENTE <span className="text-[#C76A5A]">*</span>
-                          </Label>
-                          <button
-                            type="button"
-                            onClick={() => setClientChoiceDialogOpen(true)}
-                            className="text-xs font-bold text-[#2070A0] hover:text-[#185880] inline-flex items-center gap-1 hover:underline cursor-pointer uppercase"
-                          >
-                            <Plus className="h-3 w-3 stroke-[3]" /> NOVO CLIENTE
-                          </button>
-                        </div>
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {/* Seleção do Cliente com botão de cadastro rápido (+) */}
+                        <div className="space-y-1.5 lg:col-span-2">
+                          <div className="flex items-center justify-between">
+                            <Label
+                              htmlFor="client_id"
+                              className="text-xs font-semibold text-[#22301E] uppercase"
+                            >
+                              CLIENTE <span className="text-[#C76A5A]">*</span>
+                            </Label>
+                            <button
+                              type="button"
+                              onClick={() => setClientChoiceDialogOpen(true)}
+                              className="text-xs font-bold text-[#2070A0] hover:text-[#185880] inline-flex items-center gap-1 hover:underline cursor-pointer uppercase"
+                            >
+                              <Plus className="h-3 w-3 stroke-[3]" /> NOVO CLIENTE
+                            </button>
+                          </div>
 
-                        <ClienteAutocomplete
-                          id="client_id"
-                          clients={clients}
-                          value={clientId}
-                          onChange={setClientId}
-                          placeholder="DIGITE O NOME DO CLIENTE OU SELECIONE NA LISTA..."
-                          showBadges={true}
-                        />
+                          <ClienteAutocomplete
+                            id="client_id"
+                            clients={clients}
+                            value={clientId}
+                            onChange={setClientId}
+                            placeholder="DIGITE O NOME DO CLIENTE OU SELECIONE NA LISTA..."
+                            showBadges={true}
+                          />
 
-                        {/* Informações financeiras do cliente (TAREFA B: CONDIÇÃO, LIMITE e SALDO DISPONÍVEL) */}
-                        {selectedClient && (
-                          <div className="pt-2">
-                            <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2.5">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-[11px] font-bold text-[#556350] uppercase">
-                                  CONDIÇÃO DE FATURAMENTO:
-                                </span>
-                                <span
-                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase border ${
-                                    (selectedClient.billing_condition || '')
-                                      .toUpperCase()
-                                      .includes('BLOQUEADO')
-                                      ? 'bg-[#FFEBEE] text-[#C62828] border-[#EF9A9A]'
-                                      : (selectedClient.billing_condition || '')
-                                            .toUpperCase()
-                                            .includes('LIBERADO')
-                                        ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
+                          {/* Informações financeiras do cliente (TAREFA B: CONDIÇÃO, LIMITE e SALDO DISPONÍVEL) */}
+                          {selectedClient && (
+                            <div className="pt-2">
+                              <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2.5">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-[11px] font-bold text-[#556350] uppercase">
+                                    CONDIÇÃO DE FATURAMENTO:
+                                  </span>
+                                  <span
+                                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase border ${
+                                      (selectedClient.billing_condition || '')
+                                        .toUpperCase()
+                                        .includes('BLOQUEADO')
+                                        ? 'bg-[#FFEBEE] text-[#C62828] border-[#EF9A9A]'
                                         : (selectedClient.billing_condition || '')
                                               .toUpperCase()
-                                              .includes('ANÁLISE') ||
-                                            (selectedClient.billing_condition || '')
-                                              .toUpperCase()
-                                              .includes('ANALISE')
-                                          ? 'bg-[#FFF8E1] text-[#F57F17] border-[#FFE082]'
-                                          : 'bg-[#EFF5FC] text-[#1565C0] border-[#BBDEFB]'
-                                  }`}
-                                >
-                                  {(
-                                    selectedClient.billing_condition ||
-                                    'À VISTA — AUTOMÁTICO DO SISTEMA'
-                                  ).toUpperCase()}
-                                </span>
-                              </div>
-
-                              <div className="flex items-center gap-4 text-xs font-mono">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[#6E7A68] text-[11px] font-sans font-semibold uppercase">
-                                    LIMITE DE CRÉDITO:
-                                  </span>
-                                  <span className="font-bold text-[#22301E]">
-                                    {formatCurrencyBRL(
-                                      clientCreditInfo?.creditLimit ??
-                                        (Number(selectedClient.credit_limit) || 0),
-                                    )}
+                                              .includes('LIBERADO')
+                                          ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
+                                          : (selectedClient.billing_condition || '')
+                                                .toUpperCase()
+                                                .includes('ANÁLISE') ||
+                                              (selectedClient.billing_condition || '')
+                                                .toUpperCase()
+                                                .includes('ANALISE')
+                                            ? 'bg-[#FFF8E1] text-[#F57F17] border-[#FFE082]'
+                                            : 'bg-[#EFF5FC] text-[#1565C0] border-[#BBDEFB]'
+                                    }`}
+                                  >
+                                    {(
+                                      selectedClient.billing_condition ||
+                                      'À VISTA — AUTOMÁTICO DO SISTEMA'
+                                    ).toUpperCase()}
                                   </span>
                                 </div>
 
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[#6E7A68] text-[11px] font-sans font-semibold uppercase">
-                                    SALDO DISPONÍVEL:
-                                  </span>
-                                  <span
-                                    className={`font-bold ${
-                                      (clientCreditInfo?.availableBalance ?? 0) < 0
-                                        ? 'text-[#C76A5A]'
-                                        : 'text-[#2E7D32]'
-                                    }`}
-                                  >
-                                    {loadingClientCredit
-                                      ? 'CALCULANDO...'
-                                      : formatCurrencyBRL(clientCreditInfo?.availableBalance ?? 0)}
-                                  </span>
+                                <div className="flex items-center gap-4 text-xs font-mono">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-[#6E7A68] text-[11px] font-sans font-semibold uppercase">
+                                      LIMITE DE CRÉDITO:
+                                    </span>
+                                    <span className="font-bold text-[#22301E]">
+                                      {formatCurrencyBRL(
+                                        clientCreditInfo?.creditLimit ??
+                                          (Number(selectedClient.credit_limit) || 0),
+                                      )}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-[#6E7A68] text-[11px] font-sans font-semibold uppercase">
+                                      SALDO DISPONÍVEL:
+                                    </span>
+                                    <span
+                                      className={`font-bold ${
+                                        (clientCreditInfo?.availableBalance ?? 0) < 0
+                                          ? 'text-[#C76A5A]'
+                                          : 'text-[#2E7D32]'
+                                      }`}
+                                    >
+                                      {loadingClientCredit
+                                        ? 'CALCULANDO...'
+                                        : formatCurrencyBRL(
+                                            clientCreditInfo?.availableBalance ?? 0,
+                                          )}
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
                             </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Status de Produção da OS */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="order_status"
-                          className="text-xs font-semibold text-[#22301E]"
-                        >
-                          STATUS DE PRODUÇÃO
-                        </Label>
-                        <Select value={status} onValueChange={setStatus}>
-                          <SelectTrigger
-                            id="order_status"
-                            className={getProductionStatusSelectTriggerClass(status)}
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="rounded-xl border-[#DCE8D6]">
-                            {SERVICE_ORDER_STATUSES.map((st) => (
-                              <SelectItem
-                                key={st.value}
-                                value={st.value}
-                                className="text-xs uppercase"
-                              >
-                                {st.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      {/* Status Comercial */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="commercial_status"
-                          className="text-xs font-semibold text-[#22301E]"
-                        >
-                          STATUS COMERCIAL
-                        </Label>
-                        <Select value={commercialStatus} onValueChange={setCommercialStatus}>
-                          <SelectTrigger
-                            id="commercial_status"
-                            className={getCommercialStatusSelectTriggerClass(commercialStatus)}
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="rounded-xl border-[#DCE8D6]">
-                            {commercialStatusesList.length > 0
-                              ? commercialStatusesList.map((cs) => (
-                                  <SelectItem
-                                    key={cs.id}
-                                    value={cs.name}
-                                    className="text-xs uppercase"
-                                  >
-                                    {cs.name}
-                                  </SelectItem>
-                                ))
-                              : CANONICAL_COMMERCIAL_STATUSES.map((cs) => (
-                                  <SelectItem key={cs} value={cs} className="text-xs uppercase">
-                                    {cs}
-                                  </SelectItem>
-                                ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      {/* Data de Emissão */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="issue_date"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          DATA DE EMISSÃO
-                        </Label>
-                        <Input
-                          id="issue_date"
-                          type="date"
-                          value={issueDate}
-                          onChange={(e) => setIssueDate(e.target.value)}
-                          className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono"
-                        />
-                      </div>
-
-                      {/* Prazo de Entrega */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="execution_deadline"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          PRAZO DE EXECUÇÃO
-                        </Label>
-                        <Input
-                          id="execution_deadline"
-                          placeholder="EX: 5 DIAS ÚTEIS, 15/10/2025..."
-                          value={executionDeadline}
-                          onChange={(e) => setExecutionDeadline(e.target.value.toUpperCase())}
-                          className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
-                        />
-                      </div>
-
-                      {/* Proposta Vinculada */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="ref_proposal_number"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          PROPOSTA VINCULADA (Nº)
-                        </Label>
-                        <div className="flex items-center gap-2">
-                          <Input
-                            id="ref_proposal_number"
-                            placeholder="EX: PROP-0042/25"
-                            value={refProposalNumber}
-                            onChange={(e) => setRefProposalNumber(e.target.value.toUpperCase())}
-                            className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase flex-1 min-w-0"
-                          />
-                          {(() => {
-                            const hasProp =
-                              Boolean(refProposalNumber?.trim()) ||
-                              Boolean(linkedProposalInfo?.id) ||
-                              Boolean(orderRecord?.ref_proposal_id)
-                            if (!hasProp) return null
-                            return (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => {
-                                  const linkedId =
-                                    linkedProposalInfo?.id || orderRecord?.ref_proposal_id
-                                  if (linkedId) {
-                                    navigate(`/propostas/${linkedId}`)
-                                  } else if (refProposalNumber?.trim()) {
-                                    navigate(
-                                      `/propostas?q=${encodeURIComponent(refProposalNumber.trim())}`,
-                                    )
-                                  }
-                                }}
-                                className="h-10 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] font-semibold text-xs flex items-center gap-1.5 shrink-0"
-                                title="Abrir a proposta vinculada (Edição Comercial)"
-                              >
-                                <ExternalLink className="h-3.5 w-3.5 text-[#2070A0]" />
-                                ABRIR PS
-                              </Button>
-                            )
-                          })()}
+                          )}
                         </div>
-                      </div>
 
-                      {/* Pedido de Compra (OC) */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="purchase_order_number"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          PEDIDO DE COMPRA (OC)
-                        </Label>
-                        <Input
-                          id="purchase_order_number"
-                          placeholder="Nº DO PEDIDO ENVIADO PELO CLIENTE"
-                          value={purchaseOrderNumber}
-                          onChange={(e) => setPurchaseOrderNumber(e.target.value.toUpperCase())}
-                          className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
-                        />
-                      </div>
-
-                      {/* Vendedor / Responsável */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="order_responsible"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          VENDEDOR / RESPONSÁVEL
-                        </Label>
-                        <Select value={orderResponsible} onValueChange={setOrderResponsible}>
-                          <SelectTrigger
-                            id="order_responsible"
-                            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase font-medium"
+                        {/* Status de Produção da OS */}
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="order_status"
+                            className="text-xs font-semibold text-[#22301E]"
                           >
-                            <SelectValue placeholder="SELECIONE O VENDEDOR..." />
-                          </SelectTrigger>
-                          <SelectContent className="rounded-xl border-[#DCE8D6]">
-                            {osResponsibleDisplayOptions.map((s) => (
-                              <SelectItem key={s.id} value={s.name} className="text-xs uppercase">
-                                {s.name}
-                              </SelectItem>
-                            ))}
-                            {/* 0.0.748: responsável já salvo na OS continua exibido no
+                            STATUS DE PRODUÇÃO
+                          </Label>
+                          <Select value={status} onValueChange={setStatus}>
+                            <SelectTrigger
+                              id="order_status"
+                              className={getProductionStatusSelectTriggerClass(status)}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl border-[#DCE8D6]">
+                              {SERVICE_ORDER_STATUSES.map((st) => (
+                                <SelectItem
+                                  key={st.value}
+                                  value={st.value}
+                                  className="text-xs uppercase"
+                                >
+                                  {st.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        {/* Status Comercial */}
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="commercial_status"
+                            className="text-xs font-semibold text-[#22301E]"
+                          >
+                            STATUS COMERCIAL
+                          </Label>
+                          <Select value={commercialStatus} onValueChange={setCommercialStatus}>
+                            <SelectTrigger
+                              id="commercial_status"
+                              className={getCommercialStatusSelectTriggerClass(commercialStatus)}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl border-[#DCE8D6]">
+                              {commercialStatusesList.length > 0
+                                ? commercialStatusesList.map((cs) => (
+                                    <SelectItem
+                                      key={cs.id}
+                                      value={cs.name}
+                                      className="text-xs uppercase"
+                                    >
+                                      {cs.name}
+                                    </SelectItem>
+                                  ))
+                                : CANONICAL_COMMERCIAL_STATUSES.map((cs) => (
+                                    <SelectItem key={cs} value={cs} className="text-xs uppercase">
+                                      {cs}
+                                    </SelectItem>
+                                  ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        {/* Data de Emissão */}
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="issue_date"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
+                          >
+                            DATA DE EMISSÃO
+                          </Label>
+                          <Input
+                            id="issue_date"
+                            type="date"
+                            value={issueDate}
+                            onChange={(e) => setIssueDate(e.target.value)}
+                            className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono"
+                          />
+                        </div>
+
+                        {/* Prazo de Entrega */}
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="execution_deadline"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
+                          >
+                            PRAZO DE EXECUÇÃO
+                          </Label>
+                          <Input
+                            id="execution_deadline"
+                            placeholder="EX: 5 DIAS ÚTEIS, 15/10/2025..."
+                            value={executionDeadline}
+                            onChange={(e) => setExecutionDeadline(e.target.value.toUpperCase())}
+                            className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                          />
+                        </div>
+
+                        {/* Proposta Vinculada */}
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="ref_proposal_number"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
+                          >
+                            PROPOSTA VINCULADA (Nº)
+                          </Label>
+                          <div className="flex items-center gap-2">
+                            <Input
+                              id="ref_proposal_number"
+                              placeholder="EX: PROP-0042/25"
+                              value={refProposalNumber}
+                              onChange={(e) => setRefProposalNumber(e.target.value.toUpperCase())}
+                              className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase flex-1 min-w-0"
+                            />
+                            {(() => {
+                              const hasProp =
+                                Boolean(refProposalNumber?.trim()) ||
+                                Boolean(linkedProposalInfo?.id) ||
+                                Boolean(orderRecord?.ref_proposal_id)
+                              if (!hasProp) return null
+                              return (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => {
+                                    const linkedId =
+                                      linkedProposalInfo?.id || orderRecord?.ref_proposal_id
+                                    if (linkedId) {
+                                      navigate(`/propostas/${linkedId}`)
+                                    } else if (refProposalNumber?.trim()) {
+                                      navigate(
+                                        `/propostas?q=${encodeURIComponent(refProposalNumber.trim())}`,
+                                      )
+                                    }
+                                  }}
+                                  className="h-10 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] font-semibold text-xs flex items-center gap-1.5 shrink-0"
+                                  title="Abrir a proposta vinculada (Edição Comercial)"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5 text-[#2070A0]" />
+                                  ABRIR PS
+                                </Button>
+                              )
+                            })()}
+                          </div>
+                        </div>
+
+                        {/* Pedido de Compra (OC) */}
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="purchase_order_number"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
+                          >
+                            PEDIDO DE COMPRA (OC)
+                          </Label>
+                          <Input
+                            id="purchase_order_number"
+                            placeholder="Nº DO PEDIDO ENVIADO PELO CLIENTE"
+                            value={purchaseOrderNumber}
+                            onChange={(e) => setPurchaseOrderNumber(e.target.value.toUpperCase())}
+                            className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                          />
+                        </div>
+
+                        {/* Vendedor / Responsável */}
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="order_responsible"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
+                          >
+                            VENDEDOR / RESPONSÁVEL
+                          </Label>
+                          <Select value={orderResponsible} onValueChange={setOrderResponsible}>
+                            <SelectTrigger
+                              id="order_responsible"
+                              className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase font-medium"
+                            >
+                              <SelectValue placeholder="SELECIONE O VENDEDOR..." />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl border-[#DCE8D6]">
+                              {osResponsibleDisplayOptions.map((s) => (
+                                <SelectItem key={s.id} value={s.name} className="text-xs uppercase">
+                                  {s.name}
+                                </SelectItem>
+                              ))}
+                              {/* 0.0.748: responsável já salvo na OS continua exibido no
                                 select mesmo que não faça mais parte dos cargos filtrados
                                 (Comercial/Administrador/Gerência) — nunca limpar o valor salvo */}
-                            {orderResponsible.trim() &&
-                              !osResponsibleDisplayOptions.some(
-                                (s) => s.name === orderResponsible.trim(),
-                              ) && (
-                                <SelectItem
-                                  value={orderResponsible.trim()}
-                                  className="text-xs uppercase"
-                                >
-                                  {orderResponsible.trim()}
-                                </SelectItem>
-                              )}
-                            {osResponsibleDisplayOptions.length === 0 &&
-                              !orderResponsible.trim() && (
-                                <SelectItem
-                                  value={user?.name || 'Administrador'}
-                                  className="text-xs uppercase"
-                                >
-                                  {user?.name || 'Administrador'}
-                                </SelectItem>
-                              )}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                              {orderResponsible.trim() &&
+                                !osResponsibleDisplayOptions.some(
+                                  (s) => s.name === orderResponsible.trim(),
+                                ) && (
+                                  <SelectItem
+                                    value={orderResponsible.trim()}
+                                    className="text-xs uppercase"
+                                  >
+                                    {orderResponsible.trim()}
+                                  </SelectItem>
+                                )}
+                              {osResponsibleDisplayOptions.length === 0 &&
+                                !orderResponsible.trim() && (
+                                  <SelectItem
+                                    value={user?.name || 'Administrador'}
+                                    className="text-xs uppercase"
+                                  >
+                                    {user?.name || 'Administrador'}
+                                  </SelectItem>
+                                )}
+                            </SelectContent>
+                          </Select>
+                        </div>
 
-                      {/* Número da Nota Fiscal (enviada pelo cliente) — 0.0.837 */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="invoice_number"
-                          className="text-xs font-semibold text-[#22301E] uppercase flex items-center gap-1.5"
-                        >
-                          NOTA FISCAL Nº (ENVIADA PELO CLIENTE)
-                          {/* [0.0.953] Etapa 3: ✔ verde quando a NF tem confirmação de
+                        {/* Número da Nota Fiscal (enviada pelo cliente) — 0.0.837 */}
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="invoice_number"
+                            className="text-xs font-semibold text-[#22301E] uppercase flex items-center gap-1.5"
+                          >
+                            NOTA FISCAL Nº (ENVIADA PELO CLIENTE)
+                            {/* [0.0.953] Etapa 3: ✔ verde quando a NF tem confirmação de
                               recebimento (nf_confirmed_at de alguma parcela da OS) */}
-                          {nfConfirmTitle && (
-                            <span
-                              className="text-emerald-600 dark:text-emerald-400"
-                              title={nfConfirmTitle}
-                            >
-                              ✔
-                            </span>
-                          )}
-                        </Label>
-                        <Input
-                          id="invoice_number"
-                          placeholder="EX: 12345"
-                          value={invoiceNumber}
-                          onChange={(e) => setInvoiceNumber(e.target.value.toUpperCase())}
-                          className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
-                        />
-                      </div>
+                            {nfConfirmTitle && (
+                              <span
+                                className="text-emerald-600 dark:text-emerald-400"
+                                title={nfConfirmTitle}
+                              >
+                                ✔
+                              </span>
+                            )}
+                          </Label>
+                          <Input
+                            id="invoice_number"
+                            placeholder="EX: 12345"
+                            value={invoiceNumber}
+                            onChange={(e) => setInvoiceNumber(e.target.value.toUpperCase())}
+                            className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                          />
+                        </div>
 
-                      {/* [0.0.980] SOLICITANTE — espelhado da PS no GERAR OS (o campo
+                        {/* [0.0.980] SOLICITANTE — espelhado da PS no GERAR OS (o campo
                           duplicado NF CLIENTE Nº foi unificado no NOTA FISCAL acima) */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="order_requester_name"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          SOLICITANTE
-                        </Label>
-                        <Input
-                          id="order_requester_name"
-                          placeholder="EX: JOÃO DA SILVA"
-                          value={requesterName}
-                          onChange={(e) => setRequesterName(e.target.value.toUpperCase())}
-                          className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
-                        />
-                      </div>
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="order_requester_name"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
+                          >
+                            SOLICITANTE
+                          </Label>
+                          <Input
+                            id="order_requester_name"
+                            placeholder="EX: JOÃO DA SILVA"
+                            value={requesterName}
+                            onChange={(e) => setRequesterName(e.target.value.toUpperCase())}
+                            className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                          />
+                        </div>
 
-                      {/* [0.0.1014] Tipo de Nota (Cliente) — texto livre, nasce em branco (0.0.837);
+                        {/* [0.0.1014] Tipo de Nota (Cliente) — texto livre, nasce em branco (0.0.837);
                           subiu para a grade onde a observação estava, ao lado do CFOP */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="invoice_type"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          TIPO DE NOTA (CLIENTE)
-                        </Label>
-                        <Input
-                          id="invoice_type"
-                          placeholder="EX: BENEFICIAMENTO / REMESSA"
-                          value={invoiceClientType}
-                          onChange={(e) => setInvoiceClientType(e.target.value.toUpperCase())}
-                          className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
-                        />
-                      </div>
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="invoice_type"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
+                          >
+                            TIPO DE NOTA (CLIENTE)
+                          </Label>
+                          <Input
+                            id="invoice_type"
+                            placeholder="EX: BENEFICIAMENTO / REMESSA"
+                            value={invoiceClientType}
+                            onChange={(e) => setInvoiceClientType(e.target.value.toUpperCase())}
+                            className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                          />
+                        </div>
 
-                      {/* [0.0.1014] CFOP — texto livre (0.0.837), subiu ao lado do Tipo de Nota */}
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="invoice_client_cfop"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          CFOP
-                        </Label>
-                        <Input
-                          id="invoice_client_cfop"
-                          placeholder="EX: 5.949 / 6.949"
-                          value={invoiceClientCfop}
-                          onChange={(e) => setInvoiceClientCfop(e.target.value.toUpperCase())}
-                          className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
-                        />
-                      </div>
+                        {/* [0.0.1014] CFOP — texto livre (0.0.837), subiu ao lado do Tipo de Nota */}
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="invoice_client_cfop"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
+                          >
+                            CFOP
+                          </Label>
+                          <Input
+                            id="invoice_client_cfop"
+                            placeholder="EX: 5.949 / 6.949"
+                            value={invoiceClientCfop}
+                            onChange={(e) => setInvoiceClientCfop(e.target.value.toUpperCase())}
+                            className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                          />
+                        </div>
 
-                      {/* [0.0.980] OBSERVAÇÃO NO CORPO DA NOTA — espelhada da PS no GERAR OS.
-                          [0.0.1014] desceu para a linha de baixo ocupando o span largo onde
-                          estavam TIPO DE NOTA + CFOP; AutoGrowingTextarea (padrão do campo
-                          NOTAS desde 0.0.869) — só tela, impressão/PDF não mudam. */}
-                      <div className="space-y-1.5 md:col-span-2 lg:col-span-2">
-                        <Label
-                          htmlFor="order_invoice_notes"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          OBSERVAÇÃO NO CORPO DA NOTA
-                        </Label>
-                        <AutoGrowingTextarea
-                          id="order_invoice_notes"
-                          minRows={3}
-                          placeholder="EX: NOTA SEM DESTAQUE DE ICMS"
-                          value={invoiceNotes}
-                          onChange={(v) => setInvoiceNotes(v.toUpperCase())}
-                          className="rounded-xl border-[#DCE8D6] text-xs uppercase"
-                        />
+                        {/* [0.0.980] OBSERVAÇÃO NO CORPO DA NOTA — espelhada da PS no GERAR OS.
+                          [0.0.1030] balão restaurado: quadro destacado em linha própria (larga),
+                          abaixo de TIPO DE NOTA (CLIENTE) e CFOP — disposição da 0.0.1014 mantida;
+                          AutoGrowingTextarea (padrão desde 0.0.869) — só tela, impressão/PDF não mudam. */}
+                        <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-2 md:col-span-2 lg:col-span-4">
+                          <div className="flex items-center justify-between border-b border-[#E3EDE0] pb-2">
+                            <div className="flex items-center gap-2">
+                              <FileText className="h-4 w-4 text-[#2070A0]" />
+                              <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                                Observação no corpo da nota fiscal
+                              </h3>
+                            </div>
+                            <span className="text-[10px] text-[#6E7A68]">
+                              Texto que será destacado para constar nas informações complementares
+                              da NF
+                            </span>
+                          </div>
+                          <div>
+                            <AutoGrowingTextarea
+                              id="order_invoice_notes"
+                              minRows={3}
+                              placeholder="EX: NOTA SEM DESTAQUE DE ICMS"
+                              value={invoiceNotes}
+                              onChange={(v) => setInvoiceNotes(v.toUpperCase())}
+                              className="w-full rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                            />
+                          </div>
+                        </div>
                       </div>
-                    </div>
+                    </>
                   )}
                 </div>
               )}
