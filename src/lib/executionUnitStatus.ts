@@ -100,24 +100,38 @@ export function collectOrderExecutionEntries(
 //   nunca foram preenchidas e não representam trabalho real);
 // - deduplica por (item, tag): quando a mesma tag aparece em mais de uma alocação do
 //   mesmo item, vale sempre o registro mais recentemente atualizado.
+// [0.0.1023] OS 3/26: o MESMO item pode estar gravado em alocações com ids de item
+// DIFERENTES (o id regenera ao editar a OS: item-3 vs item-1795578827463-7l0t). Com a
+// chave antiga (item_id, tag) as duplicatas nunca colidiam e o PENDENTE antigo seguia
+// contando ao lado do PRONTA novo. A identidade do item passa a ser o service_type da
+// alocação (fallback: id do item) e, por (item, tag), vale o registro mais recente.
 export function collectExecutionEntries(rows: ExecutionRowInput[]): ExecutionUnitEntry[] {
   const ordered = [...rows].sort((a, b) =>
     String(a.updated || '').localeCompare(String(b.updated || '')),
   )
   const byKey = new Map<string, ExecutionUnitEntry>()
+  const taggedBaseKeys = new Set<string>()
+  const legacyRows: Array<{ row: ExecutionRowInput; baseKey: string }> = []
+
+  const baseKeyOf = (a: ExecutionRowInput) =>
+    (String(a.service_type || '').trim() || String(a.service_order_item_id || ''))
+      .trim()
+      .toUpperCase()
 
   ordered.forEach((a) => {
+    const baseKey = baseKeyOf(a)
     const scopes = toTagMap<string>(a.tag_scopes)
     const statuses = toTagMap<string>(a.tag_statuses)
     const tags = Object.keys(scopes)
     if (tags.length > 0) {
+      taggedBaseKeys.add(baseKey)
       tags.forEach((tag) => {
         const scopeVal = String(scopes[tag] || '').trim()
         const statusVal = String(statuses[tag] || '').trim()
         // Tag sem destino e sem status = linha fantasma (duplicata antiga) — ignora
         if (!scopeVal && !statusVal) return
         const effStatus = (statusVal || a.status || 'PENDENTE').toUpperCase()
-        byKey.set(`${a.service_order_item_id || ''}|${tag.trim().toUpperCase()}`, {
+        byKey.set(`${baseKey}|${tag.trim().toUpperCase()}`, {
           scope: scopeVal || a.exec_scope || '',
           finalized: FINALIZED_TAG_STATUSES.includes(effStatus),
           status: effStatus,
@@ -125,13 +139,21 @@ export function collectExecutionEntries(rows: ExecutionRowInput[]): ExecutionUni
       })
     } else if (a.exec_scope) {
       // Alocação legada sem tags: uma entrada por item, status geral da alocação
-      const effStatus = (a.status || 'PENDENTE').toUpperCase()
-      byKey.set(`${a.service_order_item_id || ''}|__row__`, {
-        scope: a.exec_scope,
-        finalized: FINALIZED_TAG_STATUSES.includes(effStatus),
-        status: effStatus,
-      })
+      legacyRows.push({ row: a, baseKey })
     }
+  })
+
+  // [0.0.1023] Linha legada vazia (sem tags) só conta se o mesmo item não tiver
+  // nenhuma alocação com tags — duplicata antiga criada automaticamente (touched
+  // =false, mapas vazios) não representa trabalho real e mantinha a OS pendente.
+  legacyRows.forEach(({ row, baseKey }) => {
+    if (taggedBaseKeys.has(baseKey)) return
+    const effStatus = (row.status || 'PENDENTE').toUpperCase()
+    byKey.set(`${baseKey}|__row__`, {
+      scope: row.exec_scope,
+      finalized: FINALIZED_TAG_STATUSES.includes(effStatus),
+      status: effStatus,
+    })
   })
 
   return Array.from(byKey.values())

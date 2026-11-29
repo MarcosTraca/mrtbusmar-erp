@@ -698,17 +698,29 @@ export function consolidateProductionStatusFromAllocations(
     String(a.updated || '').localeCompare(String(b.updated || '')),
   )
 
-  // Deduplica por (service_order_item_id, tag) para que uma alocação fantasma ou duplicada
-  // não sobreponha a real
+  // [0.0.1023] Deduplica por (item, tag): a identidade do item é o service_type da
+  // alocação (o id regenera ao editar a OS — item-3 vs item-1795578827463-7l0t era o
+  // MESMO item com ids diferentes e o PENDENTE antigo nunca colidia com o PRONTA novo).
+  // Linha legada sem tags (duplicata automática untouched) só conta se o mesmo item
+  // não tiver nenhuma alocação com tags.
   const statusesByItemAndTag = new Map<string, string>()
+  const taggedBaseKeys = new Set<string>()
   const legacyStatuses: string[] = []
+  const legacyRows: Array<{ alloc: ProductionAllocationModel; baseKey: string }> = []
+
+  const baseKeyOf = (a: ProductionAllocationModel) =>
+    (String(a.service_type || '').trim() || String(a.service_order_item_id || ''))
+      .trim()
+      .toUpperCase()
 
   ordered.forEach((a) => {
+    const baseKey = baseKeyOf(a)
     const tagStatuses = parseJsonMapSafe(a.tag_statuses)
     const tagScopes = parseJsonMapSafe(a.tag_scopes)
     const tags = Array.from(new Set([...Object.keys(tagStatuses), ...Object.keys(tagScopes)]))
 
     if (tags.length > 0) {
+      taggedBaseKeys.add(baseKey)
       tags.forEach((tag) => {
         const statusVal = String(tagStatuses[tag] || '')
           .trim()
@@ -719,14 +731,16 @@ export function consolidateProductionStatusFromAllocations(
         // Tag sem destino e sem status = fantasma
         if (!statusVal && !scopeVal) return
         const eff = statusVal || (a.status || 'PENDENTE').toUpperCase()
-        statusesByItemAndTag.set(
-          `${a.service_order_item_id || ''}|${tag.trim().toUpperCase()}`,
-          eff,
-        )
+        statusesByItemAndTag.set(`${baseKey}|${tag.trim().toUpperCase()}`, eff)
       })
     } else if (a.exec_scope) {
-      legacyStatuses.push((a.status || 'PENDENTE').toUpperCase())
+      legacyRows.push({ alloc: a, baseKey })
     }
+  })
+
+  legacyRows.forEach(({ alloc, baseKey }) => {
+    if (taggedBaseKeys.has(baseKey)) return
+    legacyStatuses.push((alloc.status || 'PENDENTE').toUpperCase())
   })
 
   const all: string[] = [...Array.from(statusesByItemAndTag.values()), ...legacyStatuses]
