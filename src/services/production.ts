@@ -853,7 +853,13 @@ export async function syncServiceOrderStatusFromAllocations(
     ] ?? 0
   const targetRank = OS_STATUS_ELEVATION_RANK[target] ?? 0
 
-  if (targetRank > currentRank) {
+  // [0.0.1026] O status recalcula nos DOIS sentidos: se a OS já está em um status de
+  // produção (rank > 0) e o consolidado mudou (ex.: FINALIZADO -> EM PRODUÇÃO), grava o novo.
+  const currentNorm = String(order?.status || '')
+    .trim()
+    .toLowerCase()
+  const canDescend = currentRank > 0 && target !== currentNorm
+  if (targetRank > currentRank || canDescend) {
     await updateServiceOrder(orderId, { status: target })
     await syncItemsStatusToOrder(orderId, target)
     if (target === 'entregue') {
