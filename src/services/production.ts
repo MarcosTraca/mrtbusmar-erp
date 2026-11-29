@@ -647,9 +647,54 @@ export function getAllocationEffectiveStatuses(alloc: ProductionAllocationModel)
  */
 export function consolidateProductionStatusFromAllocations(
   allocations: ProductionAllocationModel[],
+  currentItems?: Array<{
+    id?: string
+    name?: string
+    description?: string
+    serviceTypes?: unknown
+  }>,
 ): ConsolidatedProductionStatus {
+  // [0.0.1022] OS 3/26: alocações órfãs (referenciando itens ANTIGOS que já não
+  // existem no JSON de itens da OS) não entram na consolidação do status.
+  let effective = allocations
+  if (currentItems && currentItems.length > 0) {
+    const idSet = new Set<string>()
+    const nameSet = new Set<string>()
+    currentItems.forEach((it, idx) => {
+      const id = String(it?.id || '').trim()
+      if (id) idSet.add(id)
+      idSet.add(`item-${idx}`)
+      idSet.add(`item-${idx + 1}`)
+      const nm = String(it?.name || '')
+        .trim()
+        .toUpperCase()
+      if (nm) nameSet.add(nm)
+      const dsc = String(it?.description || '')
+        .trim()
+        .toUpperCase()
+      if (dsc) nameSet.add(dsc)
+      if (Array.isArray(it?.serviceTypes)) {
+        ;(it.serviceTypes as unknown[]).forEach((t) => {
+          const tag = String(t || '')
+            .trim()
+            .toUpperCase()
+          if (tag) nameSet.add(tag)
+        })
+      }
+    })
+    effective = allocations.filter((a) => {
+      const itemKey = String(a.service_order_item_id || '').trim()
+      if (itemKey && idSet.has(itemKey)) return true
+      const svc = String(a.service_type || '')
+        .trim()
+        .toUpperCase()
+      if (svc && nameSet.has(svc)) return true
+      return false
+    })
+  }
+
   // Coleta as alocações reais ordenadas por updated (mais recente prevalece em caso de duplicata)
-  const ordered = [...allocations].sort((a, b) =>
+  const ordered = [...effective].sort((a, b) =>
     String(a.updated || '').localeCompare(String(b.updated || '')),
   )
 
@@ -762,7 +807,24 @@ export async function syncServiceOrderStatusFromAllocations(
     pb.collection('service_orders').getOne<any>(orderId),
   ])
 
-  const target = consolidateProductionStatusFromAllocations(allocations)
+  // [0.0.1022] passa os itens ATUAIS da OS para ignorar alocações órfãs
+  let currentItems: Array<{
+    id?: string
+    name?: string
+    description?: string
+    serviceTypes?: unknown
+  }> = []
+  try {
+    const parsed = Array.isArray(order?.items)
+      ? order.items
+      : typeof order?.items === 'string'
+        ? JSON.parse(order.items)
+        : []
+    currentItems = Array.isArray(parsed) ? parsed : []
+  } catch {
+    currentItems = []
+  }
+  const target = consolidateProductionStatusFromAllocations(allocations, currentItems)
   const currentRank =
     OS_STATUS_ELEVATION_RANK[
       String(order?.status || '')
@@ -829,7 +891,25 @@ export async function syncServiceOrdersStatusesFromAllocations(
     const allocs = allocationsByOrder.get(ord.id) || []
     if (allocs.length === 0) continue
 
-    const target = consolidateProductionStatusFromAllocations(allocs)
+    // [0.0.1022] itens ATUAIS da OS: alocações órfãs não contam na consolidação
+    let currentItems: Array<{
+      id?: string
+      name?: string
+      description?: string
+      serviceTypes?: unknown
+    }> = []
+    try {
+      const parsed = Array.isArray((ord as any).items)
+        ? (ord as any).items
+        : typeof (ord as any).items === 'string'
+          ? JSON.parse((ord as any).items)
+          : []
+      currentItems = Array.isArray(parsed) ? parsed : []
+    } catch {
+      currentItems = []
+    }
+
+    const target = consolidateProductionStatusFromAllocations(allocs, currentItems)
     const currentRank =
       OS_STATUS_ELEVATION_RANK[
         String(ord.status || '')

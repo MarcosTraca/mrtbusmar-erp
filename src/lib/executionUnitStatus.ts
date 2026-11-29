@@ -37,7 +37,62 @@ export interface ExecutionRowInput {
   tag_scopes?: unknown
   tag_statuses?: unknown
   service_order_item_id?: string
+  service_type?: string
   updated?: string
+}
+
+// [0.0.1022] OS 3/26: alocações órfãs — linhas gravadas para itens ANTIGOS que já não
+// existem na lista atual de itens da OS — continuavam contando no status/pendência.
+// Uma alocação só entra no cálculo quando referencia um item ATUAL da OS, por:
+// 1. id do item (service_order_item_id === item.id, incluindo chaves legadas
+//    item-<índice> e item-<índice+1>); ou
+// 2. fallback legado pelo nome do serviço (service_type da alocação) presente nas
+//    tags/nome/descrição de algum item atual.
+export function collectOrderExecutionEntries(
+  rows: ExecutionRowInput[],
+  currentItems: Array<{ id?: string; name?: string; description?: string; serviceTypes?: unknown }>,
+): ExecutionUnitEntry[] {
+  const idSet = new Set<string>()
+  const nameSet = new Set<string>()
+  currentItems.forEach((it, idx) => {
+    const id = String(it?.id || '').trim()
+    if (id) idSet.add(id)
+    // Chaves legadas usadas na geração antiga das alocações
+    idSet.add(`item-${idx}`)
+    idSet.add(`item-${idx + 1}`)
+    const nm = String(it?.name || '')
+      .trim()
+      .toUpperCase()
+    if (nm) nameSet.add(nm)
+    const dsc = String(it?.description || '')
+      .trim()
+      .toUpperCase()
+    if (dsc) nameSet.add(dsc)
+    if (Array.isArray((it as any)?.serviceTypes)) {
+      ;((it as any).serviceTypes as unknown[]).forEach((t) => {
+        const tag = String(t || '')
+          .trim()
+          .toUpperCase()
+        if (tag) nameSet.add(tag)
+      })
+    }
+  })
+  const hasCurrent = idSet.size > 0 || nameSet.size > 0
+
+  const filtered = hasCurrent
+    ? rows.filter((a) => {
+        const itemKey = String(a.service_order_item_id || '').trim()
+        if (itemKey && idSet.has(itemKey)) return true
+        const svc = String(a.service_type || '')
+          .trim()
+          .toUpperCase()
+        if (svc && nameSet.has(svc)) return true
+        // Sem nenhuma referência reconhecível = órfã — fora do cálculo
+        return false
+      })
+    : rows
+
+  return collectExecutionEntries(filtered)
 }
 
 // Coleta as entradas reais de execução a partir das alocações gravadas:
@@ -82,7 +137,17 @@ export function collectExecutionEntries(rows: ExecutionRowInput[]): ExecutionUni
   return Array.from(byKey.values())
 }
 
-// Resumo a partir das alocações gravadas de uma OS (tag_scopes / tag_statuses por tag)
+// Resumo a partir das alocações gravadas de uma OS (tag_scopes / tag_statuses por tag),
+// IGNORANDO alocações órfãs (item que já não existe na lista atual da OS)
+export function summarizeOrderAllocationRows(
+  rows: ExecutionRowInput[],
+  currentItems: Array<{ id?: string; name?: string; description?: string; serviceTypes?: unknown }>,
+): ExecutionUnitSummary {
+  return summarizeExecutionEntries(collectOrderExecutionEntries(rows, currentItems))
+}
+
+// Resumo a partir das alocações gravadas de uma OS (tag_scopes / tag_statuses por tag).
+// Sem a lista de itens, não é possível detectar órfãs — mantido para chamadores legados.
 export function summarizeAllocationRows(rows: ExecutionRowInput[]): ExecutionUnitSummary {
   return summarizeExecutionEntries(collectExecutionEntries(rows))
 }

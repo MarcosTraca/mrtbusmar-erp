@@ -85,8 +85,9 @@ import {
   EXECUTION_READY_LABEL,
   FINALIZED_TAG_STATUSES,
   isExecutionUnitReady,
-  summarizeAllocationRows,
+  summarizeOrderAllocationRows,
   summarizeExecutionEntries,
+  collectOrderExecutionEntries,
   type ExecutionUnitEntry,
   type ExecutionUnitSummary,
 } from '@/lib/executionUnitStatus'
@@ -335,9 +336,24 @@ export default function ProducaoDistribuicao() {
 
       // Sincroniza o status consolidado da OS a partir das alocações (nunca rebaixa).
       // Garante que a listagem e os contadores reflitam a produção real das tags.
+      // [0.0.1022] Sincronização ignora alocações órfãs: para cada OS o callback
+      // devolve a lista ATUAL de itens e só alocações de itens existentes contam
       const allocsSyncMap = new Map<string, ProductionAllocationModel[]>()
+      const itemsByOrder = new Map<
+        string,
+        Array<{ id?: string; name?: string; description?: string; serviceTypes?: unknown }>
+      >()
+      allOrders.forEach((ord) => {
+        itemsByOrder.set(ord.id, parseOrderItems(ord.items))
+      })
       allAllocations.forEach((alloc) => {
         if (alloc.service_order) {
+          const currentItems = itemsByOrder.get(alloc.service_order)
+          if (currentItems) {
+            // Órfã: nenhuma referência reconhecível aos itens atuais — fora da sincronização
+            const isOrphan = !collectOrderExecutionEntries([alloc], currentItems).length
+            if (isOrphan) return
+          }
           const list = allocsSyncMap.get(alloc.service_order) || []
           list.push(alloc)
           allocsSyncMap.set(alloc.service_order, list)
@@ -1437,11 +1453,14 @@ export default function ProducaoDistribuicao() {
   // Resumo das unidades de execução da OS e se cada unidade já está finalizada
   const getOrderExecutionSummary = (order: ServiceOrderModel): ExecutionUnitSummary => {
     const orderAllocs = allocations.filter((a) => a.service_order === order.id)
+    // [0.0.1022] Lista atual de itens da OS — alocações de itens antigos (órfãs) saem
+    // do cálculo de pendência
+    const currentItems = parseOrderItems(order.items)
 
-    // Se já existem alocações salvas no banco, resume descartando linhas fantasmas e
-    // deduplicando por (item, tag) com a lógica consolidada de executionUnitStatus
+    // Se já existem alocações salvas no banco, resume descartando linhas fantasmas,
+    // alocações órfãs e deduplicando por (item, tag) — executionUnitStatus
     if (orderAllocs.length > 0) {
-      return summarizeAllocationRows(orderAllocs)
+      return summarizeOrderAllocationRows(orderAllocs, currentItems)
     }
 
     // Automático pelos itens (ainda sem alocação salva)

@@ -113,8 +113,9 @@ import { ExecutionUnitStatusBadges } from '@/components/ExecutionUnitStatusBadge
 import {
   EXECUTION_READY_LABEL,
   isExecutionUnitReady,
-  summarizeAllocationRows,
+  summarizeOrderAllocationRows,
 } from '@/lib/executionUnitStatus'
+import { parseOrderItems } from '@/services/serviceOrders'
 import { exportOrderToPdf } from '@/lib/pdfExport'
 import { exportFilteredListToPdf, printFilteredList, osListColumns } from '@/lib/listPdfExport'
 import { useAuth } from '@/hooks/use-auth'
@@ -2010,7 +2011,11 @@ export default function OrdensServico() {
                           if (orderAllocs.length === 0) {
                             return <span className="text-[#A7B6A4] font-mono text-xs">—</span>
                           }
-                          const allocSummary = summarizeAllocationRows(orderAllocs)
+                          // [0.0.1022] alocações de itens antigos (órfãs) saem do cálculo
+                          const allocSummary = summarizeOrderAllocationRows(
+                            orderAllocs,
+                            parseOrderItems(ord.items),
+                          )
                           return isExecutionUnitReady(allocSummary) ? (
                             <span
                               className={`${CHIP_READY_CLASS} whitespace-nowrap`}
