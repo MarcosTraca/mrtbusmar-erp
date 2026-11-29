@@ -33,6 +33,7 @@ import {
 import { checkEmailIsBlocked } from '@/services/collaboratorLock'
 import { checkCollaboratorSchedule } from '@/services/accessControl'
 import { registrarPontoLogin } from '@/services/timeTracking'
+import { getUserCanonicalRole } from '@/services/rolePermissions'
 import pb from '@/lib/pocketbase/client'
 
 export default function Login() {
@@ -237,7 +238,7 @@ export default function Login() {
         console.warn('Erro ao validar regras de acesso no login:', errCheck)
       }
 
-      const { error } = await signIn(cleanEmail, password)
+      const { error, user: loggedUser } = await signIn(cleanEmail, password)
       setLoading(false)
 
       if (error) {
@@ -339,19 +340,19 @@ export default function Login() {
         // o /painel; somente PRODUÇÃO cai primeiro na tela do PIN do ponto
         // (kiosque) e, após bater o ponto, segue AUTOMATICAMENTE para o /painel.
         let from = (location.state as any)?.from?.pathname || '/painel'
+        // Limpa qualquer marca de um login anterior nesta aba
+        try {
+          sessionStorage.removeItem('mrt_pos_login_ponto')
+        } catch {
+          /* intentionally ignored */
+        }
         try {
           const isAdm = Boolean((pb.authStore.model as any)?.is_admin)
           if (!isAdm) {
-            const collab = await findCollaboratorByEmail(cleanEmail)
-            // [0.0.832] sellers não tem campo `cargo`: cargo canônico vem de `role`
-            const cargoNome = String(collab?.role || '').toUpperCase()
-            const deptNome = String(collab?.department || '').toUpperCase()
-            const isProducao =
-              cargoNome.includes('PRODU') ||
-              deptNome === 'PRODUÇÃO' ||
-              deptNome === 'PRODUCAO' ||
-              deptNome.includes('PRODU')
-            if (isProducao) {
+            // Mesmo critério de cargo do RoleRouteGuard (vínculo por user_account/e-mail,
+            // cargo e departamento normalizados): PRODUÇÃO passa pelo PIN antes do painel.
+            const canonical = await getUserCanonicalRole((loggedUser ?? pb.authStore.model) as any)
+            if (canonical === 'PRODUÇÃO') {
               sessionStorage.setItem('mrt_pos_login_ponto', '1')
               from = '/ponto'
             }
