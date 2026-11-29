@@ -5,6 +5,7 @@ import {
   type ServiceOrderModel,
 } from './serviceOrders'
 import { syncReceivablesFromServiceOrder } from './finance'
+import { collectOrderExecutionEntries } from '@/lib/executionUnitStatus'
 
 export type ProductionUnitType = 'MATRIZ' | 'FILIAL'
 
@@ -657,99 +658,23 @@ export function consolidateProductionStatusFromAllocations(
   // [0.0.1024] Blindagem de runtime: este cálculo roda no loadData da Distribuição
   // e da listagem de OS — uma exceção aqui derruba as duas telas inteiras. Entrada
   // indefesa (lista ausente/não-array, item nulo) é ignorada em vez de lançar
-  // "Cannot read properties of undefined/null". O critério da 0.0.1023 permanece.
+  // "Cannot read properties of undefined/null".
+  // [0.0.1027] O critério de órfãs (match por service_type/tags de itens ATUAIS — o id
+  // do item nunca exclui sozinho), o dedupe por serviço com desempate por `updated`
+  // (a alocação mais recente SUBSTITUI a antiga do mesmo serviço) e o descarte de
+  // tags-fantasma são CENTRALIZADOS em collectOrderExecutionEntries
+  // (src/lib/executionUnitStatus.ts) — mesma fonte usada pelo resumo MATRIZ/FILIAL
+  // das telas de OS e Distribuição.
   const safeAllocations = Array.isArray(allocations)
     ? allocations.filter((a) => a && typeof a === 'object')
     : []
-  let effective = safeAllocations
-  if (currentItems && currentItems.length > 0) {
-    const idSet = new Set<string>()
-    const nameSet = new Set<string>()
-    currentItems.forEach((it, idx) => {
-      if (!it || typeof it !== 'object') return
-      const id = String(it?.id || '').trim()
-      if (id) idSet.add(id)
-      idSet.add(`item-${idx}`)
-      idSet.add(`item-${idx + 1}`)
-      const nm = String(it?.name || '')
-        .trim()
-        .toUpperCase()
-      if (nm) nameSet.add(nm)
-      const dsc = String(it?.description || '')
-        .trim()
-        .toUpperCase()
-      if (dsc) nameSet.add(dsc)
-      if (Array.isArray(it?.serviceTypes)) {
-        ;(it.serviceTypes as unknown[]).forEach((t) => {
-          const tag = String(t || '')
-            .trim()
-            .toUpperCase()
-          if (tag) nameSet.add(tag)
-        })
-      }
-    })
-    effective = safeAllocations.filter((a) => {
-      const itemKey = String(a.service_order_item_id || '').trim()
-      if (itemKey && idSet.has(itemKey)) return true
-      const svc = String(a.service_type || '')
-        .trim()
-        .toUpperCase()
-      if (svc && nameSet.has(svc)) return true
-      return false
-    })
-  }
-
-  // Coleta as alocações reais ordenadas por updated (mais recente prevalece em caso de duplicata)
-  const ordered = [...effective].sort((a, b) =>
-    String(a.updated || '').localeCompare(String(b.updated || '')),
+  const safeItems = (Array.isArray(currentItems) ? currentItems : []).filter(
+    (it) => it && typeof it === 'object',
   )
 
-  // [0.0.1023] Deduplica por (item, tag): a identidade do item é o service_type da
-  // alocação (o id regenera ao editar a OS — item-3 vs item-1795578827463-7l0t era o
-  // MESMO item com ids diferentes e o PENDENTE antigo nunca colidia com o PRONTA novo).
-  // Linha legada sem tags (duplicata automática untouched) só conta se o mesmo item
-  // não tiver nenhuma alocação com tags.
-  const statusesByItemAndTag = new Map<string, string>()
-  const taggedBaseKeys = new Set<string>()
-  const legacyStatuses: string[] = []
-  const legacyRows: Array<{ alloc: ProductionAllocationModel; baseKey: string }> = []
-
-  const baseKeyOf = (a: ProductionAllocationModel) =>
-    (String(a.service_type || '').trim() || String(a.service_order_item_id || ''))
-      .trim()
-      .toUpperCase()
-
-  ordered.forEach((a) => {
-    const baseKey = baseKeyOf(a)
-    const tagStatuses = parseJsonMapSafe(a.tag_statuses)
-    const tagScopes = parseJsonMapSafe(a.tag_scopes)
-    const tags = Array.from(new Set([...Object.keys(tagStatuses), ...Object.keys(tagScopes)]))
-
-    if (tags.length > 0) {
-      taggedBaseKeys.add(baseKey)
-      tags.forEach((tag) => {
-        const statusVal = String(tagStatuses[tag] || '')
-          .trim()
-          .toUpperCase()
-        const scopeVal = String(tagScopes[tag] || '')
-          .trim()
-          .toUpperCase()
-        // Tag sem destino e sem status = fantasma
-        if (!statusVal && !scopeVal) return
-        const eff = statusVal || (a.status || 'PENDENTE').toUpperCase()
-        statusesByItemAndTag.set(`${baseKey}|${tag.trim().toUpperCase()}`, eff)
-      })
-    } else if (a.exec_scope) {
-      legacyRows.push({ alloc: a, baseKey })
-    }
-  })
-
-  legacyRows.forEach(({ alloc, baseKey }) => {
-    if (taggedBaseKeys.has(baseKey)) return
-    legacyStatuses.push((alloc.status || 'PENDENTE').toUpperCase())
-  })
-
-  const all: string[] = [...Array.from(statusesByItemAndTag.values()), ...legacyStatuses]
+  const all: string[] = collectOrderExecutionEntries(safeAllocations, safeItems).map(
+    (e) => e.status || 'PENDENTE',
+  )
 
   if (all.length === 0) return 'aberta'
 

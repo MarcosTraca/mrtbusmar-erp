@@ -31,6 +31,15 @@ export function toTagMap<T>(value: unknown): Record<string, T> {
   return typeof value === 'object' ? (value as Record<string, T>) : {}
 }
 
+// [0.0.1027] Chave canônica de comparação de nomes/tags: trim + caixa + acentos (NFD)
+function canonKey(value: unknown): string {
+  return String(value || '')
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}
+
 export interface ExecutionRowInput {
   exec_scope?: string
   status?: string
@@ -41,77 +50,138 @@ export interface ExecutionRowInput {
   updated?: string
 }
 
+export interface OrderItemInput {
+  id?: string
+  name?: string
+  description?: string
+  serviceTypes?: unknown
+  production_type?: unknown
+}
+
+// [0.0.1027] Tags de serviço legítimas de um item da OS — espelha extractServiceTagsFromItem
+// da Distribuição: serviceTypes canônicos, production_type e fragmentos da descrição
+// (formato legado "PEÇA; SERV1; SERV2"). O NOME DA PEÇA nunca é serviço (tag-fantasma).
+function collectItemServiceTags(item: OrderItemInput): string[] {
+  const tags = new Set<string>()
+  const pieceKey = canonKey(item?.name)
+  const add = (s: unknown) => {
+    const key = canonKey(s)
+    if (!key) return
+    if (pieceKey && key === pieceKey) return // tag-fantasma: fragmento = nome da peça
+    tags.add(key)
+  }
+  if (Array.isArray(item?.serviceTypes)) {
+    ;(item.serviceTypes as unknown[]).forEach(add)
+  }
+  if (typeof item?.production_type === 'string') {
+    item.production_type.split(';').forEach(add)
+  }
+  if (typeof item?.description === 'string') {
+    item.description.split(';').forEach(add)
+  }
+  return Array.from(tags)
+}
+
 // [0.0.1022] OS 3/26: alocações órfãs — linhas gravadas para itens ANTIGOS que já não
 // existem na lista atual de itens da OS — continuavam contando no status/pendência.
-// Uma alocação só entra no cálculo quando referencia um item ATUAL da OS, por:
-// 1. id do item (service_order_item_id === item.id, incluindo chaves legadas
-//    item-<índice> e item-<índice+1>); ou
-// 2. fallback legado pelo nome do serviço (service_type da alocação) presente nas
-//    tags/nome/descrição de algum item atual.
+// [0.0.1027] CORREÇÃO: o id do item regenera a cada edição da OS, então o id NUNCA é
+// critério de exclusão sozinho — é apenas match positivo adicional. Uma alocação NÃO é
+// órfã quando o service_type dela (ou qualquer tag dela) corresponde ao service_type /
+// serviceTypes / tags / nome / descrição de um item ATUAL da OS — mesmo que o
+// service_order_item_id não bata mais (id morto de item regenerado).
 export function collectOrderExecutionEntries(
   rows: ExecutionRowInput[],
-  currentItems: Array<{ id?: string; name?: string; description?: string; serviceTypes?: unknown }>,
+  currentItems: OrderItemInput[],
 ): ExecutionUnitEntry[] {
   const idSet = new Set<string>()
   const nameSet = new Set<string>()
+  const validTagSet = new Set<string>() // chaves canônicas de tags de serviço legítimas
+  const ghostTagSet = new Set<string>() // chaves canônicas de nomes de peça (nunca são serviço)
+  let hasServiceTags = false
+
   currentItems.forEach((it, idx) => {
     const id = String(it?.id || '').trim()
     if (id) idSet.add(id)
     // Chaves legadas usadas na geração antiga das alocações
     idSet.add(`item-${idx}`)
     idSet.add(`item-${idx + 1}`)
-    const nm = String(it?.name || '')
-      .trim()
-      .toUpperCase()
-    if (nm) nameSet.add(nm)
-    const dsc = String(it?.description || '')
-      .trim()
-      .toUpperCase()
-    if (dsc) nameSet.add(dsc)
-    if (Array.isArray((it as any)?.serviceTypes)) {
-      ;((it as any).serviceTypes as unknown[]).forEach((t) => {
-        const tag = String(t || '')
-          .trim()
-          .toUpperCase()
-        if (tag) nameSet.add(tag)
-      })
+    const nmKey = canonKey(it?.name)
+    if (nmKey) {
+      nameSet.add(nmKey)
+      ghostTagSet.add(nmKey)
     }
+    const dscKey = canonKey(it?.description)
+    if (dscKey) nameSet.add(dscKey)
+    const itemTags = collectItemServiceTags(it)
+    itemTags.forEach((tag) => {
+      validTagSet.add(tag)
+      nameSet.add(tag)
+    })
+    if (itemTags.length > 0) hasServiceTags = true
   })
   const hasCurrent = idSet.size > 0 || nameSet.size > 0
 
   const filtered = hasCurrent
     ? rows.filter((a) => {
         const itemKey = String(a.service_order_item_id || '').trim()
+        // id vivo = match positivo adicional (nunca critério de exclusão sozinho)
         if (itemKey && idSet.has(itemKey)) return true
-        const svc = String(a.service_type || '')
-          .trim()
-          .toUpperCase()
+        const svc = canonKey(a.service_type)
+        // [0.0.1027] service_type da alocação casa com serviço/nome/descrição de item atual
         if (svc && nameSet.has(svc)) return true
+        // [0.0.1027] alguma TAG da alocação casa com um tipo de serviço de item atual
+        const allocTags = Object.keys(toTagMap<unknown>(a.tag_scopes))
+        if (allocTags.some((t) => validTagSet.has(canonKey(t)))) return true
         // Sem nenhuma referência reconhecível = órfã — fora do cálculo
         return false
       })
     : rows
 
-  return collectExecutionEntries(filtered)
+  return collectExecutionEntries(filtered, {
+    validTags: hasServiceTags ? validTagSet : undefined,
+    ghostTags: ghostTagSet,
+  })
+}
+
+// Filtro opcional de tags aplicado às alocações COM tags.
+export interface ExecutionTagFilter {
+  // Chaves canônicas (canonKey) das tags de serviço legítimas dos itens atuais da OS.
+  // Presente apenas quando a OS tem itens com tipos de serviço identificáveis.
+  validTags?: Set<string>
+  // Chaves canônicas dos NOMES DE PEÇA dos itens atuais — nunca são serviço.
+  ghostTags?: Set<string>
 }
 
 // Coleta as entradas reais de execução a partir das alocações gravadas:
 // - ignora tags fantasma (sem destino E sem status definidos — duplicatas antigas que
 //   nunca foram preenchidas e não representam trabalho real);
-// - deduplica por (item, tag): quando a mesma tag aparece em mais de uma alocação do
-//   mesmo item, vale sempre o registro mais recentemente atualizado.
+// - deduplica por serviço (service_type da alocação; fallback: id do item): quando o
+//   MESMO serviço aparece em mais de uma alocação, vale sempre o registro mais
+//   recentemente atualizado (campo updated).
 // [0.0.1023] OS 3/26: o MESMO item pode estar gravado em alocações com ids de item
 // DIFERENTES (o id regenera ao editar a OS: item-3 vs item-1795578827463-7l0t). Com a
 // chave antiga (item_id, tag) as duplicatas nunca colidiam e o PENDENTE antigo seguia
 // contando ao lado do PRONTA novo. A identidade do item passa a ser o service_type da
-// alocação (fallback: id do item) e, por (item, tag), vale o registro mais recente.
-export function collectExecutionEntries(rows: ExecutionRowInput[]): ExecutionUnitEntry[] {
+// alocação (fallback: id do item).
+// [0.0.1027] OS 3/26: entre múltiplas alocações do MESMO serviço, a mais recente
+// SUBSTITUI INTEIRAMENTE as anteriores — tags que só existem numa alocação mais antiga
+// (ex.: tag lixo com o nome da peça, gravada na rodada antiga) não rebaixam o status
+// definido pela alocação nova. E tags que não correspondem a nenhum tipo de serviço
+// dos itens atuais da OS não entram no cálculo de pendência.
+export function collectExecutionEntries(
+  rows: ExecutionRowInput[],
+  tagFilter?: ExecutionTagFilter,
+): ExecutionUnitEntry[] {
   const ordered = [...rows].sort((a, b) =>
     String(a.updated || '').localeCompare(String(b.updated || '')),
   )
+
   const byKey = new Map<string, ExecutionUnitEntry>()
   const taggedBaseKeys = new Set<string>()
+  const taggedItemIds = new Set<string>()
   const legacyRows: Array<{ row: ExecutionRowInput; baseKey: string }> = []
+  // Última alocação COM tags por serviço (ordem ascendente por updated → o último set é o mais novo)
+  const newestTagged = new Map<string, ExecutionRowInput>()
 
   const baseKeyOf = (a: ExecutionRowInput) =>
     (String(a.service_type || '').trim() || String(a.service_order_item_id || ''))
@@ -121,33 +191,72 @@ export function collectExecutionEntries(rows: ExecutionRowInput[]): ExecutionUni
   ordered.forEach((a) => {
     const baseKey = baseKeyOf(a)
     const scopes = toTagMap<string>(a.tag_scopes)
-    const statuses = toTagMap<string>(a.tag_statuses)
     const tags = Object.keys(scopes)
     if (tags.length > 0) {
       taggedBaseKeys.add(baseKey)
-      tags.forEach((tag) => {
-        const scopeVal = String(scopes[tag] || '').trim()
-        const statusVal = String(statuses[tag] || '').trim()
-        // Tag sem destino e sem status = linha fantasma (duplicata antiga) — ignora
-        if (!scopeVal && !statusVal) return
-        const effStatus = (statusVal || a.status || 'PENDENTE').toUpperCase()
-        byKey.set(`${baseKey}|${tag.trim().toUpperCase()}`, {
-          scope: scopeVal || a.exec_scope || '',
-          finalized: FINALIZED_TAG_STATUSES.includes(effStatus),
-          status: effStatus,
-        })
-      })
+      const iid = String(a.service_order_item_id || '')
+        .trim()
+        .toUpperCase()
+      if (iid) taggedItemIds.add(iid)
+      newestTagged.set(baseKey, a)
     } else if (a.exec_scope) {
       // Alocação legada sem tags: uma entrada por item, status geral da alocação
       legacyRows.push({ row: a, baseKey })
     }
   })
 
-  // [0.0.1023] Linha legada vazia (sem tags) só conta se o mesmo item não tiver
-  // nenhuma alocação com tags — duplicata antiga criada automaticamente (touched
-  // =false, mapas vazios) não representa trabalho real e mantinha a OS pendente.
+  newestTagged.forEach((a, baseKey) => {
+    const scopes = toTagMap<string>(a.tag_scopes)
+    const statuses = toTagMap<string>(a.tag_statuses)
+    const tags = Object.keys(scopes)
+
+    // [0.0.1027] Filtro de tags: tag-fantasma (nome da peça) nunca conta; tag que não
+    // corresponde a nenhum tipo de serviço dos itens atuais só é mantida quando a
+    // alocação NÃO tem nenhuma tag reconhecível (compatibilidade com nomenclatura
+    // legada — a alocação inteira não pode virar invisível por causa do filtro).
+    const knownTags = tagFilter?.validTags
+    const hasKnownFilter = Boolean(knownTags && knownTags.size > 0)
+    const anyKnownTag = !hasKnownFilter || tags.some((t) => knownTags!.has(canonKey(t)))
+    let contributed = 0
+
+    tags.forEach((tag) => {
+      const tagKey = canonKey(tag)
+      if (tagFilter?.ghostTags?.has(tagKey)) return
+      if (hasKnownFilter && anyKnownTag && !knownTags!.has(tagKey)) return
+      const scopeVal = String(scopes[tag] || '').trim()
+      const statusVal = String(statuses[tag] || '').trim()
+      // Tag sem destino e sem status = linha fantasma (duplicata antiga) — ignora
+      if (!scopeVal && !statusVal) return
+      contributed++
+      const effStatus = (statusVal || a.status || 'PENDENTE').toUpperCase()
+      byKey.set(`${baseKey}|${tag.trim().toUpperCase()}`, {
+        scope: scopeVal || a.exec_scope || '',
+        finalized: FINALIZED_TAG_STATUSES.includes(effStatus),
+        status: effStatus,
+      })
+    })
+
+    // Alocação tagged cujas tags foram todas descartadas pelo filtro: cai para o
+    // cálculo legado pelo status geral (não some do cálculo)
+    if (contributed === 0 && a.exec_scope) {
+      const effStatus = (a.status || 'PENDENTE').toUpperCase()
+      byKey.set(`${baseKey}|__row__`, {
+        scope: a.exec_scope,
+        finalized: FINALIZED_TAG_STATUSES.includes(effStatus),
+        status: effStatus,
+      })
+    }
+  })
+
+  // [0.0.1023/0.0.1027] Linha legada vazia (sem tags) só conta se o mesmo serviço não
+  // tiver NENHUMA alocação com tags — casando por service_type OU pelo id do item
+  // (a alocação com tags pode estar gravada com outro id de item regenerado).
   legacyRows.forEach(({ row, baseKey }) => {
     if (taggedBaseKeys.has(baseKey)) return
+    const rowItemId = String(row.service_order_item_id || '')
+      .trim()
+      .toUpperCase()
+    if (rowItemId && taggedItemIds.has(rowItemId)) return
     const effStatus = (row.status || 'PENDENTE').toUpperCase()
     byKey.set(`${baseKey}|__row__`, {
       scope: row.exec_scope,
@@ -163,7 +272,7 @@ export function collectExecutionEntries(rows: ExecutionRowInput[]): ExecutionUni
 // IGNORANDO alocações órfãs (item que já não existe na lista atual da OS)
 export function summarizeOrderAllocationRows(
   rows: ExecutionRowInput[],
-  currentItems: Array<{ id?: string; name?: string; description?: string; serviceTypes?: unknown }>,
+  currentItems: OrderItemInput[],
 ): ExecutionUnitSummary {
   return summarizeExecutionEntries(collectOrderExecutionEntries(rows, currentItems))
 }
