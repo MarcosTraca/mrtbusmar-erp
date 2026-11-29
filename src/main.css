@@ -2223,3 +2223,296 @@ select optgroup {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   12. HARMONIZAÇÃO DO MODO DARK (0.0.1031)
+   Paleta dark coerente em cinza-azulado: base #0F172A, superfície #1E293B,
+   elevação #2A3A50, texto #E2E8F0 / secundário #94A3B8, bordas #334155.
+   Primária dark: #3A7CA5 (azul mais claro/dessaturado que o institucional,
+   AA com texto branco). Sucesso #3E9B6E, perigo #C24444 (dessaturados).
+   TODAS as regras abaixo são escopadas em .dark — o light NÃO muda.
+   ========================================================================== */
+html.dark {
+  color-scheme: dark;
+  --background: #0f172a;
+  --foreground: #e2e8f0;
+  --card: #1e293b;
+  --card-foreground: #e2e8f0;
+  --popover: #1e293b;
+  --popover-foreground: #e2e8f0;
+  --primary: #3a7ca5;
+  --primary-foreground: #ffffff;
+  --secondary: #2a3a50;
+  --secondary-foreground: #e2e8f0;
+  --muted: #243247;
+  --muted-foreground: #94a3b8;
+  --accent: #2a3a50;
+  --accent-foreground: #e2e8f0;
+  --destructive: #c24444;
+  --destructive-foreground: #ffffff;
+  --border: #334155;
+  --input: #334155;
+  --ring: #4a8db8;
+}
+
+/* Corpo do app: o use-theme grava backgroundColor CLARO inline no <body>;
+   no dark isso precisa vencer o inline (por isso !important). */
+html.dark body {
+  background-color: #0f172a !important;
+}
+
+/* 12.1 Fundos claros sólidos viram superfícies dark (cards, painéis, headers) */
+.dark .bg-white,
+.dark [class*='bg-white']:not([class*='bg-white/']) {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+.dark .bg-slate-50,
+.dark [class*='bg-slate-50'],
+.dark .bg-gray-50,
+.dark [class*='bg-gray-50'] {
+  background-color: #1e293b !important;
+}
+.dark .bg-slate-100,
+.dark [class*='bg-slate-100'],
+.dark .bg-gray-100,
+.dark [class*='bg-gray-100'] {
+  background-color: #243247 !important;
+}
+.dark [class*='bg-[#F2F7FA]'],
+.dark [class*='bg-[#F5F9FC]'],
+.dark [class*='bg-[#F4F7F2]'],
+.dark [class*='bg-[#F8FAF7]'],
+.dark [class*='bg-[#FAFCF9]'],
+.dark [class*='bg-[#F4F8F2]'],
+.dark [class*='bg-[#F0F5EE]'],
+.dark [class*='bg-[#EDF4E9]'] {
+  background-color: #1e293b !important;
+}
+
+/* Exceção: botões BRANCOS sobre o gradiente/cabeçalho azul continuam brancos
+   com texto azul (regra 1/1542 dependem disso) — só no dark também. */
+.dark [class*='from-[#2070A0]'] button[class*='bg-white']:not([class*='bg-white/']),
+.dark .bg-\[\#2070A0\] button[class*='bg-white']:not([class*='bg-white/']) {
+  background-color: #ffffff !important;
+  color: #2070a0 !important;
+}
+
+/* 12.2 Textos escuros que sobrevivem no dark ficam legíveis */
+.dark [class*='text-slate-700'],
+.dark [class*='text-slate-800'],
+.dark [class*='text-slate-900'],
+.dark [class*='text-gray-700'],
+.dark [class*='text-gray-800'],
+.dark [class*='text-gray-900'],
+.dark [class*='text-[#1B2A38]'],
+.dark [class*='text-[#1E293B]'],
+.dark [class*='text-[#0F172A]'] {
+  color: #e2e8f0 !important;
+}
+.dark [class*='text-slate-600'],
+.dark [class*='text-gray-600'] {
+  color: #cbd5e1 !important;
+}
+
+/* 12.3 Bordas sutis */
+.dark [class*='border-slate-200'],
+.dark [class*='border-slate-100'],
+.dark [class*='border-gray-200'],
+.dark [class*='border-gray-100'],
+.dark [class*='border-[#E2E8F0]'],
+.dark [class*='border-[#EDF4E9]'],
+.dark [class*='border-[#DCE8D6]'],
+.dark [class*='border-[#A5D6A7]'],
+.dark [class*='border-[#8FB887]'],
+.dark [class*='border-[#BBF7D0]'] {
+  border-color: #334155 !important;
+}
+
+/* 12.4 Badges de status (pares bg-*-50/100 + text-*-700/800/900) em tint dark */
+.dark [class*='bg-blue-50'],
+.dark [class*='bg-blue-100'] {
+  background-color: rgba(96, 165, 250, 0.14) !important;
+}
+.dark [class*='text-blue-700'],
+.dark [class*='text-blue-800'],
+.dark [class*='text-blue-900'] {
+  color: #93c5fd !important;
+}
+.dark [class*='bg-green-50'],
+.dark [class*='bg-green-100'],
+.dark [class*='bg-emerald-50'],
+.dark [class*='bg-emerald-100'] {
+  background-color: rgba(52, 211, 153, 0.12) !important;
+}
+.dark [class*='text-green-700'],
+.dark [class*='text-green-800'],
+.dark [class*='text-green-900'],
+.dark [class*='text-emerald-700'],
+.dark [class*='text-emerald-800'],
+.dark [class*='text-emerald-900'],
+.dark [class*='text-[#3F6B37]'],
+.dark [class*='text-[#2E7D32]'],
+.dark [class*='text-[#5B8C51]'],
+.dark [class*='text-[#1B5E20]'] {
+  color: #6ee7b7 !important;
+}
+.dark [class*='bg-amber-50'],
+.dark [class*='bg-amber-100'],
+.dark [class*='bg-yellow-50'],
+.dark [class*='bg-yellow-100'] {
+  background-color: rgba(245, 158, 11, 0.12) !important;
+}
+.dark [class*='text-amber-700'],
+.dark [class*='text-amber-800'],
+.dark [class*='text-amber-900'],
+.dark [class*='text-yellow-700'],
+.dark [class*='text-yellow-800'],
+.dark [class*='text-yellow-900'] {
+  color: #fcd34d !important;
+}
+.dark [class*='bg-red-50'],
+.dark [class*='bg-red-100'],
+.dark [class*='bg-rose-50'],
+.dark [class*='bg-rose-100'] {
+  background-color: rgba(239, 68, 68, 0.14) !important;
+}
+.dark [class*='text-red-700'],
+.dark [class*='text-red-800'],
+.dark [class*='text-red-900'],
+.dark [class*='text-rose-700'],
+.dark [class*='text-rose-800'],
+.dark [class*='text-rose-900'] {
+  color: #fca5a5 !important;
+}
+.dark [class*='bg-purple-50'],
+.dark [class*='bg-purple-100'],
+.dark [class*='bg-violet-50'],
+.dark [class*='bg-violet-100'] {
+  background-color: rgba(167, 139, 250, 0.14) !important;
+}
+.dark [class*='text-purple-700'],
+.dark [class*='text-purple-800'],
+.dark [class*='text-purple-900'],
+.dark [class*='text-violet-700'],
+.dark [class*='text-violet-800'],
+.dark [class*='text-violet-900'] {
+  color: #c4b5fd !important;
+}
+
+/* 12.5 Balões de destaque verde-claro (ex.: observação da OS): legíveis no
+   dark — fundo em tint translúcido, texto verde claro, borda sutil. */
+.dark [class*='bg-[#E8F5E9]'],
+.dark [class*='bg-[#D6EED8]'],
+.dark [class*='bg-[#D4EDDA]'],
+.dark [class*='bg-[#E3EDE0]'] {
+  background-color: rgba(62, 155, 110, 0.14) !important;
+  border-color: rgba(110, 231, 183, 0.35) !important;
+}
+
+/* 12.6 Tabelas: zebrado e cabeçalhos claros viram superfícies dark */
+.dark table thead tr.bg-slate-50,
+.dark table thead tr.bg-gray-50,
+.dark table thead tr[class*='bg-[#F2F7FA]'] {
+  background-color: #243247 !important;
+}
+.dark table tbody tr:nth-child(even),
+.dark table tbody tr[class*='bg-slate-'],
+.dark table tbody tr[class*='bg-gray-'] {
+  background-color: transparent;
+}
+.dark table tbody tr:hover {
+  background-color: #243247 !important;
+}
+
+/* 12.7 Dropdowns Radix forçados a BRANCO pela regra global (linha 1982):
+   contraparte dark — superfície dark com texto claro. */
+.dark [role='listbox'] {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+.dark [role='listbox'] [role='option'],
+.dark [role='listbox'] [role='option'] span {
+  color: #e2e8f0 !important;
+}
+.dark [role='listbox'] [role='option'][data-highlighted],
+.dark [role='listbox'] [role='option']:hover,
+.dark [role='listbox'] [role='option']:focus,
+.dark [role='listbox'] [role='option'][data-state='checked'] {
+  background-color: #2a3a50 !important;
+  color: #93c5fd !important;
+}
+.dark [role='listbox'] [role='option'][data-disabled] {
+  color: #64748b !important;
+}
+
+/* 12.8 Botões outline/ghost: a regra 7 (linha 1952) força texto ESCURO;
+   no dark, botões sem cor própria ficam com texto claro legível. */
+.dark
+  button:not([class*='bg-[#2070A0]']):not([class*='bg-gradient']):not([class*='bg-blue']):not(
+    [class*='bg-[#']
+  ):not([class*='bg-primary']):not([class*='bg-destructive']):not([class*='bg-secondary']):not(
+    [class*='bg-green']
+  ):not([class*='bg-emerald']):not([class*='bg-red']):not([class*='bg-amber']):not(
+    [class*='bg-black']
+  ):not([class*='bg-slate-']):not([class*='bg-gray-']):not([class*='text-white']):not(
+    [class*='text-[#']
+  ):not([class*='text-amber-']):not([class*='text-red-']):not([class*='text-emerald-']):not(
+    [class*='text-green-']
+  ):not([class*='text-blue-']):not([class*='text-primary-foreground']):not(
+    [class*='text-destructive']
+  ):not([class*='text-white/']),
+.dark
+  button[class*='bg-transparent']:not([class*='text-white']):not([class*='text-[#']):not(
+    [class*='text-amber-']
+  ):not([class*='text-red-']):not([class*='text-emerald-']):not([class*='text-green-']):not(
+    [class*='text-blue-']
+  ):not([class*='text-primary-foreground']):not([class*='text-destructive']):not(
+    [class*='text-white/']
+  ) {
+  color: #e2e8f0;
+}
+
+/* 12.9 Botões azul-institucional ficam com o azul harmonizado do dark */
+.dark .bg-\[\#2070A0\],
+.dark [class*='bg-[#2070A0]']:not([class*='hover:']):not([class*='from-']),
+.dark [class*='from-[#2070A0]'] {
+  background-color: #3a7ca5 !important;
+}
+.dark [class*='via-[#1B5E86]'][class*='to-[#154C6D]'] {
+  background-image: linear-gradient(to right, #3a7ca5, #2f6688) !important;
+}
+
+/* 12.10 Inputs claros: poço dark com texto claro (regra 3/1583 força escuro) */
+.dark input.bg-white,
+.dark input[class*='bg-white']:not([class*='bg-white/']),
+.dark textarea.bg-white,
+.dark textarea[class*='bg-white']:not([class*='bg-white/']) {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+}
+.dark input[class*='bg-white']:not([class*='bg-white/'])::placeholder,
+.dark textarea[class*='bg-white']:not([class*='bg-white/'])::placeholder {
+  color: #64748b !important;
+}
+
+/* 12.11 Abas inativas (regra global força texto escuro): legíveis no dark */
+.dark [role='tablist'] [role='tab'][data-state='inactive'],
+.dark [role='tablist'] [role='tab'][data-state='inactive'] svg {
+  color: #94a3b8 !important;
+}
+.dark [role='tablist'] [role='tab'][data-state='inactive']:hover {
+  color: #93c5fd !important;
+}
+
+/* 12.12 Scrollbar discreta no dark */
+html.dark ::-webkit-scrollbar {
+  background-color: #0f172a;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background-color: #334155;
+  border-radius: 8px;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: #475569;
+}
