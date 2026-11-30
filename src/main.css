@@ -2516,3 +2516,34 @@ html.dark ::-webkit-scrollbar-thumb {
 html.dark ::-webkit-scrollbar-thumb:hover {
   background-color: #475569;
 }
+
+/* 12.13 [0.0.1033] CABEÇALHOS NO DARK = NAVEGAÇÃO PRINCIPAL (decisão do usuário).
+   Faixas azuis (from-#2070A0 / via-#1B5E86) viram o gradiente escuro da sidebar
+   (#111A24 → #1B2838, borda #2A3A50). Só .dark — o modo claro não muda. */
+.dark [class*='from-[#2070A0]'][class*='via-[#1B5E86]'] {
+  background-color: #111a24 !important;
+  background-image: linear-gradient(to right, #111a24, #1b2838 60%, #16212e) !important;
+  border-color: #2a3a50 !important;
+}
+
+/* Cabeçalhos de tabela azuis → superfície da sidebar, texto claro */
+.dark table thead tr.bg-\[\#2070A0\] {
+  background-color: #1b2838 !important;
+}
+.dark table thead tr.bg-\[\#2070A0\] th {
+  color: #e1eaf2 !important;
+}
+
+/* Texto branco translúcido (white/80, white/90...) sobre cabeçalho escuro
+   ficava fraco: vira o claro da sidebar, com contraste pleno. */
+.dark [class*='from-[#2070A0]'] [class*='text-white/'] {
+  color: #e1eaf2 !important;
+}
+
+/* Nº da OS na lista: mesmo balão claro do PS nº (EFF5FC / 245D9E / BFD9F5).
+   A regra 12.9 pintaria o balão de azul sólido e apagaria o número. */
+.dark span.os-num-badge {
+  background-color: #eff5fc !important;
+  color: #245d9e !important;
+  border-color: #bfd9f5 !important;
+}

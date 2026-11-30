@@ -1827,7 +1827,7 @@ export default function OrdensServico() {
                       {/* 1. Nº da OS (padronizado no formato do PS nº: rótulo + número) */}
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <span
-                          className="font-mono font-bold text-xs text-[#2070A0] bg-[#2070A0]/10 px-2 py-0.5 rounded-md border border-[#2070A0]/30 inline-block uppercase"
+                          className="os-num-badge font-mono font-bold text-xs text-[#2070A0] bg-[#2070A0]/10 px-2 py-0.5 rounded-md border border-[#2070A0]/30 inline-block uppercase"
                           title={`ORDEM DE SERVIÇO: ${offOrdFormatted}`}
                         >
                           {offOrdFormatted}
@@ -1952,7 +1952,7 @@ export default function OrdensServico() {
                               <Building className="h-3.5 w-3.5" />
                             </Link>
                             <span
-                              className="font-bold text-xs text-[#22301E] truncate uppercase block"
+                              className="font-bold text-xs text-[#22301E] dark:text-[#E1EAF2] truncate uppercase block"
                               title={ord.expand.client.name.toUpperCase()}
                             >
                               {ord.expand.client.name.toUpperCase()}
@@ -1960,7 +1960,7 @@ export default function OrdensServico() {
                           </div>
                         ) : (
                           <span
-                            className="font-medium text-xs text-[#6E7A68] uppercase truncate block"
+                            className="font-medium text-xs text-[#6E7A68] dark:text-[#CBD5E1] uppercase truncate block"
                             title={ord.client_name || 'CLIENTE NÃO INFORMADO'}
                           >
                             {(ord.client_name || 'CLIENTE NÃO INFORMADO').toUpperCase()}
