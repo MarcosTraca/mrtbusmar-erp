@@ -10,6 +10,7 @@
  * 2. "ordens_servico"
  * 3. "propostas"
  * 4. "transferencias_materiais"
+ * 5. "sistema_completo" (ZERAGEM TOTAL DA MOVIMENTAÇÃO — confirmação exclusiva: "ZERAR")
  *
  * Modos suportados:
  * - "tudo": apaga todos os registros do alvo e sua cascata completa.
@@ -174,12 +175,16 @@ routerAdd('POST', '/backend/v1/mrt/zerar-dados', (e) => {
   const rawStartDate = toSafeStr(body.startDate).trim()
   const rawEndDate = toSafeStr(body.endDate).trim()
 
-  // Frase canônica de confirmação (mantida obrigatória em ambos os modos)
-  const EXPECTED_PHRASE = 'APAGAR TUDO'
+  // Frase canônica de confirmação (mantida obrigatória em ambos os modos).
+  // A zeragem do sistema completo usa frase exclusiva "ZERAR".
+  const EXPECTED_PHRASE = target === 'sistema_completo' ? 'ZERAR' : 'APAGAR TUDO'
   if (confirmationPhrase !== EXPECTED_PHRASE) {
     return e.json(400, {
       success: false,
-      message: 'FRASE DE CONFIRMAÇÃO INCORRETA. DIGITE EXATAMENTE "APAGAR TUDO" PARA PROSSEGUIR.',
+      message:
+        target === 'sistema_completo'
+          ? 'FRASE DE CONFIRMAÇÃO INCORRETA. DIGITE EXATAMENTE "ZERAR" PARA PROSSEGUIR.'
+          : 'FRASE DE CONFIRMAÇÃO INCORRETA. DIGITE EXATAMENTE "APAGAR TUDO" PARA PROSSEGUIR.',
     })
   }
 
@@ -903,11 +908,95 @@ routerAdd('POST', '/backend/v1/mrt/zerar-dados', (e) => {
           message: `TRANSFERÊNCIAS DE MATERIAIS E ITENS VINCULADOS REGISTRADOS NO PERÍODO DE ${displayPeriodStr} FORAM APAGADOS COM SUCESSO.`,
         })
       }
+    } else if (target === 'sistema_completo') {
+      // =========================================================================
+      // 5. ZERAR SISTEMA COMPLETO (PRIMEIRO USO) — apaga TODA a movimentação
+      //    e dados de teste de uma vez; preserva usuários, permissões,
+      //    cadastros e dados da empresa. Confirmação exclusiva: "ZERAR".
+      //    Ordem: vínculos/children primeiro, entidades principais por último.
+      // =========================================================================
+      const SYSTEM_WIDE_COLLECTIONS = [
+        'notifications',
+        'webdesk_tickets',
+        'webdesk_replies',
+        'crm_leads',
+        'crm_atividades',
+        'crm_pos_venda',
+        'suggestions',
+        'system_changes',
+        'agenda_events',
+        'material_transfer_items',
+        'material_transfers',
+        'chapas_consumos',
+        'chapas_estoque',
+        'compras',
+        'maintenance_records',
+        'time_tracking',
+        'payroll_records',
+        'overtime_requests',
+        'commission_records',
+        'collaborator_documents',
+        'credit_analysis_history',
+        'client_notes',
+        'billing_release_history',
+        'login_failed_attempts',
+        'finance_history',
+        'finance_entries',
+        'proposal_history',
+        'service_proposals',
+        'order_history',
+        'production_allocations',
+        'service_orders',
+      ]
+
+      const warnings = []
+      let totalDeleted = 0
+
+      for (let i = 0; i < SYSTEM_WIDE_COLLECTIONS.length; i++) {
+        const colName = SYSTEM_WIDE_COLLECTIONS[i]
+        try {
+          const col = $app.findCollectionByNameOrId(colName)
+          if (!col) {
+            warnings.push(colName + ': COLECAO NAO ENCONTRADA (IGNORADA)')
+            deletedCounts[colName] = 0
+            continue
+          }
+          const count = Number($app.countRecords(colName)) || 0
+          if (count > 0) {
+            $app.truncateCollection(col)
+            deletedCounts[colName] = count
+            totalDeleted += count
+          } else {
+            deletedCounts[colName] = 0
+          }
+        } catch (colErr) {
+          const msg = toSafeStr(colErr && colErr.message ? colErr.message : colErr).toUpperCase()
+          console.log(`[ZERAR_DADOS] AVISO NA COLEÇÃO ${colName}:`, msg)
+          warnings.push(colName + ': ' + msg)
+        }
+      }
+
+      console.log(
+        '[ZERAR_DADOS] SISTEMA COMPLETO ZERADO (PRIMEIRO USO) PELO ADMIN:',
+        callerEmail,
+        JSON.stringify(deletedCounts),
+      )
+
+      return e.json(200, {
+        success: true,
+        target: 'sistema_completo',
+        targetLabel: 'SISTEMA COMPLETO (PRIMEIRO USO)',
+        mode: 'tudo',
+        periodLabel: null,
+        deletedCounts: deletedCounts,
+        warnings: warnings,
+        message: `ZERAGEM COMPLETA CONCLUÍDA: ${totalDeleted} REGISTROS DE MOVIMENTAÇÃO FORAM APAGADOS. USUÁRIOS, PERMISSÕES, CADASTROS E DADOS DA EMPRESA PERMANECEM INTACTOS.`,
+      })
     } else {
       return e.json(400, {
         success: false,
         message:
-          'ALVO DE ZERAGEM INVÁLIDO. ESCOLHA ENTRE "CLIENTES", "ORDENS_SERVICO", "PROPOSTAS" OU "TRANSFERENCIAS_MATERIAIS".',
+          'ALVO DE ZERAGEM INVÁLIDO. ESCOLHA ENTRE "CLIENTES", "ORDENS_SERVICO", "PROPOSTAS", "TRANSFERENCIAS_MATERIAIS" OU "SISTEMA_COMPLETO".',
       })
     }
   } catch (err) {

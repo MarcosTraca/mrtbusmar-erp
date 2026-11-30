@@ -1,6 +1,11 @@
 import pb from '@/lib/pocketbase/client'
 
-export type ResetTarget = 'clientes' | 'ordens_servico' | 'propostas' | 'transferencias_materiais'
+export type ResetTarget =
+  | 'clientes'
+  | 'ordens_servico'
+  | 'propostas'
+  | 'transferencias_materiais'
+  | 'sistema_completo'
 export type ResetMode = 'tudo' | 'periodo'
 
 export interface ResetCollectionCounts {
@@ -16,6 +21,7 @@ export interface ResetDataResult {
   startDate?: string
   endDate?: string
   deletedCounts: ResetCollectionCounts
+  warnings?: string[]
   message: string
 }
 
@@ -199,6 +205,15 @@ export async function executeResetData(
   })
 
   const data = await response.json().catch(() => null)
+
+  if (response.status === 401 || response.status === 403) {
+    throw new Error(
+      String(
+        data?.message ||
+          'ÁREA EXCLUSIVA DO ADMINISTRADOR: VOCÊ NÃO TEM PERMISSÃO PARA EXECUTAR ESTA AÇÃO.',
+      ).toUpperCase(),
+    )
+  }
 
   if (!response.ok || !data?.success) {
     const errorMsg =

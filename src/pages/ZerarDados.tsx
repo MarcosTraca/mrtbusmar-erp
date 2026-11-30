@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dialog'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
+import { ZerarSistemaCard } from '@/components/ZerarSistemaCard'
 import { isUserAdmin } from '@/services/menuPermissions'
 import {
   executeResetData,
@@ -353,7 +354,9 @@ export default function ZerarDados() {
             UTILIZE OS BOTÕES ABAIXO PARA ZERAR INDEPENDENTEMENTE A BASE DE CLIENTES, ORDENS DE
             SERVIÇO, PROPOSTAS OU TRANSFERÊNCIAS DE MATERIAIS. CADA OPÇÃO PERMITE APAGAR TUDO OU
             APENAS OS REGISTROS DE UM PERÍODO ESCOLHIDO, COM EXCLUSÃO EM CASCATA DOS REGISTROS
-            VINCULADOS, SEM TOCAR EM COLABORADORES, SENHAS OU DADOS DA EMPRESA.
+            VINCULADOS, SEM TOCAR EM COLABORADORES, SENHAS OU DADOS DA EMPRESA. PARA VOLTAR O
+            SISTEMA AO PRIMEIRO USO (APAGANDO TODA A MOVIMENTAÇÃO DE UMA VEZ), USE O CARTÃO "ZERAR
+            SISTEMA" ABAIXO.
           </p>
         </div>
 
@@ -468,6 +471,9 @@ export default function ZerarDados() {
           </div>
         </CardContent>
       </Card>
+
+      {/* ZERAR SISTEMA (PRIMEIRO USO) — zeragem completa da movimentação */}
+      <ZerarSistemaCard />
 
       {/* Quatro Botões / Cards Independentes */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
