@@ -2626,7 +2626,7 @@ export default function ProducaoDistribuicao() {
 
       {/* MODAL DE DISTRIBUIÇÃO */}
       <Dialog open={distributionModalOpen} onOpenChange={setDistributionModalOpen}>
-        <DialogContent className="w-[98vw] max-w-[96vw] xl:max-w-7xl max-h-[92vh] rounded-2xl border-[#D6E3EE] p-0 flex flex-col bg-[#F9FBFD] shadow-2xl overflow-hidden focus:outline-none my-auto uppercase">
+        <DialogContent className="distrib-modal w-[98vw] max-w-[96vw] xl:max-w-7xl max-h-[92vh] rounded-2xl border-[#D6E3EE] p-0 flex flex-col bg-[#F9FBFD] shadow-2xl overflow-hidden focus:outline-none my-auto uppercase">
           {selectedOrder && (
             <div className="flex flex-col max-h-[92vh] overflow-hidden uppercase">
               {/* Cabeçalho Compacto do Modal — Azul Oficial #2070A0 com texto/ícones brancos */}
