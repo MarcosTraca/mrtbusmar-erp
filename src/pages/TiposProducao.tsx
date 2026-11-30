@@ -296,26 +296,25 @@ export default function TiposProducao() {
         </div>
       )}
 
-      {/* Barra de Filtro / Busca */}
-      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(32,112,160,0.04)] flex items-center gap-3">
-        <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+      {/* Barra de Busca — Padrão Azul MRT Busmar (0.0.1040: alinhada a Clientes/OS/PS;
+         antes: barra branca com Input text-white = campo invisível) */}
+      <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-3 sm:p-3.5 text-white shadow-[0_4px_18px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 flex items-center gap-3">
+        <Search className="h-4 w-4 text-white/80 shrink-0" />
         <Input
           type="text"
           placeholder="BUSCAR TIPO DE SERVIÇO OU LOCAL..."
           value={search}
           onChange={(e) => setSearch(e.target.value.toUpperCase())}
-          className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent uppercase"
+          className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-white/60 text-white uppercase bg-transparent"
         />
         {search && (
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
             onClick={() => setSearch('')}
-            className="text-xs text-[#6E7A68] hover:text-[#22301E] h-7 px-2 uppercase"
+            className="text-xs font-bold text-amber-200 hover:text-white px-2 py-1 rounded-md uppercase shrink-0"
           >
             LIMPAR
-          </Button>
+          </button>
         )}
       </div>
 
