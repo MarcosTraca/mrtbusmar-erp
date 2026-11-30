@@ -2315,6 +2315,46 @@ html.dark body {
   color: #cbd5e1 !important;
 }
 
+/* 12.2b [0.0.1034] O VERDE-OLIVA #22301E (texto padrão das listagens) não
+   estava no mapa acima: a regra de mapeamento claro (.text-[#22301E] →
+   #1b2a38 !important, lá em cima) vence qualquer dark:text-* do componente
+   (mesma especificidade, mas com !important) — resultado: NOME DO CLIENTE
+   escuro sobre linha escura na lista de OS, propostas, clientes e financeiro.
+   Aqui a contraparte .dark tem especificidade maior (0,2,0) e vence o
+   mapeamento claro. [style*] cobre também os poucos style={{ color }} inline.
+   No light NADA muda (regra escopada em .dark). */
+.dark [class*='text-[#22301E]'],
+.dark [class*='text-[#22301e]'],
+.dark [style*='#22301E'],
+.dark [style*='#22301e'] {
+  color: #e2e8f0 !important;
+}
+
+/* Blindagem de impressão: as folhas oficiais (OS, proposta, recibo, histórico
+   de retirada, transferência, patrimônio, manutenção) saem em PAPEL BRANCO —
+   imprimindo com o tema dark ativo, o texto dessas folhas volta ao escuro
+   original (especificidade 1,2,0 > 0,2,0 da regra acima). */
+@media print {
+  .dark
+    :is(
+      #os-print-area,
+      #proposal-print-area,
+      #receipt-print-area,
+      #withdrawal-history-print-area,
+      #material-transfer-print-area,
+      #patrimonio-print-area,
+      #manutencao-print-area
+    )
+    :is(
+      [class*='text-[#22301E]'],
+      [class*='text-[#22301e]'],
+      [style*='#22301E'],
+      [style*='#22301e']
+    ) {
+    color: #22301e !important;
+  }
+}
+
 /* 12.3 Bordas sutis */
 .dark [class*='border-slate-200'],
 .dark [class*='border-slate-100'],
