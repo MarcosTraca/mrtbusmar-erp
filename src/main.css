@@ -2513,9 +2513,14 @@ html.dark body {
   color: #e2e8f0;
 }
 
-/* 12.9 Botões azul-institucional ficam com o azul harmonizado do dark */
+/* 12.9 Botões azul-institucional ficam com o azul harmonizado do dark.
+   [0.0.1037] :not(.os-num-badge): o balão do Nº DA OS na listagem usa
+   bg-[#2070A0]/10 — sem a exclusão, esta regra (esp. 0,4,0) vencia a regra
+   dedicada .dark span.os-num-badge (0,1,1) e pintava o balão de azul sólido
+   com o número ilegível. Excluído aqui, ele cai na regra dedicada (abaixo),
+   que o pinta IGUAL ao balão do PS (fundo claro EFF5FC / texto 245D9E). */
 .dark .bg-\[\#2070A0\],
-.dark [class*='bg-[#2070A0]']:not([class*='hover:']):not([class*='from-']),
+.dark [class*='bg-[#2070A0]']:not([class*='hover:']):not([class*='from-']):not(.os-num-badge),
 .dark [class*='from-[#2070A0]'] {
   background-color: #3a7ca5 !important;
 }

@@ -1571,7 +1571,7 @@ export default function PropostasServico() {
                               {nfs.map((nf) => (
                                 <span
                                   key={nf}
-                                  className="font-mono font-bold text-[10px] text-[#2070A0] uppercase whitespace-nowrap"
+                                  className="font-mono font-bold text-[10px] text-[#2070A0] dark:text-[#7FC0E0] uppercase whitespace-nowrap"
                                   title={`NOTA FISCAL Nº ${nf} (CONTAS A RECEBER DA OS DESTA PROPOSTA)`}
                                 >
                                   NF Nº {nf}
