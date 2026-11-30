@@ -87,6 +87,7 @@ import VisualizacaoNotaPublica from '@/pages/VisualizacaoNotaPublica'
 import ShortLinkRedirect from '@/pages/ShortLinkRedirect'
 import Busca from '@/pages/Busca'
 import PontoKiosk from '@/pages/PontoKiosk'
+import Manual from '@/pages/Manual'
 import NotFound from '@/pages/NotFound'
 import RelatorioPropostas from '@/pages/relatorios/RelatorioPropostas'
 import RelatorioOrdensServico from '@/pages/relatorios/RelatorioOrdensServico'
@@ -239,6 +240,15 @@ function AppRoutes() {
               element={
                 <RoleRouteGuard moduleKey="crm_pos_venda" moduleName="CRM — PÓS-VENDA">
                   <CrmPosVenda />
+                </RoleRouteGuard>
+              }
+            />
+            {/* Manual do Sistema — acessível a todos os autenticados, conteúdo filtrado por permissão */}
+            <Route
+              path="/manual"
+              element={
+                <RoleRouteGuard moduleKey="painel" moduleName="MANUAL DO SISTEMA">
+                  <Manual />
                 </RoleRouteGuard>
               }
             />

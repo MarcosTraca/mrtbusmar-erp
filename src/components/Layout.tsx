@@ -39,6 +39,7 @@ import {
   Sun,
   Moon,
   LifeBuoy,
+  BookOpen,
   Users2,
   FileCode2,
   Lightbulb,
@@ -546,6 +547,16 @@ export default function Layout() {
       // (ex.: as 2 ideias enviadas pelo comercial aparecem como "2")
       badge: pendingBadges.sugestoes > 0 ? pendingBadges.sugestoes : undefined,
       hasPending: pendingBadges.sugestoes > 0,
+    },
+    // MANUAL DO SISTEMA — ÚLTIMO item do menu principal (0.0.1038).
+    // Visível para todos os autenticados: o conteúdo da página /manual é
+    // filtrado internamente pelas permissões (departamento/colaborador estendido).
+    {
+      key: 'manual_sistema',
+      name: 'Manual do Sistema',
+      path: '/manual',
+      icon: BookOpen,
+      visible: true,
     },
   ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
