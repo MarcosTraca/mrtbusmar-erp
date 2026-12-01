@@ -41,6 +41,7 @@ import {
 } from '@/lib/formatters'
 import { wrapPdfText, measurePdfText } from '@/lib/pdfTextWrap'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
+import { formatRecipientContactDisplay } from '@/lib/recipientUtils'
 
 /**
  * Quebra de linha para textos do cabeçalho do PDF que podem ultrapassar a
@@ -149,6 +150,12 @@ function triggerDownload(pdfBytes: Uint8Array, filename: string): void {
  */
 export interface ExportProposalPdfOptions {
   hidePrices?: boolean
+  /**
+   * [0.0.1049] Contato confirmado no envio pelo modal de destinatários
+   * (nome da pessoa + canal). Presente = a linha CONTATO do PDF mostra esse
+   * nome e contato; ausente = comportamento atual (contato genérico do cadastro).
+   */
+  contact?: { name: string; whatsapp?: string; email?: string } | null
 }
 
 export async function exportProposalToPdf(
@@ -156,6 +163,7 @@ export async function exportProposalToPdf(
   options?: ExportProposalPdfOptions,
 ): Promise<void> {
   const hidePrices = Boolean(options?.hidePrices)
+  const sentContact = options?.contact || null
   const doc = new SimplePdfDocument()
   const marginX = 36 // ~12.7 mm
   const contentWidth = doc.pageWidth - marginX * 2
@@ -521,12 +529,17 @@ export async function exportProposalToPdf(
     })
   }
 
-  const clientContact = [client?.phone || client?.whatsapp, client?.email]
-    .filter(Boolean)
-    .join(' · ')
-    .toUpperCase()
-  if (clientContact) {
-    drawTextWrapped(doc, clientContact, {
+  // [0.0.1049] CONTATO: nome da pessoa confirmada no envio (com o contato do canal
+  // escolhido) quando o envio passou pelo modal; sem seleção, o comportamento
+  // atual — contato genérico do cadastro.
+  const clientContact = sentContact?.name
+    ? `NOME: ${sentContact.name}` +
+      (sentContact.whatsapp ? ` - ${formatRecipientContactDisplay(sentContact.whatsapp)}` : '') +
+      (sentContact.email ? ` - ${sentContact.email}` : '')
+    : [client?.phone || client?.whatsapp, client?.email].filter(Boolean).join(' · ')
+  const clientContactText = clientContact.toUpperCase()
+  if (clientContactText) {
+    drawTextWrapped(doc, clientContactText, {
       x: marginX + 8,
       y: currentY + 58 + clientNameShift,
       maxWidth: clientColMaxW,

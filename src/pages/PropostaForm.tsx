@@ -227,6 +227,7 @@ import {
   type ProposalHistoryModel,
 } from '@/services/proposalHistory'
 import { exportProposalToPdf } from '@/lib/pdfExport'
+import { formatRecipientContactDisplay } from '@/lib/recipientUtils'
 
 import {
   getCompanyProfile,
@@ -1034,6 +1035,14 @@ export default function PropostaForm() {
   } | null>(null)
   const [quickSendPhoneDefault, setQuickSendPhoneDefault] = useState('')
   const [quickSendEmailDefault, setQuickSendEmailDefault] = useState('')
+  // [0.0.1049] Contato confirmado na última confirmação do modal de envio (nome +
+  // canal escolhido), casado pelo VALOR digitado/espelhado no campo editável.
+  // Fonte da linha CONTATO da impressão/PDF desta rodada; null = comportamento atual.
+  const [lastSentContact, setLastSentContact] = useState<{
+    name: string
+    whatsapp?: string
+    email?: string
+  } | null>(null)
   // Extras do ENVIAR (dados bancários/PIX e localização MATRIZ/FILIAL)
   const [quickSendBanks, setQuickSendBanks] = useState<BankModel[]>([])
   const [quickSendUnits, setQuickSendUnits] = useState<ProductionUnitModel[]>([])
@@ -4299,7 +4308,7 @@ export default function PropostaForm() {
     }
     setExportingPdf(true)
     try {
-      await exportProposalToPdf(currentProp, { hidePrices })
+      await exportProposalToPdf(currentProp, { hidePrices, contact: lastSentContact })
       toast({
         title: 'PDF EXPORTADO COM SUCESSO',
         description: `O ARQUIVO PROPOSTA-${officialNumber.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}${hidePrices ? '-SEM_VALORES' : ''}.PDF FOI BAIXADO.`,
@@ -4516,6 +4525,28 @@ export default function PropostaForm() {
       }))
       .filter((c) => (channel === 'whatsapp' ? c.whatsapp : isValidRecipientEmail(c.email)))
 
+    // [0.0.1049] Destinatário efetivamente confirmado: casa o valor do campo editável
+    // (digitado, escolhido no combobox ou espelhado de uma pessoa marcada) com os
+    // contatos do cadastro. Achou = nome da pessoa vai para a linha CONTATO do
+    // impresso/PDF; não achou (destinatário livre fora do cadastro) = cai no padrão.
+    const digitsOnly = (v: string) => String(v || '').replace(/\D/g, '')
+    const sentRecipient = quickSendClientRecipients.find((o) =>
+      channel === 'whatsapp'
+        ? digitsOnly(o.whatsapp || o.phone) === digitsOnly(recipient)
+        : (o.email || '').toLowerCase() === recipient.toLowerCase(),
+    )
+    const sentContact = sentRecipient
+      ? {
+          name: sentRecipient.name,
+          whatsapp:
+            channel === 'whatsapp'
+              ? formatRecipientContactDisplay(sentRecipient.whatsapp || sentRecipient.phone)
+              : '',
+          email: channel === 'email' ? sentRecipient.email : '',
+        }
+      : null
+    setLastSentContact(sentContact)
+
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
       number: officialNumber,
@@ -4556,7 +4587,7 @@ export default function PropostaForm() {
     // Formato PDF: baixa o arquivo da proposta antes de abrir o canal escolhido
     if (docFormat === 'pdf') {
       try {
-        await exportProposalToPdf(currentProp, { hidePrices: false })
+        await exportProposalToPdf(currentProp, { hidePrices: false, contact: sentContact })
       } catch (err: any) {
         console.error('Erro ao gerar PDF da proposta para envio:', err)
         toast({
@@ -5034,6 +5065,7 @@ export default function PropostaForm() {
           hidePrices={printHidePrices || !canViewValues}
           hidePaymentTerms={!canViewPaymentTerms}
           showInstallments={true}
+          contact={lastSentContact}
         />
       </div>
 

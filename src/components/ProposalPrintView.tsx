@@ -22,6 +22,7 @@ import {
   formatInstallmentLabel,
 } from '@/lib/formatters'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
+import { formatRecipientContactDisplay } from '@/lib/recipientUtils'
 
 interface ProposalPrintViewProps {
   proposal: ServiceProposalModel
@@ -29,6 +30,13 @@ interface ProposalPrintViewProps {
   hidePaymentTerms?: boolean
   showInstallments?: boolean
   isPublicView?: boolean
+  /**
+   * [0.0.1049] Contato confirmado no envio pelo modal de destinatários
+   * (SendRecipientModal): nome da pessoa + canal confirmado (WhatsApp ou e-mail).
+   * Presente = a linha CONTATO do impresso mostra esse nome e esse contato.
+   * Ausente = comportamento atual (primeiro contato genérico do cadastro).
+   */
+  contact?: { name: string; whatsapp?: string; email?: string } | null
 }
 
 /**
@@ -73,10 +81,20 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
       hidePaymentTerms = false,
       showInstallments,
       isPublicView = false,
+      contact,
     },
     ref,
   ) => {
     const client = proposal.expand?.client
+    // [0.0.1049] Contato da linha CONTATO: o confirmado no envio pelo modal
+    // (nome da pessoa + canal) quando existir; sem seleção, o comportamento
+    // atual — o contato genérico do cadastro do cliente.
+    const printContactText = contact?.name
+      ? `NOME: ${contact.name}` +
+        (contact.whatsapp ? ` - ${formatRecipientContactDisplay(contact.whatsapp)}` : '') +
+        (contact.email ? ` - ${contact.email}` : '')
+      : [client?.phone || client?.whatsapp, client?.email].filter(Boolean).join(' · ')
+    const hasPrintContact = Boolean(printContactText)
     const items = parseProposalItems(proposal.items)
     const installments = parseProposalInstallments(proposal.installments_data)
     const shouldShowInstallments = true
@@ -455,10 +473,9 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 {client.city || 'RIO DE JANEIRO'} / {client.state || 'RJ'}
               </p>
             )}
-            {(client?.phone || client?.whatsapp || client?.email) && (
+            {hasPrintContact && (
               <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                CONTATO:{' '}
-                {[client.phone || client.whatsapp, client.email].filter(Boolean).join(' · ')}
+                CONTATO: {printContactText}
               </p>
             )}
           </div>

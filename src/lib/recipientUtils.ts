@@ -28,6 +28,25 @@ export function isValidWaNumber(raw: string): boolean {
 }
 
 /**
+ * Formata um contato do cadastro para o IMPRESSO/PDF ([0.0.1049]): número
+ * brasileiro (10/11 dígitos) → máscara (00) 00000-0000; prefixo DDI 55 é
+ * removido antes da máscara; +DDI internacional permanece como está.
+ */
+export function formatRecipientContactDisplay(raw?: string): string {
+  const trimmed = String(raw || '').trim()
+  if (!trimmed) return ''
+  if (trimmed.startsWith('+')) return trimmed
+  let digits = trimmed.replace(/\D/g, '')
+  if (digits.length >= 12 && digits.length <= 13 && digits.startsWith('55')) {
+    digits = digits.slice(2)
+  }
+  if (digits.length <= 2) return digits
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`.trim()
+  if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`
+}
+
+/**
  * Formata o número para exibição enquanto digita: mantém +DDI quando presente,
  * caso contrário aplica máscara brasileira (00) 00000-0000.
  */
