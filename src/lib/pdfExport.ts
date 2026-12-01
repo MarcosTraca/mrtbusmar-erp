@@ -632,9 +632,9 @@ export async function exportProposalToPdf(
   // Cabeçalho da tabela
   const rowHeight = 16
 
-  // [0.0.1067] SEM VALORES = SEM VALORES: as colunas VALOR UNIT. e SUBTOTAL não
-  // saem mais na variante hidePrices (só CÓDIGO/DESCRIÇÃO/QTD permanecem).
-  // Apenas os itens de serviço ficam sem R$ na variante SEM VALORES.
+  // [0.0.1070] PROPOSTA: SEM VALORES esconde APENAS o R$ das tags de serviço —
+  // as colunas VALOR UNIT. e SUBTOTAL voltam a sair (regra da 0.0.1058 restaurada;
+  // a 0.0.1068 as escondia na PS por engano — isso vale só para a OS).
   // SEM COLUNA DE ITEM (Número do item removido conforme aceitação e regras)
   const colX = {
     codigo: marginX + 8,
@@ -683,24 +683,22 @@ export async function exportProposalToPdf(
       font: 'F2',
       color: HEADER_TEXT_WHITE,
     })
-    if (!hidePrices) {
-      doc.drawText({
-        text: 'VALOR UNIT.',
-        x: colX.unit,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F2',
-        color: HEADER_TEXT_WHITE,
-      })
-      doc.drawText({
-        text: 'SUBTOTAL',
-        x: colX.total,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F2',
-        color: HEADER_TEXT_WHITE,
-      })
-    }
+    doc.drawText({
+      text: 'VALOR UNIT.',
+      x: colX.unit,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: HEADER_TEXT_WHITE,
+    })
+    doc.drawText({
+      text: 'SUBTOTAL',
+      x: colX.total,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: HEADER_TEXT_WHITE,
+    })
   }
 
   drawItemsTableHeader()
@@ -772,7 +770,7 @@ export async function exportProposalToPdf(
         const qty = rawQty > 0 ? rawQty : 1
 
         let valStr = ''
-        if (!hidePrices && unitVal !== undefined && !isNaN(unitVal) && unitVal > 0) {
+        if (unitVal !== undefined && !isNaN(unitVal) && unitVal > 0) {
           const subVal = unitVal * qty
           valStr =
             qty > 1
@@ -865,26 +863,24 @@ export async function exportProposalToPdf(
         color: COLOR_DARK,
       })
 
-      // [0.0.1067] Unitário e Subtotal do item NÃO saem na variante SEM VALORES
-      // (impressão sem valores = sem valores monetários; a QUANTIDADE permanece).
-      if (!hidePrices) {
-        doc.drawText({
-          text: formatCurrencyPdf(it.unitPrice),
-          x: colX.unit,
-          y: currentY + 11,
-          fontSize: 7.5,
-          font: 'F1',
-          color: COLOR_DARK,
-        })
-        doc.drawText({
-          text: formatCurrencyPdf(it.subtotal),
-          x: colX.total,
-          y: currentY + 11,
-          fontSize: 7.5,
-          font: 'F2',
-          color: COLOR_DARK,
-        })
-      }
+      // [0.0.1070] PROPOSTA: VALOR UNIT. e SUBTOTAL do item SEMPRE saem na PS
+      // (mesmo na variante SEM VALORES — regra da 0.0.1058 restaurada).
+      doc.drawText({
+        text: formatCurrencyPdf(it.unitPrice),
+        x: colX.unit,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      doc.drawText({
+        text: formatCurrencyPdf(it.subtotal),
+        x: colX.total,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
 
       currentY += itH
     }
@@ -909,26 +905,25 @@ export async function exportProposalToPdf(
     lineWidth: 1,
   })
 
-  // [0.0.1067] o VALOR TOTAL da PROPOSTA não sai na variante SEM VALORES.
-  if (!hidePrices) {
-    doc.drawText({
-      text: 'VALOR TOTAL DA PROPOSTA:',
-      x: marginX + contentWidth - 240,
-      y: currentY + 14,
-      fontSize: 9,
-      font: 'F2',
-      color: COLOR_DARK,
-    })
+  // [0.0.1070] PROPOSTA: o VALOR TOTAL da PS SEMPRE sai (mesmo na variante SEM
+  // VALORES — regra da 0.0.1058 restaurada; a 0.0.1068 o escondia por engano).
+  doc.drawText({
+    text: 'VALOR TOTAL DA PROPOSTA:',
+    x: marginX + contentWidth - 240,
+    y: currentY + 14,
+    fontSize: 9,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
 
-    doc.drawText({
-      text: formatCurrencyPdf(proposal.total || 0),
-      x: marginX + contentWidth - 85,
-      y: currentY + 15,
-      fontSize: 11,
-      font: 'F2',
-      color: COLOR_GREEN,
-    })
-  }
+  doc.drawText({
+    text: formatCurrencyPdf(proposal.total || 0),
+    x: marginX + contentWidth - 85,
+    y: currentY + 15,
+    fontSize: 11,
+    font: 'F2',
+    color: COLOR_GREEN,
+  })
 
   currentY += totalBarH + 10
 

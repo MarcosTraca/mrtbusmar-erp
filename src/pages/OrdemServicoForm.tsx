@@ -4005,7 +4005,8 @@ export function OrdemServicoForm() {
       order_seq: orderSeq,
       order_year: orderYear,
       client: clientId,
-      status,
+      // [0.0.1070] status blindado: rascunho de envio nunca mostra vazio
+      status: status || orderRecord?.status || '',
       commercial_status: commercialStatus,
       service_type: serviceType,
       execution_deadline: executionDeadline,
@@ -4088,7 +4089,8 @@ export function OrdemServicoForm() {
       order_seq: orderSeq,
       order_year: orderYear,
       client: clientId,
-      status,
+      // [0.0.1070] status blindado também no rascunho do modal pós-salvar
+      status: status || orderRecord?.status || '',
       commercial_status: commercialStatus,
       service_type: serviceType,
       execution_deadline: executionDeadline,
@@ -4322,8 +4324,18 @@ export function OrdemServicoForm() {
   // "ORDEM DE SERVIÇO ATUALIZADA / SALVA COM SUCESSO" no rodapé). O toast continua
   // no salvar manual do botão SALVAR OS.
   const handleSaveOrder = async (e?: React.FormEvent, options?: { silent?: boolean }) => {
-    if (e) e.preventDefault()
-    silentSaveRef.current = Boolean(options?.silent)
+    // [0.0.1070] PRIMEIRO argumento também pode ser as options — o botão manual
+    // chama handleSaveOrder() e o fluxo de impressão chama handleSaveOrder({silent:true}).
+    // Isso BLINDA o status: qualquer salvamento silencioso (impressão) preserva o
+    // STATUS DE PRODUÇÃO carregado do banco, nunca grava o default vazio.
+    const opts = (e && typeof e === 'object' && 'silent' in (e as any)
+      ? (e as { silent?: boolean })
+      : options) || { silent: false }
+    silentSaveRef.current = Boolean(opts.silent)
+    const effectiveStatus = (status || orderRecord?.status || '').trim() || 'Enviado a Produção'
+    if (effectiveStatus !== status) {
+      setStatus(effectiveStatus)
+    }
 
     if (!clientId) {
       toast({
@@ -4461,7 +4473,8 @@ export function OrdemServicoForm() {
       const finalResponsible = (orderResponsible.trim() || user?.name || user?.email || '').trim()
       const payload: Partial<ServiceOrderModel> = {
         client: clientId,
-        status,
+        // [0.0.1070] status blindado: nunca grava vazio sobre um status do banco
+        status: effectiveStatus,
         commercial_status: commercialStatus,
         service_type: serviceType,
         execution_deadline: executionDeadline.trim(),
@@ -5344,12 +5357,14 @@ export function OrdemServicoForm() {
             </Button>
 
             {/* Salvar */}
+            {/* [0.0.1070] onClick={() => handleSaveOrder()}: sem evento aqui, o
+                salvamento do ícone SALVAR é sempre MANUAL (silentSaveRef=false). */}
             {!isCancelled && (isEditing ? canUpdate : canAdd) && (
               <Button
                 type="button"
                 size="icon"
                 disabled={saving}
-                onClick={handleSaveOrder}
+                onClick={() => handleSaveOrder()}
                 className={HEADER_BTN_CLASS}
                 style={HEADER_BTN_STYLE}
                 title="SALVAR OS"
