@@ -1,10 +1,16 @@
 /**
  * clientRecipients.ts — montagem da lista de destinatários de envio a partir do
- * cadastro do cliente (clients): contato principal, departamentos (Compras /
- * Financeiro — campos dedicados) e listas de pessoas (company_contacts,
- * purchase_contacts, finance_contacts).
+ * cadastro do cliente (clients): departamentos (Compras / Financeiro — campos
+ * dedicados), listas de pessoas (company_contacts, purchase_contacts,
+ * finance_contacts) e CONTATO PRINCIPAL = empresa do cliente.
  * Usado pelo autopreenchimento de WhatsApp/e-mail nos fluxos de envio
  * (SendRecipientModal, localização, agente, dados bancários).
+ *
+ * [0.0.1063] O contato principal NUNCA usa `responsible_name`: esse campo é o
+ * responsável INTERNO/comercial pela conta do cliente (grava o usuário logado no
+ * save — ex.: "Marcos Traça"), que aparecia como destinatário em TODOS os
+ * clientes mesmo sem ser contato do cliente. A entrada usa o nome da EMPRESA
+ * (client.name — a coleção não tem trade_name).
  */
 import {
   parseClientContactList,
@@ -29,7 +35,8 @@ const clean = (v?: string) => String(v || '').trim()
  * Reúne todos os contatos possíveis do cliente:
  * 1. Listas de pessoas do cadastro (company/purchase/finance contacts);
  * 2. Campos de departamento dedicados (purchase_* e finance_*);
- * 3. Contato principal (responsible_name / nome do cliente com whatsapp, phone, email).
+ * 3. Contato principal = empresa do cliente (NUNCA responsible_name —
+ *    [0.0.1063]) com whatsapp, phone, email.
  * Sem duplicar por nome+departamento.
  */
 export function collectClientRecipients(client?: ClientModel | null): ClientRecipientOption[] {
@@ -115,10 +122,12 @@ export function collectClientRecipients(client?: ClientModel | null): ClientReci
     )
   }
 
-  // 3) Contato principal do cadastro (sempre por último; entradas acima têm prioridade)
+  // 3) Contato principal do cadastro (sempre por último; entradas acima têm prioridade).
+  // [0.0.1063] Nome = EMPRESA do cliente. `responsible_name` é o responsável interno
+  // pela conta (usuário logado no save) e não pode ser oferecido como destinatário.
   push(
     {
-      name: clean(client.responsible_name) || clean(client.name),
+      name: clean(client.name),
       role: 'CONTATO PRINCIPAL',
       whatsapp: client.whatsapp,
       phone: client.phone,
