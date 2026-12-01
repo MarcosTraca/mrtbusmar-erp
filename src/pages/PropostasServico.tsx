@@ -97,6 +97,7 @@ import {
   type CommercialStatusModel,
 } from '@/services/commercialStatuses'
 import { recordProposalSentOrPrinted, isCashOrDividedCash } from '@/services/serviceProposals'
+import { resolveProposalPrintContact, type ProposalPrintContact } from '@/lib/proposalPrintContact'
 import { parseFlexibleDateToISO } from '@/lib/formatters'
 // [0.0.979] Reenvio do link de aprovação: saudação canônica + sanitização do corpo
 import { applyCanonicalGreeting } from '@/lib/sendPayloads'
@@ -161,6 +162,16 @@ export default function PropostasServico() {
   const [printHidePrices, setPrintHidePrices] = useState(false)
   const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
   const [exportingPdfId, setExportingPdfId] = useState<string | null>(null)
+  // [0.0.1055] Contato da linha CONTATO do impresso/PDF gerado pela listagem
+  const [printContact, setPrintContact] = useState<ProposalPrintContact | null>(null)
+
+  // [0.0.1055] Deriva o contato do destinatário para impressão/PDF pela listagem:
+  // registro do último envio (sessionStorage) casado com o cadastro, tolerante a
+  // DDI 55; sem registro, contato do cadastro formatado (nunca "(55) 211 - EMAIL").
+  const getPrintContactFor = (prop: ServiceProposalModel): ProposalPrintContact | null => {
+    const client = clients.find((c) => c.id === prop.client) || (prop.expand?.client as any) || null
+    return resolveProposalPrintContact(prop, client)
+  }
 
   const handleExportProposalPdfFromList = async (
     prop: ServiceProposalModel,
@@ -168,7 +179,7 @@ export default function PropostasServico() {
   ) => {
     setExportingPdfId(prop.id)
     try {
-      await exportProposalToPdf(prop, { hidePrices })
+      await exportProposalToPdf(prop, { hidePrices, contact: getPrintContactFor(prop) })
       const officialNum = formatProposalOfficialNumber(
         prop.number,
         prop.proposal_seq,
@@ -840,6 +851,8 @@ export default function PropostasServico() {
   const handlePrintProposalFromList = (proposal: ServiceProposalModel, hidePrices: boolean) => {
     setPrintingProposal(proposal)
     setPrintHidePrices(hidePrices)
+    // [0.0.1055] Contato do destinatário confirmado no envio (ou cadastro formatado)
+    setPrintContact(getPrintContactFor(proposal))
     // Fecha qualquer modal aberto antes de imprimir para evitar conflito de renderização
     setPostPrintDialogOpen(false)
 
@@ -1893,6 +1906,7 @@ export default function PropostasServico() {
             proposal={printingProposal}
             hidePrices={printHidePrices || !canViewValues}
             hidePaymentTerms={!canViewPaymentTerms}
+            contact={printContact}
           />
         )}
       </div>
