@@ -4475,6 +4475,8 @@ export default function PropostaForm() {
       })
       return
     }
+    // [0.0.1048] O modal agora decide sozinho o autopreenchimento: só com UM
+    // contato no canal o campo nasce preenchido; com vários, vem em branco.
     setQuickSendPhoneDefault(
       selectedClient?.purchase_whatsapp ||
         selectedClient?.finance_whatsapp ||
@@ -4905,8 +4907,8 @@ export default function PropostaForm() {
     }
     // [0.0.1045] WhatsApp/E-mail agora abrem o MODAL DE DESTINATÁRIOS (seção
     // ENVIAR TAMBÉM PARA — cards 3/4/5 do cliente): ninguém vem pré-marcado e o
-    // envio só sai após a confirmação. Sem ninguém marcado, o destinatário
-    // padrão continua o mesmo de antes (1º telefone/e-mail de compras).
+    // envio só sai após a confirmação. [0.0.1048] o campo editável nasce em
+    // branco com mais de um contato no canal (só preenche com UM contato).
     setPendingClassicSend({ target, hidePrices, attachments: finalAttachments })
     setQuickSendPhoneDefault(
       selectedClient?.purchase_whatsapp ||

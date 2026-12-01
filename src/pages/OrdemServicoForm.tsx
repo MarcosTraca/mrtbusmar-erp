@@ -4101,7 +4101,9 @@ export function OrdemServicoForm() {
     user?.name,
   ])
 
-  // Abre o modal de envio rápido (destinatário livre) pré-preenchido com o cadastro
+  // Abre o modal de envio rápido (destinatário livre). [0.0.1048] O modal decide
+  // sozinho o autopreenchimento: só com UM contato no canal o campo nasce
+  // preenchido; com vários, vem em branco.
   const openQuickSend = () => {
     const client = selectedClient || orderRecord?.expand?.client
     setQuickSendPhone(

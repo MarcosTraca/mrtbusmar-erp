@@ -57,10 +57,12 @@ export const DEFAULT_SEND_DOC_FORMAT: SendDocFormat = 'link'
  * - includePickupWindows: horário de entrega e retirada calculado do turno (flag; as janelas em si
  *   vêm de pickupWindowsText e viram extras.pickupWindows no formulário)
  *
- * Autopreenchimento (0.0.826): com clientRecipients preenchido, WhatsApp/e-mail
- * nascem com o contato do cadastro e, havendo MAIS DE UM contato (nome ou
- * departamento), aparece lista suspensa que filtra ao digitar; escolher um
- * contato preenche o campo e remete a mensagem com o NOME da pessoa escolhida.
+ * Autopreenchimento (0.0.826, revisto na 0.0.1048): WhatsApp/e-mail nascem VAZIOS
+ * e só vêm preenchidos automaticamente quando o cliente tem APENAS UM contato
+ * elegível no canal (cards 3/4/5 ou destinatário padrão). Havendo MAIS DE UM
+ * contato, aparece lista suspensa que filtra ao digitar; escolher um contato
+ * preenche o campo e remete a mensagem com o NOME da pessoa escolhida — ou o
+ * usuário marca uma pessoa em ENVIAR TAMBÉM PARA para trazer o contato dela.
  * Campos seguem sempre editáveis.
  */
 export interface SendExtrasPayload {
@@ -173,22 +175,25 @@ export function SendRecipientModal({
   )
   const emailRecipients = useMemo(() => clientRecipients.filter((o) => o.email), [clientRecipients])
 
-  // Autopreenchimento: 1 contato -> ele direto; vários -> o contato principal (último da lista)
-  const autoPhone = useMemo(
-    () =>
-      defaultPhone ||
-      (waRecipients.length
-        ? waRecipients[waRecipients.length - 1].whatsapp ||
-          waRecipients[waRecipients.length - 1].phone
-        : ''),
-    [defaultPhone, waRecipients],
-  )
-  const autoEmail = useMemo(
-    () =>
-      defaultEmail ||
-      (emailRecipients.length ? emailRecipients[emailRecipients.length - 1].email : ''),
-    [defaultEmail, emailRecipients],
-  )
+  // [0.0.1048] Autopreenchimento SÓ quando existe APENAS UM contato elegível no
+  // canal (pedido do usuário): com mais de um, o campo nasce em branco e só
+  // ganha valor quando o usuário marca alguém em ENVIAR TAMBÉM PARA, escolhe
+  // alguém na lista suspensa ou digita. defaultPhone/defaultEmail participam
+  // apenas quando são o ÚNICO contato possível (ou a lista vem vazia).
+  const autoPhone = useMemo(() => {
+    if (waRecipients.length === 1) {
+      return defaultPhone || waRecipients[0].whatsapp || waRecipients[0].phone || ''
+    }
+    if (!waRecipients.length) return defaultPhone || ''
+    return ''
+  }, [defaultPhone, waRecipients])
+  const autoEmail = useMemo(() => {
+    if (emailRecipients.length === 1) {
+      return defaultEmail || emailRecipients[0].email || ''
+    }
+    if (!emailRecipients.length) return defaultEmail || ''
+    return ''
+  }, [defaultEmail, emailRecipients])
 
   // Combobox de contatos (só aparece quando o cliente tem MAIS DE UM contato no canal)
   const [contactTerm, setContactTerm] = useState('')
@@ -196,8 +201,7 @@ export function SendRecipientModal({
   const [selectedContact, setSelectedContact] = useState<ClientRecipientOption | null>(null)
 
   // [0.0.1044] Cópias: pessoas dos cards 3/4/5 do cadastro do cliente (compradores,
-  // financeiro e contatos da empresa), por canal. Ao abrir, NINGUÉM vem marcado —
-  // o destinatário padrão de hoje (autopreenchido no campo) segue intacto.
+  // financeiro e contatos da empresa), por canal. Ao abrir, NINGUÉM vem marcado.
   const copyOptions = useMemo(
     () => (channel === 'whatsapp' ? waRecipients : emailRecipients),
     [channel, waRecipients, emailRecipients],
@@ -242,9 +246,9 @@ export function SendRecipientModal({
 
   // O campo editável do canal ativo espelha a última pessoa marcada em
   // ENVIAR TAMBÉM PARA: marcar preenche o campo com o contato dela; desmarcar
-  // tudo volta ao destinatário padrão. Ao trocar de canal com pessoas marcadas,
-  // o campo do novo canal recebe o contato (do outro canal) da última marcada.
-  // O envio usa o valor do campo no momento da confirmação.
+  // tudo LIMPA o campo (fica em branco — 0.0.1048). Ao trocar de canal com
+  // pessoas marcadas, o campo do novo canal recebe o contato (do outro canal)
+  // da última marcada. O envio usa o valor do campo no momento da confirmação.
   const toggleCopy = (key: string) => {
     const next = selectedCopies.includes(key)
       ? selectedCopies.filter((k) => k !== key)
@@ -254,11 +258,11 @@ export function SendRecipientModal({
       applyCopyMirror(channel, [key])
     } else if (next.length === 0) {
       if (channel === 'whatsapp') {
-        setPhone(autoPhone)
+        setPhone('')
         setTouchedPhone(false)
         setCopySyncedPhone(false)
       } else {
-        setEmail(autoEmail)
+        setEmail('')
         setTouchedEmail(false)
         setCopySyncedEmail(false)
       }
@@ -311,7 +315,8 @@ export function SendRecipientModal({
     }
   }, [open, autoPhone, autoEmail, defaultBankId, defaultUnitId, docFormatProp])
 
-  /** Ao trocar de canal, autopreenche o campo do canal se ainda não foi editado.
+  /** Ao trocar de canal, autopreenche o campo do canal se ainda não foi editado
+   *  (0.0.1048: autopreenchimento só quando há APENAS UM contato no canal).
    *  [0.0.1047] Havendo pessoas marcadas (espelho ativo), o campo do novo canal
    *  recebe o contato DA ÚLTIMA MARCADA naquele canal — mesmo que a pessoa não
    *  tenha o outro canal (bug da 0.0.1046: marcar no WhatsApp e trocar para
@@ -349,15 +354,16 @@ export function SendRecipientModal({
 
   /** Escolhe um contato da lista suspensa e preenche o campo do canal ativo.
    *  [0.0.1046] Escolha manual devolve o controle do campo ao usuário: o espelho
-   *  da seleção de cópia (copySynced) deixa de sobrepor o que foi digitado. */
+   *  da seleção de cópia (copySynced) deixa de sobrepor o que foi digitado.
+   *  [0.0.1048] Sem autopreenchimento de fallback — vale o valor escolhido. */
   const handlePickContact = (opt: ClientRecipientOption) => {
     setSelectedContact(opt)
     if (channel === 'whatsapp') {
-      setPhone(opt.whatsapp || opt.phone || autoPhone)
+      setPhone(opt.whatsapp || opt.phone || '')
       setTouchedPhone(true)
       setCopySyncedPhone(false)
     } else {
-      setEmail(opt.email || autoEmail)
+      setEmail(opt.email || '')
       setTouchedEmail(true)
       setCopySyncedEmail(false)
     }
