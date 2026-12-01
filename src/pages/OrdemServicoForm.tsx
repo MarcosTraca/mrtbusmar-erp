@@ -244,9 +244,30 @@ const SERVICE_ORDER_STATUSES = [
   { value: 'cancelada', label: 'CANCELADA' },
 ]
 
+// Chave de comparação tolerante a acento, caixa, espaços e forma Unicode (NFC/NFD)
+function normalizeStatusKey(value?: string): string {
+  return (value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+// Converte o status gravado na OS para o valor canônico do select (evita select vazio)
+function toCanonicalOrderStatus(value?: string): string {
+  const raw = (value || '').trim()
+  if (!raw) return 'Enviado a Produção'
+  const key = normalizeStatusKey(raw)
+  const found = SERVICE_ORDER_STATUSES.find(
+    (st) => normalizeStatusKey(st.value) === key || normalizeStatusKey(st.label) === key,
+  )
+  return found ? found.value : raw
+}
+
 // Estilos dos seletores de status na Seção 1 (cores sólidas diretamente no SelectTrigger)
 function getProductionStatusSelectTriggerClass(status?: string): string {
-  const s = (status || '').trim().toLowerCase()
+  const s = normalizeStatusKey(status)
   const base =
     'h-10 rounded-xl text-xs font-bold uppercase shadow-sm border-none [&>svg]:text-white text-white'
   switch (s) {
@@ -2562,7 +2583,7 @@ export function OrdemServicoForm() {
         setOrderSeq(ord.order_seq || 0)
         setOrderYear(ord.order_year || new Date().getFullYear())
         setClientId(ord.client || '')
-        setStatus(ord.status || 'Enviado a Produção')
+        setStatus(toCanonicalOrderStatus(ord.status))
         setCommercialStatus(ord.commercial_status || 'Aprovada')
         setAuthorizationStatus(ord.authorization_status || '')
         setIssueDate(ord.issue_date ? ord.issue_date.split('T')[0] : '')
@@ -5781,6 +5802,12 @@ export function OrdemServicoForm() {
                                   {st.label}
                                 </SelectItem>
                               ))}
+                              {status &&
+                                !SERVICE_ORDER_STATUSES.some((st) => st.value === status) && (
+                                  <SelectItem value={status} className="text-xs uppercase">
+                                    {status.toUpperCase()}
+                                  </SelectItem>
+                                )}
                             </SelectContent>
                           </Select>
                         </div>

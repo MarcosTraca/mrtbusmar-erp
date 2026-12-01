@@ -525,11 +525,11 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         </div>
 
         {/* TABELA DE ITENS (PADDINGS E CORES EQUALIZADOS AO PDF, SEM NÚMERO/COLUNA DE ITEM).
-            0.0.1067: SEM VALORES = SEM VALORES — VALOR UNIT., SUBTOTAL e VALOR
-            TOTAL não saem (a QUANTIDADE permanece). */}
+            0.0.1069: na PS, SEM VALORES mantém VALOR UNIT., SUBTOTAL e VALOR TOTAL;
+            só o R$ das tags de serviço fica escondido (regra da 0.0.1058). */}
         {(() => {
           const hasAnyCode = items.some((it) => !!(it.code && it.code.trim()))
-          const baseCols = hidePrices ? 3 : 5
+          const baseCols = 5
           const totalCols = hasAnyCode ? baseCols + 1 : baseCols
 
           return (
@@ -553,16 +553,12 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                     <th className="border border-[#2070A0] py-1.5 px-2 w-24 text-center uppercase text-[9.5px]">
                       QTD
                     </th>
-                    {!hidePrices && (
-                      <>
-                        <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
-                          VALOR UNIT.
-                        </th>
-                        <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
-                          SUBTOTAL
-                        </th>
-                      </>
-                    )}
+                    <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                      VALOR UNIT.
+                    </th>
+                    <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                      SUBTOTAL
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -595,34 +591,28 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                         <td className="border border-[#DCE8D6] py-1.5 px-2 text-center font-mono text-gray-800 whitespace-nowrap uppercase">
                           {formatQty(it.quantity)} {it.unit || 'UN'}
                         </td>
-                        {!hidePrices && (
-                          <>
-                            <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
-                              {formatBRL(it.unitPrice)}
-                            </td>
-                            <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
-                              {formatBRL(it.subtotal)}
-                            </td>
-                          </>
-                        )}
+                        <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
+                          {formatBRL(it.unitPrice)}
+                        </td>
+                        <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
+                          {formatBRL(it.subtotal)}
+                        </td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
 
-              {/* 0.0.1068: VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (COM ESTILO EQUALIZADO AO PDF).
-                  SEM VALORES: rodapé some por completo (células de valor e barra total gated em !hidePrices). */}
-              {!hidePrices && (
-                <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-3 mt-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg">
-                  <span className="font-bold text-[11px] uppercase text-[#22301E] tracking-wide">
-                    VALOR TOTAL DA PROPOSTA:
-                  </span>
-                  <span className="font-mono font-bold text-sm text-[#2E7D32]">
-                    {formatBRL(proposal.total)}
-                  </span>
-                </div>
-              )}
+              {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (COM ESTILO EQUALIZADO AO PDF).
+                  Vale nos dois modos (COM e SEM VALORES) na PS. */}
+              <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-3 mt-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg">
+                <span className="font-bold text-[11px] uppercase text-[#22301E] tracking-wide">
+                  VALOR TOTAL DA PROPOSTA:
+                </span>
+                <span className="font-mono font-bold text-sm text-[#2E7D32]">
+                  {formatBRL(proposal.total)}
+                </span>
+              </div>
             </div>
           )
         })()}
