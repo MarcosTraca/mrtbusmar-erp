@@ -533,6 +533,9 @@ export default function PropostaForm() {
 
   // Estado da busca dentro do card/popover de seleção de Tipos de Serviço (por índice do item)
   const [serviceTypeSearchTerms, setServiceTypeSearchTerms] = useState<Record<number, string>>({})
+  // [0.0.1065] Digitação do serviço FORA DOS PARÂMETROS (por índice do item):
+  // nome livre que vira tag do item e fica gravado SOMENTE nesta PS.
+  const [serviceTypeFreeInputs, setServiceTypeFreeInputs] = useState<Record<number, string>>({})
 
   // Helper para alternar tipo de serviço em um item específico (mantém cur.serviceTypes sem tocar na cur.description)
   const handleToggleItemServiceType = (itemIndex: number, serviceName: string) => {
@@ -567,6 +570,24 @@ export default function PropostaForm() {
       copy[itemIndex] = cur
       return copy
     })
+  }
+
+  // [0.0.1065] INCLUSÃO FORA DOS PARÂMETROS: serviço digitado livremente entra como
+  // tag do item como qualquer outra (listagem, folha de impressão/PDF, composição),
+  // mas NÃO é gravado no cadastro de Tipos de Serviço — fica SOMENTE nesta PS.
+  const handleAddFreeServiceType = (itemIndex: number) => {
+    const raw = (serviceTypeFreeInputs[itemIndex] || '').trim()
+    if (!raw) return
+    const name = raw.toUpperCase()
+    const curItem = items[itemIndex] as { serviceTypes?: string[] } | undefined
+    const currentTypes = Array.isArray(curItem?.serviceTypes)
+      ? (curItem?.serviceTypes as string[])
+      : []
+    const alreadyHas = currentTypes.some((t) => t.trim().toLowerCase() === name.toLowerCase())
+    if (!alreadyHas) {
+      handleToggleItemServiceType(itemIndex, name)
+    }
+    setServiceTypeFreeInputs((prev) => ({ ...prev, [itemIndex]: '' }))
   }
 
   // Lista agregada de todos os serviços presentes nos itens (considera estritamente it.serviceTypes)
@@ -6976,6 +6997,44 @@ export default function PropostaForm() {
                                                   </button>
                                                 )}
                                               </div>
+                                            </div>
+
+                                            {/* [0.0.1065] INCLUSÃO FORA DOS PARÂMETROS: serviço digitado
+                                                livremente entra como tag do item e fica gravado SOMENTE
+                                                nesta PS — nunca no cadastro de Tipos de Serviço. */}
+                                            <div className="mb-2.5 px-0.5">
+                                              <div className="flex items-center gap-2">
+                                                <Input
+                                                  type="text"
+                                                  placeholder="Serviço fora dos parâmetros? Digite o nome..."
+                                                  value={serviceTypeFreeInputs[index] || ''}
+                                                  onChange={(e) =>
+                                                    setServiceTypeFreeInputs((prev) => ({
+                                                      ...prev,
+                                                      [index]: e.target.value,
+                                                    }))
+                                                  }
+                                                  onKeyDown={(e) => {
+                                                    if (e.key === 'Enter') {
+                                                      e.preventDefault()
+                                                      handleAddFreeServiceType(index)
+                                                    }
+                                                  }}
+                                                  className="h-8 flex-1 text-xs rounded-lg border-[#DCE8D6] bg-[#FCFDFC] focus:bg-white"
+                                                />
+                                                <button
+                                                  type="button"
+                                                  onClick={() => handleAddFreeServiceType(index)}
+                                                  className="h-8 px-3 shrink-0 rounded-lg bg-[#2070A0] text-white text-[11px] font-semibold uppercase tracking-wide hover:bg-[#1A5C84] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2070A0]"
+                                                  title="Incluir serviço fora dos parâmetros nesta PS"
+                                                >
+                                                  Incluir
+                                                </button>
+                                              </div>
+                                              <p className="mt-1 text-[10px] text-[#6E7A68]">
+                                                Grava somente nesta PS — não altera o cadastro de
+                                                Tipos de Serviço.
+                                              </p>
                                             </div>
 
                                             {(() => {
