@@ -417,6 +417,18 @@ export function parseOrderNumberParts(rawNumber?: string): { seq: number; year: 
 }
 
 /**
+ * [0.0.1041] Semente de numeração por ano após a ZERAGEM de dados: o contador é
+ * max+1 sobre os registros existentes e, com a base vazia, a próxima OS seria 1/26.
+ * O usuário definiu o ponto de partida do ano 2026 como 1176 (a 1ª OS criada).
+ * Chave = ano com 4 dígitos; valor = último número JÁ USADO do ano (seed + 1 = próximo).
+ */
+const ORDER_NUMBER_SEED_BY_YEAR: Record<number, number> = { 2026: 1175 }
+
+function applyOrderSeed(maxSeqForYear: number, year: number): number {
+  return Math.max(maxSeqForYear, ORDER_NUMBER_SEED_BY_YEAR[year] || 0) + 1
+}
+
+/**
  * Gera numeração própria sequencial por ano: "OS nº 1/26..." e no próximo ano "OS nº 1/27..."
  */
 export async function getNextServiceOrderNumber(targetYear?: number): Promise<{
@@ -465,7 +477,7 @@ export async function getNextServiceOrderNumber(targetYear?: number): Promise<{
       }
     }
 
-    const nextSeq = maxSeqForYear + 1
+    const nextSeq = applyOrderSeed(maxSeqForYear, currentFullYear)
     return {
       number: `OS nº ${nextSeq}/${yearSuffix}`,
       seq: nextSeq,
@@ -474,8 +486,8 @@ export async function getNextServiceOrderNumber(targetYear?: number): Promise<{
   } catch (err) {
     console.error('Erro ao calcular próximo número sequencial da OS:', err)
     return {
-      number: `OS nº 1/${yearSuffix}`,
-      seq: 1,
+      number: `OS nº ${applyOrderSeed(0, currentFullYear)}/${yearSuffix}`,
+      seq: applyOrderSeed(0, currentFullYear),
       year: currentFullYear,
     }
   }
