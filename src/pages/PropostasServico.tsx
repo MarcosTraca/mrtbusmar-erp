@@ -2421,7 +2421,6 @@ export default function PropostasServico() {
         open={resendRecipientModalOpen}
         onOpenChange={setResendRecipientModalOpen}
         title={`Reenviar link de aprovação ${resendWorkingProp ? formatProposalOfficialNumber(resendWorkingProp.number, resendWorkingProp.proposal_seq, resendWorkingProp.proposal_year) : ''}`}
-        clientName={resendRecipientClient?.name || ''}
         clientRecipients={resendRecipientOptions}
         copyRecipients={resendRecipientOptions}
         docFormat="link"
