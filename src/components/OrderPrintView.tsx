@@ -30,6 +30,7 @@ import {
 } from '@/services/companyProfile'
 
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
+import { buildCadastroContactLine, getCadastroPrintContact } from '@/lib/cadastroPrintContact'
 import pb from '@/lib/pocketbase/client'
 
 // [0.0.866] WARM-UP do bloco NOTAS no escopo do módulo. Pela LISTA de OS a
@@ -154,6 +155,28 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     const items = parseProposalItems(order.items)
     const installments = parseProposalInstallments(order.installments_data)
     const client = order.expand?.client
+    // [0.0.1059] Endereço, documentos e CONTATO do cadastro para a folha da OS —
+    // mesmo layout da PS (endereço em uma linha, CNPJ/Insc. Estadual, contato
+    // filtrado/mascarado por getCadastroPrintContact — nunca telefone truncado).
+    const osClientAddressLine = [
+      [client?.address?.trim(), client?.number?.trim() ? `Nº ${client.number.trim()}` : '']
+        .filter(Boolean)
+        .join(', '),
+      client?.complement?.trim(),
+      client?.neighborhood?.trim(),
+      [client?.city?.trim() || 'RIO DE JANEIRO', client?.state?.trim() || 'RJ']
+        .filter(Boolean)
+        .join('/'),
+      client?.postal_code?.trim() ? `CEP ${client.postal_code.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join(' - ')
+    const osClientDocLine = client?.cnpj?.trim()
+      ? `CNPJ: ${client.cnpj.trim()}`
+      : client?.cpf?.trim()
+        ? `CPF: ${client.cpf.trim()}`
+        : ''
+    const osClientContactLine = buildCadastroContactLine(getCadastroPrintContact(client))
     const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
     const [logoFailed, setLogoFailed] = useState(false)
 
@@ -372,37 +395,28 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               <p className="font-bold text-xs text-gray-900 leading-tight uppercase">
                 {client?.trade_name || client?.name || 'CLIENTE NÃO INFORMADO'}
               </p>
-              {client?.cnpj && (
+              {/* [0.0.1059] Endereço completo em UMA linha, CNPJ/Insc. Estadual e
+                  CONTATO agrupados logo abaixo do nome (igual à PS; o contato
+                  do cadastro vem filtrado/mascarado — nunca "(55) 211"). */}
+              {osClientAddressLine && (
                 <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                  CNPJ: {client.cnpj}
+                  {osClientAddressLine}
                 </p>
               )}
-              {client?.cpf && (
+              {(osClientDocLine || client?.state_registration || osClientContactLine) && (
                 <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                  CPF: {client.cpf}
-                </p>
-              )}
-              {client?.state_registration && (
-                <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                  INSC. ESTADUAL: {client.state_registration}
-                </p>
-              )}
-              {client?.address && (
-                <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                  {client.address}
-                  {client.number ? `, Nº ${client.number}` : ''}
-                  {client.neighborhood ? ` - ${client.neighborhood}` : ''}
-                </p>
-              )}
-              {(client?.city || client?.state) && (
-                <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                  {client.city || 'RIO DE JANEIRO'} / {client.state || 'RJ'}
-                </p>
-              )}
-              {(client?.phone || client?.whatsapp || client?.email) && (
-                <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                  CONTATO:{' '}
-                  {[client.phone || client.whatsapp, client.email].filter(Boolean).join(' · ')}
+                  {[
+                    osClientDocLine,
+                    client?.state_registration
+                      ? `INSC. ESTADUAL: ${client.state_registration}`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  {osClientDocLine && client?.state_registration && osClientContactLine
+                    ? ' · '
+                    : ''}
+                  {osClientContactLine ? `CONTATO: ${osClientContactLine}` : ''}
                 </p>
               )}
             </div>

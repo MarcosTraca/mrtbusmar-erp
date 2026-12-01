@@ -23,6 +23,11 @@ import {
 } from '@/lib/formatters'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
 import { formatRecipientContactDisplay } from '@/lib/recipientUtils'
+import {
+  buildCadastroContactLine,
+  getCadastroPrintContact,
+  resolveCadastroPrintContact,
+} from '@/lib/cadastroPrintContact'
 
 interface ProposalPrintViewProps {
   proposal: ServiceProposalModel
@@ -86,22 +91,44 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
     ref,
   ) => {
     const client = proposal.expand?.client
-    // [0.0.1049] Contato da linha CONTATO: o confirmado no envio pelo modal
-    // (nome da pessoa + canal) quando existir; sem seleção, o comportamento
-    // atual — o contato genérico do cadastro do cliente.
-    const printContactText = contact?.name
-      ? `NOME: ${contact.name}` +
-        (contact.whatsapp ? ` - ${formatRecipientContactDisplay(contact.whatsapp)}` : '') +
-        (contact.email ? ` - ${contact.email}` : '')
-      : [
-          client?.phone || client?.whatsapp
-            ? formatRecipientContactDisplay(client.phone || client.whatsapp)
-            : '',
-          client?.email,
-        ]
-          .filter(Boolean)
-          .join(' · ')
+    // [0.0.1059] Contato da linha CONTATO: o confirmado no envio pelo modal
+    // (nome da pessoa + canal), mesmo sem nome (fallback do cadastro já vem
+    // FILTRADO e MASCARADO por resolveCadastroPrintContact — nunca "(55) 211");
+    // sem nada, o contato genérico do cadastro, também filtrado/mascarado.
+    const sent =
+      contact?.name || contact?.whatsapp || contact?.email
+        ? contact
+        : resolveCadastroPrintContact(client)
+    const printContactText =
+      sent.name || sent.whatsapp || sent.email
+        ? `NOME: ${sent.name}` +
+          (sent.whatsapp ? ` - ${formatRecipientContactDisplay(sent.whatsapp)}` : '') +
+          (sent.email ? ` - ${sent.email}` : '')
+        : buildCadastroContactLine(getCadastroPrintContact(client))
     const hasPrintContact = Boolean(printContactText)
+    // [0.0.1059] Linha de endereço do cadastro (logradouro, nº, bairro, cidade-UF, CEP)
+    // e linha de documentos (CNPJ · Inscrição Estadual), no padrão do cabeçalho.
+    const clientAddressLine = [
+      [client?.address?.trim(), client?.number?.trim() ? `Nº ${client.number.trim()}` : '']
+        .filter(Boolean)
+        .join(', '),
+      client?.complement?.trim(),
+      client?.neighborhood?.trim(),
+      [client?.city?.trim() || 'RIO DE JANEIRO', client?.state?.trim() || 'RJ']
+        .filter(Boolean)
+        .join('/'),
+      client?.postal_code?.trim() ? `CEP ${client.postal_code.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join(' - ')
+    const clientDocLine = client?.cnpj?.trim()
+      ? `CNPJ: ${client.cnpj.trim()}`
+      : client?.cpf?.trim()
+        ? `CPF: ${client.cpf.trim()}`
+        : ''
+    const clientStateReg = client?.state_registration?.trim()
+      ? `INSC. ESTADUAL: ${client.state_registration.trim()}`
+      : ''
     const items = parseProposalItems(proposal.items)
     const installments = parseProposalInstallments(proposal.installments_data)
     const shouldShowInstallments = true
@@ -458,31 +485,18 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             <p className="font-bold text-xs text-gray-900 leading-tight uppercase">
               {client?.trade_name || client?.name || 'CLIENTE NÃO INFORMADO'}
             </p>
-            {client?.cnpj && (
+            {/* [0.0.1059] Endereço completo em UMA linha, CNPJ/Insc. Estadual e
+                CONTATO agrupados logo abaixo do nome (igual ao PDF). */}
+            {clientAddressLine && (
               <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                CNPJ: {client.cnpj}
+                {clientAddressLine}
               </p>
             )}
-            {client?.cpf && (
-              <p className="text-[10px] text-gray-700 leading-tight uppercase">CPF: {client.cpf}</p>
-            )}
-            {client?.address && (
+            {(clientDocLine || clientStateReg || hasPrintContact) && (
               <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                {client.address}
-                {client.number ? `, Nº ${client.number}` : ''}
-                {client.neighborhood ? ` - ${client.neighborhood}` : ''}
-              </p>
-            )}
-            {/* 0.0.786: cidade/UF sem rótulo LOCAL — igual ao PDF exportado, que
-                junta cidade/UF à linha do endereço (LOCAL é o local de execução) */}
-            {(client?.city || client?.state) && (
-              <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                {client.city || 'RIO DE JANEIRO'} / {client.state || 'RJ'}
-              </p>
-            )}
-            {hasPrintContact && (
-              <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                CONTATO: {printContactText}
+                {[clientDocLine, clientStateReg].filter(Boolean).join(' · ')}
+                {clientDocLine && clientStateReg && hasPrintContact ? ' · ' : ''}
+                {hasPrintContact ? `CONTATO: ${printContactText}` : ''}
               </p>
             )}
           </div>

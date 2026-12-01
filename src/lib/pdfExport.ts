@@ -42,6 +42,11 @@ import {
 import { wrapPdfText, measurePdfText } from '@/lib/pdfTextWrap'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
 import { formatRecipientContactDisplay } from '@/lib/recipientUtils'
+import {
+  buildCadastroContactLine,
+  getCadastroPrintContact,
+  resolveCadastroPrintContact,
+} from '@/lib/cadastroPrintContact'
 
 /**
  * Quebra de linha para textos do cabeçalho do PDF que podem ultrapassar a
@@ -495,10 +500,17 @@ export async function exportProposalToPdf(
   const clientNameShift = (clientNameLines.length - 1) * clientNameLineH
 
   const clientDoc = client?.cnpj ? `CNPJ: ${client.cnpj}` : client?.cpf ? `CPF: ${client.cpf}` : ''
-  if (clientDoc) {
-    drawTextWrapped(doc, clientDoc.toUpperCase(), {
+  // [0.0.1059] INSC. ESTADUAL na mesma linha do CNPJ (quando houver espaço) —
+  // senão em linha própria logo abaixo.
+  const clientStateReg = client?.state_registration
+    ? `INSC. ESTADUAL: ${client.state_registration}`
+    : ''
+  const clientDocLine = [clientDoc, clientStateReg].filter(Boolean).join(' · ')
+  const clientDocY = currentY + 36 + clientNameShift
+  if (clientDocLine) {
+    drawTextWrapped(doc, clientDocLine.toUpperCase(), {
       x: marginX + 8,
-      y: currentY + 36 + clientNameShift,
+      y: clientDocY,
       maxWidth: clientColMaxW,
       fontSize: 7.5,
       font: 'F1',
@@ -508,14 +520,21 @@ export async function exportProposalToPdf(
     })
   }
 
+  // [0.0.1059] Endereço completo (logradouro, nº, bairro, cidade-UF, CEP) na linha
+  // logo abaixo do nome — padrão do cabeçalho da empresa na folha.
   const clientAddress = [
-    client?.address,
-    client?.number ? `Nº ${client.number}` : '',
-    client?.neighborhood,
-    client?.city ? `${client.city}/${client?.state || 'RJ'}` : '',
+    [client?.address?.trim(), client?.number?.trim() ? `Nº ${client.number.trim()}` : '']
+      .filter(Boolean)
+      .join(', '),
+    client?.complement?.trim(),
+    client?.neighborhood?.trim(),
+    [client?.city?.trim() || 'RIO DE JANEIRO', client?.state?.trim() || 'RJ']
+      .filter(Boolean)
+      .join('/'),
+    client?.postal_code?.trim() ? `CEP ${client.postal_code.trim()}` : '',
   ]
     .filter(Boolean)
-    .join(', ')
+    .join(' - ')
     .toUpperCase()
 
   if (clientAddress) {
@@ -531,22 +550,23 @@ export async function exportProposalToPdf(
     })
   }
 
-  // [0.0.1049] CONTATO: nome da pessoa confirmada no envio (com o contato do canal
-  // escolhido) quando o envio passou pelo modal; sem seleção, o comportamento
-  // atual — contato genérico do cadastro.
-  const clientContact = sentContact?.name
-    ? `NOME: ${sentContact.name}` +
-      (sentContact.whatsapp ? ` - ${formatRecipientContactDisplay(sentContact.whatsapp)}` : '') +
-      (sentContact.email ? ` - ${sentContact.email}` : '')
-    : [
-        client?.phone || client?.whatsapp
-          ? formatRecipientContactDisplay(client.phone || client.whatsapp)
-          : '',
-        client?.email,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-  const clientContactText = clientContact.toUpperCase()
+  // [0.0.1049/0.0.1059] CONTATO: nome da pessoa confirmada no envio (com o canal
+  // escolhido) quando o envio passou pelo modal — mesmo sem nome (fallback do
+  // cadastro já vem FILTRADO e MASCARADO por resolveCadastroPrintContact, nunca
+  // "(55) 211"); sem nada, o contato do cadastro, também filtrado/mascarado.
+  const sent =
+    sentContact?.name || sentContact?.whatsapp || sentContact?.email
+      ? sentContact
+      : resolveCadastroPrintContact(client)
+  const clientContact = sent
+    ? `NOME: ${sent.name || ''}` +
+      (sent.whatsapp ? ` - ${formatRecipientContactDisplay(sent.whatsapp)}` : '') +
+      (sent.email ? ` - ${sent.email}` : '')
+    : ''
+  const clientContactText = clientContact
+    .replace(/^NOME:\s*$/, '')
+    .trim()
+    .toUpperCase()
   if (clientContactText) {
     drawTextWrapped(doc, clientContactText, {
       x: marginX + 8,
@@ -1553,8 +1573,13 @@ export async function exportOrderToPdf(
   const clientNameShift = (clientNameLines.length - 1) * clientNameLineH
 
   const clientDoc = client?.cnpj ? `CNPJ: ${client.cnpj}` : client?.cpf ? `CPF: ${client.cpf}` : ''
-  if (clientDoc) {
-    drawTextWrapped(doc, clientDoc.toUpperCase(), {
+  // [0.0.1059] INSC. ESTADUAL junto ao CNPJ na OS também (mesma regra da PS).
+  const clientStateReg = client?.state_registration
+    ? `INSC. ESTADUAL: ${client.state_registration}`
+    : ''
+  const clientDocLine = [clientDoc, clientStateReg].filter(Boolean).join(' · ')
+  if (clientDocLine) {
+    drawTextWrapped(doc, clientDocLine.toUpperCase(), {
       x: marginX + 8,
       y: currentY + 36 + clientNameShift,
       maxWidth: clientColMaxW,
@@ -1566,14 +1591,21 @@ export async function exportOrderToPdf(
     })
   }
 
+  // [0.0.1059] Endereço completo (logradouro, nº, bairro, cidade-UF, CEP) — mesma
+  // regra da PS, padrão do cabeçalho da empresa.
   const clientAddress = [
-    client?.address,
-    client?.number ? `Nº ${client.number}` : '',
-    client?.neighborhood,
-    client?.city ? `${client.city}/${client?.state || 'RJ'}` : '',
+    [client?.address?.trim(), client?.number?.trim() ? `Nº ${client.number.trim()}` : '']
+      .filter(Boolean)
+      .join(', '),
+    client?.complement?.trim(),
+    client?.neighborhood?.trim(),
+    [client?.city?.trim() || 'RIO DE JANEIRO', client?.state?.trim() || 'RJ']
+      .filter(Boolean)
+      .join('/'),
+    client?.postal_code?.trim() ? `CEP ${client.postal_code.trim()}` : '',
   ]
     .filter(Boolean)
-    .join(', ')
+    .join(' - ')
     .toUpperCase()
 
   if (clientAddress) {
@@ -1589,12 +1621,12 @@ export async function exportOrderToPdf(
     })
   }
 
-  const clientContact = [client?.phone || client?.whatsapp, client?.email]
-    .filter(Boolean)
-    .join(' · ')
-    .toUpperCase()
+  // [0.0.1059] CONTATO da OS: contato do cadastro FILTRADO e MASCARADO (nunca um
+  // phone truncado tipo "(55) 211"), com rótulo CONTATO igual à impressão HTML.
+  const cadastro = getCadastroPrintContact(client)
+  const clientContact = buildCadastroContactLine(cadastro).toUpperCase()
   if (clientContact) {
-    drawTextWrapped(doc, clientContact, {
+    drawTextWrapped(doc, `CONTATO: ${clientContact}`, {
       x: marginX + 8,
       y: currentY + 58 + clientNameShift,
       maxWidth: clientColMaxW,

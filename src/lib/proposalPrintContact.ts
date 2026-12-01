@@ -12,7 +12,7 @@
 import type { ServiceProposalModel } from '@/services/serviceProposals'
 import type { ClientModel } from '@/services/clients'
 import { collectClientRecipients } from '@/lib/clientRecipients'
-import { formatRecipientContactDisplay } from '@/lib/recipientUtils'
+import { resolveCadastroPrintContact } from '@/lib/cadastroPrintContact'
 
 export interface ProposalPrintContact {
   name: string
@@ -69,7 +69,8 @@ export function readLastSentContact(proposalId: string): ProposalPrintContact | 
  * Contato do impresso da LISTAGEM:
  * 1. Registro do último envio (sessionStorage) casado com o cadastro — nome da
  *    pessoa + canal confirmado (WhatsApp/e-mail);
- * 2. Sem registro: contato genérico do cadastro FORMATADO (DDI removido, máscara).
+ * 2. Sem registro: contato do cadastro FILTRADO e FORMATADO
+ *    (resolveCadastroPrintContact — nunca lixo tipo "(55) 211").
  */
 export function resolveProposalPrintContact(
   proposal: ServiceProposalModel,
@@ -98,13 +99,8 @@ export function resolveProposalPrintContact(
     return { name: last.name, whatsapp: last.whatsapp, email: last.email }
   }
 
-  // Fallback: contato genérico do cadastro, formatado (remove DDI 55 e mascara).
-  const phone = (client?.phone || client?.whatsapp || '').trim()
-  const email = (client?.email || '').trim()
-  if (!phone && !email) return null
-  return {
-    name: '',
-    whatsapp: phone ? formatRecipientContactDisplay(phone) : undefined,
-    email: email || undefined,
-  }
+  // Fallback: contato do cadastro FILTRADO e FORMATADO (0.0.1059) — o campo
+  // phone do cadastro pode vir com lixo tipo "(55) 211" (DDI + DDD sem número);
+  // esse valor NUNCA é impresso: cai para o whatsapp/e-mail válidos do cadastro.
+  return resolveCadastroPrintContact(client)
 }
