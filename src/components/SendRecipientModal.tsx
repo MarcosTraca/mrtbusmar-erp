@@ -87,6 +87,11 @@ export interface SendExtrasPayload {
    * principal. WhatsApp: cada cópia abre um wa.me próprio; E-mail: vão em CC.
    */
   copyRecipients?: { name: string; role?: string; whatsapp?: string; email?: string }[]
+  /**
+   * [0.0.1066] COM/SEM VALORES das tags de serviço. SEM VALORES por padrão ao
+   * abrir o modal (pedido do usuário); o usuário pode trocar para COM VALORES.
+   */
+  hidePrices?: boolean
 }
 
 interface SendRecipientModalProps {
@@ -110,6 +115,8 @@ interface SendRecipientModalProps {
   defaultUnitId?: string
   /** Formato do documento: PDF anexado ou LINK público (padrão: LINK) */
   docFormat?: SendDocFormat
+  /** [0.0.1066] Estado inicial do toggle COM/SEM VALORES (padrão: SEM VALORES) */
+  defaultHidePrices?: boolean
   /** Texto do horário de funcionamento (company_profile.operating_hours). Vazio = bloco indisponível */
   operatingHoursText?: string
   /** Janelas de entrega/retirada calculadas do turno do colaborador (["DAS 08:10 ÀS 11:30", ...]) */
@@ -140,6 +147,7 @@ export function SendRecipientModal({
   defaultBankId = '',
   units = [],
   defaultUnitId = '',
+  defaultHidePrices = true,
   docFormat: docFormatProp,
   operatingHoursText = '',
   pickupWindowsText = [],
@@ -151,6 +159,9 @@ export function SendRecipientModal({
   const [docFormat, setDocFormat] = useState<SendDocFormat>(
     docFormatProp ?? DEFAULT_SEND_DOC_FORMAT,
   )
+  // [0.0.1066] COM/SEM VALORES das tags de serviço — SEM VALORES vem marcado por
+  // padrão em TODAS as aberturas do modal (PS, OS e reenvio de link).
+  const [hidePrices, setHidePrices] = useState(defaultHidePrices)
   const [phone, setPhone] = useState(defaultPhone)
   const [email, setEmail] = useState(defaultEmail)
   const [touchedPhone, setTouchedPhone] = useState(false)
@@ -292,6 +303,7 @@ export function SendRecipientModal({
     if (open) {
       setChannel('whatsapp')
       setDocFormat(docFormatProp ?? DEFAULT_SEND_DOC_FORMAT)
+      setHidePrices(defaultHidePrices)
       setPhone(autoPhone)
       setEmail(autoEmail)
       setTouchedPhone(false)
@@ -313,7 +325,7 @@ export function SendRecipientModal({
       setCopySyncedPhone(false)
       setCopySyncedEmail(false)
     }
-  }, [open, autoPhone, autoEmail, defaultBankId, defaultUnitId, docFormatProp])
+  }, [open, autoPhone, autoEmail, defaultBankId, defaultUnitId, docFormatProp, defaultHidePrices])
 
   /** Ao trocar de canal, autopreenche o campo do canal se ainda não foi editado
    *  (0.0.1048: autopreenchimento só quando há APENAS UM contato no canal).
@@ -426,6 +438,7 @@ export function SendRecipientModal({
     }
     const extras: SendExtrasPayload = {
       docFormat,
+      hidePrices,
       includeProposal: enableExtras ? includeProposal : true,
       includeOperatingHours: includeOperatingHours && hasOperatingHours,
       includePickupWindows: includePickupWindows && hasPickupWindows,
@@ -682,6 +695,42 @@ export function SendRecipientModal({
               {docFormat === 'pdf'
                 ? 'Gera o PDF da proposta e envia como anexo / download.'
                 : 'Envia o link público da proposta — o cliente abre no navegador.'}
+            </p>
+          </div>
+
+          {/* [0.0.1066] VALORES: SEM VALORES por padrão (tags de serviço sem R$) */}
+          <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
+            <Label className="text-xs uppercase font-bold text-[#2070A0]">
+              Valores das tags de serviço
+            </Label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setHidePrices(false)}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
+                  !hidePrices
+                    ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
+                    : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
+                }`}
+              >
+                COM VALORES
+              </button>
+              <button
+                type="button"
+                onClick={() => setHidePrices(true)}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
+                  hidePrices
+                    ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
+                    : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
+                }`}
+              >
+                SEM VALORES
+              </button>
+            </div>
+            <p className="text-[11px] text-[#64748B]">
+              {hidePrices
+                ? 'As tags de serviço saem SEM os valores (R$) — quantidade e totais permanecem.'
+                : 'O envio sai COM os valores (R$) das tags de serviço.'}
             </p>
           </div>
 

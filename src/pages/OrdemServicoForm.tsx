@@ -10552,6 +10552,7 @@ export function OrdemServicoForm() {
           docFormat="link"
           clientRecipients={quickSendClientRecipients}
           copyRecipients={quickSendClientRecipients}
+          // [0.0.1066] SEM VALORES vem marcado por padrão ao abrir o modal da OS
           onSend={handleQuickSend}
         />
       )}

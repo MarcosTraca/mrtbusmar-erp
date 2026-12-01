@@ -1111,6 +1111,8 @@ export default function PropostasServico() {
     recipient?: string,
     contactName?: string | null,
     copyRecipients?: SendExtrasPayload['copyRecipients'],
+    // [0.0.1066] SEM VALORES é o padrão do reenvio (undefined = SEM VALORES)
+    hidePrices?: boolean,
   ) => {
     setApprovalResendLoadingId(workingProp.id)
     try {
@@ -1148,7 +1150,8 @@ export default function PropostasServico() {
           customCollaborator: collaboratorSignature,
           customTemplate,
           channel: 'whatsapp',
-          hidePrices: false,
+          // [0.0.1066] SEM VALORES por padrão (extras.hidePrices do modal)
+          hidePrices: hidePrices !== false,
           predeterminedNotes,
         })
         // Padrão do projeto: saudação canônica única no topo + corpo sem URLs de imagem/logo
@@ -1188,7 +1191,8 @@ export default function PropostasServico() {
           customCollaborator: collaboratorSignature,
           customTemplate,
           channel: 'email',
-          hidePrices: false,
+          // [0.0.1066] SEM VALORES por padrão (extras.hidePrices do modal)
+          hidePrices: hidePrices !== false,
           predeterminedNotes,
         })
         const withGreeting = applyCanonicalGreeting(
@@ -1259,6 +1263,8 @@ export default function PropostasServico() {
       recipient,
       extras?.contact?.name || null,
       extras?.copyRecipients,
+      // [0.0.1066] SEM VALORES vem marcado por padrão no reenvio (extras.hidePrices)
+      extras?.hidePrices,
     )
   }
 
