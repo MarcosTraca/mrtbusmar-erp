@@ -203,10 +203,50 @@ export function SendRecipientModal({
     [channel, waRecipients, emailRecipients],
   )
   const [selectedCopies, setSelectedCopies] = useState<string[]>([])
-  const toggleCopy = (key: string) =>
-    setSelectedCopies((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
-    )
+  // [0.0.1046] Controle de "campo já espelhado pela seleção de cópia" por canal:
+  // enquanto ativo, o campo segue a última pessoa marcada; o usuário recupera o
+  // controle ao digitar no campo ou escolher alguém na lista suspensa.
+  const [copySyncedPhone, setCopySyncedPhone] = useState(false)
+  const [copySyncedEmail, setCopySyncedEmail] = useState(false)
+
+  // O campo editável do canal ativo espelha a última pessoa marcada em
+  // ENVIAR TAMBÉM PARA: marcar preenche o campo com o contato dela; desmarcar
+  // tudo volta ao destinatário padrão. O envio usa o valor do campo no momento
+  // da confirmação (comportamento antigo preservado).
+  const toggleCopy = (key: string) => {
+    const next = selectedCopies.includes(key)
+      ? selectedCopies.filter((k) => k !== key)
+      : [...selectedCopies, key]
+    setSelectedCopies(next)
+    if (channel === 'whatsapp') {
+      if (next.length > selectedCopies.length) {
+        const opt = copyOptions.find((o) => o.key === key)
+        const value = formatWaDisplay(opt?.whatsapp || opt?.phone || '')
+        if (value) {
+          setPhone(value)
+          setTouchedPhone(true)
+          setCopySyncedPhone(true)
+        }
+      } else if (next.length === 0) {
+        setPhone(autoPhone)
+        setTouchedPhone(false)
+        setCopySyncedPhone(false)
+      }
+    } else {
+      if (next.length > selectedCopies.length) {
+        const opt = copyOptions.find((o) => o.key === key)
+        if (opt?.email) {
+          setEmail(opt.email)
+          setTouchedEmail(true)
+          setCopySyncedEmail(true)
+        }
+      } else if (next.length === 0) {
+        setEmail(autoEmail)
+        setTouchedEmail(false)
+        setCopySyncedEmail(false)
+      }
+    }
+  }
   /** Pessoas marcadas, já com o destino resolvido no canal ativo. */
   const resolvedCopies = useMemo(
     () =>
@@ -249,32 +289,51 @@ export function SendRecipientModal({
       setContactOpen(false)
       setSelectedContact(null)
       setSelectedCopies([])
+      setCopySyncedPhone(false)
+      setCopySyncedEmail(false)
     }
   }, [open, autoPhone, autoEmail, defaultBankId, defaultUnitId, docFormatProp])
 
-  /** Ao trocar de canal, autopreenche o campo do canal se ainda não foi editado. */
+  /** Ao trocar de canal, autopreenche o campo do canal se ainda não foi editado.
+   *  [0.0.1046] Havendo pessoas marcadas, o campo do novo canal mostra a última
+   *  marcada (mesma pessoa pode ter WhatsApp e e-mail no cadastro). */
   const handleChannelChange = (next: SendChannel) => {
     setChannel(next)
+    const lastCopyKey = selectedCopies[selectedCopies.length - 1]
+    const lastCopy = lastCopyKey ? copyOptions.find((o) => o.key === lastCopyKey) || null : null
     if (next === 'email') {
-      if (!touchedEmail) setEmail(autoEmail)
+      if (copySyncedEmail && lastCopy?.email) {
+        setEmail(lastCopy.email)
+      } else if (!touchedEmail) {
+        setEmail(autoEmail)
+      }
       setContactTerm('')
       setContactOpen(false)
     } else {
-      if (!touchedPhone) setPhone(autoPhone)
+      if (copySyncedPhone && lastCopy) {
+        const wa = formatWaDisplay(lastCopy.whatsapp || lastCopy.phone || '')
+        if (wa) setPhone(wa)
+      } else if (!touchedPhone) {
+        setPhone(autoPhone)
+      }
       setContactTerm('')
       setContactOpen(false)
     }
   }
 
-  /** Escolhe um contato da lista suspensa e preenche o campo do canal ativo. */
+  /** Escolhe um contato da lista suspensa e preenche o campo do canal ativo.
+   *  [0.0.1046] Escolha manual devolve o controle do campo ao usuário: o espelho
+   *  da seleção de cópia (copySynced) deixa de sobrepor o que foi digitado. */
   const handlePickContact = (opt: ClientRecipientOption) => {
     setSelectedContact(opt)
     if (channel === 'whatsapp') {
       setPhone(opt.whatsapp || opt.phone || autoPhone)
       setTouchedPhone(true)
+      setCopySyncedPhone(false)
     } else {
       setEmail(opt.email || autoEmail)
       setTouchedEmail(true)
+      setCopySyncedEmail(false)
     }
     setContactTerm('')
     setContactOpen(false)
@@ -434,6 +493,7 @@ export function SendRecipientModal({
                 onFocus={() => setTouchedPhone(true)}
                 onChange={(e) => {
                   setTouchedPhone(true)
+                  setCopySyncedPhone(false)
                   setPhone(formatWaDisplay(e.target.value))
                 }}
                 placeholder="5511999999999"
@@ -474,6 +534,7 @@ export function SendRecipientModal({
                 onFocus={() => setTouchedEmail(true)}
                 onChange={(e) => {
                   setTouchedEmail(true)
+                  setCopySyncedEmail(false)
                   setEmail(e.target.value)
                 }}
                 placeholder="destinatario@empresa.com.br"
