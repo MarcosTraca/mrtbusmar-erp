@@ -41,7 +41,6 @@ import {
 } from '@/lib/formatters'
 import { wrapPdfText, measurePdfText } from '@/lib/pdfTextWrap'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
-import { formatRecipientContactDisplay } from '@/lib/recipientUtils'
 import {
   buildCadastroContactLine,
   getCadastroPrintContact,
@@ -170,7 +169,10 @@ export async function exportProposalToPdf(
   options?: ExportProposalPdfOptions,
 ): Promise<void> {
   const hidePrices = Boolean(options?.hidePrices)
+  // [0.0.1060] o bloco DADOS DO CLIENTE não imprime mais contato; o parâmetro
+  // "contact" segue aceito (compat) e agora é usado só pelo CONTATO do TOPO da folha.
   const sentContact = options?.contact || null
+  void sentContact
   const doc = new SimplePdfDocument()
   const marginX = 36 // ~12.7 mm
   const contentWidth = doc.pageWidth - marginX * 2
@@ -520,6 +522,8 @@ export async function exportProposalToPdf(
     })
   }
 
+  // [0.0.1060] Bloco DADOS DO CLIENTE = apenas nome, endereço e CNPJ/Inscrição
+  // Estadual — o CONTATO saiu do bloco (segue apenas no topo da folha).
   // [0.0.1059] Endereço completo (logradouro, nº, bairro, cidade-UF, CEP) na linha
   // logo abaixo do nome — padrão do cabeçalho da empresa na folha.
   const clientAddress = [
@@ -541,36 +545,6 @@ export async function exportProposalToPdf(
     drawTextWrapped(doc, clientAddress, {
       x: marginX + 8,
       y: currentY + 47 + clientNameShift,
-      maxWidth: clientColMaxW,
-      fontSize: 7,
-      font: 'F1',
-      color: COLOR_MUTED,
-      lineHeight: 9,
-      maxLines: 1,
-    })
-  }
-
-  // [0.0.1049/0.0.1059] CONTATO: nome da pessoa confirmada no envio (com o canal
-  // escolhido) quando o envio passou pelo modal — mesmo sem nome (fallback do
-  // cadastro já vem FILTRADO e MASCARADO por resolveCadastroPrintContact, nunca
-  // "(55) 211"); sem nada, o contato do cadastro, também filtrado/mascarado.
-  const sent =
-    sentContact?.name || sentContact?.whatsapp || sentContact?.email
-      ? sentContact
-      : resolveCadastroPrintContact(client)
-  const clientContact = sent
-    ? `NOME: ${sent.name || ''}` +
-      (sent.whatsapp ? ` - ${formatRecipientContactDisplay(sent.whatsapp)}` : '') +
-      (sent.email ? ` - ${sent.email}` : '')
-    : ''
-  const clientContactText = clientContact
-    .replace(/^NOME:\s*$/, '')
-    .trim()
-    .toUpperCase()
-  if (clientContactText) {
-    drawTextWrapped(doc, clientContactText, {
-      x: marginX + 8,
-      y: currentY + 58 + clientNameShift,
       maxWidth: clientColMaxW,
       fontSize: 7,
       font: 'F1',
@@ -1591,6 +1565,8 @@ export async function exportOrderToPdf(
     })
   }
 
+  // [0.0.1060] Bloco DADOS DO CLIENTE da OS = apenas nome, endereço e
+  // CNPJ/Inscrição Estadual — o CONTATO saiu do bloco (segue apenas no topo).
   // [0.0.1059] Endereço completo (logradouro, nº, bairro, cidade-UF, CEP) — mesma
   // regra da PS, padrão do cabeçalho da empresa.
   const clientAddress = [
@@ -1612,23 +1588,6 @@ export async function exportOrderToPdf(
     drawTextWrapped(doc, clientAddress, {
       x: marginX + 8,
       y: currentY + 47 + clientNameShift,
-      maxWidth: clientColMaxW,
-      fontSize: 7,
-      font: 'F1',
-      color: COLOR_MUTED,
-      lineHeight: 9,
-      maxLines: 1,
-    })
-  }
-
-  // [0.0.1059] CONTATO da OS: contato do cadastro FILTRADO e MASCARADO (nunca um
-  // phone truncado tipo "(55) 211"), com rótulo CONTATO igual à impressão HTML.
-  const cadastro = getCadastroPrintContact(client)
-  const clientContact = buildCadastroContactLine(cadastro).toUpperCase()
-  if (clientContact) {
-    drawTextWrapped(doc, `CONTATO: ${clientContact}`, {
-      x: marginX + 8,
-      y: currentY + 58 + clientNameShift,
       maxWidth: clientColMaxW,
       fontSize: 7,
       font: 'F1',

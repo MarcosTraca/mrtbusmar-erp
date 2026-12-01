@@ -22,12 +22,6 @@ import {
   formatInstallmentLabel,
 } from '@/lib/formatters'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
-import { formatRecipientContactDisplay } from '@/lib/recipientUtils'
-import {
-  buildCadastroContactLine,
-  getCadastroPrintContact,
-  resolveCadastroPrintContact,
-} from '@/lib/cadastroPrintContact'
 
 interface ProposalPrintViewProps {
   proposal: ServiceProposalModel
@@ -38,8 +32,8 @@ interface ProposalPrintViewProps {
   /**
    * [0.0.1049] Contato confirmado no envio pelo modal de destinatários
    * (SendRecipientModal): nome da pessoa + canal confirmado (WhatsApp ou e-mail).
-   * Presente = a linha CONTATO do impresso mostra esse nome e esse contato.
-   * Ausente = comportamento atual (primeiro contato genérico do cadastro).
+   * Presente = a linha CONTATO do cabeçalho/topo da folha mostra esse nome e
+   * esse contato. Ausente = comportamento atual (contato genérico do cadastro).
    */
   contact?: { name: string; whatsapp?: string; email?: string } | null
 }
@@ -91,21 +85,8 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
     ref,
   ) => {
     const client = proposal.expand?.client
-    // [0.0.1059] Contato da linha CONTATO: o confirmado no envio pelo modal
-    // (nome da pessoa + canal), mesmo sem nome (fallback do cadastro já vem
-    // FILTRADO e MASCARADO por resolveCadastroPrintContact — nunca "(55) 211");
-    // sem nada, o contato genérico do cadastro, também filtrado/mascarado.
-    const sent =
-      contact?.name || contact?.whatsapp || contact?.email
-        ? contact
-        : resolveCadastroPrintContact(client)
-    const printContactText =
-      sent.name || sent.whatsapp || sent.email
-        ? `NOME: ${sent.name}` +
-          (sent.whatsapp ? ` - ${formatRecipientContactDisplay(sent.whatsapp)}` : '') +
-          (sent.email ? ` - ${sent.email}` : '')
-        : buildCadastroContactLine(getCadastroPrintContact(client))
-    const hasPrintContact = Boolean(printContactText)
+    // [0.0.1060] O bloco DADOS DO CLIENTE não imprime mais CONTATO (saiu da folha).
+    // O contato permanece APENAS no cabeçalho/topo da folha (fora do bloco).
     // [0.0.1059] Linha de endereço do cadastro (logradouro, nº, bairro, cidade-UF, CEP)
     // e linha de documentos (CNPJ · Inscrição Estadual), no padrão do cabeçalho.
     const clientAddressLine = [
@@ -485,18 +466,17 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             <p className="font-bold text-xs text-gray-900 leading-tight uppercase">
               {client?.trade_name || client?.name || 'CLIENTE NÃO INFORMADO'}
             </p>
-            {/* [0.0.1059] Endereço completo em UMA linha, CNPJ/Insc. Estadual e
-                CONTATO agrupados logo abaixo do nome (igual ao PDF). */}
+            {/* [0.0.1060] Endereço completo em UMA linha e CNPJ/Insc. Estadual na
+                linha de baixo (igual ao PDF). O CONTATO sai do bloco — segue
+                apenas no cabeçalho/topo da folha. */}
             {clientAddressLine && (
               <p className="text-[10px] text-gray-700 leading-tight uppercase">
                 {clientAddressLine}
               </p>
             )}
-            {(clientDocLine || clientStateReg || hasPrintContact) && (
+            {(clientDocLine || clientStateReg) && (
               <p className="text-[10px] text-gray-700 leading-tight uppercase">
                 {[clientDocLine, clientStateReg].filter(Boolean).join(' · ')}
-                {clientDocLine && clientStateReg && hasPrintContact ? ' · ' : ''}
-                {hasPrintContact ? `CONTATO: ${printContactText}` : ''}
               </p>
             )}
           </div>
