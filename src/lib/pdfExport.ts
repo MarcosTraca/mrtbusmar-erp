@@ -769,8 +769,11 @@ export async function exportProposalToPdf(
         const rawQty = foundQtyKey ? Number(svcQtysMap[foundQtyKey]) : 1
         const qty = rawQty > 0 ? rawQty : 1
 
+        // [0.0.1070] SEM VALORES (hidePrices): esconde APENAS o R$ das tags de
+        // serviço — VALOR UNIT./SUBTOTAL das linhas e o VALOR TOTAL permanecem
+        // (regra da 0.0.1058).
         let valStr = ''
-        if (unitVal !== undefined && !isNaN(unitVal) && unitVal > 0) {
+        if (!hidePrices && unitVal !== undefined && !isNaN(unitVal) && unitVal > 0) {
           const subVal = unitVal * qty
           valStr =
             qty > 1
