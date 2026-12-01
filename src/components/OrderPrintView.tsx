@@ -570,38 +570,37 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             </div>
             {/* [0.0.1010] Grade no padrão da PS (.ps-items-table + bordas #DCE8D6):
                 herda a correção de impressão da borda QTD [0.0.1002] */}
+            {/* 0.0.1058: cabeçalho SEMPRE azul institucional (#2070A0) com letra branca,
+                e colunas QTD/VALOR UNIT./SUBTOTAL presentes nos dois modos (COM e SEM
+                VALORES) — hidePrices esconde APENAS o R$ das tags de serviço. */}
             <table className="ps-items-table w-full text-left border-collapse border border-[#DCE8D6] text-[10.5px]">
               <thead>
-                <tr className="bg-[#F8FAF7] text-[#22301E] font-semibold border-b border-[#DCE8D6] text-left">
-                  <th className="border border-[#DCE8D6] py-1.5 px-2.5 w-12 text-center uppercase text-[9.5px]">
+                <tr className="bg-[#2070A0] text-white font-semibold border-b border-[#2070A0] text-left">
+                  <th className="border border-[#2070A0] py-1.5 px-2.5 w-12 text-center uppercase text-[9.5px]">
                     Item
                   </th>
-                  <th className="border border-[#DCE8D6] py-1.5 px-2.5 w-24 text-center uppercase text-[9.5px]">
+                  <th className="border border-[#2070A0] py-1.5 px-2.5 w-24 text-center uppercase text-[9.5px]">
                     Código
                   </th>
-                  <th className="border border-[#DCE8D6] py-1.5 px-2.5 uppercase text-[9.5px]">
+                  <th className="border border-[#2070A0] py-1.5 px-2.5 uppercase text-[9.5px]">
                     Descrição dos Serviços / Peças
                   </th>
-                  <th className="border border-[#DCE8D6] py-1.5 px-2 w-24 text-center uppercase text-[9.5px]">
+                  <th className="border border-[#2070A0] py-1.5 px-2 w-24 text-center uppercase text-[9.5px]">
                     Quantidade
                   </th>
-                  {!hidePrices && (
-                    <>
-                      <th className="border border-[#DCE8D6] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
-                        Valor Unitário
-                      </th>
-                      <th className="border border-[#DCE8D6] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
-                        Subtotal
-                      </th>
-                    </>
-                  )}
+                  <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                    Valor Unitário
+                  </th>
+                  <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                    Subtotal
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {items.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={hidePrices ? 4 : 6}
+                      colSpan={6}
                       className="border border-[#DCE8D6] p-4 text-center text-gray-500 italic"
                     >
                       Nenhum item discriminado.
@@ -857,16 +856,14 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                       <td className="border border-[#DCE8D6] py-2 px-3 text-center font-mono text-gray-800">
                         {item.quantity} {item.unit || 'un'}
                       </td>
-                      {!hidePrices && (
-                        <>
-                          <td className="border border-[#DCE8D6] py-2 px-3 text-right font-mono text-gray-800">
-                            {formatCurrencyBRL(item.unitPrice)}
-                          </td>
-                          <td className="border border-[#DCE8D6] py-2 px-3 text-right font-mono font-bold text-gray-900">
-                            {formatCurrencyBRL(item.subtotal)}
-                          </td>
-                        </>
-                      )}
+                      {/* 0.0.1058: VALOR UNIT. e SUBTOTAL do item PERMANECEM também na
+                          variante SEM VALORES (mesma regra da PS) */}
+                      <td className="border border-[#DCE8D6] py-2 px-3 text-right font-mono text-gray-800">
+                        {formatCurrencyBRL(item.unitPrice)}
+                      </td>
+                      <td className="border border-[#DCE8D6] py-2 px-3 text-right font-mono font-bold text-gray-900">
+                        {formatCurrencyBRL(item.subtotal)}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -874,17 +871,16 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             </table>
 
             {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (SEM LINHAS EXTRAS)
-                [0.0.1010] Caixa de valor total no padrão da PS */}
-            {!hidePrices && (
-              <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-3 mt-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg">
-                <span className="font-bold text-[11px] uppercase text-[#22301E] tracking-wide">
-                  VALOR TOTAL DA OS:
-                </span>
-                <span className="font-mono font-bold text-sm text-[#2E7D32]">
-                  {formatCurrencyBRL(order.total || 0)}
-                </span>
-              </div>
-            )}
+                [0.0.1010] Caixa de valor total no padrão da PS
+                0.0.1058: o VALOR TOTAL da OS PERMANECE também na variante SEM VALORES */}
+            <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-3 mt-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg">
+              <span className="font-bold text-[11px] uppercase text-[#22301E] tracking-wide">
+                VALOR TOTAL DA OS:
+              </span>
+              <span className="font-mono font-bold text-sm text-[#2E7D32]">
+                {formatCurrencyBRL(order.total || 0)}
+              </span>
+            </div>
           </div>
 
           {/* [0.0.866] Spacer flex: absorve o espaço em branco entre o conteúdo e os

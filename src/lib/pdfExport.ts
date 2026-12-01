@@ -109,6 +109,8 @@ function findCompForItem(data: any, item: any, idx: number): any | null {
 // Cores canônicas em RGB 0..1
 const COLOR_BLUE: [number, number, number] = [0x20 / 255, 0x70 / 255, 0xa0 / 255] // #2070A0
 const COLOR_DARK: [number, number, number] = [0x22 / 255, 0x30 / 255, 0x1e / 255]
+// 0.0.1058: texto branco do cabeçalho azul da tabela de itens (PS e OS)
+const HEADER_TEXT_WHITE: [number, number, number] = [1, 1, 1]
 const COLOR_MUTED: [number, number, number] = [0x6e / 255, 0x7a / 255, 0x68 / 255]
 const COLOR_BORDER: [number, number, number] = [0xdc / 255, 0xe8 / 255, 0xd6 / 255]
 const COLOR_BG_LIGHT: [number, number, number] = [0xf8 / 255, 0xfa / 255, 0xf7 / 255]
@@ -659,7 +661,6 @@ export async function exportProposalToPdf(
   // topo de cada nova página.
   // 0.0.1057: cabeçalho SEMPRE azul institucional (#2070A0) com letra branca,
   // nos dois modos (COM e SEM VALORES) — não depende mais de hidePrices.
-  const HEADER_TEXT_WHITE: [number, number, number] = [1, 1, 1]
   const drawItemsTableHeader = () => {
     doc.drawRect({
       x: marginX,
