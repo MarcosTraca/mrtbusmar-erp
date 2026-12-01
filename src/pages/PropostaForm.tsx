@@ -1042,7 +1042,22 @@ export default function PropostaForm() {
     name: string
     whatsapp?: string
     email?: string
-  } | null>(null)
+  } | null>(() => {
+    // [0.0.1052] Persiste o contato confirmado no modal por proposta (sessionStorage):
+    // sem isso, imprimir/gerar PDF DEPOIS de recarregar a página perde o nome da
+    // pessoa selecionada e a linha CONTATO volta ao padrão embaralhado.
+    try {
+      if (!id || id === 'nova' || id === 'novo') return null
+      const raw = sessionStorage.getItem(`lastSentContact:${id}`)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      return parsed && typeof parsed.name === 'string' && parsed.name.trim()
+        ? (parsed as { name: string; whatsapp?: string; email?: string })
+        : null
+    } catch {
+      return null
+    }
+  })
   // Extras do ENVIAR (dados bancários/PIX e localização MATRIZ/FILIAL)
   const [quickSendBanks, setQuickSendBanks] = useState<BankModel[]>([])
   const [quickSendUnits, setQuickSendUnits] = useState<ProductionUnitModel[]>([])
@@ -4530,10 +4545,26 @@ export default function PropostaForm() {
     // contatos do cadastro. Achou = nome da pessoa vai para a linha CONTATO do
     // impresso/PDF; não achou (destinatário livre fora do cadastro) = cai no padrão.
     const digitsOnly = (v: string) => String(v || '').replace(/\D/g, '')
+    // [0.0.1052] Casamento tolerante a DDI: o cadastro pode gravar o número COM DDI 55
+    // (ex.: 5521979930116) enquanto o campo editável mostra só (21) 97993-0116 — a
+    // comparação exata de dígitos falhava e a linha CONTATO do impresso/PDF voltava
+    // ao padrão. Compara sem DDI e aceita sufixo de 10+ dígitos.
+    const stripDdi = (d: string) => (d.length > 11 && d.startsWith('55') ? d.slice(2) : d)
+    const samePhone = (a: string, b: string) => {
+      const da = stripDdi(digitsOnly(a))
+      const db = stripDdi(digitsOnly(b))
+      if (!da || !db) return false
+      if (da === db) return true
+      const min = Math.min(da.length, db.length)
+      return min >= 10 && da.slice(-min) === db.slice(-min)
+    }
     const sentRecipient = quickSendClientRecipients.find((o) =>
       channel === 'whatsapp'
-        ? digitsOnly(o.whatsapp || o.phone) === digitsOnly(recipient)
-        : (o.email || '').toLowerCase() === recipient.toLowerCase(),
+        ? samePhone(o.whatsapp || o.phone, recipient)
+        : (o.email || '').toLowerCase() ===
+          String(recipient || '')
+            .trim()
+            .toLowerCase(),
     )
     const sentContact = sentRecipient
       ? {
@@ -4546,6 +4577,15 @@ export default function PropostaForm() {
         }
       : null
     setLastSentContact(sentContact)
+    try {
+      if (id && id !== 'nova' && id !== 'novo') {
+        if (sentContact)
+          sessionStorage.setItem(`lastSentContact:${id}`, JSON.stringify(sentContact))
+        else sessionStorage.removeItem(`lastSentContact:${id}`)
+      }
+    } catch {
+      /* sessionStorage indisponível — segue sem persistir */
+    }
 
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),

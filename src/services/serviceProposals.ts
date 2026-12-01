@@ -2997,12 +2997,12 @@ export function buildProposalMessageBody(
   const shareUrl = hidePrices
     ? `${getProposalShareUrl(shareToken)}?valores=0`
     : getProposalShareUrl(shareToken)
-  // 0.0.734: Aprovado/Não Aprovado usam as rotas públicas curtas /a/<token> e
-  // /r/<token> nos DOIS canais (e-mail igual ao WhatsApp). As rotas curtas
-  // preservam acao+canal no destino e usam o mesmo origin do link /p/.
-  const canalQuery = channel === 'email' ? '?canal=email' : ''
-  const approveUrl = `${window.location.origin}/a/${shareToken}${canalQuery}`
-  const rejectUrl = `${window.location.origin}/r/${shareToken}${canalQuery}`
+  // [0.0.1052] Os links de aprovação/reprovação (/a/ e /r/) NÃO vão mais nas
+  // mensagens — a confirmação acontece DENTRO da página da proposta (link /p/),
+  // que continua oferecendo os botões Aprovado/Não Aprovado ao cliente.
+  void shareToken
+  const approveUrl = ''
+  const rejectUrl = ''
   const installmentsList = parseProposalInstallments(proposal.installments_data)
   const installmentsFormattedText =
     installmentsList.length > 0
@@ -3035,20 +3035,11 @@ export function buildProposalMessageBody(
       .replace(/material fornecido com certificado de usina\.?/gi, '')
       .replace(/material fornecido com certificado\.?/gi, '')
 
-    // Se o template contiver [ ] Aprovado ou [ ] Não Aprovado em formato legado e NÃO tiver {link_aprovado}/{link_rejeitado},
-    // converte para as tags {link_aprovado}/{link_rejeitado} antes da substituição atômica, evitando URLs duplicadas
-    if (/\[\s*\]\s*\*?Aprovado\*?/i.test(tpl) && !/\{link_aprovado\}/i.test(tpl)) {
-      tpl = tpl.replace(/\[\s*\]\s*\*?Aprovado\*?/gi, `✅ *Aprovado:* {link_aprovado}`)
-    } else {
-      // Se já tinha {link_aprovado}, limpa qualquer resquício de [ ] Aprovado para não duplicar
-      tpl = tpl.replace(/\[\s*\]\s*\*?Aprovado\*?/gi, '')
-    }
-
-    if (/\[\s*\]\s*\*?Não Aprovado\*?/i.test(tpl) && !/\{link_rejeitado\}/i.test(tpl)) {
-      tpl = tpl.replace(/\[\s*\]\s*\*?Não Aprovado\*?/gi, `❌ *Não Aprovado:* {link_rejeitado}`)
-    } else {
-      tpl = tpl.replace(/\[\s*\]\s*\*?Não Aprovado\*?/gi, '')
-    }
+    // [0.0.1052] Marcadores/checkboxes de Aprovado e Não Aprovado são removidos do
+    // template (legado [ ] Aprovado, {link_aprovado}, {link_rejeitado}) em TODOS os
+    // casos — a confirmação acontece só dentro da página da proposta.
+    tpl = tpl.replace(/\[\s*\]\s*\*?Aprovado\*?/gi, '')
+    tpl = tpl.replace(/\[\s*\]\s*\*?Não Aprovado\*?/gi, '')
 
     // 0.0.734: o bloco "Notas e Condições Gerais" NÃO vai em NENHUM canal —
     // o e-mail ficou igual ao WhatsApp (corpo enxuto)
@@ -3087,13 +3078,12 @@ export function buildProposalMessageBody(
       body = body.replace(new RegExp(escaped, 'gi'), () => value)
     })
 
-    // Se o customTemplate não contiver os links de aprovação, acrescenta no final
-    if (!body.includes(approveUrl)) {
-      body +=
-        `\n\nPara confirmar seu pedido, clique em uma das opções abaixo:\n` +
-        `✅ *Aprovado:* ${approveUrl}\n` +
-        `❌ *Não Aprovado:* ${rejectUrl}`
-    }
+    // [0.0.1052] Template de Dizeres citando {link_aprovado}/{link_rejeitado} ou o
+    // cabeçalho "Para confirmar seu pedido...": os resquícios saem do corpo final.
+    body = body
+      .replace(/\{link_aprovado\}/gi, '')
+      .replace(/\{link_rejeitado\}/gi, '')
+      .replace(/Para confirmar seu pedido, clique em uma das opções abaixo:/gi, '')
   } else {
     // 0.0.734: fechamento unificado — o e-mail usa o MESMO fechamento do WhatsApp,
     // sem "Departamento Financeiro" e sem bloco "Notas e Condições Gerais"
@@ -3131,10 +3121,7 @@ export function buildProposalMessageBody(
       (installmentsFormattedText ? `${installmentsFormattedText}\n` : '') +
       `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
-      fallbackClosing +
-      `Para confirmar seu pedido, clique em uma das opções abaixo:\n` +
-      `✅ *Aprovado:* ${approveUrl}\n` +
-      `❌ *Não Aprovado:* ${rejectUrl}`
+      fallbackClosing
   }
 
   // Se houver arquivos anexados para o envio, insere abaixo da proposta
@@ -3189,6 +3176,11 @@ export function buildProposalMessageBody(
       if (line.includes('Prezado cliente, informamos que os documentos fiscais')) {
         continue
       }
+      // [0.0.1052] Defesa final: nenhuma linha de confirmação de pedido sobrevive
+      // na mensagem (WhatsApp ou e-mail), em nenhum canal.
+      if (/Para confirmar seu pedido, clique em uma das op/i.test(line)) continue
+      if (/(✅|❌)\s*\**\s*(Aprovado|Não Aprovado)\s*\**\s*:/i.test(line)) continue
+      if (/(https?:\/\/\S+\/(a|r)\/\S+)/i.test(line)) continue
       out.push(line)
     }
     body = out
