@@ -25,6 +25,8 @@ export interface ClientContactPerson {
   phone?: string
   email?: string
   birthday?: string
+  /** [0.0.1043] E-mail de envio de nota fiscal (XML/PDF) por contato financeiro */
+  invoice_email?: string
 }
 
 export function parseClientContactList(raw: any): ClientContactPerson[] {

@@ -418,6 +418,8 @@ export default function ClienteForm() {
   const [loadingCrmData, setLoadingCrmData] = useState(false)
 
   // 6. Fiscal
+  // [0.0.1043] E-mail de envio de NF passou a ser POR CONTATO (invoice_email dentro de
+  // finance_contacts). Este state segue como espelho legado do 1º contato financeiro.
   const [invoiceEmail, setInvoiceEmail] = useState('')
 
   // 7. Observações (Lista interativa de observações internas com CRUD)
@@ -694,7 +696,14 @@ export default function ClienteForm() {
         }
 
         if (parsedFinance.length > 0) {
-          setFinanceContactsList(parsedFinance)
+          // [0.0.1043] Migração no ar: contatos financeiros salvos sem invoice_email
+          // herdam o invoice_email legado no PRIMEIRO contato.
+          setFinanceContactsList(
+            parsedFinance.map((contact, idx) => ({
+              ...contact,
+              invoice_email: contact.invoice_email || (idx === 0 ? c.invoice_email || '' : ''),
+            })),
+          )
         } else {
           setFinanceContactsList([
             {
@@ -704,6 +713,7 @@ export default function ClienteForm() {
               phone: c.finance_phone ? formatPhone(c.finance_phone) : '',
               email: c.finance_email || '',
               birthday: '',
+              invoice_email: c.invoice_email || '',
             },
           ])
         }
@@ -748,7 +758,10 @@ export default function ClienteForm() {
         setFinanceEmail(c.finance_email || '')
         setFinancePhone(c.finance_phone ? formatPhone(c.finance_phone) : '')
         setFinanceWhatsapp(c.finance_whatsapp ? formatPhone(c.finance_whatsapp) : '')
-        setInvoiceEmail(c.invoice_email || '')
+        // [0.0.1043] invoiceEmail legado = e-mail de NF do 1º contato financeiro
+        setInvoiceEmail(
+          (parsedFinance.length > 0 ? parsedFinance[0]?.invoice_email : c.invoice_email) || '',
+        )
         setNotes(c.notes || '')
 
         const rawFiles = c.attachments || []
@@ -1418,6 +1431,11 @@ export default function ClienteForm() {
     const effectiveFinanceEmail = primaryFinance.email?.trim() || financeEmail.trim()
     const effectiveFinancePhone = primaryFinance.phone?.trim() || financePhone.trim()
 
+    // [0.0.1043] E-mail de envio de NF por contato: o campo legado invoice_email
+    // continua alimentado pelo e-mail de NF do PRIMEIRO contato financeiro
+    // (consumidores: Financeiro.tsx, OrdemServicoForm, PropostaForm, Bancos.tsx...).
+    const effectiveInvoiceEmail = primaryFinance.invoice_email?.trim() || invoiceEmail.trim()
+
     // Filtra entradas totalmente vazias das listas de compradores/financeiro
     const isContactFilled = (c: ClientContactPerson) =>
       c.name?.trim() ||
@@ -1425,7 +1443,8 @@ export default function ClienteForm() {
       c.whatsapp?.trim() ||
       c.phone?.trim() ||
       c.email?.trim() ||
-      c.birthday?.trim()
+      c.birthday?.trim() ||
+      c.invoice_email?.trim()
 
     const cleanedPurchaseContacts = purchaseContactsList.filter(isContactFilled)
     const cleanedFinanceContacts = financeContactsList.filter(isContactFilled)
@@ -1479,7 +1498,7 @@ export default function ClienteForm() {
       finance_email: effectiveFinanceEmail,
       finance_phone: effectiveFinancePhone,
       finance_whatsapp: effectiveFinanceWhatsapp,
-      invoice_email: invoiceEmail.trim(),
+      invoice_email: effectiveInvoiceEmail,
 
       // Contatos estruturados (JSON)
       purchase_contacts:
@@ -1504,6 +1523,7 @@ export default function ClienteForm() {
                 whatsapp: effectiveFinanceWhatsapp,
                 email: effectiveFinanceEmail,
                 phone: effectiveFinancePhone,
+                invoice_email: effectiveInvoiceEmail,
               },
             ],
       // [0.0.832] Contato genérico quando o bloco está todo vazio: NUNCA autopreencher
@@ -3006,28 +3026,35 @@ export default function ClienteForm() {
                           />
                         </div>
                       </div>
+
+                      {/* [0.0.1043] E-mail de envio de nota fiscal (XML/PDF) por contato */}
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor={`finance_invoice_email_${index}`}
+                          className="text-xs font-semibold text-[#22301E]"
+                        >
+                          E-mail de envio de nota fiscal (XML/PDF)
+                        </Label>
+                        <Input
+                          id={`finance_invoice_email_${index}`}
+                          type="email"
+                          placeholder="fiscal.nfe@empresa.com.br"
+                          value={contact.invoice_email || ''}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setFinanceContactsList((prev) =>
+                              prev.map((c, i) => (i === index ? { ...c, invoice_email: val } : c)),
+                            )
+                            if (index === 0) setInvoiceEmail(val)
+                          }}
+                          className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                        />
+                        <p className="text-[11px] text-[#6E7A68]">
+                          Endereço onde a contabilidade e o faturamento recebem as NF-e emitidas.
+                        </p>
+                      </div>
                     </div>
                   ))}
-                </div>
-
-                {/* Campo adicional do Financeiro: E-mail de envio de nota fiscal (XML/PDF) */}
-                <div className="pt-3 border-t border-[#EDF4E9]">
-                  <div className="max-w-md space-y-1.5">
-                    <Label htmlFor="invoiceEmail" className="text-xs font-semibold text-[#22301E]">
-                      E-mail de envio de nota fiscal (XML/PDF)
-                    </Label>
-                    <Input
-                      id="invoiceEmail"
-                      type="email"
-                      placeholder="fiscal.nfe@empresa.com.br"
-                      value={invoiceEmail}
-                      onChange={(e) => setInvoiceEmail(e.target.value)}
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                    />
-                    <p className="text-[11px] text-[#6E7A68]">
-                      Endereço onde a contabilidade e o faturamento recebem as NF-e emitidas.
-                    </p>
-                  </div>
                 </div>
               </div>
 
