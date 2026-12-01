@@ -536,7 +536,14 @@ export async function exportProposalToPdf(
     ? `NOME: ${sentContact.name}` +
       (sentContact.whatsapp ? ` - ${formatRecipientContactDisplay(sentContact.whatsapp)}` : '') +
       (sentContact.email ? ` - ${sentContact.email}` : '')
-    : [client?.phone || client?.whatsapp, client?.email].filter(Boolean).join(' · ')
+    : [
+        client?.phone || client?.whatsapp
+          ? formatRecipientContactDisplay(client.phone || client.whatsapp)
+          : '',
+        client?.email,
+      ]
+        .filter(Boolean)
+        .join(' · ')
   const clientContactText = clientContact.toUpperCase()
   if (clientContactText) {
     drawTextWrapped(doc, clientContactText, {

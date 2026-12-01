@@ -93,7 +93,14 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
       ? `NOME: ${contact.name}` +
         (contact.whatsapp ? ` - ${formatRecipientContactDisplay(contact.whatsapp)}` : '') +
         (contact.email ? ` - ${contact.email}` : '')
-      : [client?.phone || client?.whatsapp, client?.email].filter(Boolean).join(' · ')
+      : [
+          client?.phone || client?.whatsapp
+            ? formatRecipientContactDisplay(client.phone || client.whatsapp)
+            : '',
+          client?.email,
+        ]
+          .filter(Boolean)
+          .join(' · ')
     const hasPrintContact = Boolean(printContactText)
     const items = parseProposalItems(proposal.items)
     const installments = parseProposalInstallments(proposal.installments_data)
