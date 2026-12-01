@@ -1153,7 +1153,7 @@ export default function CredenciaisColaboradores() {
                   placeholder="colaborador@mrtbusmar.com.br"
                   value={email}
                   disabled={!isAdmin}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => setEmail(e.target.value.toLowerCase())}
                   className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs normal-case disabled:bg-gray-100 disabled:text-gray-700 disabled:cursor-not-allowed"
                 />
                 <p className="text-[10.5px] text-[#6E7A68] uppercase">

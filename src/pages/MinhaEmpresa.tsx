@@ -252,7 +252,8 @@ export function MinhaEmpresa() {
         state: state.trim(),
         phone: phone.trim(),
         whatsapp: whatsapp.trim(),
-        email: email.trim(),
+        // [0.0.1047] E-mail gravado sempre em minúsculas
+        email: email.trim().toLowerCase(),
         website: website.trim(),
         operating_hours: operatingHours.trim(),
       }
@@ -728,7 +729,7 @@ export function MinhaEmpresa() {
                 type="email"
                 placeholder="vendas@mrtbusmar.com.br"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setEmail(e.target.value.toLowerCase())}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs"
               />
             </div>

@@ -145,6 +145,7 @@ import {
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { normalizeEmail } from '@/services/authAttempts'
 
 interface StagedAttachment {
   file: File
@@ -1424,17 +1425,22 @@ export default function ClienteForm() {
     const primaryFinance: Partial<ClientContactPerson> = financeContactsList[0] || {}
 
     const effectivePurchaseWhatsapp = primaryPurchase.whatsapp?.trim() || purchaseWhatsapp.trim()
-    const effectivePurchaseEmail = primaryPurchase.email?.trim() || purchaseEmail.trim()
+    // [0.0.1047] E-mails gravados sempre em minúsculas
+    const effectivePurchaseEmail =
+      normalizeEmail(primaryPurchase.email || '') || normalizeEmail(purchaseEmail)
     const effectivePurchasePhone = primaryPurchase.phone?.trim() || purchasePhone.trim()
 
     const effectiveFinanceWhatsapp = primaryFinance.whatsapp?.trim() || financeWhatsapp.trim()
-    const effectiveFinanceEmail = primaryFinance.email?.trim() || financeEmail.trim()
+    const effectiveFinanceEmail =
+      normalizeEmail(primaryFinance.email || '') || normalizeEmail(financeEmail)
     const effectiveFinancePhone = primaryFinance.phone?.trim() || financePhone.trim()
 
     // [0.0.1043] E-mail de envio de NF por contato: o campo legado invoice_email
     // continua alimentado pelo e-mail de NF do PRIMEIRO contato financeiro
     // (consumidores: Financeiro.tsx, OrdemServicoForm, PropostaForm, Bancos.tsx...).
-    const effectiveInvoiceEmail = primaryFinance.invoice_email?.trim() || invoiceEmail.trim()
+    // [0.0.1047] E-mails gravados sempre em minúsculas
+    const effectiveInvoiceEmail =
+      normalizeEmail(primaryFinance.invoice_email || '') || normalizeEmail(invoiceEmail)
 
     // Filtra entradas totalmente vazias das listas de compradores/financeiro
     const isContactFilled = (c: ClientContactPerson) =>
@@ -1446,23 +1452,33 @@ export default function ClienteForm() {
       c.birthday?.trim() ||
       c.invoice_email?.trim()
 
-    const cleanedPurchaseContacts = purchaseContactsList.filter(isContactFilled)
-    const cleanedFinanceContacts = financeContactsList.filter(isContactFilled)
+    const cleanedPurchaseContacts = purchaseContactsList
+      .filter(isContactFilled)
+      .map((c) => ({ ...c, email: normalizeEmail(c.email || '') }))
+    const cleanedFinanceContacts = financeContactsList.filter(isContactFilled).map((c) => ({
+      ...c,
+      email: normalizeEmail(c.email || ''),
+      invoice_email: normalizeEmail(c.invoice_email || ''),
+    }))
 
     const primaryCompany: Partial<ClientContactPerson> = companyContactsList[0] || {}
-    const effectiveCompanyEmail = primaryCompany.email?.trim() || email.trim()
+    // [0.0.1047] E-mails gravados sempre em minúsculas
+    const effectiveCompanyEmail =
+      normalizeEmail(primaryCompany.email || '') || normalizeEmail(email)
     const effectiveCompanyPhone = primaryCompany.phone?.trim() || phone.trim()
     const effectiveCompanyWhatsapp = primaryCompany.whatsapp?.trim() || whatsapp.trim()
 
     // Filtra múltiplos contatos da empresa removendo os totalmente vazios
-    const cleanedCompanyContacts = companyContactsList.filter(
-      (c) =>
-        c.name?.trim() ||
-        c.role?.trim() ||
-        c.whatsapp?.trim() ||
-        c.email?.trim() ||
-        c.birthday?.trim(),
-    )
+    const cleanedCompanyContacts = companyContactsList
+      .filter(
+        (c) =>
+          c.name?.trim() ||
+          c.role?.trim() ||
+          c.whatsapp?.trim() ||
+          c.email?.trim() ||
+          c.birthday?.trim(),
+      )
+      .map((c) => ({ ...c, email: normalizeEmail(c.email || '') }))
 
     const payload: Partial<ClientModel> = {
       name: name.trim(),
@@ -2819,7 +2835,8 @@ export default function ClienteForm() {
                             placeholder="compras@empresa.com.br"
                             value={contact.email || ''}
                             onChange={(e) => {
-                              const val = e.target.value
+                              // [0.0.1047] E-mail sempre em minúsculas
+                              const val = normalizeEmail(e.target.value)
                               setPurchaseContactsList((prev) =>
                                 prev.map((c, i) => (i === index ? { ...c, email: val } : c)),
                               )
@@ -2995,7 +3012,8 @@ export default function ClienteForm() {
                             placeholder="financeiro@empresa.com.br"
                             value={contact.email || ''}
                             onChange={(e) => {
-                              const val = e.target.value
+                              // [0.0.1047] E-mail sempre em minúsculas
+                              const val = normalizeEmail(e.target.value)
                               setFinanceContactsList((prev) =>
                                 prev.map((c, i) => (i === index ? { ...c, email: val } : c)),
                               )
@@ -3041,7 +3059,8 @@ export default function ClienteForm() {
                           placeholder="fiscal.nfe@empresa.com.br"
                           value={contact.invoice_email || ''}
                           onChange={(e) => {
-                            const val = e.target.value
+                            // [0.0.1047] E-mail sempre em minúsculas
+                            const val = normalizeEmail(e.target.value)
                             setFinanceContactsList((prev) =>
                               prev.map((c, i) => (i === index ? { ...c, invoice_email: val } : c)),
                             )
@@ -3174,7 +3193,8 @@ export default function ClienteForm() {
                             placeholder="contato@empresa.com.br"
                             value={contact.email || ''}
                             onChange={(e) => {
-                              const val = e.target.value
+                              // [0.0.1047] E-mail sempre em minúsculas
+                              const val = normalizeEmail(e.target.value)
                               setCompanyContactsList((prev) =>
                                 prev.map((c, i) => (i === index ? { ...c, email: val } : c)),
                               )

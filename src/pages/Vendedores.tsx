@@ -98,7 +98,7 @@ import {
   getCollaboratorAuthInfo,
   type CollaboratorAuthInfo,
 } from '@/services/sellerAccounts'
-import { buildPasswordResetWhatsAppUrl } from '@/services/authAttempts'
+import { buildPasswordResetWhatsAppUrl, normalizeEmail } from '@/services/authAttempts'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
@@ -1537,7 +1537,8 @@ export default function Vendedores() {
       commission_rate: commissionRate === '' ? 0 : Number(commissionRate),
       commission_pct: commissionRate === '' ? 0 : Number(commissionRate),
       commission_rate_migrated: commissionRateMigrated === '' ? 0 : Number(commissionRateMigrated),
-      email: email.trim(),
+      // [0.0.1047] E-mail gravado sempre em minúsculas
+      email: normalizeEmail(email),
       notes: notes.trim(),
 
       // Salário e holerite
