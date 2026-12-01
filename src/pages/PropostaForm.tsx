@@ -1024,6 +1024,14 @@ export default function PropostaForm() {
 
   // Modal de envio rápido com destinatário livre (botão ENVIAR ao lado de HISTÓRICO)
   const [quickSendModalOpen, setQuickSendModalOpen] = useState(false)
+  // [0.0.1045] Envio clássico (botões WhatsApp/E-mail do topo, COM/SEM VALORES):
+  // guarda o que foi escolhido antes do modal (anexos + valores) para aplicar no
+  // disparo que acontece após a confirmação do modal de destinatários.
+  const [pendingClassicSend, setPendingClassicSend] = useState<{
+    target: 'whatsapp' | 'email'
+    hidePrices: boolean
+    attachments: ProposalAttachmentItem[]
+  } | null>(null)
   const [quickSendPhoneDefault, setQuickSendPhoneDefault] = useState('')
   const [quickSendEmailDefault, setQuickSendEmailDefault] = useState('')
   // Extras do ENVIAR (dados bancários/PIX e localização MATRIZ/FILIAL)
@@ -4458,6 +4466,7 @@ export default function PropostaForm() {
   // No cadastro novo (/propostas/nova) o ENVIAR também aparece, mas o link público da
   // proposta só existe após o primeiro salvamento — orienta o usuário a salvar antes.
   const openQuickSend = () => {
+    setPendingClassicSend(null)
     if (!isEditing) {
       toast({
         title: 'Salve a proposta antes de enviar',
@@ -4490,6 +4499,10 @@ export default function PropostaForm() {
     recipient: string,
     extras?: SendExtrasPayload,
   ) => {
+    // [0.0.1045] Quando o modal foi aberto pelo envio clássico (botões WhatsApp/
+    // E-mail do topo), aplica as escolhas feitas antes do modal (valores/anexos).
+    const classic = pendingClassicSend
+    setPendingClassicSend(null)
     // [0.0.1044] Pessoas marcadas nos cards 3/4/5 do cadastro do cliente recebem
     // CÓPIA do mesmo envio: WhatsApp = um wa.me por pessoa; E-mail = campo CC.
     const copyTargets = (extras?.copyRecipients || [])
@@ -4601,6 +4614,8 @@ export default function PropostaForm() {
         customCollaborator: collaboratorSignature,
         customTemplate,
         overridePhone: recipient,
+        attachedFiles: classic?.attachments,
+        hidePrices: classic?.hidePrices ?? false,
         predeterminedNotes,
       })
       let waUrl = baseWaUrl
@@ -4656,6 +4671,8 @@ export default function PropostaForm() {
       customCollaborator: collaboratorSignature,
       customTemplate,
       channel: 'email',
+      attachedFiles: classic?.attachments,
+      hidePrices: classic?.hidePrices ?? false,
       predeterminedNotes,
     })
     // Recompõe o corpo com os blocos escolhidos no modal
@@ -4879,14 +4896,33 @@ export default function PropostaForm() {
     setPendingSendHidePrices(false)
     setSelectedLocalFilesForSend([])
 
-    if (target === 'whatsapp') {
-      await executeSendWhatsApp(finalAttachments, hidePrices)
-    } else if (target === 'email') {
-      await executeSendEmail(finalAttachments, hidePrices)
-    } else if (target === 'both') {
+    if (!target) return
+    if (target === 'both') {
+      // Fluxo legado dos dois canais de uma vez: mantém o disparo direto
       await executeSendWhatsApp(finalAttachments, hidePrices)
       await executeSendEmail(finalAttachments, hidePrices)
+      return
     }
+    // [0.0.1045] WhatsApp/E-mail agora abrem o MODAL DE DESTINATÁRIOS (seção
+    // ENVIAR TAMBÉM PARA — cards 3/4/5 do cliente): ninguém vem pré-marcado e o
+    // envio só sai após a confirmação. Sem ninguém marcado, o destinatário
+    // padrão continua o mesmo de antes (1º telefone/e-mail de compras).
+    setPendingClassicSend({ target, hidePrices, attachments: finalAttachments })
+    setQuickSendPhoneDefault(
+      selectedClient?.purchase_whatsapp ||
+        selectedClient?.finance_whatsapp ||
+        selectedClient?.whatsapp ||
+        selectedClient?.phone ||
+        '',
+    )
+    setQuickSendEmailDefault(
+      selectedClient?.purchase_email ||
+        selectedClient?.finance_email ||
+        selectedClient?.invoice_email ||
+        selectedClient?.email ||
+        '',
+    )
+    setQuickSendModalOpen(true)
   }
 
   // Intercepta envio pelo botão WhatsApp
@@ -10133,9 +10169,9 @@ export default function PropostaForm() {
                 setResendConfirmDialogOpen(false)
                 setPendingResendAction(null)
                 if (action === 'whatsapp') {
-                  await executeSendWhatsApp()
+                  promptAttachAndSend('whatsapp')
                 } else if (action === 'email') {
-                  await executeSendEmail()
+                  promptAttachAndSend('email')
                 }
               }}
               className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white font-semibold"
@@ -10487,32 +10523,31 @@ export default function PropostaForm() {
         }}
       />
 
-      {/* MODAL DE ENVIO RÁPIDO COM DESTINATÁRIO LIVRE (BOTÃO ENVIAR AO LADO DE HISTÓRICO) */}
-      {canSend && (
-        <SendRecipientModal
-          open={quickSendModalOpen}
-          onOpenChange={setQuickSendModalOpen}
-          title="ENVIAR PROPOSTA"
-          description="ESCOLHA O CANAL E O DESTINATÁRIO — CAMPOS EDITÁVEIS"
-          defaultPhone={quickSendPhoneDefault}
-          defaultEmail={quickSendEmailDefault}
-          whatsappLabel="WHATSAPP"
-          emailLabel="E-MAIL"
-          enableExtras
-          banks={quickSendBanks}
-          defaultBankId={quickSendDefaultBankId}
-          units={quickSendUnits}
-          defaultUnitId={quickSendDefaultUnitId}
-          operatingHoursText={quickSendOperatingHoursText}
-          pickupWindowsText={quickSendPickupWindows.map(
-            (w) => `${w.label}: das ${w.start} às ${w.end}`,
-          )}
-          clientRecipients={quickSendClientRecipients}
-          copyRecipients={quickSendClientRecipients}
-          docFormat="link"
-          onSend={handleQuickSend}
-        />
-      )}
+      {/* [0.0.1045] MODAL DE ENVIO COM DESTINATÁRIO LIVRE — usado pelo botão ENVIAR
+          e agora também pelos botões WhatsApp/E-mail do topo (envio clássico) */}
+      <SendRecipientModal
+        open={quickSendModalOpen}
+        onOpenChange={setQuickSendModalOpen}
+        title="ENVIAR PROPOSTA"
+        description="ESCOLHA O CANAL E O DESTINATÁRIO — CAMPOS EDITÁVEIS"
+        defaultPhone={quickSendPhoneDefault}
+        defaultEmail={quickSendEmailDefault}
+        whatsappLabel="WHATSAPP"
+        emailLabel="E-MAIL"
+        enableExtras
+        banks={quickSendBanks}
+        defaultBankId={quickSendDefaultBankId}
+        units={quickSendUnits}
+        defaultUnitId={quickSendDefaultUnitId}
+        operatingHoursText={quickSendOperatingHoursText}
+        pickupWindowsText={quickSendPickupWindows.map(
+          (w) => `${w.label}: das ${w.start} às ${w.end}`,
+        )}
+        clientRecipients={quickSendClientRecipients}
+        copyRecipients={quickSendClientRecipients}
+        docFormat="link"
+        onSend={handleQuickSend}
+      />
 
       {/* ITEM 5: MODAL DE CONFIRMAÇÃO DE EXCLUSÃO DA PROPOSTA COM VERIFICAÇÃO DE OS VINCULADA */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
