@@ -79,6 +79,12 @@ export interface SendExtrasPayload {
    * cadastro do cliente, para a mensagem saudar pelo nome ("Olá, {nome},").
    */
   contact?: { name: string; role?: string } | null
+  /**
+   * [0.0.1044] Pessoas marcadas nos cards 3/4/5 do cadastro do cliente para
+   * receber CÓPIA do envio (nome + cargo + canal). Vazio = só o destinatário
+   * principal. WhatsApp: cada cópia abre um wa.me próprio; E-mail: vão em CC.
+   */
+  copyRecipients?: { name: string; role?: string; whatsapp?: string; email?: string }[]
 }
 
 interface SendRecipientModalProps {
@@ -108,6 +114,13 @@ interface SendRecipientModalProps {
   pickupWindowsText?: string[]
   /** Contatos do cadastro do cliente (autopreenchimento + lista suspensa quando >1) */
   clientRecipients?: ClientRecipientOption[]
+  /**
+   * [0.0.1044] Pessoas dos cards 3/4/5 do cadastro do cliente (compradores,
+   * contatos financeiros e contatos da empresa) que podem ser marcadas para
+   * receber uma CÓPIA do envio (checkbox por pessoa, nome + cargo + canal).
+   * O destinatário principal continua no campo editável/combobox acima.
+   */
+  copyRecipients?: ClientRecipientOption[]
   onSend: (channel: SendChannel, recipient: string, extras: SendExtrasPayload) => void
 }
 
@@ -129,6 +142,7 @@ export function SendRecipientModal({
   operatingHoursText = '',
   pickupWindowsText = [],
   clientRecipients = [],
+  copyRecipients = [],
   onSend,
 }: SendRecipientModalProps) {
   const [channel, setChannel] = useState<SendChannel>('whatsapp')
@@ -180,6 +194,33 @@ export function SendRecipientModal({
   const [contactTerm, setContactTerm] = useState('')
   const [contactOpen, setContactOpen] = useState(false)
   const [selectedContact, setSelectedContact] = useState<ClientRecipientOption | null>(null)
+
+  // [0.0.1044] Cópias: pessoas dos cards 3/4/5 do cadastro do cliente (compradores,
+  // financeiro e contatos da empresa), por canal. Ao abrir, NINGUÉM vem marcado —
+  // o destinatário padrão de hoje (autopreenchido no campo) segue intacto.
+  const copyOptions = useMemo(
+    () => (channel === 'whatsapp' ? waRecipients : emailRecipients),
+    [channel, waRecipients, emailRecipients],
+  )
+  const [selectedCopies, setSelectedCopies] = useState<string[]>([])
+  const toggleCopy = (key: string) =>
+    setSelectedCopies((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    )
+  /** Pessoas marcadas, já com o destino resolvido no canal ativo. */
+  const resolvedCopies = useMemo(
+    () =>
+      selectedCopies
+        .map((k) => copyOptions.find((o) => o.key === k))
+        .filter((o): o is ClientRecipientOption => Boolean(o))
+        .map((o) => ({
+          name: o.name,
+          role: o.role,
+          whatsapp: normalizeWaNumber(o.whatsapp || o.phone || ''),
+          email: o.email,
+        })),
+    [copyOptions, selectedCopies],
+  )
   const contactOptions = useMemo(
     () =>
       filterRecipientOptions(channel === 'whatsapp' ? waRecipients : emailRecipients, contactTerm),
@@ -207,6 +248,7 @@ export function SendRecipientModal({
       setContactTerm('')
       setContactOpen(false)
       setSelectedContact(null)
+      setSelectedCopies([])
     }
   }, [open, autoPhone, autoEmail, defaultBankId, defaultUnitId, docFormatProp])
 
@@ -299,6 +341,7 @@ export function SendRecipientModal({
       contact: selectedContact
         ? { name: selectedContact.name, role: selectedContact.role || '' }
         : null,
+      copyRecipients: resolvedCopies,
     }
     if (channel === 'whatsapp') {
       const clean = normalizeWaNumber(phone.trim())
@@ -462,6 +505,55 @@ export function SendRecipientModal({
               Enviando como: {selectedContact.name}
               {selectedContact.role ? ` — ${selectedContact.role}` : ''}
             </p>
+          )}
+
+          {/* [0.0.1044] PESSOAS DO CADASTRO (cards 3/4/5): marcar quem recebe CÓPIA.
+              Aparece sempre que o cliente tem pessoas com canal — sem pessoas,
+              nada é exibido e o fluxo segue como era. */}
+          {copyOptions.length > 0 && (
+            <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
+              <p className="text-xs uppercase font-bold text-[#2070A0]">
+                Enviar também para (cards 3, 4 e 5 do cliente)
+              </p>
+              <div className="max-h-44 space-y-1 overflow-y-auto pr-1">
+                {copyOptions.map((opt) => {
+                  const checked = selectedCopies.includes(opt.key)
+                  return (
+                    <div key={opt.key} className="flex items-start gap-2">
+                      <Checkbox
+                        id={`send-copy-${channel}-${opt.key.replace(/[^a-zA-Z0-9]/g, '-')}`}
+                        checked={checked}
+                        onCheckedChange={() => toggleCopy(opt.key)}
+                        className="mt-0.5"
+                      />
+                      <label
+                        htmlFor={`send-copy-${channel}-${opt.key.replace(/[^a-zA-Z0-9]/g, '-')}`}
+                        className="flex-1 cursor-pointer"
+                      >
+                        <span className="block text-xs font-bold uppercase text-[#22301E]">
+                          {opt.name}
+                        </span>
+                        <span className="block text-[11px] text-[#64748B]">
+                          {opt.role}
+                          {' — '}
+                          {channel === 'whatsapp'
+                            ? formatWaDisplay(opt.whatsapp || opt.phone || '')
+                            : opt.email}
+                        </span>
+                      </label>
+                    </div>
+                  )
+                })}
+              </div>
+              {selectedCopies.length > 0 && (
+                <p className="text-[11px] font-semibold text-[#2070A0]">
+                  {selectedCopies.length} pessoa(s) selecionada(s) —{' '}
+                  {channel === 'whatsapp'
+                    ? 'cada uma abrirá um WhatsApp próprio com a mesma mensagem.'
+                    : 'os e-mails irão em cópia (CC).'}
+                </p>
+              )}
+            </div>
           )}
 
           {/* FORMATO DO DOCUMENTO: PDF anexado ou LINK público (LINK padrão) */}

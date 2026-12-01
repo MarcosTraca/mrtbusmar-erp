@@ -4490,6 +4490,17 @@ export default function PropostaForm() {
     recipient: string,
     extras?: SendExtrasPayload,
   ) => {
+    // [0.0.1044] Pessoas marcadas nos cards 3/4/5 do cadastro do cliente recebem
+    // CÓPIA do mesmo envio: WhatsApp = um wa.me por pessoa; E-mail = campo CC.
+    const copyTargets = (extras?.copyRecipients || [])
+      .map((c) => ({
+        name: String(c.name || '').trim(),
+        role: String(c.role || '').trim(),
+        whatsapp: normalizeWaNumber(c.whatsapp || ''),
+        email: String(c.email || '').trim(),
+      }))
+      .filter((c) => (channel === 'whatsapp' ? c.whatsapp : isValidRecipientEmail(c.email)))
+
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
       number: officialNumber,
@@ -4616,9 +4627,22 @@ export default function PropostaForm() {
             : `MENSAGEM DA PROPOSTA CARREGADA PARA ${recipient}.`,
         })
       }
+      // [0.0.1044] Cópias marcadas (cards 3/4/5): um wa.me por pessoa com a MESMA mensagem
+      const copyWaBody = waUrl ? decodeURIComponent(waUrl.split('text=')[1] || '') : ''
+      for (const c of copyTargets) {
+        if (c.whatsapp === recipient) continue
+        window.open(
+          `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(copyWaBody)}`,
+          '_blank',
+          'noopener,noreferrer',
+        )
+      }
       createNotification({
         title: `Proposta ${officialNumber} enviada por WhatsApp`,
-        message: `Proposta ${officialNumber} enviada por WhatsApp para ${clientName}.`,
+        message:
+          copyTargets.length > 0
+            ? `Proposta ${officialNumber} enviada por WhatsApp para ${clientName} + ${copyTargets.length} contato(s) em cópia.`
+            : `Proposta ${officialNumber} enviada por WhatsApp para ${clientName}.`,
         type: 'proposal_sent_whatsapp',
         service_proposal: id,
         link: `/propostas/${id}`,
@@ -4650,13 +4674,22 @@ export default function PropostaForm() {
     }
     createNotification({
       title: `Proposta ${officialNumber} enviada por E-mail`,
-      message: `Proposta ${officialNumber} enviada por e-mail para ${clientName}.`,
+      message:
+        copyTargets.length > 0
+          ? `Proposta ${officialNumber} enviada por e-mail para ${clientName} + ${copyTargets.length} contato(s) em cópia.`
+          : `Proposta ${officialNumber} enviada por e-mail para ${clientName}.`,
       type: 'proposal_sent_email',
       service_proposal: id,
       link: `/propostas/${id}`,
       metadata: { proposalNumber: officialNumber, clientName },
     }).catch(() => null)
-    openEmailComposer(getPreferredEmailClient() || 'desktop', recipient, subject, emailBody)
+    const ccList = copyTargets.map((c) => c.email).join(',')
+    openEmailComposer(
+      getPreferredEmailClient() || 'desktop',
+      ccList ? `${recipient},${ccList}` : recipient,
+      subject,
+      emailBody,
+    )
   }
 
   // Executa abertura do compositor de e-mail de acordo com o cliente escolhido
@@ -10475,6 +10508,7 @@ export default function PropostaForm() {
             (w) => `${w.label}: das ${w.start} às ${w.end}`,
           )}
           clientRecipients={quickSendClientRecipients}
+          copyRecipients={quickSendClientRecipients}
           docFormat="link"
           onSend={handleQuickSend}
         />

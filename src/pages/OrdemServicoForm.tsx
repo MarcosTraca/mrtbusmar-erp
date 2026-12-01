@@ -194,6 +194,7 @@ import {
 } from '@/lib/sendPayloads'
 import { collectClientRecipients } from '@/lib/clientRecipients'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+import { normalizeWaNumber, isValidRecipientEmail } from '@/lib/recipientUtils'
 import { getActiveBanks, type BankModel } from '@/services/banks'
 import {
   computePickupWindows,
@@ -4150,6 +4151,17 @@ export function OrdemServicoForm() {
       extraBank || extraUnit || sendExtras.operatingHoursText || sendExtras.pickupWindows?.length,
     )
 
+    // [0.0.1044] Pessoas marcadas nos cards 3/4/5 do cadastro do cliente recebem
+    // CÓPIA do mesmo envio: WhatsApp = um wa.me por pessoa; E-mail = campo CC.
+    const copyTargets = (extras?.copyRecipients || [])
+      .map((c) => ({
+        name: String(c.name || '').trim(),
+        role: String(c.role || '').trim(),
+        whatsapp: normalizeWaNumber(c.whatsapp || ''),
+        email: String(c.email || '').trim(),
+      }))
+      .filter((c) => (channel === 'whatsapp' ? c.whatsapp : isValidRecipientEmail(c.email)))
+
     // Formato escolhido no seletor PDF/LINK do modal (padrão LINK)
     const docFormat = normalizeSendDocFormat(extras?.docFormat)
 
@@ -4204,6 +4216,16 @@ export function OrdemServicoForm() {
           variant: 'destructive',
         })
       }
+      // [0.0.1044] Cópias marcadas (cards 3/4/5): um wa.me por pessoa com a MESMA mensagem
+      const copyWaBody = url ? decodeURIComponent(url.split('text=')[1] || '') : ''
+      for (const c of copyTargets) {
+        if (c.whatsapp === recipient) continue
+        window.open(
+          `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(copyWaBody)}`,
+          '_blank',
+          'noopener,noreferrer',
+        )
+      }
       return
     }
 
@@ -4231,10 +4253,17 @@ export function OrdemServicoForm() {
       mailto = `mailto:${recipient}?subject=${encodeURIComponent(baseSubject || 'ORDEM DE SERVIÇO MRT BUSMAR')}&body=${encodeURIComponent(message)}`
     }
     if (mailto) {
-      window.location.href = mailto
+      const ccList = copyTargets.map((c) => c.email).join(',')
+      const finalMailto = ccList
+        ? mailto.replace(/^mailto:([^?]*)/, (_m, addr) => `mailto:${addr},${ccList}`)
+        : mailto
+      window.location.href = finalMailto
       toast({
         title: 'E-mail preparado',
-        description: `Abrindo cliente de e-mail para ${recipient}...`,
+        description:
+          copyTargets.length > 0
+            ? `Abrindo cliente de e-mail para ${recipient} + ${copyTargets.length} contato(s) em cópia...`
+            : `Abrindo cliente de e-mail para ${recipient}...`,
       })
     }
   }
@@ -10459,6 +10488,7 @@ export function OrdemServicoForm() {
           pickupWindowsText={sendPickupWindows.map((w) => `${w.label}: das ${w.start} às ${w.end}`)}
           docFormat="link"
           clientRecipients={quickSendClientRecipients}
+          copyRecipients={quickSendClientRecipients}
           onSend={handleQuickSend}
         />
       )}

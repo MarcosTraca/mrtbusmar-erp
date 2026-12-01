@@ -19,6 +19,8 @@ export interface ClientRecipientOption {
   whatsapp: string
   phone: string
   email: string
+  /** [0.0.1044] E-mail de envio de nota fiscal (XML/PDF) do contato financeiro */
+  invoiceEmail?: string
 }
 
 const clean = (v?: string) => String(v || '').trim()
@@ -49,6 +51,7 @@ export function collectClientRecipients(client?: ClientModel | null): ClientReci
       whatsapp: clean(p?.whatsapp),
       phone: clean(p?.phone),
       email: clean(p?.email),
+      invoiceEmail: clean(p?.invoice_email),
     })
   }
 
@@ -56,6 +59,27 @@ export function collectClientRecipients(client?: ClientModel | null): ClientReci
   parseClientContactList(client.company_contacts).forEach((c) => push(c, 'CONTATO'))
   parseClientContactList(client.purchase_contacts).forEach((c) => push(c, 'DEPTO. COMPRAS'))
   parseClientContactList(client.finance_contacts).forEach((c) => push(c, 'DEPTO. FINANCEIRO'))
+
+  // 1-b) E-mail de NF por contato (0.0.1044): o campo dedicado do contato financeiro
+  // entra como opção própria quando a pessoa não tem e-mail comum — o envio de
+  // documentos usa o canal de e-mail também para a nota fiscal (XML/PDF).
+  parseClientContactList(client.finance_contacts)
+    .filter((c) => clean(c?.name) && clean(c?.invoice_email) && !clean(c?.email))
+    .forEach((c) => {
+      const role = clean(c.role) || 'DEPTO. FINANCEIRO'
+      const key = `${clean(c.name)} | ${role} | NF`.toUpperCase()
+      if (seen.has(key)) return
+      seen.add(key)
+      out.push({
+        key,
+        name: clean(c.name),
+        role,
+        whatsapp: clean(c.whatsapp),
+        phone: clean(c.phone),
+        email: clean(c.invoice_email),
+        invoiceEmail: clean(c.invoice_email),
+      })
+    })
 
   // 2) Campos de departamento dedicados do cadastro
   if (
