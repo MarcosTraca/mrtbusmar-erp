@@ -657,14 +657,17 @@ export async function exportProposalToPdf(
   // 0.0.786: cabeçalho da tabela em função própria — reutilizado ao quebrar página
   // para que as colunas (CÓDIGO/DESCRIÇÃO/QTD/VALOR UNIT./SUBTOTAL) reapareçam no
   // topo de cada nova página.
+  // 0.0.1057: cabeçalho SEMPRE azul institucional (#2070A0) com letra branca,
+  // nos dois modos (COM e SEM VALORES) — não depende mais de hidePrices.
+  const HEADER_TEXT_WHITE: [number, number, number] = [1, 1, 1]
   const drawItemsTableHeader = () => {
     doc.drawRect({
       x: marginX,
       y: currentY,
       width: contentWidth,
       height: rowHeight,
-      fillColor: COLOR_BG_LIGHT,
-      strokeColor: COLOR_BORDER,
+      fillColor: COLOR_BLUE,
+      strokeColor: COLOR_BLUE,
       lineWidth: 0.5,
     })
     doc.drawText({
@@ -673,7 +676,7 @@ export async function exportProposalToPdf(
       y: currentY + 11,
       fontSize: 7.5,
       font: 'F2',
-      color: COLOR_DARK,
+      color: HEADER_TEXT_WHITE,
     })
     doc.drawText({
       text: 'DESCRIÇÃO DOS SERVIÇOS / PEÇAS',
@@ -681,7 +684,7 @@ export async function exportProposalToPdf(
       y: currentY + 11,
       fontSize: 7.5,
       font: 'F2',
-      color: COLOR_DARK,
+      color: HEADER_TEXT_WHITE,
     })
     doc.drawText({
       text: 'QTD',
@@ -689,26 +692,24 @@ export async function exportProposalToPdf(
       y: currentY + 11,
       fontSize: 7.5,
       font: 'F2',
-      color: COLOR_DARK,
+      color: HEADER_TEXT_WHITE,
     })
-    if (!hidePrices) {
-      doc.drawText({
-        text: 'VALOR UNIT.',
-        x: colX.unit,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F2',
-        color: COLOR_DARK,
-      })
-      doc.drawText({
-        text: 'SUBTOTAL',
-        x: colX.total,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F2',
-        color: COLOR_DARK,
-      })
-    }
+    doc.drawText({
+      text: 'VALOR UNIT.',
+      x: colX.unit,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: HEADER_TEXT_WHITE,
+    })
+    doc.drawText({
+      text: 'SUBTOTAL',
+      x: colX.total,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: HEADER_TEXT_WHITE,
+    })
   }
 
   drawItemsTableHeader()
@@ -873,28 +874,24 @@ export async function exportProposalToPdf(
         color: COLOR_DARK,
       })
 
-      // Unitário do Item (preço unitário do item permanece em ambas as variantes)
-      // 0.0.997: o gate do cabeçalho (hidePrices) foi estendido às células da
-      // linha — na variante SEM VALORES os valores não eram impressos.
-      if (!hidePrices) {
-        doc.drawText({
-          text: formatCurrencyPdf(it.unitPrice),
-          x: colX.unit,
-          y: currentY + 11,
-          fontSize: 7.5,
-          font: 'F1',
-          color: COLOR_DARK,
-        })
-        // Subtotal do Item (subtotal do item permanece em ambas as variantes)
-        doc.drawText({
-          text: formatCurrencyPdf(it.subtotal),
-          x: colX.total,
-          y: currentY + 11,
-          fontSize: 7.5,
-          font: 'F2',
-          color: COLOR_DARK,
-        })
-      }
+      // Unitário e Subtotal do Item PERMANECEM em ambas as variantes (0.0.1057):
+      // no modo SEM VALORES esconde-se APENAS o R$ das tags de serviço.
+      doc.drawText({
+        text: formatCurrencyPdf(it.unitPrice),
+        x: colX.unit,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      doc.drawText({
+        text: formatCurrencyPdf(it.subtotal),
+        x: colX.total,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
 
       currentY += itH
     }
@@ -1246,8 +1243,9 @@ export async function exportOrderToPdf(
   options?: { hidePrices?: boolean },
 ): Promise<void> {
   // [0.0.939] Impressão da OS em duas variantes: COM valor (default, tudo sai)
-  // e SEM valor (hidePrices) — na variante SEM valor as colunas VALOR UNIT./
-  // SUBTOTAL, a barra VALOR TOTAL DA OS e os valores das parcelas saem do papel.
+  // e SEM valor (hidePrices). 0.0.1057: na variante SEM valor saem APENAS os
+  // valores dentro das tags de serviço — as colunas VALOR UNIT./SUBTOTAL e a
+  // barra VALOR TOTAL DA OS PERMANECEM (mesma regra da PS).
   const hidePrices = Boolean(options?.hidePrices)
   const doc = new SimplePdfDocument()
   const marginX = 36
@@ -1830,14 +1828,16 @@ export async function exportOrderToPdf(
 
   // 0.0.856: cabeçalho da tabela de itens em função própria — redesenhado no topo
   // de cada nova página (após o cabeçalho de continuação), espelhando a proposta (0.0.786).
+  // 0.0.1057: cabeçalho SEMPRE azul institucional (#2070A0) com letra branca,
+  // nos dois modos (COM e SEM VALORES) — não depende mais de hidePrices.
   const drawOrderItemsTableHeader = () => {
     doc.drawRect({
       x: marginX,
       y: currentY,
       width: contentWidth,
       height: rowHeight,
-      fillColor: COLOR_BG_LIGHT,
-      strokeColor: COLOR_BORDER,
+      fillColor: COLOR_BLUE,
+      strokeColor: COLOR_BLUE,
       lineWidth: 0.5,
     })
 
@@ -1847,7 +1847,7 @@ export async function exportOrderToPdf(
       y: currentY + 11,
       fontSize: 7.5,
       font: 'F2',
-      color: COLOR_DARK,
+      color: HEADER_TEXT_WHITE,
     })
     doc.drawText({
       text: 'CÓDIGO',
@@ -1855,7 +1855,7 @@ export async function exportOrderToPdf(
       y: currentY + 11,
       fontSize: 7.5,
       font: 'F2',
-      color: COLOR_DARK,
+      color: HEADER_TEXT_WHITE,
     })
     doc.drawText({
       text: 'DESCRIÇÃO DOS SERVIÇOS / PEÇAS',
@@ -1863,7 +1863,7 @@ export async function exportOrderToPdf(
       y: currentY + 11,
       fontSize: 7.5,
       font: 'F2',
-      color: COLOR_DARK,
+      color: HEADER_TEXT_WHITE,
     })
     doc.drawText({
       text: 'QTD',
@@ -1871,7 +1871,7 @@ export async function exportOrderToPdf(
       y: currentY + 11,
       fontSize: 7.5,
       font: 'F2',
-      color: COLOR_DARK,
+      color: HEADER_TEXT_WHITE,
     })
     doc.drawText({
       text: 'VALOR UNIT.',
@@ -1879,7 +1879,7 @@ export async function exportOrderToPdf(
       y: currentY + 11,
       fontSize: 7.5,
       font: 'F2',
-      color: COLOR_DARK,
+      color: HEADER_TEXT_WHITE,
     })
     doc.drawText({
       text: 'SUBTOTAL',
@@ -1887,7 +1887,7 @@ export async function exportOrderToPdf(
       y: currentY + 11,
       fontSize: 7.5,
       font: 'F2',
-      color: COLOR_DARK,
+      color: HEADER_TEXT_WHITE,
     })
   }
 
@@ -1996,24 +1996,24 @@ export async function exportOrderToPdf(
         font: 'F1',
         color: COLOR_DARK,
       })
-      if (!hidePrices) {
-        doc.drawText({
-          text: formatCurrencyPdf(unitVal),
-          x: colX.unit,
-          y: currentY + 11,
-          fontSize: 7.5,
-          font: 'F1',
-          color: COLOR_DARK,
-        })
-        doc.drawText({
-          text: formatCurrencyPdf(totalVal),
-          x: colX.total,
-          y: currentY + 11,
-          fontSize: 7.5,
-          font: 'F2',
-          color: COLOR_DARK,
-        })
-      }
+      // 0.0.1057: VALOR UNIT. e SUBTOTAL do item PERMANECEM também na variante
+      // SEM VALORES (mesma regra da PS) — hidePrices só tira o R$ das tags.
+      doc.drawText({
+        text: formatCurrencyPdf(unitVal),
+        x: colX.unit,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      doc.drawText({
+        text: formatCurrencyPdf(totalVal),
+        x: colX.total,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
 
       // [0.0.966] Retiradas (parcial/total) deste item — linha compacta por registro,
       // logo abaixo das informações do item. Item sem retiradas: nada é desenhado.
@@ -2205,25 +2205,25 @@ export async function exportOrderToPdf(
     lineWidth: 1,
   })
 
-  if (!hidePrices) {
-    doc.drawText({
-      text: 'VALOR TOTAL DA OS:',
-      x: marginX + contentWidth - 210,
-      y: currentY + 14,
-      fontSize: 9,
-      font: 'F2',
-      color: COLOR_DARK,
-    })
+  // 0.0.1057: o VALOR TOTAL da OS PERMANECE também na variante SEM VALORES
+  // (mesma regra da PS — só os valores das tags de serviço saem).
+  doc.drawText({
+    text: 'VALOR TOTAL DA OS:',
+    x: marginX + contentWidth - 210,
+    y: currentY + 14,
+    fontSize: 9,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
 
-    doc.drawText({
-      text: formatCurrencyPdf(order.total || 0),
-      x: marginX + contentWidth - 85,
-      y: currentY + 15,
-      fontSize: 11,
-      font: 'F2',
-      color: COLOR_GREEN,
-    })
-  }
+  doc.drawText({
+    text: formatCurrencyPdf(order.total || 0),
+    x: marginX + contentWidth - 85,
+    y: currentY + 15,
+    fontSize: 11,
+    font: 'F2',
+    color: COLOR_GREEN,
+  })
 
   currentY += totalBarH + 10
 

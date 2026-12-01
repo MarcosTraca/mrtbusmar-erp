@@ -531,10 +531,12 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           </div>
         </div>
 
-        {/* TABELA DE ITENS (PADDINGS E CORES EQUALIZADOS AO PDF, SEM NÚMERO/COLUNA DE ITEM) */}
+        {/* TABELA DE ITENS (PADDINGS E CORES EQUALIZADOS AO PDF, SEM NÚMERO/COLUNA DE ITEM).
+            0.0.1057: hidePrices esconde APENAS os valores das tags de serviço —
+            as colunas QTD/VALOR UNIT./SUBTOTAL e o VALOR TOTAL PERMANECEM. */}
         {(() => {
           const hasAnyCode = items.some((it) => !!(it.code && it.code.trim()))
-          const baseCols = hidePrices ? 3 : 4
+          const baseCols = 5
           const totalCols = hasAnyCode ? baseCols + 1 : baseCols
 
           return (
@@ -543,29 +545,27 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 PRODUTOS E SERVIÇOS
               </h3>
               <table className="ps-items-table w-full text-left border-collapse border border-[#DCE8D6] text-[10.5px]">
+                {/* 0.0.1057: cabeçalho SEMPRE azul institucional com letra branca
+                    (legível nos dois modos, com e sem valores) */}
                 <thead>
-                  <tr className="bg-[#F8FAF7] text-[#22301E] font-semibold border-b border-[#DCE8D6]">
+                  <tr className="bg-[#2070A0] text-white font-semibold border-b border-[#2070A0]">
                     {hasAnyCode && (
-                      <th className="border border-[#DCE8D6] py-1.5 px-3 w-28 text-center uppercase text-[9.5px]">
+                      <th className="border border-[#2070A0] py-1.5 px-3 w-28 text-center uppercase text-[9.5px]">
                         CÓDIGO
                       </th>
                     )}
-                    <th className="border border-[#DCE8D6] py-1.5 px-2.5 uppercase text-[9.5px]">
+                    <th className="border border-[#2070A0] py-1.5 px-2.5 uppercase text-[9.5px]">
                       DESCRIÇÃO DOS SERVIÇOS / PEÇAS
                     </th>
-                    <th className="border border-[#DCE8D6] py-1.5 px-2 w-24 text-center uppercase text-[9.5px]">
+                    <th className="border border-[#2070A0] py-1.5 px-2 w-24 text-center uppercase text-[9.5px]">
                       QTD
                     </th>
-                    {!hidePrices && (
-                      <>
-                        <th className="border border-[#DCE8D6] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
-                          VALOR UNIT.
-                        </th>
-                        <th className="border border-[#DCE8D6] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
-                          SUBTOTAL
-                        </th>
-                      </>
-                    )}
+                    <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                      VALOR UNIT.
+                    </th>
+                    <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                      SUBTOTAL
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -598,16 +598,12 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                         <td className="border border-[#DCE8D6] py-1.5 px-2 text-center font-mono text-gray-800 whitespace-nowrap uppercase">
                           {formatQty(it.quantity)} {it.unit || 'UN'}
                         </td>
-                        {!hidePrices && (
-                          <>
-                            <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
-                              {formatBRL(it.unitPrice)}
-                            </td>
-                            <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
-                              {formatBRL(it.subtotal)}
-                            </td>
-                          </>
-                        )}
+                        <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
+                          {formatBRL(it.unitPrice)}
+                        </td>
+                        <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
+                          {formatBRL(it.subtotal)}
+                        </td>
                       </tr>
                     ))
                   )}
@@ -620,7 +616,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                   VALOR TOTAL DA PROPOSTA:
                 </span>
                 <span className="font-mono font-bold text-sm text-[#2E7D32]">
-                  {hidePrices ? '—' : formatBRL(proposal.total)}
+                  {formatBRL(proposal.total)}
                 </span>
               </div>
             </div>
