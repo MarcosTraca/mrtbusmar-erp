@@ -391,6 +391,11 @@ export default function PropostaForm() {
   const [resendConfirmDialogOpen, setResendConfirmDialogOpen] = useState(false)
   const [pendingResendAction, setPendingResendAction] = useState<'whatsapp' | 'email' | null>(null)
 
+  // Modal Reverter Status Comercial (Aprovada → Enviada/Em Digitação; Não Aprovada → Enviada)
+  const [revertStatusDialogOpen, setRevertStatusDialogOpen] = useState(false)
+  const [revertTarget, setRevertTarget] = useState<'Enviada' | 'Em Digitação'>('Enviada')
+  const [revertingStatus, setRevertingStatus] = useState(false)
+
   // Impressão e Diálogo Pós-Impressão
   const [printHidePrices, setPrintHidePrices] = useState(false)
   const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
@@ -2252,6 +2257,60 @@ export default function PropostaForm() {
 
     // Não mexe na liberação manual do financeiro/admin
     return { targetAuth: currentAuth, isAuto: false, reverted: false }
+  }
+
+  // REVERTER STATUS COMERCIAL: volta a proposta para trás (Aprovada → Enviada/Em Digitação;
+  // Não Aprovada → Enviada) em PAR consistente status + commercial_status, gravando direto
+  // no banco (independe do botão SALVAR, que gravaria o resto do formulário junto).
+  const canRevertCommercialStatus = (() => {
+    const norm = normalizeCommercialStatusName(commercialStatus) || ''
+    return norm === 'Aprovada' || norm === 'Não Aprovada'
+  })()
+
+  const handleConfirmRevertStatus = async () => {
+    const target = revertTarget
+    const from = normalizeCommercialStatusName(commercialStatus) || commercialStatus
+    setRevertingStatus(true)
+    try {
+      const nextStatus: ServiceProposalStatus = target === 'Em Digitação' ? 'rascunho' : 'enviada'
+      const saved = await updateServiceProposal(id, {
+        commercial_status: target,
+        status: nextStatus,
+      })
+      setCommercialStatus(target)
+      if (proposalRecord) {
+        setProposalRecord({
+          ...proposalRecord,
+          commercial_status: target,
+          status: nextStatus,
+          client_response: saved?.client_response ?? '',
+        })
+      }
+      setStatus(nextStatus)
+      const res = resolveAutomaticAuthorization(target, paymentTerm, authorizationStatus)
+      if (res.targetAuth !== authorizationStatus) {
+        setAuthorizationStatus(res.targetAuth)
+      }
+      if (res.isAuto) {
+        autoReleasedRef.current = true
+      } else if (res.reverted) {
+        autoReleasedRef.current = false
+      }
+      toast({
+        title: 'STATUS REVERTIDO',
+        description: `A PROPOSTA ${officialNumber} SAIU DE "${from.toUpperCase()}" E VOLTOU PARA "${target.toUpperCase()}".`,
+      })
+      setRevertStatusDialogOpen(false)
+    } catch (err) {
+      console.error('Erro ao reverter status da proposta:', err)
+      toast({
+        title: 'ERRO AO REVERTER STATUS',
+        description: 'NÃO FOI POSSÍVEL GRAVAR A REVERSÃO. TENTE NOVAMENTE.',
+        variant: 'destructive',
+      })
+    } finally {
+      setRevertingStatus(false)
+    }
   }
 
   // Manipulador de mudança no Status Comercial
@@ -5889,6 +5948,19 @@ export default function PropostaForm() {
                             </Select>
                           )
                         })()}
+                        {canRevertCommercialStatus && !effectiveReadOnly && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRevertTarget('Enviada')
+                              setRevertStatusDialogOpen(true)
+                            }}
+                            className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-[#2070A0]/60 bg-[#2070A0]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#2070A0] transition-colors hover:bg-[#2070A0] hover:text-white dark:border-[#7FB3D8]/60 dark:bg-[#7FB3D8]/10 dark:text-[#9CC8E8] dark:hover:bg-[#2070A0] dark:hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2070A0]"
+                          >
+                            <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                            Reverter Status
+                          </button>
+                        )}
                       </div>
 
                       {/* Condição de Faturamento: Semáforo com dot colorido + rótulo na mesma linha do Status Comercial */}
@@ -10251,6 +10323,133 @@ export default function PropostaForm() {
               className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white font-semibold"
             >
               Sim, Enviar Mesmo Assim
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIÁLOGO: REVERTER STATUS COMERCIAL (Aprovada → Enviada/Em Digitação; Não Aprovada → Enviada) */}
+      <Dialog open={revertStatusDialogOpen} onOpenChange={setRevertStatusDialogOpen}>
+        <DialogContent className="w-[95vw] rounded-3xl border-[#DCE8D6] sm:max-w-md max-h-[85vh] overflow-y-auto p-6 bg-white shadow-2xl">
+          <DialogHeader className="space-y-2.5 text-left">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2.5 rounded-2xl bg-[#EFF6FA] border border-[#A5CBE3] shrink-0">
+                <ArrowUp className="h-5 w-5 text-[#2070A0]" />
+              </div>
+              <div>
+                <DialogTitle className="font-serif italic text-lg text-[#22301E]">
+                  Reverter Status da Proposta
+                </DialogTitle>
+                <p className="text-[11px] font-mono font-bold text-[#6E7A68]">{officialNumber}</p>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-[#556350] leading-relaxed pt-1">
+              Use esta ação quando o cliente aprovou sem querer pelo link de aprovação ou desistiu.
+              A proposta volta para trás em PAR CONSISTENTE (status + status comercial) e a resposta
+              registrada do cliente é limpa, voltando a ficar pendente de resposta.
+            </DialogDescription>
+          </DialogHeader>
+
+          <fieldset className="grid grid-cols-1 gap-2 py-2">
+            <legend className="sr-only">Escolha o status de destino da reversão</legend>
+            {(() => {
+              const currentNorm = normalizeCommercialStatusName(commercialStatus) || ''
+              const targetOptions: Array<{
+                value: 'Enviada' | 'Em Digitação'
+                label: string
+                hint: string
+              }> =
+                currentNorm === 'Aprovada'
+                  ? [
+                      {
+                        value: 'Enviada',
+                        label: 'Enviada',
+                        hint: 'Volta para ENVIADA (o cliente pode aprovar novamente pelo link)',
+                      },
+                      {
+                        value: 'Em Digitação',
+                        label: 'Em Digitação',
+                        hint: 'Volta para EDIÇÃO — a proposta volta a poder ser editada',
+                      },
+                    ]
+                  : [
+                      {
+                        value: 'Enviada',
+                        label: 'Enviada',
+                        hint: 'Volta para ENVIADA (o cliente pode responder novamente pelo link)',
+                      },
+                    ]
+              return targetOptions.map((opt) => {
+                const checked = revertTarget === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={checked}
+                    disabled={revertingStatus}
+                    onClick={() => setRevertTarget(opt.value)}
+                    className={`flex flex-col items-start gap-0.5 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2070A0] ${
+                      checked
+                        ? 'border-[#2070A0] bg-[#2070A0]/10'
+                        : 'border-[#DCE8D6] bg-white hover:bg-[#EFF6FA]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex items-center gap-2 text-xs font-bold ${
+                        checked ? 'text-[#2070A0]' : 'text-[#22301E]'
+                      }`}
+                    >
+                      <span
+                        className={`h-2.5 w-2.5 rounded-full inline-block shrink-0 ${checked ? 'bg-[#2070A0]' : 'border border-[#9CB8A8] bg-transparent'}`}
+                        aria-hidden="true"
+                      />
+                      {opt.label}
+                    </span>
+                    <span className="pl-[18px] text-[10px] leading-snug text-[#6E7A68]">
+                      {opt.hint}
+                    </span>
+                  </button>
+                )
+              })
+            })()}
+          </fieldset>
+
+          {(refOrderNumber || '').trim() && (
+            <p className="flex items-start gap-1.5 rounded-xl border border-[#E4C87F] bg-[#FFFBEB] px-3 py-2 text-[10px] leading-snug text-[#8A5A00]">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                ATENÇÃO: esta proposta POSSUI ORDEM DE SERVIÇO VINCULADA (
+                <strong className="font-mono">{(refOrderNumber || '').trim()}</strong>). Reverter o
+                status NÃO altera a OS — verifique a situação dela depois.
+              </span>
+            </p>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={revertingStatus}
+              onClick={() => setRevertStatusDialogOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={revertingStatus}
+              onClick={handleConfirmRevertStatus}
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white font-semibold"
+            >
+              {revertingStatus ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Revertendo...
+                </>
+              ) : (
+                'Confirmar Reversão'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
