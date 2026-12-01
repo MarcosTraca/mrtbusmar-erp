@@ -632,7 +632,8 @@ export async function exportProposalToPdf(
   // Cabeçalho da tabela
   const rowHeight = 16
 
-  // Colunas da tabela: VALOR UNITÁRIO e SUBTOTAL permanecem em ambas as variantes (COM e SEM VALORES).
+  // [0.0.1067] SEM VALORES = SEM VALORES: as colunas VALOR UNIT. e SUBTOTAL não
+  // saem mais na variante hidePrices (só CÓDIGO/DESCRIÇÃO/QTD permanecem).
   // Apenas os itens de serviço ficam sem R$ na variante SEM VALORES.
   // SEM COLUNA DE ITEM (Número do item removido conforme aceitação e regras)
   const colX = {
@@ -682,22 +683,24 @@ export async function exportProposalToPdf(
       font: 'F2',
       color: HEADER_TEXT_WHITE,
     })
-    doc.drawText({
-      text: 'VALOR UNIT.',
-      x: colX.unit,
-      y: currentY + 11,
-      fontSize: 7.5,
-      font: 'F2',
-      color: HEADER_TEXT_WHITE,
-    })
-    doc.drawText({
-      text: 'SUBTOTAL',
-      x: colX.total,
-      y: currentY + 11,
-      fontSize: 7.5,
-      font: 'F2',
-      color: HEADER_TEXT_WHITE,
-    })
+    if (!hidePrices) {
+      doc.drawText({
+        text: 'VALOR UNIT.',
+        x: colX.unit,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: HEADER_TEXT_WHITE,
+      })
+      doc.drawText({
+        text: 'SUBTOTAL',
+        x: colX.total,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: HEADER_TEXT_WHITE,
+      })
+    }
   }
 
   drawItemsTableHeader()
@@ -862,24 +865,26 @@ export async function exportProposalToPdf(
         color: COLOR_DARK,
       })
 
-      // Unitário e Subtotal do Item PERMANECEM em ambas as variantes (0.0.1057):
-      // no modo SEM VALORES esconde-se APENAS o R$ das tags de serviço.
-      doc.drawText({
-        text: formatCurrencyPdf(it.unitPrice),
-        x: colX.unit,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F1',
-        color: COLOR_DARK,
-      })
-      doc.drawText({
-        text: formatCurrencyPdf(it.subtotal),
-        x: colX.total,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F2',
-        color: COLOR_DARK,
-      })
+      // [0.0.1067] Unitário e Subtotal do item NÃO saem na variante SEM VALORES
+      // (impressão sem valores = sem valores monetários; a QUANTIDADE permanece).
+      if (!hidePrices) {
+        doc.drawText({
+          text: formatCurrencyPdf(it.unitPrice),
+          x: colX.unit,
+          y: currentY + 11,
+          fontSize: 7.5,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+        doc.drawText({
+          text: formatCurrencyPdf(it.subtotal),
+          x: colX.total,
+          y: currentY + 11,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+      }
 
       currentY += itH
     }
@@ -904,23 +909,26 @@ export async function exportProposalToPdf(
     lineWidth: 1,
   })
 
-  doc.drawText({
-    text: 'VALOR TOTAL DA PROPOSTA:',
-    x: marginX + contentWidth - 240,
-    y: currentY + 14,
-    fontSize: 9,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
+  // [0.0.1067] o VALOR TOTAL da PROPOSTA não sai na variante SEM VALORES.
+  if (!hidePrices) {
+    doc.drawText({
+      text: 'VALOR TOTAL DA PROPOSTA:',
+      x: marginX + contentWidth - 240,
+      y: currentY + 14,
+      fontSize: 9,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
 
-  doc.drawText({
-    text: formatCurrencyPdf(proposal.total || 0),
-    x: marginX + contentWidth - 85,
-    y: currentY + 15,
-    fontSize: 11,
-    font: 'F2',
-    color: COLOR_GREEN,
-  })
+    doc.drawText({
+      text: formatCurrencyPdf(proposal.total || 0),
+      x: marginX + contentWidth - 85,
+      y: currentY + 15,
+      fontSize: 11,
+      font: 'F2',
+      color: COLOR_GREEN,
+    })
+  }
 
   currentY += totalBarH + 10
 
@@ -1110,9 +1118,10 @@ export async function exportProposalToPdf(
     currentY += boxH + 8
   }
 
-  // 5.2. COMENTÁRIOS INTERNOS — [0.0.790] só sai na impressão se print_comentarios === true
+  // 5.2. COMENTÁRIOS INTERNOS — [0.0.1067] REMOVIDO: comentários internos não
+  // saem mais na impressão/PDF (nem na PS nem na OS), em nenhum modo.
   const commentsList = parseProposalInternalComments((proposal as any).internal_comments)
-  const showComentarios = (proposal as any).print_comentarios === true
+  const showComentarios = false
   if (showComentarios && commentsList.length > 0) {
     const commentLines: string[] = []
     for (const c of commentsList) {
@@ -1858,22 +1867,24 @@ export async function exportOrderToPdf(
       font: 'F2',
       color: HEADER_TEXT_WHITE,
     })
-    doc.drawText({
-      text: 'VALOR UNIT.',
-      x: colX.unit,
-      y: currentY + 11,
-      fontSize: 7.5,
-      font: 'F2',
-      color: HEADER_TEXT_WHITE,
-    })
-    doc.drawText({
-      text: 'SUBTOTAL',
-      x: colX.total,
-      y: currentY + 11,
-      fontSize: 7.5,
-      font: 'F2',
-      color: HEADER_TEXT_WHITE,
-    })
+    if (!hidePrices) {
+      doc.drawText({
+        text: 'VALOR UNIT.',
+        x: colX.unit,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: HEADER_TEXT_WHITE,
+      })
+      doc.drawText({
+        text: 'SUBTOTAL',
+        x: colX.total,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: HEADER_TEXT_WHITE,
+      })
+    }
   }
 
   drawOrderItemsTableHeader()
@@ -1981,24 +1992,26 @@ export async function exportOrderToPdf(
         font: 'F1',
         color: COLOR_DARK,
       })
-      // 0.0.1057: VALOR UNIT. e SUBTOTAL do item PERMANECEM também na variante
-      // SEM VALORES (mesma regra da PS) — hidePrices só tira o R$ das tags.
-      doc.drawText({
-        text: formatCurrencyPdf(unitVal),
-        x: colX.unit,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F1',
-        color: COLOR_DARK,
-      })
-      doc.drawText({
-        text: formatCurrencyPdf(totalVal),
-        x: colX.total,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F2',
-        color: COLOR_DARK,
-      })
+      // [0.0.1067] VALOR UNIT. e SUBTOTAL do item NÃO saem na variante SEM
+      // VALORES (impressão sem valores = sem valores monetários; QTD fica).
+      if (!hidePrices) {
+        doc.drawText({
+          text: formatCurrencyPdf(unitVal),
+          x: colX.unit,
+          y: currentY + 11,
+          fontSize: 7.5,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+        doc.drawText({
+          text: formatCurrencyPdf(totalVal),
+          x: colX.total,
+          y: currentY + 11,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+      }
 
       // [0.0.966] Retiradas (parcial/total) deste item — linha compacta por registro,
       // logo abaixo das informações do item. Item sem retiradas: nada é desenhado.
@@ -2190,25 +2203,26 @@ export async function exportOrderToPdf(
     lineWidth: 1,
   })
 
-  // 0.0.1057: o VALOR TOTAL da OS PERMANECE também na variante SEM VALORES
-  // (mesma regra da PS — só os valores das tags de serviço saem).
-  doc.drawText({
-    text: 'VALOR TOTAL DA OS:',
-    x: marginX + contentWidth - 210,
-    y: currentY + 14,
-    fontSize: 9,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
+  // [0.0.1067] o VALOR TOTAL da OS não sai na variante SEM VALORES.
+  if (!hidePrices) {
+    doc.drawText({
+      text: 'VALOR TOTAL DA OS:',
+      x: marginX + contentWidth - 210,
+      y: currentY + 14,
+      fontSize: 9,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
 
-  doc.drawText({
-    text: formatCurrencyPdf(order.total || 0),
-    x: marginX + contentWidth - 85,
-    y: currentY + 15,
-    fontSize: 11,
-    font: 'F2',
-    color: COLOR_GREEN,
-  })
+    doc.drawText({
+      text: formatCurrencyPdf(order.total || 0),
+      x: marginX + contentWidth - 85,
+      y: currentY + 15,
+      fontSize: 11,
+      font: 'F2',
+      color: COLOR_GREEN,
+    })
+  }
 
   currentY += totalBarH + 10
 
@@ -2446,9 +2460,10 @@ export async function exportOrderToPdf(
     }
   }
 
-  // 5.2. COMENTÁRIOS INTERNOS — [0.0.791] só sai na impressão se print_comentarios === true — mesmo gate da proposta
+  // 5.2. COMENTÁRIOS INTERNOS — [0.0.1067] REMOVIDO: comentários internos não
+  // saem mais na impressão/PDF (nem na PS nem na OS), em nenhum modo.
   const orderCommentsList = parseOrderInternalComments((order as any).internal_comments)
-  const showOrderComentarios = (order as any).print_comentarios === true
+  const showOrderComentarios = false
   if (showOrderComentarios && orderCommentsList.length > 0) {
     const orderCommentLines: string[] = []
     for (const c of orderCommentsList) {

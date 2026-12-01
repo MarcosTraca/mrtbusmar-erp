@@ -17,7 +17,6 @@ import {
 import {
   parseProposalItems,
   parseProposalInstallments,
-  parseProposalInternalComments,
   parseValueComposition,
   type ProposalItem,
   type ProposalInstallment,
@@ -598,19 +597,26 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                   <th className="border border-[#2070A0] py-1.5 px-2 w-24 text-center uppercase text-[9.5px]">
                     Quantidade
                   </th>
-                  <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
-                    Valor Unitário
-                  </th>
-                  <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
-                    Subtotal
-                  </th>
+                  {/* 0.0.1067: na variante SEM VALORES as colunas VALOR UNIT. e SUBTOTAL
+                      NÃO saem mais (regra nova do usuário — antes 0.0.1058 mantinha).
+                      A QUANTIDADE permanece. */}
+                  {!hidePrices && (
+                    <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                      Valor Unitário
+                    </th>
+                  )}
+                  {!hidePrices && (
+                    <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                      Subtotal
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {items.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={hidePrices ? 4 : 6}
                       className="border border-[#DCE8D6] p-4 text-center text-gray-500 italic"
                     >
                       Nenhum item discriminado.
@@ -866,14 +872,18 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                       <td className="border border-[#DCE8D6] py-2 px-3 text-center font-mono text-gray-800">
                         {item.quantity} {item.unit || 'un'}
                       </td>
-                      {/* 0.0.1058: VALOR UNIT. e SUBTOTAL do item PERMANECEM também na
-                          variante SEM VALORES (mesma regra da PS) */}
-                      <td className="border border-[#DCE8D6] py-2 px-3 text-right font-mono text-gray-800">
-                        {formatCurrencyBRL(item.unitPrice)}
-                      </td>
-                      <td className="border border-[#DCE8D6] py-2 px-3 text-right font-mono font-bold text-gray-900">
-                        {formatCurrencyBRL(item.subtotal)}
-                      </td>
+                      {/* 0.0.1067: VALOR UNIT. e SUBTOTAL do item NÃO saem na variante
+                          SEM VALORES (regra nova — a quantidade permanece) */}
+                      {!hidePrices && (
+                        <>
+                          <td className="border border-[#DCE8D6] py-2 px-3 text-right font-mono text-gray-800">
+                            {formatCurrencyBRL(item.unitPrice)}
+                          </td>
+                          <td className="border border-[#DCE8D6] py-2 px-3 text-right font-mono font-bold text-gray-900">
+                            {formatCurrencyBRL(item.subtotal)}
+                          </td>
+                        </>
+                      )}
                     </tr>
                   ))
                 )}
@@ -882,15 +892,17 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
 
             {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (SEM LINHAS EXTRAS)
                 [0.0.1010] Caixa de valor total no padrão da PS
-                0.0.1058: o VALOR TOTAL da OS PERMANECE também na variante SEM VALORES */}
-            <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-3 mt-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg">
-              <span className="font-bold text-[11px] uppercase text-[#22301E] tracking-wide">
-                VALOR TOTAL DA OS:
-              </span>
-              <span className="font-mono font-bold text-sm text-[#2E7D32]">
-                {formatCurrencyBRL(order.total || 0)}
-              </span>
-            </div>
+                0.0.1067: o VALOR TOTAL da OS NÃO sai na variante SEM VALORES */}
+            {!hidePrices && (
+              <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-3 mt-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg">
+                <span className="font-bold text-[11px] uppercase text-[#22301E] tracking-wide">
+                  VALOR TOTAL DA OS:
+                </span>
+                <span className="font-mono font-bold text-sm text-[#2E7D32]">
+                  {formatCurrencyBRL(order.total || 0)}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* [0.0.866] Spacer flex: absorve o espaço em branco entre o conteúdo e os
@@ -1037,42 +1049,9 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               </div>
             )}
 
-            {/* COMENTÁRIOS INTERNOS — [0.0.791] só sai na impressão se print_comentarios === true (mesmo gate do PDF) */}
-            {(() => {
-              const printOrderComments = parseProposalInternalComments(
-                (order as any).internal_comments,
-              )
-              if ((order as any).print_comentarios !== true || printOrderComments.length === 0)
-                return null
-              return (
-                <div className="mb-5 text-[10.5px] text-gray-700 break-inside-avoid">
-                  <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6]">
-                    <strong className="block text-[#2070A0] uppercase text-[9.5px] font-bold tracking-wider mb-1">
-                      COMENTÁRIOS INTERNOS
-                    </strong>
-                    <div className="space-y-1.5 mt-1">
-                      {printOrderComments.map((c) => (
-                        <p
-                          key={c.id}
-                          className="text-gray-800 text-[9.5px] uppercase leading-relaxed font-sans whitespace-pre-line"
-                        >
-                          <span className="font-bold text-[#2070A0]">
-                            [{formatDate2Digits(c.created_at || '')} ·{' '}
-                            {(c.author_name || '').toUpperCase()}]
-                          </span>{' '}
-                          {c.content.trim()}
-                          {c.attachments && c.attachments.length > 0 && (
-                            <span className="block text-[9px] text-gray-500 mt-0.5">
-                              ANEXOS: {c.attachments.map((a) => a.name).join(', ')}
-                            </span>
-                          )}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )
-            })()}
+            {/* COMENTÁRIOS INTERNOS — 0.0.1067: NÃO saem MAIS na impressão da OS
+                (nem na PS), em nenhum modo: são internos. print_comentarios foi
+                descontinuado — o bloco foi removido da folha. */}
 
             {/* [0.0.868] NOTAS removidas da IMPRESSÃO HTML — saem APENAS no PDF
             (src/lib/pdfExport.ts desenha o bloco "NOTAS" com as cláusulas). */}

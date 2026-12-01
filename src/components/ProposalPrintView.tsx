@@ -4,7 +4,6 @@ import {
   formatProposalOfficialNumber,
   parseProposalItems,
   parseProposalInstallments,
-  parseProposalInternalComments,
   parseValueComposition,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
@@ -526,8 +525,8 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         </div>
 
         {/* TABELA DE ITENS (PADDINGS E CORES EQUALIZADOS AO PDF, SEM NÚMERO/COLUNA DE ITEM).
-            0.0.1057: hidePrices esconde APENAS os valores das tags de serviço —
-            as colunas QTD/VALOR UNIT./SUBTOTAL e o VALOR TOTAL PERMANECEM. */}
+            0.0.1067: SEM VALORES = SEM VALORES — VALOR UNIT., SUBTOTAL e VALOR
+            TOTAL não saem (a QUANTIDADE permanece). */}
         {(() => {
           const hasAnyCode = items.some((it) => !!(it.code && it.code.trim()))
           const baseCols = 5
@@ -554,12 +553,16 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                     <th className="border border-[#2070A0] py-1.5 px-2 w-24 text-center uppercase text-[9.5px]">
                       QTD
                     </th>
-                    <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
-                      VALOR UNIT.
-                    </th>
-                    <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
-                      SUBTOTAL
-                    </th>
+                    {!hidePrices && (
+                      <>
+                        <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                          VALOR UNIT.
+                        </th>
+                        <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                          SUBTOTAL
+                        </th>
+                      </>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -808,42 +811,9 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             </div>
           )}
 
-        {/* COMENTÁRIOS INTERNOS — [0.0.791] só sai na impressão se print_comentarios === true (mesmo gate do PDF) */}
-        {(() => {
-          const printCommentsList = parseProposalInternalComments(
-            (proposal as any).internal_comments,
-          )
-          if ((proposal as any).print_comentarios !== true || printCommentsList.length === 0)
-            return null
-          return (
-            <div className="mb-3 text-[10.5px] text-gray-700 break-inside-avoid">
-              <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6]">
-                <strong className="block text-[#2070A0] uppercase text-[9.5px] font-bold tracking-wider mb-1">
-                  COMENTÁRIOS INTERNOS
-                </strong>
-                <div className="space-y-1.5 mt-1">
-                  {printCommentsList.map((c) => (
-                    <p
-                      key={c.id}
-                      className="text-gray-800 text-[9.5px] uppercase leading-relaxed font-sans whitespace-pre-line"
-                    >
-                      <span className="font-bold text-[#2070A0]">
-                        [{formatDate2Digits(c.created_at || '')} ·{' '}
-                        {(c.author_name || '').toUpperCase()}]
-                      </span>{' '}
-                      {c.content.trim()}
-                      {c.attachments && c.attachments.length > 0 && (
-                        <span className="block text-[8.5px] text-gray-500 mt-0.5">
-                          ANEXOS: {c.attachments.map((a) => a.name).join(', ')}
-                        </span>
-                      )}
-                    </p>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )
-        })()}
+        {/* COMENTÁRIOS INTERNOS — 0.0.1067: NÃO saem MAIS na impressão/PDF da PS
+            (nem na OS), em nenhum modo: são internos. print_comentarios foi
+            descontinuado — o bloco foi removido da folha. */}
 
         {/* DIZERES PADRÃO IMPRESSOS DA PROPOSTA (DESTINO IMPRESSÃO/PDF) */}
         {printDizeres && printDizeres.trim() && (
