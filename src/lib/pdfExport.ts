@@ -41,11 +41,6 @@ import {
 } from '@/lib/formatters'
 import { wrapPdfText, measurePdfText } from '@/lib/pdfTextWrap'
 import { displayPaymentTermLabel } from '@/lib/paymentTermLabel'
-import {
-  buildCadastroContactLine,
-  getCadastroPrintContact,
-  resolveCadastroPrintContact,
-} from '@/lib/cadastroPrintContact'
 
 /**
  * Quebra de linha para textos do cabeçalho do PDF que podem ultrapassar a
@@ -171,8 +166,6 @@ export async function exportProposalToPdf(
   const hidePrices = Boolean(options?.hidePrices)
   // [0.0.1060] o bloco DADOS DO CLIENTE não imprime mais contato; o parâmetro
   // "contact" segue aceito (compat) e agora é usado só pelo CONTATO do TOPO da folha.
-  const sentContact = options?.contact || null
-  void sentContact
   const doc = new SimplePdfDocument()
   const marginX = 36 // ~12.7 mm
   const contentWidth = doc.pageWidth - marginX * 2

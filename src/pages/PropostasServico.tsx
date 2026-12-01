@@ -97,6 +97,13 @@ import {
   type CommercialStatusModel,
 } from '@/services/commercialStatuses'
 import { recordProposalSentOrPrinted, isCashOrDividedCash } from '@/services/serviceProposals'
+import {
+  SendRecipientModal,
+  type SendChannel,
+  type SendExtrasPayload,
+} from '@/components/SendRecipientModal'
+import { collectClientRecipients, type ClientRecipientOption } from '@/lib/clientRecipients'
+import { normalizeWaNumber } from '@/lib/recipientUtils'
 import { resolveProposalPrintContact, type ProposalPrintContact } from '@/lib/proposalPrintContact'
 import { parseFlexibleDateToISO } from '@/lib/formatters'
 // [0.0.979] Reenvio do link de aprovação: saudação canônica + sanitização do corpo
@@ -1003,6 +1010,21 @@ export default function PropostasServico() {
 
   const [approvalResendLoadingId, setApprovalResendLoadingId] = useState<string | null>(null)
 
+  // [0.0.1060] REENVIO COM DESTINATÁRIO ESCOLHIDO: mesma regra do envio da PS
+  // (SendRecipientModal). Havendo MAIS DE 1 contato elegível no canal, abre o
+  // modal para escolher a quem vai (e marcar cópias); com 1 ou nenhum, envia
+  // direto como antes — para o WhatsApp, pelo contato padrão do cadastro.
+  const resendModalChannelRef = useRef<'whatsapp' | 'email'>('whatsapp')
+  const [resendRecipientModalOpen, setResendRecipientModalOpen] = useState(false)
+  const [resendRecipientClient, setResendRecipientClient] = useState<ClientModel | null>(null)
+  const [resendRecipientOptions, setResendRecipientOptions] = useState<ClientRecipientOption[]>([])
+  const [resendDefaultPhone, setResendDefaultPhone] = useState('')
+  const [resendDefaultEmail, setResendDefaultEmail] = useState('')
+  const [resendWorkingProp, setResendWorkingProp] = useState<ServiceProposalModel | null>(null)
+
+  const getClientForProposal = (prop: ServiceProposalModel): ClientModel | null =>
+    clients.find((c) => c.id === prop.client) || (prop.expand?.client as any) || null
+
   const handleResendApprovalLink = async (
     proposal: ServiceProposalModel,
     channel: 'whatsapp' | 'email',
@@ -1026,14 +1048,72 @@ export default function PropostasServico() {
         const updated = await updateServiceProposal(proposal.id, { share_token: newToken })
         workingProp = { ...proposal, share_token: newToken, ...(updated || {}) }
       }
+      setResendWorkingProp(workingProp)
 
-      const client = clients.find((c) => c.id === workingProp.client) || workingProp.expand?.client
+      const client = getClientForProposal(workingProp)
       const officialNum = formatProposalOfficialNumber(
         workingProp.number,
         workingProp.proposal_seq,
         workingProp.proposal_year,
       )
 
+      // Mesma regra do envio da PS: >1 contato elegível no canal abre o
+      // SendRecipientModal; 1 ou nenhum envia direto
+      const options = collectClientRecipients(client)
+      const channelOptions =
+        channel === 'whatsapp'
+          ? options.filter((o) => o.whatsapp || o.phone)
+          : options.filter((o) => o.email)
+      const defaultPhone =
+        client?.purchase_whatsapp ||
+        client?.finance_whatsapp ||
+        client?.whatsapp ||
+        client?.purchase_phone ||
+        client?.phone ||
+        ''
+      const defaultEmail =
+        client?.purchase_email ||
+        client?.finance_email ||
+        client?.invoice_email ||
+        client?.email ||
+        ''
+
+      if (channelOptions.length > 1) {
+        resendModalChannelRef.current = channel
+        setResendRecipientClient(client)
+        setResendRecipientOptions(options)
+        setResendDefaultPhone(channel === 'whatsapp' ? defaultPhone : '')
+        setResendDefaultEmail(channel === 'email' ? defaultEmail : '')
+        setResendRecipientModalOpen(true)
+        return
+      }
+
+      await executeResendApprovalLink(workingProp, client, channel, officialNum)
+    } catch (err: any) {
+      console.error('Erro ao reenviar link de aprovação:', err)
+      toast({
+        title: 'Erro ao reenviar link',
+        description: err?.message || 'Falha ao reenviar o link de aprovação da proposta.',
+        variant: 'destructive',
+      })
+    } finally {
+      setApprovalResendLoadingId(null)
+    }
+  }
+
+  // Disparo do reenvio: monta a mensagem (saudação canônica + sanitização),
+  // registra o envio e abre o canal com o destinatário confirmado
+  const executeResendApprovalLink = async (
+    workingProp: ServiceProposalModel,
+    client: ClientModel | null,
+    channel: 'whatsapp' | 'email',
+    officialNum: string,
+    recipient?: string,
+    contactName?: string | null,
+    copyRecipients?: SendExtrasPayload['copyRecipients'],
+  ) => {
+    setApprovalResendLoadingId(workingProp.id)
+    try {
       const collaboratorSignature = await getLoggedCollaboratorSignature(user)
       const predeterminedNotes = await getProposalPredeterminedNotes()
 
@@ -1046,6 +1126,24 @@ export default function PropostasServico() {
       }
 
       if (channel === 'whatsapp') {
+        const finalRecipient =
+          recipient ||
+          normalizeWaNumber(
+            client?.purchase_whatsapp ||
+              client?.finance_whatsapp ||
+              client?.whatsapp ||
+              client?.purchase_phone ||
+              client?.phone ||
+              '',
+          )
+        if (!finalRecipient) {
+          toast({
+            title: 'WHATSAPP NÃO ENCONTRADO',
+            description: 'O CLIENTE NÃO POSSUI WHATSAPP/TELEFONE INFORMADO NO CADASTRO.',
+            variant: 'destructive',
+          })
+          return
+        }
         const { body } = buildProposalMessageBody(workingProp, client, {
           customCollaborator: collaboratorSignature,
           customTemplate,
@@ -1054,33 +1152,63 @@ export default function PropostasServico() {
           predeterminedNotes,
         })
         // Padrão do projeto: saudação canônica única no topo + corpo sem URLs de imagem/logo
-        const withGreeting = applyCanonicalGreeting(body, client, null)
+        const withGreeting = applyCanonicalGreeting(body, client, contactName || null)
         const cleanBody = sanitizeWhatsAppBody(withGreeting)
-
-        const rawPhone =
-          client?.purchase_whatsapp ||
-          client?.finance_whatsapp ||
-          client?.whatsapp ||
-          client?.purchase_phone ||
-          client?.phone ||
-          ''
-        const cleanNumber = rawPhone.replace(/\D/g, '')
-        const finalPhone = cleanNumber
-          ? cleanNumber.length <= 11
-            ? `55${cleanNumber}`
-            : cleanNumber
-          : ''
-        const waUrl = `https://wa.me/${finalPhone}?text=${encodeURIComponent(cleanBody)}`
+        const waUrl = `https://wa.me/${finalRecipient}?text=${encodeURIComponent(cleanBody)}`
 
         window.open(waUrl, '_blank', 'noopener,noreferrer')
+        // [0.0.1044] Cópias: um wa.me por pessoa com a MESMA mensagem
+        const copies = (copyRecipients || []).filter(
+          (c) =>
+            normalizeWaNumber(c.whatsapp || '') &&
+            normalizeWaNumber(c.whatsapp || '') !== finalRecipient,
+        )
+        for (const c of copies) {
+          window.open(
+            `https://wa.me/${normalizeWaNumber(c.whatsapp || '')}?text=${encodeURIComponent(cleanBody)}`,
+            '_blank',
+            'noopener,noreferrer',
+          )
+        }
         toast({
           title: 'WHATSAPP ABERTO',
           description: `LINK DE APROVAÇÃO DA PROPOSTA ${officialNum} CARREGADO NO WHATSAPP.`,
         })
       } else {
-        // E-mail: reaproveita o fluxo existente da listagem (preferência de cliente de
-        // e-mail + compositor), já com o share_token garantido no workingProp
-        await executeSendEmail(workingProp, [], false)
+        const finalRecipient = recipient || ''
+        if (!finalRecipient) {
+          toast({
+            title: 'E-MAIL NÃO INFORMADO',
+            description: 'NENHUM DESTINATÁRIO DE E-MAIL DISPONÍVEL PARA ESTE CLIENTE.',
+            variant: 'destructive',
+          })
+          return
+        }
+        const { subject, body } = buildProposalMessageBody(workingProp, client, {
+          customCollaborator: collaboratorSignature,
+          customTemplate,
+          channel: 'email',
+          hidePrices: false,
+          predeterminedNotes,
+        })
+        const withGreeting = applyCanonicalGreeting(
+          body.replace(/\*/g, ''),
+          client,
+          contactName || null,
+        )
+        const cleanBody = sanitizeWhatsAppBody(withGreeting)
+        const ccList = (copyRecipients || [])
+          .map((c) => (c.email || '').trim())
+          .filter(Boolean)
+          .filter((e) => e.toLowerCase() !== finalRecipient.toLowerCase())
+          .join(',')
+        const preferred = getPreferredEmailClient()
+        openEmailComposer(
+          preferred || 'desktop',
+          ccList ? `${finalRecipient},${ccList}` : finalRecipient,
+          subject,
+          cleanBody,
+        )
         toast({
           title: 'E-MAIL PREPARADO',
           description: `LINK DE APROVAÇÃO DA PROPOSTA ${officialNum} CARREGADO NO E-MAIL.`,
@@ -1107,6 +1235,31 @@ export default function PropostasServico() {
     } finally {
       setApprovalResendLoadingId(null)
     }
+  }
+
+  // onSend do SendRecipientModal do reenvio: aplica o destinatário confirmado
+  const handleResendRecipientSend = async (
+    channel: SendChannel,
+    recipient: string,
+    extras?: SendExtrasPayload,
+  ) => {
+    const workingProp = resendWorkingProp
+    const client = resendRecipientClient
+    if (!workingProp) return
+    const officialNum = formatProposalOfficialNumber(
+      workingProp.number,
+      workingProp.proposal_seq,
+      workingProp.proposal_year,
+    )
+    await executeResendApprovalLink(
+      workingProp,
+      client,
+      resendModalChannelRef.current,
+      officialNum,
+      recipient,
+      extras?.contact?.name || null,
+      extras?.copyRecipients,
+    )
   }
 
   const getProposalTotal = (prop: ServiceProposalModel): number => {
@@ -2259,6 +2412,25 @@ export default function PropostasServico() {
             setPendingEmailHidePrices(false)
           }
         }}
+      />
+
+      {/* [0.0.1060] Modal de destinatários do REENVIO do link de aprovação —
+          mesma montagem do ENVIAR da PS (docFormat="link", sem extras, cópias
+          habilitadas). onSend aplica o destinatário/copias confirmados. */}
+      <SendRecipientModal
+        open={resendRecipientModalOpen}
+        onOpenChange={setResendRecipientModalOpen}
+        title={`Reenviar link de aprovação ${resendWorkingProp ? formatProposalOfficialNumber(resendWorkingProp.number, resendWorkingProp.proposal_seq, resendWorkingProp.proposal_year) : ''}`}
+        clientName={resendRecipientClient?.name || ''}
+        clientRecipients={resendRecipientOptions}
+        copyRecipients={resendRecipientOptions}
+        docFormat="link"
+        enableExtras={false}
+        defaultPhone={resendDefaultPhone}
+        defaultEmail={resendDefaultEmail}
+        banks={[]}
+        units={[]}
+        onSend={handleResendRecipientSend}
       />
 
       {/* Modal Excluir Proposta */}
