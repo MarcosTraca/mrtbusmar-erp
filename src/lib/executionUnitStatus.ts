@@ -1,6 +1,70 @@
 // Resumo da unidade de execução de uma OS (MATRIZ / FILIAL) e da finalização por unidade.
 // Deriva tudo do destino (tag_scopes) e do status (tag_statuses) já gravados por tag.
 
+// [0.0.1071] LISTA UNIFICADA DE STATUS DE PRODUÇÃO DA OS — mesmos nomes/valores na OS
+// e na tela Produção – Distribuição. Os valores são os canônicos já gravados pelo
+// formulário da OS; inclui PAUSADA e o novo AVISADO CLIENTE.
+export const ORDER_PRODUCTION_STATUS_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'Enviado a Produção', label: 'ENVIADO A PRODUÇÃO' },
+  { value: 'em_producao', label: 'EM PRODUÇÃO' },
+  { value: 'aguardando_material', label: 'AGUARDANDO MATERIAL' },
+  { value: 'pausada', label: 'PAUSADA' },
+  { value: 'retrabalho', label: 'RETRABALHO' },
+  { value: 'pronta', label: 'PRONTA / FINALIZADA' },
+  { value: 'avisado_cliente', label: 'AVISADO CLIENTE' },
+  { value: 'entregue', label: 'ENTREGUE' },
+  { value: 'cancelada', label: 'CANCELADA' },
+]
+
+// Chave de comparação tolerante a acento, caixa, espaços e forma Unicode (NFC/NFD)
+function normalizeOrderStatusKey(value?: string): string {
+  return (value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\s_]+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+// Converte QUALQUER status gravado (legado ou novo) no valor canônico da lista unificada
+export function toUnifiedOrderStatus(value?: string): string {
+  const raw = (value || '').trim()
+  if (!raw) return 'Enviado a Produção'
+  const k = normalizeOrderStatusKey(raw)
+  if (k === 'enviado a producao' || k === 'aberta' || k === 'em aberto') return 'Enviado a Produção'
+  if (k === 'em producao') return 'em_producao'
+  if (k === 'aguardando material') return 'aguardando_material'
+  if (k === 'pausada' || k === 'pausa') return 'pausada'
+  if (k === 'retrabalho') return 'retrabalho'
+  if (k === 'pronta' || k === 'pronta finalizada' || k === 'finalizada' || k === 'finalizado')
+    return 'pronta'
+  if (k === 'avisado cliente') return 'avisado_cliente'
+  if (k === 'entregue' || k === 'retirado') return 'entregue'
+  if (k === 'cancelada') return 'cancelada'
+  return raw
+}
+
+// Rótulo unificado (SEMPRE em maiúsculas) para exibição na OS e na Distribuição
+export function getUnifiedOrderStatusLabel(value?: string): string {
+  const canon = toUnifiedOrderStatus(value)
+  const found = ORDER_PRODUCTION_STATUS_OPTIONS.find((s) => s.value === canon)
+  return found ? found.label : (canon || 'ABERTA').toUpperCase()
+}
+
+// [0.0.1071] Status alterados SOMENTE na OS (uso do comercial/financeiro): AVISADO
+// CLIENTE e ENTREGUE nunca aparecem na Produção – Distribuição e não contam pendentes.
+export function isDistributionExcludedStatus(value?: string): boolean {
+  const k = normalizeOrderStatusKey(value)
+  return k === 'avisado cliente' || k === 'entregue' || k === 'retirado'
+}
+
+// [0.0.1071] Status manuais da OS que a sincronização automática das alocações NUNCA
+// sobrescreve: pausar/retrabalhar/avisar cliente pela OS deve permanecer gravado.
+export function isManualHoldOrderStatus(value?: string): boolean {
+  const k = normalizeOrderStatusKey(value)
+  return k === 'pausada' || k === 'retrabalho' || k === 'avisado cliente' || k === 'cancelada'
+}
+
 export const FINALIZED_TAG_STATUSES: string[] = ['PRONTA', 'RETIRADO', 'ENTREGUE']
 
 export interface ExecutionUnitEntry {

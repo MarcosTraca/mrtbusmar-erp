@@ -231,38 +231,17 @@ import { HEADER_BTN_SOLID_CLASS, HEADER_BTN_SOLID_STYLE } from '@/lib/headerActi
 import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/orderPrintPageRule'
 // [0.0.870] JUROS E MORA NA OS — MESMA FUNÇÃO do Financeiro/Contas a Receber
 import { calcOverdueFees, getFinanceFeesSettings } from '@/services/financeFees'
+// [0.0.1071] fonte única da lista de status de produção (OS = Produção – Distribuição)
+import { ORDER_PRODUCTION_STATUS_OPTIONS, toUnifiedOrderStatus } from '@/lib/executionUnitStatus'
 
-// Padrão de status da Ordem de Serviço
-const SERVICE_ORDER_STATUSES = [
-  { value: 'Enviado a Produção', label: 'ENVIADO A PRODUÇÃO' },
-  { value: 'em_producao', label: 'EM PRODUÇÃO' },
-  { value: 'aguardando_material', label: 'AGUARDANDO MATERIAL' },
-  { value: 'pausada', label: 'PAUSADA' },
-  { value: 'retrabalho', label: 'RETRABALHO' },
-  { value: 'pronta', label: 'PRONTA / FINALIZADA' },
-  { value: 'entregue', label: 'ENTREGUE' },
-  { value: 'cancelada', label: 'CANCELADA' },
-]
-
-// Chave de comparação tolerante a acento, caixa, espaços e forma Unicode (NFC/NFD)
-function normalizeStatusKey(value?: string): string {
-  return (value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase()
-}
+// [0.0.1071] Lista UNIFICADA de status de produção (mesma fonte da Distribuição):
+// enunciado, normalização de legados e rótulos vêm de src/lib/executionUnitStatus.ts —
+// inclui PAUSADA e o novo AVISADO CLIENTE.
+const SERVICE_ORDER_STATUSES = ORDER_PRODUCTION_STATUS_OPTIONS
 
 // Converte o status gravado na OS para o valor canônico do select (evita select vazio)
 function toCanonicalOrderStatus(value?: string): string {
-  const raw = (value || '').trim()
-  if (!raw) return 'Enviado a Produção'
-  const key = normalizeStatusKey(raw)
-  const found = SERVICE_ORDER_STATUSES.find(
-    (st) => normalizeStatusKey(st.value) === key || normalizeStatusKey(st.label) === key,
-  )
-  return found ? found.value : raw
+  return toUnifiedOrderStatus(value)
 }
 
 // Estilos dos seletores de status na Seção 1 (cores sólidas diretamente no SelectTrigger)
