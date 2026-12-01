@@ -382,20 +382,15 @@ export default function ClienteForm() {
   const [searchingCep, setSearchingCep] = useState(false)
 
   // 3. Contatos Estruturados (Setor de Compras, Setor Financeiro / Contas a Pagar, Contatos da Empresa)
-  const [purchaseContact, setPurchaseContact] = useState<ClientContactPerson>({
-    name: '',
-    role: '',
-    whatsapp: '',
-    email: '',
-    birthday: '',
-  })
-  const [financeContact, setFinanceContact] = useState<ClientContactPerson>({
-    name: '',
-    role: '',
-    whatsapp: '',
-    email: '',
-    birthday: '',
-  })
+  // [0.0.1042] Compradores e Financeiro agora são LISTAS com inclusão "+",
+  // mesmo padrão dos Contatos da Empresa (primeira entrada continua sincronizada
+  // com os campos legados purchase_* / finance_*).
+  const [purchaseContactsList, setPurchaseContactsList] = useState<ClientContactPerson[]>([
+    { name: '', role: '', whatsapp: '', email: '', birthday: '' },
+  ])
+  const [financeContactsList, setFinanceContactsList] = useState<ClientContactPerson[]>([
+    { name: '', role: '', whatsapp: '', email: '', birthday: '' },
+  ])
   const [companyContactsList, setCompanyContactsList] = useState<ClientContactPerson[]>([
     { name: '', role: '', whatsapp: '', email: '', birthday: '' },
   ])
@@ -682,30 +677,35 @@ export default function ClienteForm() {
         const parsedPurchase = parseClientContactList(c.purchase_contacts)
         const parsedFinance = parseClientContactList(c.finance_contacts)
 
+        // [0.0.1042] Listas de Compradores e Financeiro (múltiplos contatos)
         if (parsedPurchase.length > 0) {
-          setPurchaseContact(parsedPurchase[0])
+          setPurchaseContactsList(parsedPurchase)
         } else {
-          setPurchaseContact({
-            name: '',
-            role: 'Comprador',
-            whatsapp: c.purchase_whatsapp ? formatPhone(c.purchase_whatsapp) : '',
-            phone: c.purchase_phone ? formatPhone(c.purchase_phone) : '',
-            email: c.purchase_email || '',
-            birthday: '',
-          })
+          setPurchaseContactsList([
+            {
+              name: '',
+              role: 'Comprador',
+              whatsapp: c.purchase_whatsapp ? formatPhone(c.purchase_whatsapp) : '',
+              phone: c.purchase_phone ? formatPhone(c.purchase_phone) : '',
+              email: c.purchase_email || '',
+              birthday: '',
+            },
+          ])
         }
 
         if (parsedFinance.length > 0) {
-          setFinanceContact(parsedFinance[0])
+          setFinanceContactsList(parsedFinance)
         } else {
-          setFinanceContact({
-            name: '',
-            role: 'Financeiro',
-            whatsapp: c.finance_whatsapp ? formatPhone(c.finance_whatsapp) : '',
-            phone: c.finance_phone ? formatPhone(c.finance_phone) : '',
-            email: c.finance_email || '',
-            birthday: '',
-          })
+          setFinanceContactsList([
+            {
+              name: '',
+              role: 'Financeiro',
+              whatsapp: c.finance_whatsapp ? formatPhone(c.finance_whatsapp) : '',
+              phone: c.finance_phone ? formatPhone(c.finance_phone) : '',
+              email: c.finance_email || '',
+              birthday: '',
+            },
+          ])
         }
 
         if (parsedCompany.length > 0) {
@@ -1406,14 +1406,29 @@ export default function ClienteForm() {
       ? parseFloat(approvedCredit.replace(/\./g, '').replace(',', '.'))
       : 0
 
-    // Sincroniza campos legados e estruturados
-    const effectivePurchaseWhatsapp = purchaseContact.whatsapp?.trim() || purchaseWhatsapp.trim()
-    const effectivePurchaseEmail = purchaseContact.email?.trim() || purchaseEmail.trim()
-    const effectivePurchasePhone = purchaseContact.phone?.trim() || purchasePhone.trim()
+    // [0.0.1042] Sincroniza campos legados e estruturados a partir das LISTAS
+    const primaryPurchase: Partial<ClientContactPerson> = purchaseContactsList[0] || {}
+    const primaryFinance: Partial<ClientContactPerson> = financeContactsList[0] || {}
 
-    const effectiveFinanceWhatsapp = financeContact.whatsapp?.trim() || financeWhatsapp.trim()
-    const effectiveFinanceEmail = financeContact.email?.trim() || financeEmail.trim()
-    const effectiveFinancePhone = financeContact.phone?.trim() || financePhone.trim()
+    const effectivePurchaseWhatsapp = primaryPurchase.whatsapp?.trim() || purchaseWhatsapp.trim()
+    const effectivePurchaseEmail = primaryPurchase.email?.trim() || purchaseEmail.trim()
+    const effectivePurchasePhone = primaryPurchase.phone?.trim() || purchasePhone.trim()
+
+    const effectiveFinanceWhatsapp = primaryFinance.whatsapp?.trim() || financeWhatsapp.trim()
+    const effectiveFinanceEmail = primaryFinance.email?.trim() || financeEmail.trim()
+    const effectiveFinancePhone = primaryFinance.phone?.trim() || financePhone.trim()
+
+    // Filtra entradas totalmente vazias das listas de compradores/financeiro
+    const isContactFilled = (c: ClientContactPerson) =>
+      c.name?.trim() ||
+      c.role?.trim() ||
+      c.whatsapp?.trim() ||
+      c.phone?.trim() ||
+      c.email?.trim() ||
+      c.birthday?.trim()
+
+    const cleanedPurchaseContacts = purchaseContactsList.filter(isContactFilled)
+    const cleanedFinanceContacts = financeContactsList.filter(isContactFilled)
 
     const primaryCompany: Partial<ClientContactPerson> = companyContactsList[0] || {}
     const effectiveCompanyEmail = primaryCompany.email?.trim() || email.trim()
@@ -1467,22 +1482,30 @@ export default function ClienteForm() {
       invoice_email: invoiceEmail.trim(),
 
       // Contatos estruturados (JSON)
-      purchase_contacts: [
-        {
-          ...purchaseContact,
-          whatsapp: effectivePurchaseWhatsapp,
-          email: effectivePurchaseEmail,
-          phone: effectivePurchasePhone,
-        },
-      ],
-      finance_contacts: [
-        {
-          ...financeContact,
-          whatsapp: effectiveFinanceWhatsapp,
-          email: effectiveFinanceEmail,
-          phone: effectiveFinancePhone,
-        },
-      ],
+      purchase_contacts:
+        cleanedPurchaseContacts.length > 0
+          ? cleanedPurchaseContacts
+          : [
+              {
+                name: '',
+                ...primaryPurchase,
+                whatsapp: effectivePurchaseWhatsapp,
+                email: effectivePurchaseEmail,
+                phone: effectivePurchasePhone,
+              },
+            ],
+      finance_contacts:
+        cleanedFinanceContacts.length > 0
+          ? cleanedFinanceContacts
+          : [
+              {
+                name: '',
+                ...primaryFinance,
+                whatsapp: effectiveFinanceWhatsapp,
+                email: effectiveFinanceEmail,
+                phone: effectiveFinancePhone,
+              },
+            ],
       // [0.0.832] Contato genérico quando o bloco está todo vazio: NUNCA autopreencher
       // name com o nome do cliente (razão social) — deve nascer em branco p/ preenchimento.
       company_contacts:
@@ -2636,7 +2659,7 @@ export default function ClienteForm() {
             Campos em cada bloco: Nome / Cargo / WhatsApp / E-mail / Data de Aniversário
         */}
 
-              {/* 1º: Setor de Compras */}
+              {/* 1º: Setor de Compras — [0.0.1042] múltiplos compradores com botão "+" */}
               <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
                   <div className="flex items-center gap-2.5">
@@ -2645,107 +2668,174 @@ export default function ClienteForm() {
                       3. Setor de Compras
                     </h2>
                   </div>
-                  <span className="text-[11px] text-[#6E7A68]">
-                    Responsável por cotações e pedidos
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="hidden sm:inline text-[11px] text-[#6E7A68]">
+                      Responsável por cotações e pedidos
+                    </span>
+                    {/* Botão apenas de ícone "+" ("Anexar novo comprador") */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => {
+                        setPurchaseContactsList((prev) => [
+                          ...prev,
+                          { name: '', role: '', whatsapp: '', email: '', birthday: '' },
+                        ])
+                      }}
+                      className="h-9 w-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9]"
+                      title="Anexar novo comprador"
+                      aria-label="Anexar novo comprador"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="purchase_name" className="text-xs font-semibold text-[#22301E]">
-                      Nome
-                    </Label>
-                    <Input
-                      id="purchase_name"
-                      type="text"
-                      placeholder="Nome do Comprador"
-                      value={purchaseContact.name || ''}
-                      onChange={(e) =>
-                        setPurchaseContact((prev) => ({ ...prev, name: e.target.value }))
-                      }
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="purchase_role" className="text-xs font-semibold text-[#22301E]">
-                      Cargo
-                    </Label>
-                    <Input
-                      id="purchase_role"
-                      type="text"
-                      placeholder="Ex: Comprador Pleno"
-                      value={purchaseContact.role || ''}
-                      onChange={(e) =>
-                        setPurchaseContact((prev) => ({ ...prev, role: e.target.value }))
-                      }
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="purchase_whatsapp"
-                      className="text-xs font-semibold text-[#22301E]"
+                <div className="space-y-4">
+                  {purchaseContactsList.map((contact, index) => (
+                    <div
+                      key={index}
+                      className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-3 relative group"
                     >
-                      WhatsApp
-                    </Label>
-                    <Input
-                      id="purchase_whatsapp"
-                      type="text"
-                      placeholder="(00) 00000-0000"
-                      value={purchaseContact.whatsapp || purchaseWhatsapp}
-                      onChange={(e) => {
-                        const val = formatPhone(e.target.value)
-                        setPurchaseContact((prev) => ({ ...prev, whatsapp: val }))
-                        setPurchaseWhatsapp(val)
-                      }}
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                    />
-                  </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-[#22301E]">
+                          Comprador {index + 1}
+                        </span>
+                        {purchaseContactsList.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setPurchaseContactsList((prev) => prev.filter((_, i) => i !== index))
+                            }}
+                            className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                            title="Remover comprador"
+                          >
+                            Remover
+                          </Button>
+                        )}
+                      </div>
 
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="purchase_email"
-                      className="text-xs font-semibold text-[#22301E]"
-                    >
-                      E-mail
-                    </Label>
-                    <Input
-                      id="purchase_email"
-                      type="email"
-                      placeholder="compras@empresa.com.br"
-                      value={purchaseContact.email || purchaseEmail}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        setPurchaseContact((prev) => ({ ...prev, email: val }))
-                        setPurchaseEmail(val)
-                      }}
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                    />
-                  </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor={`purchase_name_${index}`}
+                            className="text-xs font-semibold text-[#22301E]"
+                          >
+                            Nome
+                          </Label>
+                          <Input
+                            id={`purchase_name_${index}`}
+                            type="text"
+                            placeholder="Nome do Comprador"
+                            value={contact.name || ''}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setPurchaseContactsList((prev) =>
+                                prev.map((c, i) => (i === index ? { ...c, name: val } : c)),
+                              )
+                            }}
+                            className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                          />
+                        </div>
 
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="purchase_birthday"
-                      className="text-xs font-semibold text-[#22301E]"
-                    >
-                      Data de Aniversário
-                    </Label>
-                    <Input
-                      id="purchase_birthday"
-                      type="date"
-                      value={purchaseContact.birthday || ''}
-                      onChange={(e) =>
-                        setPurchaseContact((prev) => ({ ...prev, birthday: e.target.value }))
-                      }
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
-                    />
-                  </div>
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor={`purchase_role_${index}`}
+                            className="text-xs font-semibold text-[#22301E]"
+                          >
+                            Cargo
+                          </Label>
+                          <Input
+                            id={`purchase_role_${index}`}
+                            type="text"
+                            placeholder="Ex: Comprador Pleno"
+                            value={contact.role || ''}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setPurchaseContactsList((prev) =>
+                                prev.map((c, i) => (i === index ? { ...c, role: val } : c)),
+                              )
+                            }}
+                            className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor={`purchase_whatsapp_${index}`}
+                            className="text-xs font-semibold text-[#22301E]"
+                          >
+                            WhatsApp
+                          </Label>
+                          <Input
+                            id={`purchase_whatsapp_${index}`}
+                            type="text"
+                            placeholder="(00) 00000-0000"
+                            value={contact.whatsapp || ''}
+                            onChange={(e) => {
+                              const val = formatPhone(e.target.value)
+                              setPurchaseContactsList((prev) =>
+                                prev.map((c, i) => (i === index ? { ...c, whatsapp: val } : c)),
+                              )
+                              if (index === 0) setPurchaseWhatsapp(val)
+                            }}
+                            className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor={`purchase_email_${index}`}
+                            className="text-xs font-semibold text-[#22301E]"
+                          >
+                            E-mail
+                          </Label>
+                          <Input
+                            id={`purchase_email_${index}`}
+                            type="email"
+                            placeholder="compras@empresa.com.br"
+                            value={contact.email || ''}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setPurchaseContactsList((prev) =>
+                                prev.map((c, i) => (i === index ? { ...c, email: val } : c)),
+                              )
+                              if (index === 0) setPurchaseEmail(val)
+                            }}
+                            className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor={`purchase_birthday_${index}`}
+                            className="text-xs font-semibold text-[#22301E]"
+                          >
+                            Data de Aniversário
+                          </Label>
+                          <Input
+                            id={`purchase_birthday_${index}`}
+                            type="date"
+                            value={contact.birthday || ''}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setPurchaseContactsList((prev) =>
+                                prev.map((c, i) => (i === index ? { ...c, birthday: val } : c)),
+                              )
+                            }}
+                            className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              {/* 2º: Setor Financeiro / Contas a Pagar */}
+              {/* 2º: Setor Financeiro / Contas a Pagar — [0.0.1042] múltiplos contatos financeiros com botão "+" */}
               <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
                   <div className="flex items-center gap-2.5">
@@ -2754,100 +2844,170 @@ export default function ClienteForm() {
                       4. Setor Financeiro / Contas a Pagar
                     </h2>
                   </div>
-                  <span className="text-[11px] text-[#6E7A68]">
-                    Gestão de pagamentos e cobrança
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="hidden sm:inline text-[11px] text-[#6E7A68]">
+                      Gestão de pagamentos e cobrança
+                    </span>
+                    {/* Botão apenas de ícone "+" ("Anexar novo contato financeiro") */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => {
+                        setFinanceContactsList((prev) => [
+                          ...prev,
+                          { name: '', role: '', whatsapp: '', email: '', birthday: '' },
+                        ])
+                      }}
+                      className="h-9 w-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9]"
+                      title="Anexar novo contato financeiro"
+                      aria-label="Anexar novo contato financeiro"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="finance_name" className="text-xs font-semibold text-[#22301E]">
-                      Nome
-                    </Label>
-                    <Input
-                      id="finance_name"
-                      type="text"
-                      placeholder="Nome do Financeiro"
-                      value={financeContact.name || ''}
-                      onChange={(e) =>
-                        setFinanceContact((prev) => ({ ...prev, name: e.target.value }))
-                      }
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="finance_role" className="text-xs font-semibold text-[#22301E]">
-                      Cargo
-                    </Label>
-                    <Input
-                      id="finance_role"
-                      type="text"
-                      placeholder="Ex: Contas a Pagar"
-                      value={financeContact.role || ''}
-                      onChange={(e) =>
-                        setFinanceContact((prev) => ({ ...prev, role: e.target.value }))
-                      }
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="finance_whatsapp"
-                      className="text-xs font-semibold text-[#22301E]"
+                <div className="space-y-4">
+                  {financeContactsList.map((contact, index) => (
+                    <div
+                      key={index}
+                      className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-3 relative group"
                     >
-                      WhatsApp
-                    </Label>
-                    <Input
-                      id="finance_whatsapp"
-                      type="text"
-                      placeholder="(00) 00000-0000"
-                      value={financeContact.whatsapp || financeWhatsapp}
-                      onChange={(e) => {
-                        const val = formatPhone(e.target.value)
-                        setFinanceContact((prev) => ({ ...prev, whatsapp: val }))
-                        setFinanceWhatsapp(val)
-                      }}
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                    />
-                  </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-[#22301E]">
+                          Contato Financeiro {index + 1}
+                        </span>
+                        {financeContactsList.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setFinanceContactsList((prev) => prev.filter((_, i) => i !== index))
+                            }}
+                            className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                            title="Remover contato financeiro"
+                          >
+                            Remover
+                          </Button>
+                        )}
+                      </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="finance_email" className="text-xs font-semibold text-[#22301E]">
-                      E-mail
-                    </Label>
-                    <Input
-                      id="finance_email"
-                      type="email"
-                      placeholder="financeiro@empresa.com.br"
-                      value={financeContact.email || financeEmail}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        setFinanceContact((prev) => ({ ...prev, email: val }))
-                        setFinanceEmail(val)
-                      }}
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                    />
-                  </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor={`finance_name_${index}`}
+                            className="text-xs font-semibold text-[#22301E]"
+                          >
+                            Nome
+                          </Label>
+                          <Input
+                            id={`finance_name_${index}`}
+                            type="text"
+                            placeholder="Nome do Financeiro"
+                            value={contact.name || ''}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setFinanceContactsList((prev) =>
+                                prev.map((c, i) => (i === index ? { ...c, name: val } : c)),
+                              )
+                            }}
+                            className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                          />
+                        </div>
 
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="finance_birthday"
-                      className="text-xs font-semibold text-[#22301E]"
-                    >
-                      Data de Aniversário
-                    </Label>
-                    <Input
-                      id="finance_birthday"
-                      type="date"
-                      value={financeContact.birthday || ''}
-                      onChange={(e) =>
-                        setFinanceContact((prev) => ({ ...prev, birthday: e.target.value }))
-                      }
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
-                    />
-                  </div>
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor={`finance_role_${index}`}
+                            className="text-xs font-semibold text-[#22301E]"
+                          >
+                            Cargo
+                          </Label>
+                          <Input
+                            id={`finance_role_${index}`}
+                            type="text"
+                            placeholder="Ex: Contas a Pagar"
+                            value={contact.role || ''}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setFinanceContactsList((prev) =>
+                                prev.map((c, i) => (i === index ? { ...c, role: val } : c)),
+                              )
+                            }}
+                            className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor={`finance_whatsapp_${index}`}
+                            className="text-xs font-semibold text-[#22301E]"
+                          >
+                            WhatsApp
+                          </Label>
+                          <Input
+                            id={`finance_whatsapp_${index}`}
+                            type="text"
+                            placeholder="(00) 00000-0000"
+                            value={contact.whatsapp || ''}
+                            onChange={(e) => {
+                              const val = formatPhone(e.target.value)
+                              setFinanceContactsList((prev) =>
+                                prev.map((c, i) => (i === index ? { ...c, whatsapp: val } : c)),
+                              )
+                              if (index === 0) setFinanceWhatsapp(val)
+                            }}
+                            className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor={`finance_email_${index}`}
+                            className="text-xs font-semibold text-[#22301E]"
+                          >
+                            E-mail
+                          </Label>
+                          <Input
+                            id={`finance_email_${index}`}
+                            type="email"
+                            placeholder="financeiro@empresa.com.br"
+                            value={contact.email || ''}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setFinanceContactsList((prev) =>
+                                prev.map((c, i) => (i === index ? { ...c, email: val } : c)),
+                              )
+                              if (index === 0) setFinanceEmail(val)
+                            }}
+                            className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor={`finance_birthday_${index}`}
+                            className="text-xs font-semibold text-[#22301E]"
+                          >
+                            Data de Aniversário
+                          </Label>
+                          <Input
+                            id={`finance_birthday_${index}`}
+                            type="date"
+                            value={contact.birthday || ''}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setFinanceContactsList((prev) =>
+                                prev.map((c, i) => (i === index ? { ...c, birthday: val } : c)),
+                              )
+                            }}
+                            className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 {/* Campo adicional do Financeiro: E-mail de envio de nota fiscal (XML/PDF) */}
