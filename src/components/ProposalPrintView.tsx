@@ -529,7 +529,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             TOTAL não saem (a QUANTIDADE permanece). */}
         {(() => {
           const hasAnyCode = items.some((it) => !!(it.code && it.code.trim()))
-          const baseCols = 5
+          const baseCols = hidePrices ? 3 : 5
           const totalCols = hasAnyCode ? baseCols + 1 : baseCols
 
           return (
@@ -595,27 +595,34 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                         <td className="border border-[#DCE8D6] py-1.5 px-2 text-center font-mono text-gray-800 whitespace-nowrap uppercase">
                           {formatQty(it.quantity)} {it.unit || 'UN'}
                         </td>
-                        <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
-                          {formatBRL(it.unitPrice)}
-                        </td>
-                        <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
-                          {formatBRL(it.subtotal)}
-                        </td>
+                        {!hidePrices && (
+                          <>
+                            <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
+                              {formatBRL(it.unitPrice)}
+                            </td>
+                            <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
+                              {formatBRL(it.subtotal)}
+                            </td>
+                          </>
+                        )}
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
 
-              {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (COM ESTILO EQUALIZADO AO PDF) */}
-              <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-3 mt-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg">
-                <span className="font-bold text-[11px] uppercase text-[#22301E] tracking-wide">
-                  VALOR TOTAL DA PROPOSTA:
-                </span>
-                <span className="font-mono font-bold text-sm text-[#2E7D32]">
-                  {formatBRL(proposal.total)}
-                </span>
-              </div>
+              {/* 0.0.1068: VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (COM ESTILO EQUALIZADO AO PDF).
+                  SEM VALORES: rodapé some por completo (células de valor e barra total gated em !hidePrices). */}
+              {!hidePrices && (
+                <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-3 mt-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg">
+                  <span className="font-bold text-[11px] uppercase text-[#22301E] tracking-wide">
+                    VALOR TOTAL DA PROPOSTA:
+                  </span>
+                  <span className="font-mono font-bold text-sm text-[#2E7D32]">
+                    {formatBRL(proposal.total)}
+                  </span>
+                </div>
+              )}
             </div>
           )
         })()}

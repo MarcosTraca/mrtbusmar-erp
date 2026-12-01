@@ -1690,6 +1690,10 @@ export function OrdemServicoForm() {
   const fiscalInputRef = useRef<HTMLInputElement>(null)
   const othersInputRef = useRef<HTMLInputElement>(null)
   const printAreaRef = useRef<HTMLDivElement>(null)
+  // [0.0.1068] marca o salvamento disparado no fluxo de IMPRIMIR — o toast de
+  // sucesso ("Ordem de Serviço atualizada / salva com sucesso") e o modal de
+  // envio pós-salvar ficam de fora desse caminho (impressão = só imprimir).
+  const silentSaveRef = useRef(false)
 
   // Cliente selecionado
   const selectedClient = clients.find((c) => c.id === clientId)
@@ -4292,8 +4296,13 @@ export function OrdemServicoForm() {
   }
 
   // Salvar Ordem de Serviço (Criação ou Edição)
-  const handleSaveOrder = async (e?: React.FormEvent) => {
+  // [0.0.1068] impressão = só imprimir: o salvamento automático que acontece no
+  // fluxo de imprimir NÃO mostra o toast de sucesso (o papel/screenshot saía com
+  // "ORDEM DE SERVIÇO ATUALIZADA / SALVA COM SUCESSO" no rodapé). O toast continua
+  // no salvar manual do botão SALVAR OS.
+  const handleSaveOrder = async (e?: React.FormEvent, options?: { silent?: boolean }) => {
     if (e) e.preventDefault()
+    silentSaveRef.current = Boolean(options?.silent)
 
     if (!clientId) {
       toast({
@@ -4638,15 +4647,19 @@ export function OrdemServicoForm() {
           console.warn('Erro ao salvar alocações da OS:', allocErr)
         }
 
-        const successDesc = syncedPropInfo
-          ? `OS salva — Proposta nº ${syncedPropInfo.proposalNumber} atualizada automaticamente.`
-          : `${officialNum} salva com sucesso.`
+        // [0.0.1068] impressão = só imprimir: no fluxo de imprimir (silentSaveRef)
+        // o toast de sucesso e o modal de envio pós-salvar não aparecem.
+        if (!silentSaveRef.current) {
+          const successDesc = syncedPropInfo
+            ? `OS salva — Proposta nº ${syncedPropInfo.proposalNumber} atualizada automaticamente.`
+            : `${officialNum} salva com sucesso.`
 
-        toast({
-          title: 'Ordem de Serviço atualizada',
-          description: successDesc,
-        })
-        setPostSaveSendModalOpen(true)
+          toast({
+            title: 'Ordem de Serviço atualizada',
+            description: successDesc,
+          })
+          setPostSaveSendModalOpen(true)
+        }
       } else {
         saved = await createServiceOrder(payload)
 
@@ -4795,11 +4808,14 @@ export function OrdemServicoForm() {
 
         loadReceivablesSummary(saved.id, newOfficialNum)
 
-        toast({
-          title: 'Ordem de Serviço gerada',
-          description: `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} cadastrada com sucesso e títulos de contas a receber gerados no Financeiro.`,
-        })
-        setPostSaveSendModalOpen(true)
+        // [0.0.1068] impressão = só imprimir (silentSaveRef): sem toast e sem modal
+        if (!silentSaveRef.current) {
+          toast({
+            title: 'Ordem de Serviço gerada',
+            description: `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} cadastrada com sucesso e títulos de contas a receber gerados no Financeiro.`,
+          })
+          setPostSaveSendModalOpen(true)
+        }
         navigate(`/ordens-servico/${saved.id}`, { replace: true })
       }
 
@@ -5106,6 +5122,10 @@ export function OrdemServicoForm() {
     setPrintHidePrices(hidePrices)
     setPostPrintDialogOpen(false)
     setPrintSuppressingToasts(true) // [0.0.879] nada de toast durante a impressão
+    // [0.0.1068] o salvamento que roda junto com a impressão fica em modo
+    // silencioso — sem toast "OS SALVA COM SUCESSO" e sem modal pós-salvar
+    silentSaveRef.current = true
+    handleSaveOrder(undefined, { silent: true })
 
     // [0.0.892] Cabeçalho de continuação (páginas 2+) via @page margin boxes
     // (logo DATA URI) — desenhado PELO NAVEGADOR na margem das folhas 2+,

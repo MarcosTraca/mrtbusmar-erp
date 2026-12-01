@@ -4609,6 +4609,10 @@ export default function PropostaForm() {
     // E-mail do topo), aplica as escolhas feitas antes do modal (valores/anexos).
     const classic = pendingClassicSend
     setPendingClassicSend(null)
+    // [0.0.1068] COM/SEM VALORES é escolha FINAL do SendRecipientModal (toggle
+    // COM/SEM VALORES): extras.hidePrices governa o link (?valores=0), o PDF e o
+    // corpo da mensagem — o padrão do modal é SEM VALORES.
+    const extrasHidePrices = Boolean(extras?.hidePrices)
     // [0.0.1044] Pessoas marcadas nos cards 3/4/5 do cadastro do cliente recebem
     // CÓPIA do mesmo envio: WhatsApp = um wa.me por pessoa; E-mail = campo CC.
     const copyTargets = (extras?.copyRecipients || [])
@@ -4707,7 +4711,10 @@ export default function PropostaForm() {
     // Formato PDF: baixa o arquivo da proposta antes de abrir o canal escolhido
     if (docFormat === 'pdf') {
       try {
-        await exportProposalToPdf(currentProp, { hidePrices: false, contact: sentContact })
+        await exportProposalToPdf(currentProp, {
+          hidePrices: extrasHidePrices,
+          contact: sentContact,
+        })
       } catch (err: any) {
         console.error('Erro ao gerar PDF da proposta para envio:', err)
         toast({
@@ -4768,7 +4775,7 @@ export default function PropostaForm() {
         customTemplate,
         overridePhone: recipient,
         attachedFiles: classic?.attachments,
-        hidePrices: classic?.hidePrices ?? false,
+        hidePrices: extrasHidePrices,
         predeterminedNotes,
       })
       let waUrl = baseWaUrl
@@ -4825,7 +4832,7 @@ export default function PropostaForm() {
       customTemplate,
       channel: 'email',
       attachedFiles: classic?.attachments,
-      hidePrices: classic?.hidePrices ?? false,
+      hidePrices: extrasHidePrices,
       predeterminedNotes,
     })
     // Recompõe o corpo com os blocos escolhidos no modal
