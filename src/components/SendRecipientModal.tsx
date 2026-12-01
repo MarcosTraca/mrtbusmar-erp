@@ -206,41 +206,58 @@ export function SendRecipientModal({
   // [0.0.1046] Controle de "campo já espelhado pela seleção de cópia" por canal:
   // enquanto ativo, o campo segue a última pessoa marcada; o usuário recupera o
   // controle ao digitar no campo ou escolher alguém na lista suspensa.
+  // [0.0.1047] O espelho passa a valer para os DOIS canais: marcar pessoa no
+  // WhatsApp e trocar para E-MAIL (ou o contrário) também troca o campo — antes,
+  // copySyncedEmail só nascia true marcando já no canal e-mail e a troca de canal
+  // devolvia o autopreenchimento antigo em vez do e-mail da pessoa marcada.
   const [copySyncedPhone, setCopySyncedPhone] = useState(false)
   const [copySyncedEmail, setCopySyncedEmail] = useState(false)
 
+  /** Espelha no canal alvo o contato da última pessoa marcada (da última para a
+   *  primeira, até achar alguém com valor no canal). Devolve true se aplicou. */
+  const applyCopyMirror = (targetChannel: SendChannel, copies: string[]) => {
+    const list = targetChannel === 'whatsapp' ? waRecipients : emailRecipients
+    for (let i = copies.length - 1; i >= 0; i--) {
+      const opt = list.find((o) => o.key === copies[i])
+      if (!opt) continue
+      if (targetChannel === 'whatsapp') {
+        const wa = formatWaDisplay(opt.whatsapp || opt.phone || '')
+        if (wa) {
+          setPhone(wa)
+          setTouchedPhone(true)
+          setCopySyncedPhone(true)
+          return true
+        }
+      } else {
+        if (opt.email) {
+          setEmail(opt.email)
+          setTouchedEmail(true)
+          setCopySyncedEmail(true)
+          return true
+        }
+      }
+    }
+    return false
+  }
+
   // O campo editável do canal ativo espelha a última pessoa marcada em
   // ENVIAR TAMBÉM PARA: marcar preenche o campo com o contato dela; desmarcar
-  // tudo volta ao destinatário padrão. O envio usa o valor do campo no momento
-  // da confirmação (comportamento antigo preservado).
+  // tudo volta ao destinatário padrão. Ao trocar de canal com pessoas marcadas,
+  // o campo do novo canal recebe o contato (do outro canal) da última marcada.
+  // O envio usa o valor do campo no momento da confirmação.
   const toggleCopy = (key: string) => {
     const next = selectedCopies.includes(key)
       ? selectedCopies.filter((k) => k !== key)
       : [...selectedCopies, key]
     setSelectedCopies(next)
-    if (channel === 'whatsapp') {
-      if (next.length > selectedCopies.length) {
-        const opt = copyOptions.find((o) => o.key === key)
-        const value = formatWaDisplay(opt?.whatsapp || opt?.phone || '')
-        if (value) {
-          setPhone(value)
-          setTouchedPhone(true)
-          setCopySyncedPhone(true)
-        }
-      } else if (next.length === 0) {
+    if (next.length > selectedCopies.length) {
+      applyCopyMirror(channel, [key])
+    } else if (next.length === 0) {
+      if (channel === 'whatsapp') {
         setPhone(autoPhone)
         setTouchedPhone(false)
         setCopySyncedPhone(false)
-      }
-    } else {
-      if (next.length > selectedCopies.length) {
-        const opt = copyOptions.find((o) => o.key === key)
-        if (opt?.email) {
-          setEmail(opt.email)
-          setTouchedEmail(true)
-          setCopySyncedEmail(true)
-        }
-      } else if (next.length === 0) {
+      } else {
         setEmail(autoEmail)
         setTouchedEmail(false)
         setCopySyncedEmail(false)
@@ -295,27 +312,36 @@ export function SendRecipientModal({
   }, [open, autoPhone, autoEmail, defaultBankId, defaultUnitId, docFormatProp])
 
   /** Ao trocar de canal, autopreenche o campo do canal se ainda não foi editado.
-   *  [0.0.1046] Havendo pessoas marcadas, o campo do novo canal mostra a última
-   *  marcada (mesma pessoa pode ter WhatsApp e e-mail no cadastro). */
+   *  [0.0.1047] Havendo pessoas marcadas (espelho ativo), o campo do novo canal
+   *  recebe o contato DA ÚLTIMA MARCADA naquele canal — mesmo que a pessoa não
+   *  tenha o outro canal (bug da 0.0.1046: marcar no WhatsApp e trocar para
+   *  E-MAIL devolvia o autopreenchimento antigo em vez do e-mail da pessoa). */
   const handleChannelChange = (next: SendChannel) => {
     setChannel(next)
-    const lastCopyKey = selectedCopies[selectedCopies.length - 1]
-    const lastCopy = lastCopyKey ? copyOptions.find((o) => o.key === lastCopyKey) || null : null
-    if (next === 'email') {
-      if (copySyncedEmail && lastCopy?.email) {
-        setEmail(lastCopy.email)
-      } else if (!touchedEmail) {
-        setEmail(autoEmail)
+    if (selectedCopies.length > 0) {
+      const applied = applyCopyMirror(next, selectedCopies)
+      if (!applied) {
+        // Nenhuma marcada tem contato no novo canal: volta ao padrão do canal
+        if (next === 'email') {
+          setEmail(autoEmail)
+          setTouchedEmail(false)
+          setCopySyncedEmail(false)
+        } else {
+          setPhone(autoPhone)
+          setTouchedPhone(false)
+          setCopySyncedPhone(false)
+        }
       }
       setContactTerm('')
       setContactOpen(false)
+      return
+    }
+    if (next === 'email') {
+      if (!touchedEmail) setEmail(autoEmail)
+      setContactTerm('')
+      setContactOpen(false)
     } else {
-      if (copySyncedPhone && lastCopy) {
-        const wa = formatWaDisplay(lastCopy.whatsapp || lastCopy.phone || '')
-        if (wa) setPhone(wa)
-      } else if (!touchedPhone) {
-        setPhone(autoPhone)
-      }
+      if (!touchedPhone) setPhone(autoPhone)
       setContactTerm('')
       setContactOpen(false)
     }
