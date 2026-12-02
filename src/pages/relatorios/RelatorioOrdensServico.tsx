@@ -2,15 +2,58 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { ReportFilterBar } from '@/components/ReportFilterBar'
 import { useReportPeriod } from '@/hooks/use-report-period'
 import { useModulePermission } from '@/hooks/use-module-permission'
-import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
+import {
+  getServiceOrders,
+  formatOrderOfficialNumber,
+  parseOrderItems,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
 import {
   formatCurrencyBRL as formatCurrency,
   formatDate2Digits as formatDate,
 } from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
+import { exportReportToPdf, printReport, type ReportPrintColumn } from '@/lib/reportPrint'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, AlertCircle, FileCheck2 } from 'lucide-react'
+import { Loader2, AlertCircle, FileCheck2, Printer, FileDown } from 'lucide-react'
 import { Link } from 'react-router-dom'
+
+// [0.0.1090] Valor real da OS — mesma cadeia de fallback da listagem de OS:
+// total → total_amount → soma dos itens (subtotal ou qtd × preço unitário)
+const getOrderTotal = (o: ServiceOrderModel): number => {
+  const numeric = (v: any): number | null => {
+    const n = typeof v === 'number' ? v : parseFloat(String(v ?? ''))
+    return !isNaN(n) && n > 0 ? n : null
+  }
+  const direct = numeric(o.total) ?? numeric((o as any).total_amount)
+  if (direct !== null) return direct
+  const items = parseOrderItems(o.items)
+  if (items.length > 0) {
+    const sum = items.reduce((acc, it) => {
+      const sub =
+        typeof it.subtotal === 'number' && !isNaN(it.subtotal)
+          ? it.subtotal
+          : (Number(it.quantity) || 0) * (Number(it.unitPrice ?? it.unit_price) || 0)
+      return acc + sub
+    }, 0)
+    if (sum > 0) return sum
+  }
+  return 0
+}
+
+const getOrderCode = (o: ServiceOrderModel): string =>
+  formatOrderOfficialNumber(o.number, o.order_seq, o.order_year)
+
+const getOrderClientName = (o: ServiceOrderModel): string => {
+  const c = o.expand?.client
+  const base = c?.trade_name || c?.name || ''
+  return base ? base.toUpperCase() : 'NÃO INFORMADO'
+}
+
+const getOrderDeliveryDate = (o: ServiceOrderModel): string | null => {
+  const raw = o.due_date || o.delivered_at
+  return raw ? formatDate(raw) : null
+}
 
 export const RelatorioOrdensServico: React.FC = () => {
   const { canView, canExport, isProductionRole, canViewValues } =
@@ -51,7 +94,7 @@ export const RelatorioOrdensServico: React.FC = () => {
   const filteredOrders = useMemo(() => {
     return orders.filter((o) => {
       // Data de referência
-      const dataRef = o.created || (o as any).data_entrega || o.updated
+      const dataRef = o.created || o.updated
       if (!period.isDateInRange(dataRef)) {
         return false
       }
@@ -80,12 +123,8 @@ export const RelatorioOrdensServico: React.FC = () => {
       // Busca rápida
       if (searchTerm.trim()) {
         const term = searchTerm.trim().toUpperCase()
-        const matchCode = String(o.code || '')
-          .toUpperCase()
-          .includes(term)
-        const matchClient = String((o as any).client_name || o.client_id || '')
-          .toUpperCase()
-          .includes(term)
+        const matchCode = getOrderCode(o).toUpperCase().includes(term)
+        const matchClient = getOrderClientName(o).includes(term)
         const matchDesc = String(o.description || '')
           .toUpperCase()
           .includes(term)
@@ -98,49 +137,50 @@ export const RelatorioOrdensServico: React.FC = () => {
     })
   }, [orders, period.isDateInRange, statusFilter, unidadeFilter, searchTerm])
 
-  const totalAmount = useMemo(() => {
-    return filteredOrders.reduce((acc, o) => acc + (Number(o.total_amount) || 0), 0)
-  }, [filteredOrders])
+  const totalAmount = useMemo(
+    () => filteredOrders.reduce((acc, o) => acc + getOrderTotal(o), 0),
+    [filteredOrders],
+  )
 
   const shouldShowValues = !isProductionRole && canViewValues
 
-  const exportColumns: ExportColumn<ServiceOrderModel>[] = useMemo(() => {
-    const cols: ExportColumn<ServiceOrderModel>[] = [
-      { header: 'CÓDIGO OS', key: 'code' },
+  // [0.0.1090] Colunas da folha = colunas visíveis na tela (o que se vê é o que sai)
+  const printColumns: ReportPrintColumn<ServiceOrderModel>[] = useMemo(() => {
+    const cols: ReportPrintColumn<ServiceOrderModel>[] = [
+      { header: 'CÓDIGO OS', value: getOrderCode },
       {
-        header: 'DATA CRIAÇÃO',
-        formatter: (o) => formatDate(o.created || o.updated),
+        header: 'DATA',
+        value: (o) => formatDate(o.created || o.updated),
       },
-      {
-        header: 'CLIENTE',
-        formatter: (o) => (o as any).client_name || o.client_id || 'NÃO INFORMADO',
-      },
+      { header: 'CLIENTE', value: getOrderClientName },
       {
         header: 'STATUS',
-        formatter: (o) => (o.status || 'PENDENTE').toUpperCase(),
+        value: (o) => (o.status || 'PENDENTE').toUpperCase(),
       },
       {
         header: 'UNIDADE',
-        formatter: (o) => (o as any).unit || (o as any).unidade || 'MATRIZ',
+        value: (o) => (o as any).unit || (o as any).unidade || 'MATRIZ',
       },
       {
-        header: 'PREVISÃO ENTREGA',
-        formatter: (o) =>
-          (o as any).delivery_date || (o as any).data_entrega
-            ? formatDate((o as any).delivery_date || (o as any).data_entrega)
-            : '—',
+        header: 'ENTREGA',
+        value: (o) => getOrderDeliveryDate(o) || '—',
       },
     ]
-
     if (shouldShowValues) {
       cols.push({
         header: 'TOTAL (R$)',
-        formatter: (o) => (Number(o.total_amount) || 0).toFixed(2).replace('.', ','),
+        align: 'right',
+        value: (o) => getOrderTotal(o).toFixed(2).replace('.', ','),
       })
     }
-
     return cols
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shouldShowValues])
+
+  const exportColumns: ExportColumn<ServiceOrderModel>[] = useMemo(
+    () => printColumns.map((c) => ({ header: c.header, formatter: c.value })),
+    [printColumns],
+  )
 
   const handleExportCSV = () => {
     exportToCSV(
@@ -157,6 +197,20 @@ export const RelatorioOrdensServico: React.FC = () => {
       filteredOrders,
     )
   }
+
+  const subtitle = `PERÍODO: ${formatDate(period.startDate)} A ${formatDate(period.endDate)}`
+
+  const printOptions = {
+    title: 'RELATÓRIO DE ORDENS DE SERVIÇO',
+    subtitle,
+    filename: `RELATORIO_ORDENS_SERVICO_${new Date().toISOString().slice(0, 10)}`,
+    rows: filteredOrders,
+    columns: printColumns,
+    rowKey: (o: ServiceOrderModel, i: number) => o.id || String(i),
+  }
+
+  const handlePrint = () => void printReport(printOptions)
+  const handleExportPdf = () => void exportReportToPdf(printOptions)
 
   const handleReset = () => {
     period.resetPeriod()
@@ -211,6 +265,24 @@ export const RelatorioOrdensServico: React.FC = () => {
         totalAmountFormatted={shouldShowValues ? formatCurrency(totalAmount) : null}
         canViewValues={shouldShowValues}
         canExport={canExport}
+        extraActions={
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+            >
+              <Printer className="h-3.5 w-3.5" /> IMPRIMIR
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+            >
+              <FileDown className="h-3.5 w-3.5" /> GERAR PDF
+            </button>
+          </div>
+        }
       />
 
       {loading ? (
@@ -258,14 +330,14 @@ export const RelatorioOrdensServico: React.FC = () => {
                   >
                     <td className="p-3 font-bold text-[#2070A0]">
                       <Link to={`/ordens-servico/${ord.id}`} className="hover:underline">
-                        {ord.code || 'S/N'}
+                        {getOrderCode(ord)}
                       </Link>
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
                       {formatDate(ord.created || ord.updated)}
                     </td>
                     <td className="p-3 font-semibold truncate max-w-xs">
-                      {(ord as any).client_name || ord.client_id || 'NÃO INFORMADO'}
+                      {getOrderClientName(ord)}
                     </td>
                     <td className="p-3">
                       <Badge
@@ -281,13 +353,11 @@ export const RelatorioOrdensServico: React.FC = () => {
                       </Badge>
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
-                      {(ord as any).delivery_date || (ord as any).data_entrega
-                        ? formatDate((ord as any).delivery_date || (ord as any).data_entrega)
-                        : '—'}
+                      {getOrderDeliveryDate(ord) || '—'}
                     </td>
                     {shouldShowValues && (
                       <td className="p-3 text-right font-bold text-emerald-700 dark:text-emerald-400">
-                        {formatCurrency(Number(ord.total_amount) || 0)}
+                        {formatCurrency(getOrderTotal(ord))}
                       </td>
                     )}
                   </tr>

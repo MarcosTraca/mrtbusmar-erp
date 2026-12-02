@@ -8,8 +8,9 @@ import {
   formatDate2Digits as formatDate,
 } from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
+import { exportReportToPdf, printReport, type ReportPrintColumn } from '@/lib/reportPrint'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, AlertCircle, Wrench } from 'lucide-react'
+import { Loader2, AlertCircle, Wrench, Printer, FileDown } from 'lucide-react'
 
 export const RelatorioManutencao: React.FC = () => {
   const { canView, canExport, isProductionRole, canViewValues } = useModulePermission('manutencao')
@@ -149,6 +150,43 @@ export const RelatorioManutencao: React.FC = () => {
     )
   }
 
+  // [0.0.1090] Colunas da folha = colunas visíveis na tela (o que se vê é o que sai)
+  const printColumns: ReportPrintColumn<MaintenanceRecord>[] = useMemo(() => {
+    const cols: ReportPrintColumn<MaintenanceRecord>[] = [
+      { header: 'TÍTULO / SERVIÇO', value: (r) => r.descricao_problema || 'MANUTENÇÃO' },
+      { header: 'DATA', value: (r) => formatDate(r.data_abertura || r.created) },
+      { header: 'TIPO', value: (r) => (r.tipo_manutencao || 'PREVENTIVA').toUpperCase() },
+      {
+        header: 'EQUIPAMENTO',
+        value: (r) => r.equipamento_nome || r.asset_nome || r.expand?.asset?.nome || '—',
+      },
+      { header: 'STATUS', value: (r) => (r.status || 'SOLICITADA').toUpperCase() },
+    ]
+    if (shouldShowValues) {
+      cols.push({
+        header: 'CUSTO (R$)',
+        align: 'right',
+        value: (r) => formatCurrency(Number(r.custo_final || r.custo_estimado) || 0),
+      })
+    }
+    return cols
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldShowValues])
+
+  const printSubtitle = `PERÍODO: ${formatDate(period.startDate)} A ${formatDate(period.endDate)}`
+
+  const printOptions = {
+    title: 'RELATÓRIO DE CONTROLE DE MANUTENÇÃO',
+    subtitle: printSubtitle,
+    filename: `RELATORIO_MANUTENCAO_${new Date().toISOString().slice(0, 10)}`,
+    rows: filteredRecords,
+    columns: printColumns,
+    rowKey: (r: MaintenanceRecord, i: number) => r.id || String(i),
+  }
+
+  const handlePrint = () => void printReport(printOptions)
+  const handleExportPdf = () => void exportReportToPdf(printOptions)
+
   const handleReset = () => {
     period.resetPeriod()
     setStatusFilter('TODOS')
@@ -197,43 +235,61 @@ export const RelatorioManutencao: React.FC = () => {
         canViewValues={shouldShowValues}
         canExport={canExport}
         extraActions={
-          <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-lg border border-white/20">
-            <button
-              type="button"
-              onClick={() => setTypeFilter('TODOS')}
-              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
-              style={
-                typeFilter === 'TODOS'
-                  ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
-                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
-              }
-            >
-              TODOS
-            </button>
-            <button
-              type="button"
-              onClick={() => setTypeFilter('PREVENTIVA')}
-              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
-              style={
-                typeFilter === 'PREVENTIVA'
-                  ? { backgroundColor: '#059669', color: '#FFFFFF' }
-                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
-              }
-            >
-              PREVENTIVA
-            </button>
-            <button
-              type="button"
-              onClick={() => setTypeFilter('CORRETIVA')}
-              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
-              style={
-                typeFilter === 'CORRETIVA'
-                  ? { backgroundColor: '#D97706', color: '#FFFFFF' }
-                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
-              }
-            >
-              CORRETIVA
-            </button>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+              >
+                <Printer className="h-3.5 w-3.5" /> IMPRIMIR
+              </button>
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+              >
+                <FileDown className="h-3.5 w-3.5" /> GERAR PDF
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-lg border border-white/20">
+              <button
+                type="button"
+                onClick={() => setTypeFilter('TODOS')}
+                className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+                style={
+                  typeFilter === 'TODOS'
+                    ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
+                    : { backgroundColor: 'transparent', color: '#FFFFFF' }
+                }
+              >
+                TODOS
+              </button>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('PREVENTIVA')}
+                className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+                style={
+                  typeFilter === 'PREVENTIVA'
+                    ? { backgroundColor: '#059669', color: '#FFFFFF' }
+                    : { backgroundColor: 'transparent', color: '#FFFFFF' }
+                }
+              >
+                PREVENTIVA
+              </button>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('CORRETIVA')}
+                className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+                style={
+                  typeFilter === 'CORRETIVA'
+                    ? { backgroundColor: '#D97706', color: '#FFFFFF' }
+                    : { backgroundColor: 'transparent', color: '#FFFFFF' }
+                }
+              >
+                CORRETIVA
+              </button>
+            </div>
           </div>
         }
       />

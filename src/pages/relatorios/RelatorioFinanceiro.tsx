@@ -8,8 +8,9 @@ import {
   formatDate2Digits as formatDate,
 } from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
+import { exportReportToPdf, printReport, type ReportPrintColumn } from '@/lib/reportPrint'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, AlertCircle, DollarSign } from 'lucide-react'
+import { Loader2, AlertCircle, DollarSign, Printer, FileDown } from 'lucide-react'
 
 export const RelatorioFinanceiro: React.FC = () => {
   const { canView, canExport, isProductionRole, canViewValues } = useModulePermission('financeiro')
@@ -163,6 +164,47 @@ export const RelatorioFinanceiro: React.FC = () => {
     )
   }
 
+  // [0.0.1090] Colunas da folha = colunas visíveis na tela (o que se vê é o que sai)
+  const printColumns: ReportPrintColumn<FinanceEntryModel>[] = useMemo(() => {
+    const cols: ReportPrintColumn<FinanceEntryModel>[] = [
+      { header: 'TIPO', value: (t) => (t.type === 'receivable' ? 'RECEITA' : 'DESPESA') },
+      {
+        header: 'VENCIMENTO',
+        value: (t) => (t.due_date ? formatDate(t.due_date) : formatDate(t.created)),
+      },
+      { header: 'DESCRIÇÃO', value: (t) => t.description || 'S/D' },
+      {
+        header: 'ENTIDADE',
+        value: (t) => t.provider_name || t.expand?.client?.name || t.expand?.supplier?.name || '—',
+      },
+      { header: 'CATEGORIA', value: (t) => t.category || 'GERAL' },
+      { header: 'STATUS', value: (t) => (t.status || 'ABERTO').toUpperCase() },
+    ]
+    if (shouldShowValues) {
+      cols.push({
+        header: 'VALOR (R$)',
+        align: 'right',
+        value: (t) => formatCurrency(Number(t.amount) || 0),
+      })
+    }
+    return cols
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldShowValues])
+
+  const printSubtitle = `PERÍODO: ${formatDate(period.startDate)} A ${formatDate(period.endDate)}`
+
+  const printOptions = {
+    title: 'RELATÓRIO FINANCEIRO GERAL',
+    subtitle: printSubtitle,
+    filename: `RELATORIO_FINANCEIRO_${new Date().toISOString().slice(0, 10)}`,
+    rows: filteredTransactions,
+    columns: printColumns,
+    rowKey: (t: FinanceEntryModel, i: number) => t.id || String(i),
+  }
+
+  const handlePrint = () => void printReport(printOptions)
+  const handleExportPdf = () => void exportReportToPdf(printOptions)
+
   const handleReset = () => {
     period.resetPeriod()
     setTypeFilter('TODOS')
@@ -209,55 +251,73 @@ export const RelatorioFinanceiro: React.FC = () => {
         canViewValues={shouldShowValues}
         canExport={canExport}
         extraActions={
-          <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-lg border border-white/20">
-            <button
-              type="button"
-              onClick={() => setTypeFilter('TODOS')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors border ${
-                typeFilter === 'TODOS'
-                  ? 'bg-[#2070A0] text-white border-[#2070A0]'
-                  : 'bg-white text-[#0F172A] border-[#2070A0] hover:bg-[#E5EFF6]'
-              }`}
-              style={
-                typeFilter === 'TODOS'
-                  ? { backgroundColor: '#2070A0', color: '#FFFFFF' }
-                  : { backgroundColor: '#FFFFFF', color: '#0F172A', borderColor: '#2070A0' }
-              }
-            >
-              TODOS
-            </button>
-            <button
-              type="button"
-              onClick={() => setTypeFilter('RECEITA')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors border ${
-                typeFilter === 'RECEITA'
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white text-[#0F172A] border-[#2070A0] hover:bg-[#E5EFF6]'
-              }`}
-              style={
-                typeFilter === 'RECEITA'
-                  ? { backgroundColor: '#059669', color: '#FFFFFF' }
-                  : { backgroundColor: '#FFFFFF', color: '#0F172A', borderColor: '#2070A0' }
-              }
-            >
-              RECEITAS
-            </button>
-            <button
-              type="button"
-              onClick={() => setTypeFilter('DESPESA')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors border ${
-                typeFilter === 'DESPESA'
-                  ? 'bg-rose-600 text-white border-rose-600'
-                  : 'bg-white text-[#0F172A] border-[#2070A0] hover:bg-[#E5EFF6]'
-              }`}
-              style={
-                typeFilter === 'DESPESA'
-                  ? { backgroundColor: '#E11D48', color: '#FFFFFF' }
-                  : { backgroundColor: '#FFFFFF', color: '#0F172A', borderColor: '#2070A0' }
-              }
-            >
-              DESPESAS
-            </button>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+              >
+                <Printer className="h-3.5 w-3.5" /> IMPRIMIR
+              </button>
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+              >
+                <FileDown className="h-3.5 w-3.5" /> GERAR PDF
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-lg border border-white/20">
+              <button
+                type="button"
+                onClick={() => setTypeFilter('TODOS')}
+                className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors border ${
+                  typeFilter === 'TODOS'
+                    ? 'bg-[#2070A0] text-white border-[#2070A0]'
+                    : 'bg-white text-[#0F172A] border-[#2070A0] hover:bg-[#E5EFF6]'
+                }`}
+                style={
+                  typeFilter === 'TODOS'
+                    ? { backgroundColor: '#2070A0', color: '#FFFFFF' }
+                    : { backgroundColor: '#FFFFFF', color: '#0F172A', borderColor: '#2070A0' }
+                }
+              >
+                TODOS
+              </button>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('RECEITA')}
+                className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors border ${
+                  typeFilter === 'RECEITA'
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white text-[#0F172A] border-[#2070A0] hover:bg-[#E5EFF6]'
+                }`}
+                style={
+                  typeFilter === 'RECEITA'
+                    ? { backgroundColor: '#059669', color: '#FFFFFF' }
+                    : { backgroundColor: '#FFFFFF', color: '#0F172A', borderColor: '#2070A0' }
+                }
+              >
+                RECEITAS
+              </button>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('DESPESA')}
+                className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors border ${
+                  typeFilter === 'DESPESA'
+                    ? 'bg-rose-600 text-white border-rose-600'
+                    : 'bg-white text-[#0F172A] border-[#2070A0] hover:bg-[#E5EFF6]'
+                }`}
+                style={
+                  typeFilter === 'DESPESA'
+                    ? { backgroundColor: '#E11D48', color: '#FFFFFF' }
+                    : { backgroundColor: '#FFFFFF', color: '#0F172A', borderColor: '#2070A0' }
+                }
+              >
+                DESPESAS
+              </button>
+            </div>
           </div>
         }
       />

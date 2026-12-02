@@ -8,8 +8,9 @@ import {
   formatDate2Digits as formatDate,
 } from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
+import { exportReportToPdf, printReport, type ReportPrintColumn } from '@/lib/reportPrint'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, AlertCircle, Landmark } from 'lucide-react'
+import { Loader2, AlertCircle, Landmark, Printer, FileDown } from 'lucide-react'
 
 export const RelatorioPatrimonio: React.FC = () => {
   const { canView, canExport, isProductionRole, canViewValues } = useModulePermission('patrimonio')
@@ -144,6 +145,43 @@ export const RelatorioPatrimonio: React.FC = () => {
     )
   }
 
+  // [0.0.1090] Colunas da folha = colunas visíveis na tela (o que se vê é o que sai)
+  const printColumns: ReportPrintColumn<PatrimonioAsset>[] = useMemo(() => {
+    const cols: ReportPrintColumn<PatrimonioAsset>[] = [
+      { header: 'IDENTIFICAÇÃO', value: (it) => it.nome || 'S/N' },
+      { header: 'CATEGORIA', value: (it) => (it.tipo || 'OUTROS').toUpperCase() },
+      {
+        header: 'AQUISIÇÃO',
+        value: (it) => (it.data_aquisicao ? formatDate(it.data_aquisicao) : formatDate(it.created)),
+      },
+      { header: 'LOCALIZAÇÃO', value: (it) => it.localizacao || 'MATRIZ' },
+      { header: 'STATUS', value: (it) => (it.status || 'ATIVO').toUpperCase() },
+    ]
+    if (shouldShowValues) {
+      cols.push({
+        header: 'VALOR AQUISIÇÃO (R$)',
+        align: 'right',
+        value: (it) => formatCurrency(Number(it.valor_compra) || 0),
+      })
+    }
+    return cols
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldShowValues])
+
+  const printSubtitle = `PERÍODO: ${formatDate(period.startDate)} A ${formatDate(period.endDate)}`
+
+  const printOptions = {
+    title: 'RELATÓRIO DE PATRIMÔNIO (CARROS, MÁQUINAS & IMÓVEIS)',
+    subtitle: printSubtitle,
+    filename: `RELATORIO_PATRIMONIO_${new Date().toISOString().slice(0, 10)}`,
+    rows: filteredItems,
+    columns: printColumns,
+    rowKey: (it: PatrimonioAsset, i: number) => it.id || String(i),
+  }
+
+  const handlePrint = () => void printReport(printOptions)
+  const handleExportPdf = () => void exportReportToPdf(printOptions)
+
   const handleReset = () => {
     period.resetPeriod()
     setCategoryFilter('TODOS')
@@ -191,55 +229,73 @@ export const RelatorioPatrimonio: React.FC = () => {
         canViewValues={shouldShowValues}
         canExport={canExport}
         extraActions={
-          <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-lg border border-white/20">
-            <button
-              type="button"
-              onClick={() => setCategoryFilter('TODOS')}
-              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
-              style={
-                categoryFilter === 'TODOS'
-                  ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
-                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
-              }
-            >
-              TODOS
-            </button>
-            <button
-              type="button"
-              onClick={() => setCategoryFilter('MAQUINA OPERACIONAL')}
-              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
-              style={
-                categoryFilter === 'MAQUINA OPERACIONAL'
-                  ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
-                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
-              }
-            >
-              MÁQUINAS
-            </button>
-            <button
-              type="button"
-              onClick={() => setCategoryFilter('CARRO')}
-              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
-              style={
-                categoryFilter === 'CARRO'
-                  ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
-                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
-              }
-            >
-              CARROS
-            </button>
-            <button
-              type="button"
-              onClick={() => setCategoryFilter('IMÓVEL')}
-              className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
-              style={
-                categoryFilter === 'IMÓVEL'
-                  ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
-                  : { backgroundColor: 'transparent', color: '#FFFFFF' }
-              }
-            >
-              IMÓVEIS
-            </button>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+              >
+                <Printer className="h-3.5 w-3.5" /> IMPRIMIR
+              </button>
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+              >
+                <FileDown className="h-3.5 w-3.5" /> GERAR PDF
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-lg border border-white/20">
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('TODOS')}
+                className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+                style={
+                  categoryFilter === 'TODOS'
+                    ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
+                    : { backgroundColor: 'transparent', color: '#FFFFFF' }
+                }
+              >
+                TODOS
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('MAQUINA OPERACIONAL')}
+                className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+                style={
+                  categoryFilter === 'MAQUINA OPERACIONAL'
+                    ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
+                    : { backgroundColor: 'transparent', color: '#FFFFFF' }
+                }
+              >
+                MÁQUINAS
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('CARRO')}
+                className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+                style={
+                  categoryFilter === 'CARRO'
+                    ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
+                    : { backgroundColor: 'transparent', color: '#FFFFFF' }
+                }
+              >
+                CARROS
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('IMÓVEL')}
+                className="px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors"
+                style={
+                  categoryFilter === 'IMÓVEL'
+                    ? { backgroundColor: '#FFFFFF', color: '#2070A0' }
+                    : { backgroundColor: 'transparent', color: '#FFFFFF' }
+                }
+              >
+                IMÓVEIS
+              </button>
+            </div>
           </div>
         }
       />

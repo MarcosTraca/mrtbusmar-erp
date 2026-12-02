@@ -8,8 +8,9 @@ import {
   formatDate2Digits as formatDate,
 } from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
+import { exportReportToPdf, printReport, type ReportPrintColumn } from '@/lib/reportPrint'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, AlertCircle, ShoppingCart } from 'lucide-react'
+import { Loader2, AlertCircle, ShoppingCart, Printer, FileDown } from 'lucide-react'
 
 export const RelatorioCompras: React.FC = () => {
   const { canView, canExport, isProductionRole, canViewValues } = useModulePermission('compras')
@@ -143,6 +144,40 @@ export const RelatorioCompras: React.FC = () => {
     )
   }
 
+  // [0.0.1090] Colunas da folha = colunas visíveis na tela (o que se vê é o que sai)
+  const printColumns: ReportPrintColumn<CompraRecord>[] = useMemo(() => {
+    const cols: ReportPrintColumn<CompraRecord>[] = [
+      { header: 'Nº PEDIDO', value: (o) => o.codigo_sequencial || o.id.slice(0, 8) },
+      { header: 'DATA', value: (o) => formatDate(o.data_solicitacao || o.created) },
+      { header: 'FORNECEDOR', value: (o) => o.fornecedor_nome || 'NÃO INFORMADO' },
+      { header: 'UNIDADE', value: (o) => o.unidade_destino || 'MATRIZ' },
+      { header: 'STATUS', value: (o) => (o.status || 'SOLICITADA').toUpperCase() },
+    ]
+    if (shouldShowValues) {
+      cols.push({
+        header: 'TOTAL (R$)',
+        align: 'right',
+        value: (o) => formatCurrency(Number(o.valor_total) || 0),
+      })
+    }
+    return cols
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldShowValues])
+
+  const printSubtitle = `PERÍODO: ${formatDate(period.startDate)} A ${formatDate(period.endDate)}`
+
+  const printOptions = {
+    title: 'RELATÓRIO DE COMPRAS & PEDIDOS DE INSUMOS',
+    subtitle: printSubtitle,
+    filename: `RELATORIO_COMPRAS_${new Date().toISOString().slice(0, 10)}`,
+    rows: filteredOrders,
+    columns: printColumns,
+    rowKey: (o: CompraRecord, i: number) => o.id || String(i),
+  }
+
+  const handlePrint = () => void printReport(printOptions)
+  const handleExportPdf = () => void exportReportToPdf(printOptions)
+
   const handleReset = () => {
     period.resetPeriod()
     setStatusFilter('TODOS')
@@ -194,6 +229,24 @@ export const RelatorioCompras: React.FC = () => {
         totalAmountFormatted={shouldShowValues ? formatCurrency(totalAmount) : null}
         canViewValues={shouldShowValues}
         canExport={canExport}
+        extraActions={
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+            >
+              <Printer className="h-3.5 w-3.5" /> IMPRIMIR
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+            >
+              <FileDown className="h-3.5 w-3.5" /> GERAR PDF
+            </button>
+          </div>
+        }
       />
 
       {loading ? (
