@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T04:11:00.028Z",
+  "generatedAt": "2026-12-02T04:39:35.871Z",
   "collections": [
     {
       "name": "users",
@@ -8611,13 +8611,76 @@
       "name": "evaluation_commission_settings",
       "type": "base",
       "apiRules": {
-        "list": null,
-        "view": null,
-        "create": null,
-        "update": "",
-        "delete": ""
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
       },
-      "fields": [],
+      "fields": [
+        {
+          "name": "setting_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "value_5_stars",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "value_4_stars",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "value_3_stars",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "value_2_stars",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "value_1_star",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "negative_deducts",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "updated_by",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
       "indexes": []
     }
   ]

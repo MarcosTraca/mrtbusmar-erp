@@ -134,7 +134,6 @@ import {
 } from '@/services/finance'
 import { getUserCanonicalRole } from '@/services/rolePermissions'
 import { TablePagination } from '@/components/TablePagination'
-import ComissaoPorAvaliacaoSection from '@/components/ComissaoPorAvaliacaoSection'
 import { getActiveCostCategories, DEFAULT_COST_CATEGORIES } from '@/services/costCategories'
 import { groupFinanceEntriesByMonth } from '@/lib/financeGrouping'
 import { MonthSection } from '@/components/FinanceMonthSection'
@@ -3454,9 +3453,6 @@ export default function Financeiro() {
           </div>
         </div>
       )}
-
-      {/* [0.0.1087] COMISSÃO POR AVALIAÇÃO — valores por estrela definidos pelo usuário (período: mês corrente) */}
-      {!selectedClient && <ComissaoPorAvaliacaoSection defaultPeriod="mes" compact />}
 
       {/* Barra de Filtros e Busca — Estilizada no Azul Oficial #2070A0 padrão Relatório Financeiro (Compacto) */}
       <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] rounded-2xl p-3 sm:p-3.5 text-white shadow-[0_4px_18px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 space-y-2.5">

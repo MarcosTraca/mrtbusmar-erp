@@ -62,6 +62,9 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
   const [saving, setSaving] = useState(false)
   const [cfg, setCfg] = useState<EvaluationCommissionConfig>(DEFAULT_EVALUATION_COMMISSION)
   const [evals, setEvals] = useState<EvaluationRecord[]>([])
+  // [0.0.1091] Texto cru digitado por campo, enquanto digita — permite "-" e
+  // vírgula sem o input descartar o sinal (type=number devolve "" para "-").
+  const [rawValues, setRawValues] = useState<Record<string, string>>({})
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -85,6 +88,7 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
         listEvaluationRecords(),
       ])
       setCfg(loadedCfg)
+      setRawValues({}) // [0.0.1091] recarrega limpa texto pendente de digitação
       setEvals(records)
       const p = periodos[defaultPeriod] || periodos.todos
       setStartDate(p.start)
@@ -140,12 +144,26 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
     }
   }
 
-  const setValor = (key: keyof EvaluationCommissionConfig, raw: string) => {
-    const n = Number(raw)
-    setCfg((prev) => ({ ...prev, [key]: isNaN(n) ? 0 : n }))
+  // [0.0.1091] Aceita "-" durante a digitação e vírgula OU ponto decimal.
+  // Só converte quando o texto é um número completo; "" ou "-" ficam pendentes.
+  const parseValor = (raw: string): number | null => {
+    const t = raw.trim().replace(/\s/g, '')
+    if (t === '' || t === '-' || t === ',' || t === '-,' || t === '.') return null
+    const normalized = t.replace(',', '.')
+    const n = Number(normalized)
+    return isFinite(n) ? n : null
   }
 
-  const handleReset = () => setCfg(DEFAULT_EVALUATION_COMMISSION)
+  const setValor = (key: keyof EvaluationCommissionConfig, raw: string) => {
+    setRawValues((prev) => ({ ...prev, [key]: raw }))
+    const n = parseValor(raw)
+    if (n !== null) setCfg((prev) => ({ ...prev, [key]: n }))
+  }
+
+  const handleReset = () => {
+    setCfg(DEFAULT_EVALUATION_COMMISSION)
+    setRawValues({})
+  }
 
   return (
     <div
@@ -200,9 +218,8 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
                   </Label>
                   <Input
                     id={`cfg-${key}`}
-                    type="number"
-                    step="0.01"
-                    value={String(cfg[key])}
+                    type="text"
+                    value={rawValues[key] ?? String(cfg[key])}
                     onChange={(e) => setValor(key, e.target.value)}
                     className="h-9 text-sm font-mono font-semibold rounded-lg"
                     inputMode="decimal"

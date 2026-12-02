@@ -1,119 +1,36 @@
-/**
- * [0.0.1087] COMISSÃO POR AVALIAÇÃO
- * Comissão por estrelas das avaliações recebidas nas PS (service_proposals,
- * campos rating/rating_date, vendedor = responsible). Os valores por nota são
- * definidos pelo usuário e gravados em app_config (persistem no banco).
- * Notas 4-5 pagam o valor da nota; notas 1-3 descontam (valor negativo).
- */
 import pb from '@/lib/pocketbase/client'
+import { getCurrentAuthUserName } from './financeHistory'
+
+/**
+ * 0.0.1091 — CORREÇÃO DA GRAVAÇÃO da COMISSÃO POR AVALIAÇÃO.
+ * A 0.0.1087 apontava para a coleção inexistente `app_config` (o create/update
+ * falhava em silêncio — o catch devolvia o cfg inalterado, e ao reabrir a tela
+ * voltava o valor antigo), e a migração que criou `evaluation_commission_settings`
+ * rodou "applied" sem persistir campos no banco vivo. Esta versão grava na
+ * coleção CANÔNICA `evaluation_commission_settings` (linha única
+ * setting_key='default'), reparada pela migração 1767500001 (campos + regras).
+ */
+const COLLECTION = 'evaluation_commission_settings'
 
 export interface EvaluationCommissionConfig {
-  /** Valor pago por cada avaliação de 5 estrelas (R$). */
   valor5: number
   valor4: number
   valor3: number
   valor2: number
   valor1: number
-  /** true = notas 1-3 descontam; false = valem zero. */
   descontarNegativas: boolean
-}
-
-export const DEFAULT_EVALUATION_COMMISSION: EvaluationCommissionConfig = {
-  valor5: 50,
-  valor4: 25,
-  valor3: -10,
-  valor2: -15,
-  valor1: -20,
-  descontarNegativas: true,
-}
-
-const CONFIG_KEY = 'avaliacao_comissao'
-
-export function normalizeEvaluationCommissionConfig(raw: unknown): EvaluationCommissionConfig {
-  const r = (raw || {}) as Partial<EvaluationCommissionConfig>
-  const num = (v: unknown, fallback: number) => {
-    const n = Number(v)
-    return isFinite(n) && !isNaN(n) ? n : fallback
-  }
-  return {
-    valor5: num(r.valor5, DEFAULT_EVALUATION_COMMISSION.valor5),
-    valor4: num(r.valor4, DEFAULT_EVALUATION_COMMISSION.valor4),
-    valor3: num(r.valor3, DEFAULT_EVALUATION_COMMISSION.valor3),
-    valor2: num(r.valor2, DEFAULT_EVALUATION_COMMISSION.valor2),
-    valor1: num(r.valor1, DEFAULT_EVALUATION_COMMISSION.valor1),
-    descontarNegativas: r.descontarNegativas === false ? false : true,
-  }
-}
-
-export async function getEvaluationCommissionConfig(): Promise<EvaluationCommissionConfig> {
-  try {
-    const rec = await pb.collection('app_config').getFirstListItem(`key = "${CONFIG_KEY}"`)
-    return normalizeEvaluationCommissionConfig(
-      typeof rec.value === 'string' ? JSON.parse(rec.value) : rec.value,
-    )
-  } catch {
-    return normalizeEvaluationCommissionConfig(null)
-  }
-}
-
-export async function saveEvaluationCommissionConfig(
-  cfg: EvaluationCommissionConfig,
-): Promise<void> {
-  const value = JSON.stringify(cfg)
-  try {
-    const rec = await pb.collection('app_config').getFirstListItem(`key = "${CONFIG_KEY}"`)
-    await pb.collection('app_config').update(rec.id, { value })
-  } catch (err: unknown) {
-    const status = (err as { status?: number })?.status
-    if (status === 404) {
-      await pb.collection('app_config').create({ key: CONFIG_KEY, value })
-      return
-    }
-    throw err
-  }
-}
-
-/** Valor (com sinal) de uma nota: 4-5 pagam, 1-3 pagam valor (negativo = desconto). */
-export function starValue(rating: number, cfg: EvaluationCommissionConfig): number {
-  const r = Math.max(1, Math.min(5, Math.round(rating)))
-  const map: Record<number, number> = {
-    5: cfg.valor5,
-    4: cfg.valor4,
-    3: cfg.valor3,
-    2: cfg.valor2,
-    1: cfg.valor1,
-  }
-  const v = map[r] ?? 0
-  // Quando "descontar" está desligado, notas 1-3 simplesmente não pagam nada.
-  if (!cfg.descontarNegativas && r <= 3) return 0
-  return v
+  updated_by?: string
+  updated?: string
 }
 
 export interface EvaluationRecord {
   id: string
   seller: string
   rating: number
-  dateRaw: string
   clientName: string
-  proposalNumber: string
-  comment: string
-}
-
-export async function listEvaluationRecords(): Promise<EvaluationRecord[]> {
-  const records = await pb.collection('service_proposals').getFullList<any>({
-    filter: 'rating > 0',
-    sort: '-rating_date',
-    expand: 'client',
-  })
-  return records.map((r) => ({
-    id: r.id,
-    seller: (r.responsible || r.order_responsible || '').trim().toUpperCase() || 'SEM RESPONSÁVEL',
-    rating: Math.max(1, Math.min(5, Number(r.rating) || 0)),
-    dateRaw: r.rating_date || '',
-    clientName: r.expand?.client?.name || '—',
-    proposalNumber: r.number ? String(r.number) : '',
-    comment: (r.rating_comment || '').trim(),
-  }))
+  proposalNumber?: string
+  value: number
+  dateRaw: string
 }
 
 export interface SellerEvaluationTotals {
@@ -124,17 +41,162 @@ export interface SellerEvaluationTotals {
   count2: number
   count1: number
   total: number
-  details: Array<EvaluationRecord & { value: number }>
+  details: EvaluationRecord[]
 }
 
-/** Agrupa avaliações por vendedor, aplicando os valores configurados. */
+export const DEFAULT_EVALUATION_COMMISSION: EvaluationCommissionConfig = {
+  valor5: 20,
+  valor4: 10,
+  valor3: -5,
+  valor2: -10,
+  valor1: -15,
+  descontarNegativas: true,
+}
+
+const toNum = (v: unknown, fallback: number): number => {
+  const n = Number(v)
+  return isFinite(n) ? n : fallback
+}
+
+export async function getEvaluationCommissionConfig(): Promise<EvaluationCommissionConfig> {
+  try {
+    const rec = await pb.collection(COLLECTION).getFirstListItem("setting_key='default'")
+    return {
+      valor5: toNum(rec.get('value_5_stars'), DEFAULT_EVALUATION_COMMISSION.valor5),
+      valor4: toNum(rec.get('value_4_stars'), DEFAULT_EVALUATION_COMMISSION.valor4),
+      valor3: toNum(rec.get('value_3_stars'), DEFAULT_EVALUATION_COMMISSION.valor3),
+      valor2: toNum(rec.get('value_2_stars'), DEFAULT_EVALUATION_COMMISSION.valor2),
+      valor1: toNum(rec.get('value_1_star'), DEFAULT_EVALUATION_COMMISSION.valor1),
+      descontarNegativas: rec.get('negative_deducts') !== false,
+      updated_by: String(rec.get('updated_by') ?? ''),
+      updated: String(rec.get('updated') ?? ''),
+    }
+  } catch {
+    // [0.0.1091] Sem linha ainda: devolve o padrão — a tela usa e o salvar cria.
+    return { ...DEFAULT_EVALUATION_COMMISSION }
+  }
+}
+
+export async function saveEvaluationCommissionConfig(
+  cfg: EvaluationCommissionConfig,
+): Promise<EvaluationCommissionConfig> {
+  const payload = {
+    setting_key: 'default',
+    value_5_stars: toNum(cfg.valor5, 0),
+    value_4_stars: toNum(cfg.valor4, 0),
+    value_3_stars: toNum(cfg.valor3, 0),
+    value_2_stars: toNum(cfg.valor2, 0),
+    value_1_star: toNum(cfg.valor1, 0),
+    negative_deducts: cfg.descontarNegativas !== false,
+    updated_by: getCurrentAuthUserName() || '',
+  }
+  const fromRec = (rec: any): EvaluationCommissionConfig => ({
+    valor5: toNum(rec.get('value_5_stars'), payload.value_5_stars),
+    valor4: toNum(rec.get('value_4_stars'), payload.value_4_stars),
+    valor3: toNum(rec.get('value_3_stars'), payload.value_3_stars),
+    valor2: toNum(rec.get('value_2_stars'), payload.value_2_stars),
+    valor1: toNum(rec.get('value_1_star'), payload.value_1_star),
+    descontarNegativas: rec.get('negative_deducts') !== false,
+    updated_by: String(rec.get('updated_by') ?? ''),
+    updated: String(rec.get('updated') ?? ''),
+  })
+  try {
+    const existing = await pb.collection(COLLECTION).getFirstListItem("setting_key='default'")
+    const rec = await pb.collection(COLLECTION).update(existing.id, payload)
+    return fromRec(rec)
+  } catch (err) {
+    // [0.0.1091] Só cria quando o registro NÃO existe; erro de permissão/rede
+    // PROPAGA — a tela mostra o erro em vez de fingir que salvou.
+    if (!isNotFound(err)) throw err
+    const rec = await pb.collection(COLLECTION).create(payload)
+    return fromRec(rec)
+  }
+}
+
+function isNotFound(err: unknown): boolean {
+  const anyErr = err as { status?: number; message?: string }
+  return anyErr?.status === 404 || /not found/i.test(String(anyErr?.message ?? ''))
+}
+
+/** Normaliza a config antes de gravar (números finitos, booleano canônico). */
+export function normalizeEvaluationCommissionConfig(
+  cfg: EvaluationCommissionConfig,
+): EvaluationCommissionConfig {
+  return {
+    valor5: toNum(cfg.valor5, DEFAULT_EVALUATION_COMMISSION.valor5),
+    valor4: toNum(cfg.valor4, DEFAULT_EVALUATION_COMMISSION.valor4),
+    valor3: toNum(cfg.valor3, DEFAULT_EVALUATION_COMMISSION.valor3),
+    valor2: toNum(cfg.valor2, DEFAULT_EVALUATION_COMMISSION.valor2),
+    valor1: toNum(cfg.valor1, DEFAULT_EVALUATION_COMMISSION.valor1),
+    descontarNegativas: cfg.descontarNegativas !== false,
+  }
+}
+
+/** Valor pago/descontado por nota conforme a config (negativo = desconto). */
+export function starValue(rating: number, cfg: EvaluationCommissionConfig): number {
+  const v =
+    rating >= 5
+      ? cfg.valor5
+      : rating === 4
+        ? cfg.valor4
+        : rating === 3
+          ? cfg.valor3
+          : rating === 2
+            ? cfg.valor2
+            : cfg.valor1
+  return toNum(v, 0)
+}
+
+/**
+ * Fonte das avaliações: PS (service_proposals) com rating preenchido.
+ * Vendedor = campo responsible da proposta (padrão 0.0.1084/0.0.1087).
+ */
+export async function listEvaluationRecords(): Promise<EvaluationRecord[]> {
+  const records = await pb.collection('service_proposals').getFullList({
+    filter: "rating!='' && rating!=null",
+    sort: '-rating_date',
+  })
+  return records.map((r: any) => {
+    const client = typeof r.expand?.client === 'object' ? r.expand?.client : null
+    return {
+      id: String(r.id),
+      seller: String(r.responsible ?? r.expand?.responsible?.name ?? '—'),
+      rating: toNum(r.rating, 0),
+      clientName: String(
+        client?.name ?? client?.trade_name ?? r.client_name ?? r.expand?.client?.name ?? '—',
+      ),
+      proposalNumber: String(r.number ?? r.sequential ?? ''),
+      value: 0,
+      dateRaw: String(r.rating_date ?? r.updated ?? ''),
+    }
+  })
+}
+
+/** Filtra registros pelo intervalo de datas (rating_date), inclusivo. */
+export function filterEvalsByDateRange(
+  evals: EvaluationRecord[],
+  startDate: string,
+  endDate: string,
+): EvaluationRecord[] {
+  if (!startDate && !endDate) return evals
+  return evals.filter((e) => {
+    const d = e.dateRaw ? new Date(e.dateRaw) : null
+    if (!d || isNaN(d.getTime())) return false
+    const day = d.toISOString().slice(0, 10)
+    if (startDate && day < startDate) return false
+    if (endDate && day > endDate) return false
+    return true
+  })
+}
+
+/** Agrupa por vendedor, aplicando a config (negativo desconta quando marcado). */
 export function aggregateBySeller(
   evals: EvaluationRecord[],
   cfg: EvaluationCommissionConfig,
 ): SellerEvaluationTotals[] {
-  const map = new Map<string, SellerEvaluationTotals>()
+  const bySeller = new Map<string, SellerEvaluationTotals>()
   for (const e of evals) {
-    let t = map.get(e.seller)
+    let t = bySeller.get(e.seller)
     if (!t) {
       t = {
         seller: e.seller,
@@ -146,32 +208,19 @@ export function aggregateBySeller(
         total: 0,
         details: [],
       }
-      map.set(e.seller, t)
+      bySeller.set(e.seller, t)
     }
-    const value = starValue(e.rating, cfg)
-    if (e.rating === 5) t.count5 += 1
-    else if (e.rating === 4) t.count4 += 1
-    else if (e.rating === 3) t.count3 += 1
-    else if (e.rating === 2) t.count2 += 1
-    else t.count1 += 1
+    const paid = starValue(e.rating, cfg)
+    const deducts = paid < 0 && cfg.descontarNegativas
+    const value = deducts ? paid : paid > 0 ? paid : 0
+    e.value = value
     t.total += value
-    t.details.push({ ...e, value })
+    t.details.push(e)
+    if (e.rating >= 5) t.count5++
+    else if (e.rating === 4) t.count4++
+    else if (e.rating === 3) t.count3++
+    else if (e.rating === 2) t.count2++
+    else t.count1++
   }
-  return Array.from(map.values()).sort(
-    (a, b) => b.total - a.total || a.seller.localeCompare(b.seller),
-  )
-}
-
-/** Filtra avaliações pelo intervalo de datas (dia local AAAA-MM-DD). */
-export function filterEvalsByDateRange(
-  evals: EvaluationRecord[],
-  startDate: string,
-  endDate: string,
-): EvaluationRecord[] {
-  return evals.filter((e) => {
-    const dia = (e.dateRaw || '').slice(0, 10)
-    if (startDate && (!dia || dia < startDate)) return false
-    if (endDate && (!dia || dia > endDate)) return false
-    return true
-  })
+  return Array.from(bySeller.values())
 }
