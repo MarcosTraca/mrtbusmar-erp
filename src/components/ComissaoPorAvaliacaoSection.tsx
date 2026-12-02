@@ -93,30 +93,42 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
   const sigOf = (c: EvaluationCommissionConfig) =>
     [c.valor5, c.valor4, c.valor3, c.valor2, c.valor1, c.descontarNegativas].join('|')
 
+  // [0.0.1096] Configuração e avaliações são cargas INDEPENDENTES: antes, um
+  // Promise.all único fazia qualquer falha (ou a lentidão da lista de
+  // avaliações) rejeitar TUDO — o catch deixava a caixa de valores no padrão
+  // mesmo com a linha setting_key='default' gravada no banco. Agora a config
+  // é lida primeiro e sozinha: se ela existir, os campos SEMPRE a refletem;
+  // falha na lista de avaliações não apaga o que foi gravado.
   const load = useCallback(async () => {
     setLoading(true)
+    // 1) Configuração: valor ausente = padrão; valor gravado = SEMPRE exibido.
     try {
-      const [loadedCfg, records] = await Promise.all([
-        getEvaluationCommissionConfig(),
-        listEvaluationRecords(),
-      ])
+      const loadedCfg = await getEvaluationCommissionConfig()
       setCfg(loadedCfg)
       setSavedSig(sigOf(loadedCfg))
       setRawValues({}) // [0.0.1091] recarrega limpa texto pendente de digitação
+    } catch (err) {
+      console.warn('Erro ao carregar configuração da comissão por avaliação:', err)
+      toast({
+        title: 'Erro ao carregar a configuração de valores',
+        description: 'A comissão por avaliação está exibindo os valores padrão.',
+        variant: 'destructive',
+      })
+    }
+    // 2) Avaliações + período: falha aqui não derruba mais a configuração.
+    try {
+      const records = await listEvaluationRecords()
       setEvals(records)
       const p = periodos[defaultPeriod] || periodos.todos
       setStartDate(p.start)
       setEndDate(p.end)
     } catch (err) {
-      console.warn('Erro ao carregar comissão por avaliação:', err)
-      toast({
-        title: 'Erro ao carregar comissão por avaliação',
-        description: 'Não foi possível buscar as avaliações ou a configuração de valores.',
-        variant: 'destructive',
-      })
-    } finally {
-      setLoading(false)
+      console.warn('Erro ao carregar as avaliações:', err)
+      const p = periodos[defaultPeriod] || periodos.todos
+      setStartDate(p.start)
+      setEndDate(p.end)
     }
+    setLoading(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaultPeriod])
 
