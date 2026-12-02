@@ -156,9 +156,15 @@ export function starValue(rating: number, cfg: EvaluationCommissionConfig): numb
  * Vendedor = campo responsible da proposta (padrão 0.0.1084/0.0.1087).
  */
 export async function listEvaluationRecords(): Promise<EvaluationRecord[]> {
+  // [0.0.1097] Carga pesada (24s nos logs): reduz o payload com `fields` —
+  // a lista inteira de PS vinha com items/notes/attachments etc.; aqui só os
+  // campos da comissão interessam. Mesmo filtro (rating preenchido) e sort.
   const records = await pb.collection('service_proposals').getFullList({
     filter: "rating!='' && rating!=null",
     sort: '-rating_date',
+    fields:
+      'id,rating,rating_date,responsible,number,sequential,client_name,expand.client.name,expand.client.trade_name',
+    expand: 'client',
   })
   return records.map((r: any) => {
     const client = typeof r.expand?.client === 'object' ? r.expand?.client : null

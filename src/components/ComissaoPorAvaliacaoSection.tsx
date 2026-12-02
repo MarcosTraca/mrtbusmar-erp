@@ -7,7 +7,7 @@
  * Cálculo: notas 4-5 pagam o valor configurado; notas 1-3 descontam (o usuário
  * define o valor de cada nota, inclusive negativo).
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Star, Loader2, Save, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -65,8 +65,17 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
   registerSaveHandle,
 }) => {
   const { toast } = useToast()
-  const [loading, setLoading] = useState(true)
+  // [0.0.1097] Cargas INDEPENDENTES com estados separados: a config (rápida,
+  // linha única) libera a tabela de valores e os botões na hora; a lista de
+  // avaliações (lenta — getFullList em service_proposals) só trava o quadro
+  // TOTAL POR VENDEDOR, com mini-spinner próprio.
+  const [loadingConfig, setLoadingConfig] = useState(true)
+  const [loadingEvals, setLoadingEvals] = useState(true)
   const [saving, setSaving] = useState(false)
+  // [0.0.1097] Espelha o fim da carga da config para o handleSave registrado
+  // (a ficha chama via registerSaveHandle): evita gravar o PADRÃO por cima dos
+  // valores reais do banco quando o SALVAR da ficha dispara antes da carga.
+  const cfgReadyRef = useRef(false)
   const [cfg, setCfg] = useState<EvaluationCommissionConfig>(DEFAULT_EVALUATION_COMMISSION)
   // [0.0.1093] Assinatura do que está GRAVADO no banco — base do aviso de
   // alterações pendentes (o usuário confundia o SALVAR da ficha com o da seção).
@@ -100,7 +109,8 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
   // é lida primeiro e sozinha: se ela existir, os campos SEMPRE a refletem;
   // falha na lista de avaliações não apaga o que foi gravado.
   const load = useCallback(async () => {
-    setLoading(true)
+    setLoadingConfig(true)
+    setLoadingEvals(true)
     // 1) Configuração: valor ausente = padrão; valor gravado = SEMPRE exibido.
     try {
       const loadedCfg = await getEvaluationCommissionConfig()
@@ -114,6 +124,10 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
         description: 'A comissão por avaliação está exibindo os valores padrão.',
         variant: 'destructive',
       })
+    } finally {
+      // A config chega (ou falha) — a tabela de valores renderiza a partir daqui.
+      cfgReadyRef.current = true
+      setLoadingConfig(false)
     }
     // 2) Avaliações + período: falha aqui não derruba mais a configuração.
     try {
@@ -127,8 +141,9 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
       const p = periodos[defaultPeriod] || periodos.todos
       setStartDate(p.start)
       setEndDate(p.end)
+    } finally {
+      setLoadingEvals(false)
     }
-    setLoading(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaultPeriod])
 
@@ -157,6 +172,12 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
   const dirty = savedSig !== '' ? sigOf(cfg) !== savedSig || pendingRaw : pendingRaw
 
   const handleSave = async () => {
+    // [0.0.1097] Blindagem: com a config ainda carregando, os campos mostram o
+    // PADRÃO — gravar agora sobrescreveria os valores reais do banco. A ficha
+    // (registerSaveHandle) pode chamar isto antes da carga: sai sem gravar nada
+    // (loadingConfig no closure é o mais recente — o efeito do registro roda a
+    // cada render — e o ref cobre hospedeiros que memorizem o setter).
+    if (loadingConfig || !cfgReadyRef.current) return
     setSaving(true)
     try {
       // [0.0.1092] Grava e RELÊ do banco: o toast só confirma o que o banco
@@ -244,13 +265,13 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
 
       {/* [0.0.1092] Prova de gravação: mostra o que o banco realmente tem. Se
           persistir como padrão após um SALVAR, o usuário vê updated/updated_by. */}
-      {!loading && cfg.updated && (
+      {!loadingConfig && cfg.updated && (
         <div className="px-3 py-1.5 bg-[#F0F7F0] dark:bg-[#15241F] text-[10px] uppercase text-[#5A6D80] dark:text-[#94A3B8] border-b border-[#D6E3EE] dark:border-[#334155]">
           Valores gravados no banco
           {cfg.updated_by ? ` por ${cfg.updated_by}` : ''} em {fmtDia(cfg.updated)}
         </div>
       )}
-      {dirty && !loading && (
+      {dirty && !loadingConfig && (
         <div className="px-3 py-1.5 bg-[#FEF3C7] dark:bg-[#3A2E10] text-[10px] font-bold uppercase text-[#92400E] dark:text-[#FCD34D] border-b border-[#FCD34D]/60 flex flex-wrap items-center gap-x-2">
           <span className="text-[9px]">⚠</span>
           <span>
@@ -258,9 +279,9 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
           </span>
         </div>
       )}
-      {loading ? (
+      {loadingConfig ? (
         <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#5A6D80] dark:text-[#94A3B8]">
-          <Loader2 className="h-4 w-4 animate-spin" /> CARREGANDO AVALIAÇÕES...
+          <Loader2 className="h-4 w-4 animate-spin" /> CARREGANDO VALORES...
         </div>
       ) : (
         <div className="p-3 space-y-3">
@@ -347,7 +368,14 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
                 <span className="text-[#2070A0] dark:text-[#6DB8E8]">{brl(grandTotal)}</span>
               </span>
             </div>
-            {totals.length === 0 ? (
+            {loadingEvals ? (
+              <div
+                className="flex items-center justify-center gap-2 py-8 text-xs text-[#5A6D80] dark:text-[#94A3B8]"
+                role="status"
+              >
+                <Loader2 className="h-4 w-4 animate-spin" /> CARREGANDO AVALIAÇÕES...
+              </div>
+            ) : totals.length === 0 ? (
               <p className="px-3 py-8 text-center text-xs text-[#5A6D80] dark:text-[#94A3B8] uppercase">
                 Nenhuma avaliação registrada no período.
               </p>
