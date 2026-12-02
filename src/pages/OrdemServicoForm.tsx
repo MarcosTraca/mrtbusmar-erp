@@ -1186,6 +1186,13 @@ export function OrdemServicoForm() {
   // [0.0.1065] Digitação do serviço FORA DOS PARÂMETROS (por índice do item):
   // nome livre que vira tag do item e fica gravado SOMENTE nesta OS.
   const [serviceTypeFreeInputs, setServiceTypeFreeInputs] = useState<Record<number, string>>({})
+  // [0.0.1088] Edição inline do NOME da tag fora dos parâmetros (por item):
+  // qual tag está em edição e o valor digitado.
+  const [editingFreeTag, setEditingFreeTag] = useState<{
+    itemIndex: number
+    tagName: string
+  } | null>(null)
+  const [editingFreeTagValue, setEditingFreeTagValue] = useState<string>('')
 
   // [0.0.774] Tags de serviço do item: fonte canônica é serviceTypes (metadata de
   // produção). Fallback legado: descrição antiga cujos fragmentos são TODOS tipos
@@ -1330,6 +1337,134 @@ export function OrdemServicoForm() {
       // de tag sem cadastro em deriveTagScopeFromCadastro — nada a realinhar aqui.
     }
     setServiceTypeFreeInputs((prev) => ({ ...prev, [itemIndex]: '' }))
+  }
+
+  // [0.0.1088] Nome do serviço "fora dos parâmetros" editável/excluível ao lado da
+  // tag: são as tags do item que NÃO existem no cadastro de Tipos de Serviço
+  // (gravadas somente nesta OS pela 0.0.1065). Tags cadastradas continuam sem
+  // ícones — saem desmarcando no popover de Tipos de Serviço.
+  const isFreeServiceTagName = (tagName: string): boolean => {
+    const up = (tagName || '').trim().toUpperCase()
+    if (!up) return false
+    return !availableServiceTypeNames.some((s) => s.trim().toUpperCase() === up)
+  }
+
+  // [0.0.1088] Edição inline do nome da tag livre: remapeia valores/quantidades da
+  // composição e os mapas por tag da alocação — NÃO grava nada no cadastro de
+  // Tipos de Serviço.
+  const handleRenameFreeServiceType = (itemIndex: number, oldName: string, newName: string) => {
+    const nextName = (newName || '').trim().toUpperCase()
+    if (!nextName) {
+      toast({
+        title: 'Nome obrigatório',
+        description: 'Digite um nome para o serviço fora dos parâmetros.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (nextName === oldName.trim().toUpperCase()) return
+    const oldUp = oldName.trim().toUpperCase()
+
+    setItems((prev) => {
+      const copy = [...prev]
+      const cur = { ...copy[itemIndex] } as ServiceOrderItem & { serviceTypes?: string[] }
+      const currentTypes = getItemServiceTags(cur).slice()
+      cur.serviceTypes = currentTypes
+        .map((t) => (t.trim().toUpperCase() === oldUp ? nextName : t))
+        .filter(
+          (t, i, arr) =>
+            t.toUpperCase() !== nextName ||
+            arr.findIndex((x) => x.toUpperCase() === nextName) === i,
+        )
+      copy[itemIndex] = cur
+      return copy
+    })
+    setItemsCostComposition((prev) => {
+      const copy = [...prev]
+      const cur = copy[itemIndex] || {
+        materialValue: 0,
+        serviceValues: {},
+        serviceQuantities: {},
+      }
+      const ren = (obj: Record<string, unknown> | undefined): Record<string, unknown> => {
+        const out: Record<string, unknown> = {}
+        Object.entries(obj || {}).forEach(([k, v]) => {
+          out[k.trim().toUpperCase() === oldUp ? nextName : k] = v
+        })
+        return out
+      }
+      copy[itemIndex] = {
+        ...cur,
+        serviceValues: ren(cur.serviceValues) as { [serviceName: string]: number },
+        serviceQuantities: ren(cur.serviceQuantities) as { [serviceName: string]: number },
+      }
+      return copy
+    })
+    setOrderAllocations((prev) => {
+      const copy = [...prev]
+      const cur = copy[itemIndex]
+      if (!cur) return prev
+      const ren = (obj: Record<string, string> | undefined): Record<string, string> => {
+        const out: Record<string, string> = {}
+        Object.entries(obj || {}).forEach(([k, v]) => {
+          out[k.trim().toUpperCase() === oldUp ? nextName : k] = v
+        })
+        return out
+      }
+      copy[itemIndex] = {
+        ...cur,
+        tag_scopes: ren(cur.tag_scopes),
+        tag_scopes_auto: ren(cur.tag_scopes_auto),
+        tag_statuses: ren(cur.tag_statuses),
+        tag_deliveries: ren(cur.tag_deliveries),
+      }
+      return copy
+    })
+    setEditingFreeTag(null)
+  }
+
+  // [0.0.1088] Exclusão da tag livre: remove do item, da composição e dos mapas
+  // por tag da alocação — só nesta OS.
+  const handleRemoveFreeServiceType = (itemIndex: number, tagName: string) => {
+    const tagUp = tagName.trim().toUpperCase()
+    handleToggleItemServiceType(itemIndex, tagName)
+    setItemsCostComposition((prev) => {
+      const copy = [...prev]
+      const cur = copy[itemIndex]
+      if (!cur) return prev
+      copy[itemIndex] = {
+        ...cur,
+        serviceValues: Object.fromEntries(
+          Object.entries(cur.serviceValues || {}).filter(([k]) => k.trim().toUpperCase() !== tagUp),
+        ),
+        serviceQuantities: Object.fromEntries(
+          Object.entries(cur.serviceQuantities || {}).filter(
+            ([k]) => k.trim().toUpperCase() !== tagUp,
+          ),
+        ),
+      }
+      return copy
+    })
+    setOrderAllocations((prev) => {
+      const copy = [...prev]
+      const cur = copy[itemIndex]
+      if (!cur) return prev
+      const drop = (obj: Record<string, string> | undefined): Record<string, string> => {
+        const out: Record<string, string> = {}
+        Object.entries(obj || {}).forEach(([k, v]) => {
+          if (k.trim().toUpperCase() !== tagUp) out[k] = v
+        })
+        return out
+      }
+      copy[itemIndex] = {
+        ...cur,
+        tag_scopes: drop(cur.tag_scopes),
+        tag_scopes_auto: drop(cur.tag_scopes_auto),
+        tag_statuses: drop(cur.tag_statuses),
+        tag_deliveries: drop(cur.tag_deliveries),
+      }
+      return copy
+    })
   }
 
   // [0.0.783] NOVA tag vinculada ao item já nasce com o LOCAL do cadastro
@@ -6550,15 +6685,115 @@ export function OrdemServicoForm() {
                                               COLUNA À DIREITA)
                                             </span>
                                           ) : (
-                                            itemServices.map((svcName) => (
-                                              <span
-                                                key={svcName}
-                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32] border border-[#C5DEC0] text-[11px] font-medium uppercase"
-                                              >
-                                                <Tag className="h-2.5 w-2.5 text-[#5B8C51]" />
-                                                {svcName}
-                                              </span>
-                                            ))
+                                            itemServices.map((svcName) => {
+                                              // [0.0.1088] Só tags FORA DOS PARÂMETROS ganham
+                                              // editar/excluir — tags cadastradas saem desmarcando.
+                                              const isFreeTag =
+                                                !isProducaoUser &&
+                                                !effectiveReadOnly &&
+                                                isFreeServiceTagName(svcName)
+                                              const isEditingThis =
+                                                editingFreeTag?.itemIndex === index &&
+                                                editingFreeTag?.tagName === svcName
+                                              if (isEditingThis) {
+                                                return (
+                                                  <span
+                                                    key={`edit-${svcName}`}
+                                                    className="inline-flex items-center gap-1"
+                                                  >
+                                                    <Input
+                                                      autoFocus
+                                                      type="text"
+                                                      value={editingFreeTagValue}
+                                                      onChange={(e) =>
+                                                        setEditingFreeTagValue(e.target.value)
+                                                      }
+                                                      onKeyDown={(e) => {
+                                                        if (e.key === 'Enter') {
+                                                          e.preventDefault()
+                                                          handleRenameFreeServiceType(
+                                                            index,
+                                                            svcName,
+                                                            editingFreeTagValue,
+                                                          )
+                                                        } else if (e.key === 'Escape') {
+                                                          e.preventDefault()
+                                                          setEditingFreeTag(null)
+                                                        }
+                                                      }}
+                                                      className="h-6 w-32 rounded-md border-[#2070A0] text-[11px] uppercase"
+                                                      aria-label="Editar nome do serviço fora dos parâmetros"
+                                                    />
+                                                    <button
+                                                      type="button"
+                                                      onClick={() =>
+                                                        handleRenameFreeServiceType(
+                                                          index,
+                                                          svcName,
+                                                          editingFreeTagValue,
+                                                        )
+                                                      }
+                                                      className="p-0.5 rounded text-[#2E7D32] hover:bg-[#DCE8D6] transition-colors"
+                                                      title="Salvar novo nome"
+                                                      aria-label="Salvar novo nome do serviço"
+                                                    >
+                                                      <Check className="h-3 w-3" />
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => setEditingFreeTag(null)}
+                                                      className="p-0.5 rounded text-[#64748B] hover:bg-[#E2E8F0] transition-colors"
+                                                      title="Cancelar edição"
+                                                      aria-label="Cancelar edição do serviço"
+                                                    >
+                                                      <X className="h-3 w-3" />
+                                                    </button>
+                                                  </span>
+                                                )
+                                              }
+                                              return (
+                                                <span
+                                                  key={svcName}
+                                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32] border border-[#C5DEC0] text-[11px] font-medium uppercase"
+                                                >
+                                                  <Tag className="h-2.5 w-2.5 text-[#5B8C51]" />
+                                                  {svcName}
+                                                  {isFreeTag && (
+                                                    <>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                          setEditingFreeTag({
+                                                            itemIndex: index,
+                                                            tagName: svcName,
+                                                          })
+                                                          setEditingFreeTagValue(svcName)
+                                                        }}
+                                                        className="p-0.5 rounded text-[#2070A0] hover:bg-[#D6EAF5] transition-colors"
+                                                        title="Editar serviço fora dos parâmetros"
+                                                        aria-label={`Editar serviço ${svcName}`}
+                                                      >
+                                                        <Pencil className="h-3 w-3" />
+                                                      </button>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                          handleRemoveFreeServiceType(
+                                                            index,
+                                                            svcName,
+                                                          )
+                                                        }
+                                                        className="p-0.5 rounded text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors"
+                                                        title="Excluir serviço fora dos parâmetros"
+                                                        aria-label={`Excluir serviço ${svcName}`}
+                                                      >
+                                                        <Trash2 className="h-3 w-3" />
+                                                      </button>
+                                                    </>
+                                                  )}
+                                                </span>
+                                              )
+                                            })
                                           )}
                                         </div>
                                         {/* [0.0.936] badge de status + botão REGISTRAR RETIRADA */}
