@@ -15,6 +15,7 @@ import { createNotification } from '@/services/notifications'
 import {
   getCompanyProfile,
   getCompanyLogoUrl,
+  getGoogleReviewUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
 import { Button } from '@/components/ui/button'
@@ -745,6 +746,26 @@ export default function VisualizacaoPropostaPublica() {
               </div>
               {reviewComment && (
                 <p className="italic text-[#445240] text-[11px]">"{reviewComment}"</p>
+              )}
+              {rating >= 4 && (
+                <div className="pt-2 border-t border-[#A5D6A7]/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <span className="text-[11px] text-[#2E7D32]">
+                    Que bom que gostou! Se puder, conte sua experiência no Google.
+                  </span>
+                  <a
+                    href={getGoogleReviewUrl(companyProfile)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="h-10 px-4 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#DADCE0] text-[#3C4043] text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-sm w-full sm:w-auto shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2070A0] focus-visible:ring-offset-2"
+                  >
+                    <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                      <Star className="h-3.5 w-3.5 text-[#FBBC05] fill-[#FBBC05]" />
+                      <Star className="h-3.5 w-3.5 text-[#EA4335] fill-[#EA4335]" />
+                    </span>
+                    <span>Avalie no Google</span>
+                    <span className="sr-only">(abre em nova aba)</span>
+                  </a>
+                </div>
               )}
             </div>
           ) : (

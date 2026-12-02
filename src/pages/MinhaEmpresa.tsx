@@ -49,6 +49,8 @@ export function MinhaEmpresa() {
   const [email, setEmail] = useState('')
   const [website, setWebsite] = useState('')
   const [operatingHours, setOperatingHours] = useState('')
+  // 0.0.1086 — Link de avaliação do Google (botão "Avalie no Google" da PS/OS pública)
+  const [googleReviewUrl, setGoogleReviewUrl] = useState('')
 
   // Upload Logo
   const [logoFile, setLogoFile] = useState<File | null>(null)
@@ -81,6 +83,7 @@ export function MinhaEmpresa() {
           setEmail(p.email || '')
           setWebsite(p.website || '')
           setOperatingHours(p.operating_hours || '')
+          setGoogleReviewUrl(p.google_review_url || '')
 
           const currentLogo = getCompanyLogoUrl(p)
           if (currentLogo) setLogoPreview(currentLogo)
@@ -256,6 +259,7 @@ export function MinhaEmpresa() {
         email: email.trim().toLowerCase(),
         website: website.trim(),
         operating_hours: operatingHours.trim(),
+        google_review_url: googleReviewUrl.trim(),
       }
 
       const saved = await saveCompanyProfile(payload, logoFile)
@@ -769,6 +773,28 @@ export function MinhaEmpresa() {
               <p className="text-[10px] text-[#6E7A68]">
                 Texto opcional exibido no envio da proposta/OS (quando marcado em ENVIAR). Se ficar
                 vazio, o bloco não é enviado.
+              </p>
+            </div>
+          </div>
+
+          {/* 0.0.1086 — Link de avaliação do Google (alimenta o botão "Avalie no Google" da PS/OS pública) */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div className="md:col-span-12 space-y-1.5">
+              <Label htmlFor="comp_google_review" className="text-xs font-semibold text-[#22301E]">
+                Link de Avaliação do Google (Botão da PS/OS)
+              </Label>
+              <Input
+                id="comp_google_review"
+                type="url"
+                placeholder="https://g.page/r/..."
+                value={googleReviewUrl}
+                onChange={(e) => setGoogleReviewUrl(e.target.value)}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs"
+              />
+              <p className="text-[10px] text-[#6E7A68]">
+                Link do perfil de avaliações no Google da empresa. Usado pelo botão "Avalie no
+                Google" da página pública da PS/OS (exibido para clientes que avaliam com 4 ou 5
+                estrelas). Se ficar vazio, é usado o link padrão da MRT Busmar.
               </p>
             </div>
           </div>

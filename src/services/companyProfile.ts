@@ -26,6 +26,17 @@ export interface CompanyProfileModel extends RecordModel {
   color_source?: string
   /** Horário de funcionamento (texto livre) — bloco opcional do envio da proposta/OS */
   operating_hours?: string
+  /** 0.0.1086 — Link de avaliação do Google usado pelo botão "Avalie no Google" da PS/OS pública */
+  google_review_url?: string
+}
+
+/** Link fixo usado como fallback quando o campo da empresa está vazio (0.0.1086) */
+export const DEFAULT_GOOGLE_REVIEW_URL = 'https://g.page/r/CRaeEkRcD7nKEAI/review'
+
+/** URL do botão "Avalie no Google": campo da empresa, com fallback para o link padrão (0.0.1086) */
+export function getGoogleReviewUrl(profile?: CompanyProfileModel | null): string {
+  const url = (profile?.google_review_url || '').trim()
+  return url || DEFAULT_GOOGLE_REVIEW_URL
 }
 
 let cachedCompanyProfile: CompanyProfileModel | null = null

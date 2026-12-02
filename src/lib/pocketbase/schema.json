@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T02:37:47.361Z",
+  "generatedAt": "2026-12-02T03:01:13.951Z",
   "collections": [
     {
       "name": "users",
@@ -2765,6 +2765,12 @@
         },
         {
           "name": "operating_hours",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "google_review_url",
           "type": "text",
           "required": false,
           "system": false
