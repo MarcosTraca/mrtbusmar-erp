@@ -44,18 +44,31 @@ export function toUnifiedOrderStatus(value?: string): string {
   return raw
 }
 
+// [0.0.1074] Tipo do valor canônico da lista unificada (usado pela Distribuição)
+export type UnifiedOrderStatus =
+  | 'Enviado a Produção'
+  | 'em_producao'
+  | 'aguardando_material'
+  | 'pausada'
+  | 'retrabalho'
+  | 'pronta'
+  | 'avisado_cliente'
+  | 'entregue'
+  | 'cancelada'
+
+// [0.0.1071] Status que NÃO entram nos pendentes da Produção – Distribuição:
+// "Avisado Cliente", "Entregue" (e retirado, sinônimo legado) ficam SOMENTE na OS.
+// Nome canônico usado pela Distribuição: isDistributionExcludedOrderStatus.
+export function isDistributionExcludedOrderStatus(value?: string): boolean {
+  const k = normalizeOrderStatusKey(value)
+  return k === 'avisado cliente' || k === 'entregue' || k === 'retirado'
+}
+
 // Rótulo unificado (SEMPRE em maiúsculas) para exibição na OS e na Distribuição
 export function getUnifiedOrderStatusLabel(value?: string): string {
   const canon = toUnifiedOrderStatus(value)
   const found = ORDER_PRODUCTION_STATUS_OPTIONS.find((s) => s.value === canon)
   return found ? found.label : (canon || 'ABERTA').toUpperCase()
-}
-
-// [0.0.1071] Status alterados SOMENTE na OS (uso do comercial/financeiro): AVISADO
-// CLIENTE e ENTREGUE nunca aparecem na Produção – Distribuição e não contam pendentes.
-export function isDistributionExcludedStatus(value?: string): boolean {
-  const k = normalizeOrderStatusKey(value)
-  return k === 'avisado cliente' || k === 'entregue' || k === 'retirado'
 }
 
 // [0.0.1071] Status manuais da OS que a sincronização automática das alocações NUNCA
