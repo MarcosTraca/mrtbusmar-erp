@@ -497,6 +497,40 @@ export async function listCollaboratorsWithCustomDashboardConfig(): Promise<{
   return { collaboratorIds, userIds }
 }
 
+// [0.0.1077] Busca o colaborador (sellers) do usuário logado — usada pelas permissões
+// individuais do Painel. Com cache em memória curto: getUserCanonicalRole consulta os
+// mesmos dados a cada tela (sellers é pequeno e estável).
+let collaboratorIdCache: { at: number; byUser: Map<string, string | undefined> } | null = null
+const COLLABORATOR_ID_CACHE_TTL_MS = 30_000
+
+async function resolveCollaboratorIdForUser(user: User): Promise<string | undefined> {
+  const now = Date.now()
+  if (!collaboratorIdCache || now - collaboratorIdCache.at > COLLABORATOR_ID_CACHE_TTL_MS) {
+    collaboratorIdCache = { at: now, byUser: new Map() }
+  }
+  const cache = collaboratorIdCache.byUser
+  if (cache.has(user.id)) {
+    return cache.get(user.id)
+  }
+
+  let collaboratorId: string | undefined
+  try {
+    const email = (user.email || '').trim().toLowerCase()
+    const collabList = await pb.collection('sellers').getFullList({
+      filter: `email = '${email}' || user_account = '${user.id}'`,
+      limit: 1,
+      requestKey: null,
+    })
+    if (collabList.length > 0) {
+      collaboratorId = collabList[0].id
+    }
+  } catch {
+    /* intentionally ignored */
+  }
+  cache.set(user.id, collaboratorId)
+  return collaboratorId
+}
+
 async function resolveUserDashboardPermissionsInternal(user: User | null | undefined): Promise<{
   visibleCards: Record<string, boolean>
   isCustomized: boolean
@@ -513,10 +547,9 @@ async function resolveUserDashboardPermissionsInternal(user: User | null | undef
   }
 
   const isAdmin = isUserAdmin(user)
-  const role = isAdmin ? 'ADMINISTRADOR' : await getUserCanonicalRole(user)
 
   // 1. ADMINISTRADOR: verifica se está em modo "TUDO" ou "MÓDULOS"
-  if (isAdmin || role === 'ADMINISTRADOR') {
+  if (isAdmin) {
     const adminConfig = await getAdminDashboardMode()
     if (adminConfig.mode === 'tudo') {
       return {
@@ -535,23 +568,14 @@ async function resolveUserDashboardPermissionsInternal(user: User | null | undef
     }
   }
 
-  // 2. Busca colaborador do usuário
-  let collaboratorId: string | undefined
-  try {
-    const email = (user.email || '').trim().toLowerCase()
-    const collabList = await pb.collection('sellers').getFullList({
-      filter: `email = '${email}' || user_account = '${user.id}'`,
-      limit: 1,
-      requestKey: null,
-    })
-    if (collabList.length > 0) {
-      collaboratorId = collabList[0].id
-    }
-  } catch {
-    /* intentionally ignored */
-  }
+  // [0.0.1077] Resolve em PARALELO: cargo canônico (com o sellers já expandido),
+  // colaborador do usuário e modo admin — em vez de 3 round-trips em série.
+  const [role, collaboratorId] = await Promise.all([
+    getUserCanonicalRole(user),
+    resolveCollaboratorIdForUser(user),
+  ])
 
-  // 3. Verifica se tem configuração individual
+  // 2. Verifica se tem configuração individual
   const userConfig = await getUserDashboardPermissions(user.id, collaboratorId)
   if (userConfig.hasCustomConfig) {
     return {
@@ -561,7 +585,7 @@ async function resolveUserDashboardPermissionsInternal(user: User | null | undef
     }
   }
 
-  // 4. Herda do cargo
+  // 3. Herda do cargo
   const rolePermissions = await getRoleDashboardPermissions(role)
   return {
     visibleCards: rolePermissions,

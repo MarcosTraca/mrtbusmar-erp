@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Users,
@@ -163,6 +163,170 @@ export default function Painel() {
     !showAtencaoEstoque &&
     !showUltimasMov
 
+  // [0.0.1077] Métricas financeiras vazias (fallback de erro)
+  const FIN_EMPTY_METRICS: FinanceSummaryMetrics = {
+    totalReceivableOpen: 0,
+    totalReceivableOverdue: 0,
+    totalReceivablePaidThisMonth: 0,
+    totalPayableOpen: 0,
+    totalReceivableOpenCount: 0,
+    totalReceivableOverdueCount: 0,
+  }
+
+  // [0.0.1077] Carregadores por seção: cada fonte busca/seta apenas o próprio dado,
+  // permitindo que o realtime atualize só a coleção que mudou (sem loadData completo).
+  const loadClientsData = async () => {
+    try {
+      setClients(await getClients())
+    } catch {
+      setClients([])
+    }
+  }
+  const loadCollaboratorsData = async () => {
+    try {
+      setCollaborators(await getCollaborators())
+    } catch {
+      setCollaborators([])
+    }
+  }
+  const loadItemsData = async () => {
+    try {
+      setItems(await getItems())
+    } catch {
+      setItems([])
+    }
+  }
+  const loadMovementsData = async () => {
+    try {
+      setMovements(await getMovements({ limit: 8 }))
+    } catch {
+      setMovements([])
+    }
+  }
+  const loadFinanceData = async () => {
+    try {
+      setFinanceMetrics(await getFinanceMetrics())
+    } catch {
+      setFinanceMetrics(FIN_EMPTY_METRICS)
+    }
+  }
+  const loadOrdersData = async () => {
+    try {
+      const orders = await getServiceOrders()
+
+      const openOrders = orders.filter((o) => {
+        const s = (o.status || '').trim().toLowerCase()
+        return (
+          s === 'enviado a produção' ||
+          s === 'enviado a producao' ||
+          s === 'enviado_a_producao' ||
+          s === 'aberta' ||
+          s === 'em producao' ||
+          s === 'em_producao'
+        )
+      }).length
+      setOpenServiceOrdersCount(openOrders)
+
+      // Ordens de Serviço em situação de entrega (status pronta / entregue / retirada)
+      const deliveryOrders = orders
+        .filter((o) => {
+          const s = (o.status || '').toLowerCase()
+          return s === 'pronta' || s === 'entregue'
+        })
+        .slice(0, 6)
+      setReadyServiceOrders(deliveryOrders)
+    } catch {
+      setOpenServiceOrdersCount(0)
+      setReadyServiceOrders([])
+    }
+  }
+  const loadProposalsData = async () => {
+    try {
+      const proposals = await getServiceProposals()
+
+      // 1. Propostas Aprovadas
+      const approved = proposals
+        .filter((p) => {
+          const statusName = String(
+            p.commercial_status_name ||
+              (p as Record<string, unknown>).commercial_status_name_expanded ||
+              '',
+          )
+            .toLowerCase()
+            .trim()
+          return (
+            statusName.includes('aprovad') &&
+            !statusName.includes('não aprovad') &&
+            !statusName.includes('nao aprovad')
+          )
+        })
+        .slice(0, 6)
+      setApprovedProposals(approved)
+
+      // 2. Propostas Não Aprovadas
+      const rejected = proposals
+        .filter((p) => {
+          const statusName = String(
+            p.commercial_status_name ||
+              (p as Record<string, unknown>).commercial_status_name_expanded ||
+              '',
+          )
+            .toLowerCase()
+            .trim()
+          return (
+            statusName.includes('não aprovad') ||
+            statusName.includes('nao aprovad') ||
+            p.status === 'recusada'
+          )
+        })
+        .slice(0, 6)
+      setRejectedProposals(rejected)
+    } catch {
+      setApprovedProposals([])
+      setRejectedProposals([])
+    }
+  }
+  const loadCrmData = async () => {
+    try {
+      const [leadsData, atividadesData] = await Promise.all([
+        getCrmLeads(),
+        getCrmAtividades({ somentePendentes: true }),
+      ])
+      setCrmLeads(leadsData)
+      setCrmPendingAtividadesCount(atividadesData.filter((a) => !a.concluida).length)
+    } catch {
+      setCrmLeads([])
+      setCrmPendingAtividadesCount(0)
+    }
+  }
+  const loadProductionData = async () => {
+    try {
+      const [allocsData, unitsData] = await Promise.all([
+        getProductionAllocations(),
+        getProductionUnits({ somenteAtivos: false }),
+      ])
+      setProductionAllocations(allocsData)
+      setProductionUnits(unitsData)
+    } catch {
+      setProductionAllocations([])
+      setProductionUnits([])
+    }
+  }
+  const loadTransfersData = async () => {
+    try {
+      setMaterialTransfers((await getMaterialTransfers()).slice(0, 8))
+    } catch {
+      setMaterialTransfers([])
+    }
+  }
+  const loadCreditData = async () => {
+    try {
+      setCreditAnalyses(await getCreditAnalysisHistory(undefined, 8))
+    } catch {
+      setCreditAnalyses([])
+    }
+  }
+
   const loadData = async () => {
     try {
       // Otimização estrita de segurança e performance: NÃO busca coleções do banco se as seções estiverem desligadas
@@ -180,121 +344,19 @@ export default function Painel() {
       const needTransfers = Boolean(showTransferencias)
       const needCreditAnalysis = Boolean(showAnaliseCredito)
 
-      const [
-        allClients,
-        allCollabs,
-        allItems,
-        allMovements,
-        finMetrics,
-        orders,
-        proposals,
-        leadsData,
-        atividadesData,
-        allocsData,
-        unitsData,
-        transfersData,
-        creditData,
-      ] = await Promise.all([
-        needClients ? getClients().catch(() => []) : Promise.resolve([]),
-        needCollabs ? getCollaborators().catch(() => []) : Promise.resolve([]),
-        needItems ? getItems().catch(() => []) : Promise.resolve([]),
-        needMovements ? getMovements({ limit: 8 }).catch(() => []) : Promise.resolve([]),
-        needFinance
-          ? getFinanceMetrics().catch(() => ({
-              totalReceivableOpen: 0,
-              totalReceivableOverdue: 0,
-              totalReceivablePaidThisMonth: 0,
-              totalPayableOpen: 0,
-              totalReceivableOpenCount: 0,
-              totalReceivableOverdueCount: 0,
-            }))
-          : Promise.resolve({
-              totalReceivableOpen: 0,
-              totalReceivableOverdue: 0,
-              totalReceivablePaidThisMonth: 0,
-              totalPayableOpen: 0,
-              totalReceivableOpenCount: 0,
-              totalReceivableOverdueCount: 0,
-            }),
-        needOrders ? getServiceOrders().catch(() => []) : Promise.resolve([]),
-        needProposals ? getServiceProposals().catch(() => []) : Promise.resolve([]),
-        needCrm ? getCrmLeads().catch(() => []) : Promise.resolve([]),
-        needCrm
-          ? getCrmAtividades({ somentePendentes: true }).catch(() => [])
-          : Promise.resolve([]),
-        needProduction ? getProductionAllocations().catch(() => []) : Promise.resolve([]),
-        needProduction
-          ? getProductionUnits({ somenteAtivos: false }).catch(() => [])
-          : Promise.resolve([]),
-        needTransfers ? getMaterialTransfers().catch(() => []) : Promise.resolve([]),
-        needCreditAnalysis
-          ? getCreditAnalysisHistory(undefined, 8).catch(() => [])
-          : Promise.resolve([]),
+      await Promise.all([
+        needClients ? loadClientsData() : Promise.resolve(),
+        needCollabs ? loadCollaboratorsData() : Promise.resolve(),
+        needItems ? loadItemsData() : Promise.resolve(),
+        needMovements ? loadMovementsData() : Promise.resolve(),
+        needFinance ? loadFinanceData() : Promise.resolve(),
+        needOrders ? loadOrdersData() : Promise.resolve(),
+        needProposals ? loadProposalsData() : Promise.resolve(),
+        needCrm ? loadCrmData() : Promise.resolve(),
+        needProduction ? loadProductionData() : Promise.resolve(),
+        needTransfers ? loadTransfersData() : Promise.resolve(),
+        needCreditAnalysis ? loadCreditData() : Promise.resolve(),
       ])
-
-      setClients(allClients)
-      setCollaborators(allCollabs)
-      setItems(allItems)
-      setMovements(allMovements)
-      setFinanceMetrics(finMetrics)
-      setCrmLeads(leadsData)
-      setCrmPendingAtividadesCount(atividadesData.filter((a) => !a.concluida).length)
-      setProductionAllocations(allocsData)
-      setProductionUnits(unitsData)
-      setMaterialTransfers(transfersData.slice(0, 8))
-      setCreditAnalyses(creditData)
-
-      const openOrders = orders.filter((o) => {
-        const s = (o.status || '').trim().toLowerCase()
-        return (
-          s === 'enviado a produção' ||
-          s === 'enviado a producao' ||
-          s === 'enviado_a_producao' ||
-          s === 'aberta' ||
-          s === 'em producao' ||
-          s === 'em_producao'
-        )
-      }).length
-      setOpenServiceOrdersCount(openOrders)
-
-      // 1. Propostas Aprovadas
-      const approved = proposals
-        .filter((p) => {
-          const statusName = (p.commercial_status_name || p.expand?.commercial_status?.name || '')
-            .toLowerCase()
-            .trim()
-          return (
-            statusName.includes('aprovad') &&
-            !statusName.includes('não aprovad') &&
-            !statusName.includes('nao aprovad')
-          )
-        })
-        .slice(0, 6)
-      setApprovedProposals(approved)
-
-      // 2. Propostas Não Aprovadas
-      const rejected = proposals
-        .filter((p) => {
-          const statusName = (p.commercial_status_name || p.expand?.commercial_status?.name || '')
-            .toLowerCase()
-            .trim()
-          return (
-            statusName.includes('não aprovad') ||
-            statusName.includes('nao aprovad') ||
-            p.status === 'recusada'
-          )
-        })
-        .slice(0, 6)
-      setRejectedProposals(rejected)
-
-      // 3. Ordens de Serviço em situação de entrega (status pronta / entregue / retirada)
-      const deliveryOrders = orders
-        .filter((o) => {
-          const s = (o.status || '').toLowerCase()
-          return s === 'pronta' || s === 'entregue'
-        })
-        .slice(0, 6)
-      setReadyServiceOrders(deliveryOrders)
     } catch (err) {
       console.error('Erro ao carregar dados do painel:', err)
     } finally {
@@ -302,71 +364,59 @@ export default function Painel() {
     }
   }
 
+  // [0.0.1077] Carrega UMA vez, na transição permissionsLoading true→false. Os flags show*
+  // ficam na ref: mudanças posteriores neles (ex.: usuário ajusta permissões) NÃO refetcham
+  // as ~12 coleções — o realtime cobre as atualizações de dados.
+  const loadDataRef = useRef(loadData)
+  loadDataRef.current = loadData
+  const initialLoadDoneRef = useRef(false)
   useEffect(() => {
-    if (!permissionsLoading) {
-      loadData()
-    }
-  }, [
-    permissionsLoading,
-    showBirthdays,
-    showPropostasAprovadas,
-    showPropostasRejeitadas,
-    showOsEntrega,
-    showClientesDestaque,
-    showTransferencias,
-    showFinVencidos,
-    showAnaliseCredito,
-    showCrm,
-    showProducao,
-    showClientes,
-    showProdutos,
-    showFaltaEstoque,
-    showMovHoje,
-    showFinReceber,
-    showOrdensAbertas,
-    showAtencaoEstoque,
-    showUltimasMov,
-  ])
+    if (permissionsLoading || initialLoadDoneRef.current) return
+    initialLoadDoneRef.current = true
+    loadDataRef.current()
+  }, [permissionsLoading])
 
-  // Atualização em tempo real somente se a seção estiver ativa
+  // Atualização em tempo real somente se a seção estiver ativa — cada coleção refetcha
+  // apenas o próprio dado ([0.0.1077]), não o loadData() completo.
   useRealtime('clients', () => {
-    if (showBirthdays || showClientes || showClientesDestaque || showAnaliseCredito) loadData()
+    if (showBirthdays || showClientes || showClientesDestaque || showAnaliseCredito)
+      loadClientsData()
   })
   useRealtime('sellers', () => {
-    if (showBirthdays) loadData()
+    if (showBirthdays) loadCollaboratorsData()
   })
   useRealtime('items', () => {
-    if (showProdutos || showFaltaEstoque || showAtencaoEstoque) loadData()
+    if (showProdutos || showFaltaEstoque || showAtencaoEstoque) loadItemsData()
   })
   useRealtime('movements', () => {
-    if (showMovHoje || showUltimasMov) loadData()
+    if (showMovHoje || showUltimasMov) loadMovementsData()
   })
   useRealtime('finance_entries', () => {
-    if (showFinReceber || showFinVencidos) loadData()
+    if (showFinReceber || showFinVencidos) loadFinanceData()
   })
   useRealtime('service_orders', () => {
-    if (showOrdensAbertas || showOsEntrega) loadData()
+    if (showOrdensAbertas || showOsEntrega) loadOrdersData()
   })
   useRealtime('service_proposals', () => {
-    if (showPropostasAprovadas || showPropostasRejeitadas) loadData()
+    if (showPropostasAprovadas || showPropostasRejeitadas) loadProposalsData()
   })
   useRealtime('crm_leads', () => {
-    if (showCrm) loadData()
+    if (showCrm) loadCrmData()
   })
   useRealtime('crm_atividades', () => {
-    if (showCrm) loadData()
+    if (showCrm) loadCrmData()
   })
   useRealtime('production_allocations', () => {
-    if (showProducao) loadData()
+    if (showProducao) loadProductionData()
   })
   useRealtime('production_units', () => {
-    if (showProducao) loadData()
+    if (showProducao) loadProductionData()
   })
   useRealtime('material_transfers', () => {
-    if (showTransferencias) loadData()
+    if (showTransferencias) loadTransfersData()
   })
   useRealtime('credit_analysis_history', () => {
-    if (showAnaliseCredito) loadData()
+    if (showAnaliseCredito) loadCreditData()
   })
 
   // Aniversariantes do dia (dia + mês = hoje)

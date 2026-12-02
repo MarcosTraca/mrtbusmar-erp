@@ -667,6 +667,10 @@ export function normalizeCanonicalRole(rawRole?: string, deptName?: string): Can
 // o guard do Painel, o Layout e cada página chamam isso de novo a cada navegação.
 const canonicalRoleCache = new Map<string, { at: number; value: CanonicalRole | 'ADMINISTRADOR' }>()
 
+// TTL local (30s, mesma semântica de PERMISSIONS_CACHE_TTL_MS em menuPermissions.ts):
+// mantém os caches abaixo refletindo edições de permissões rapidamente.
+const ROLE_PERMISSIONS_CACHE_TTL_MS = 30_000
+
 /** Limpa também o cache de cargo (ex.: logout). */
 export function clearCanonicalRoleCache(): void {
   canonicalRoleCache.clear()
@@ -680,7 +684,7 @@ export async function getUserCanonicalRole(
 
   const cacheKey = user.id
   const cached = canonicalRoleCache.get(cacheKey)
-  if (cached && Date.now() - cached.at < PERMISSIONS_CACHE_TTL_MS) {
+  if (cached && Date.now() - cached.at < ROLE_PERMISSIONS_CACHE_TTL_MS) {
     return cached.value
   }
 
@@ -741,7 +745,7 @@ export async function getRoleDetailedPermissionsMap(
 ): Promise<Record<string, RoleModulePermissionRules>> {
   const cacheKey = (role || '').toUpperCase()
   const cached = roleDetailedMapCache.get(cacheKey)
-  if (cached && Date.now() - cached.at < PERMISSIONS_CACHE_TTL_MS) {
+  if (cached && Date.now() - cached.at < ROLE_PERMISSIONS_CACHE_TTL_MS) {
     return cached.value
   }
   const normRole = cacheKey
