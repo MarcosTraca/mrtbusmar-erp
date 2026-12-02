@@ -1978,17 +1978,30 @@ export default function ProducaoDistribuicao() {
             return Object.values(tagStatuses).some((s) => String(s).toUpperCase() === 'RETRABALHO')
           })
         const orderRetirada = getOrderRetiradaDisplay(ord.id)
+        // [0.0.1075] O status REAL da OS gravado no banco vence (mesma regra da tabela):
+        // PAUSADA/RETRABALHO/AVISADO CLIENTE manuais não são tapados pela unidade
+        // de execução finalizada. Avisado Cliente e Entregue seguem fora dos pendentes.
         const isPronta = isExecutionUnitReady(execSummary) || ordStatusPdf === 'pronta'
-        const statusLabel = isPronta
-          ? 'FINALIZADO'
-          : isRetrabalhoOrd
-            ? 'RETRABALHO'
-            : getUnifiedOrderStatusLabel(ordStatusPdf) || 'ABERTA'
-        const statusColor: [number, number, number] = isPronta
-          ? [0x15 / 255, 0x80 / 255, 0x3d / 255]
-          : isRetrabalhoOrd
-            ? [0xc2 / 255, 0x41 / 255, 0x0c / 255]
-            : COLOR_BLUE
+        const statusLabel =
+          ordStatusPdf === 'pausada'
+            ? 'PAUSADA'
+            : ordStatusPdf === 'retrabalho' || (isRetrabalhoOrd && ordStatusPdf !== 'pronta')
+              ? 'RETRABALHO'
+              : ordStatusPdf === 'avisado_cliente'
+                ? getUnifiedOrderStatusLabel(ordStatusPdf) || 'ABERTA'
+                : ordStatusPdf === 'entregue'
+                  ? 'ENTREGUE'
+                  : isPronta
+                    ? 'FINALIZADO'
+                    : getUnifiedOrderStatusLabel(ordStatusPdf) || 'ABERTA'
+        const statusColor: [number, number, number] =
+          ordStatusPdf === 'pausada'
+            ? [0x33 / 255, 0x41 / 255, 0x55 / 255]
+            : ordStatusPdf === 'retrabalho' || (isRetrabalhoOrd && ordStatusPdf !== 'pronta')
+              ? [0xc2 / 255, 0x41 / 255, 0x0c / 255]
+              : isPronta
+                ? [0x15 / 255, 0x80 / 255, 0x3d / 255]
+                : COLOR_BLUE
 
         const cellSpecs: Array<{
           text: string
@@ -2590,18 +2603,20 @@ export default function ProducaoDistribuicao() {
                         </div>
                       </td>
 
-                      {/* STATUS — [0.0.1073] reflete o status da OS via lista unificada
-                          (mesmos nomes da OS: ENVIADO A PRODUÇÃO, EM PRODUÇÃO, AGUARDANDO
-                          MATERIAL, PAUSADA, RETRABALHO, PRONTA/FINALIZADO…). Avisado
-                          Cliente e Entregue NÃO aparecem aqui (só na OS). */}
+                      {/* STATUS — [0.0.1075] reflete o status REAL da OS gravado no banco
+                          (lista unificada, mesmos nomes da OS). O status manual da OS
+                          (PAUSADA/RETRABALHO/AVISADO CLIENTE) vence a unidade de execução
+                          finalizada — nunca mais "FINALIZADO" para uma OS PAUSADA. Avisado
+                          Cliente e Entregue continuam fora dos pendentes da lista. */}
                       <td className="py-2.5 px-4 whitespace-nowrap">
-                        {isExecutionUnitReady(execSummary) || ordStatus === 'pronta' ? (
-                          <Badge className="font-bold text-[10px] uppercase bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] border px-2.5 py-0.5">
-                            {EXECUTION_READY_LABEL}
-                          </Badge>
-                        ) : ordStatus === 'pausada' ? (
+                        {ordStatus === 'pausada' ? (
                           <Badge className="font-bold text-[10px] uppercase bg-[#E2E8F0] text-[#334155] border-[#CBD5E1] border px-2.5 py-0.5">
                             PAUSADA
+                          </Badge>
+                        ) : ordStatus === 'retrabalho' ||
+                          (isRetrabalhoOrd && ordStatus !== 'pronta') ? (
+                          <Badge className="font-bold text-[10px] uppercase bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74] border px-2.5 py-0.5">
+                            RETRABALHO
                           </Badge>
                         ) : ordStatus === 'avisado_cliente' ? (
                           <Badge className="font-bold text-[10px] uppercase bg-[#F3E8FF] text-[#7C3AED] border-[#DDD6FE] border px-2.5 py-0.5">
@@ -2611,9 +2626,9 @@ export default function ProducaoDistribuicao() {
                           <Badge className="font-bold text-[10px] uppercase bg-[#E0E7FF] text-[#4338CA] border-[#C7D2FE] border px-2.5 py-0.5">
                             ENTREGUE
                           </Badge>
-                        ) : ordStatus === 'retrabalho' || isRetrabalhoOrd ? (
-                          <Badge className="font-bold text-[10px] uppercase bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74] border px-2.5 py-0.5">
-                            RETRABALHO
+                        ) : isExecutionUnitReady(execSummary) || ordStatus === 'pronta' ? (
+                          <Badge className="font-bold text-[10px] uppercase bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] border px-2.5 py-0.5">
+                            {EXECUTION_READY_LABEL}
                           </Badge>
                         ) : (
                           <Badge className="font-bold text-[10px] uppercase bg-[#E3EEF6] text-[#1B5E86] border-[#D6E3EE] border px-2.5 py-0.5">
