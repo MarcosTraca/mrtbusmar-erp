@@ -1568,6 +1568,9 @@ export default function Vendedores() {
     }
 
     try {
+      // [0.0.1094] A ficha também grava a comissão por avaliação: a seção
+      // registra seu próprio salvar e o SALVAR da ficha o chama junto.
+      await comissaoAvaliacaoSaveRef.current?.()
       if (editingCollaborator) {
         const updated = await updateCollaborator(editingCollaborator.id, payload)
         setEditingCollaborator(updated)
@@ -3042,7 +3045,7 @@ export default function Vendedores() {
                   também a comissão por avaliação junto com os dados da ficha. */}
               <ComissaoPorAvaliacaoSection
                 defaultPeriod="mes"
-                registerSaveHandle={comissaoAvaliacaoSaveRef}
+                registerSaveHandle={(fn) => (comissaoAvaliacaoSaveRef.current = fn)}
               />
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8D6]">

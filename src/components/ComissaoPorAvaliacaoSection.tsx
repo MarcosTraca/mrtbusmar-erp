@@ -169,6 +169,15 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
     }
   }
 
+  // [0.0.1094] Registra o salvamento próprio da seção: a tela hospedeira
+  // (ex.: ficha do colaborador em Vendedores.tsx) chama este handle ao salvar.
+  useEffect(() => {
+    if (!registerSaveHandle) return
+    registerSaveHandle(handleSave)
+    return () => registerSaveHandle(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registerSaveHandle, handleSave])
+
   // [0.0.1091] Aceita "-" durante a digitação e vírgula OU ponto decimal.
   // Só converte quando o texto é um número completo; "" ou "-" ficam pendentes.
   const parseValor = (raw: string): number | null => {
