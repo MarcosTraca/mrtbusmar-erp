@@ -183,6 +183,9 @@ export function RoleRouteGuard({
           return
         }
 
+        // [0.0.1104] getRolePermissionsMap agora tem deduplicação em voo: se o guard
+        // remonta em rajada (navegação rápida, remontagens), a MESMA promessa em
+        // curso é reaproveitada — sem multiplicar requisições (era a rajada do 429).
         const map = await withPermissionTimeout(getRolePermissionsMap(canonicalRole), {})
         if (!active) return
 

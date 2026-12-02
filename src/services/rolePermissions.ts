@@ -667,16 +667,23 @@ export function normalizeCanonicalRole(rawRole?: string, deptName?: string): Can
 // o guard do Painel, o Layout e cada página chamam isso de novo a cada navegação.
 const canonicalRoleCache = new Map<string, { at: number; value: CanonicalRole | 'ADMINISTRADOR' }>()
 
-// TTL local (30s, mesma semântica de PERMISSIONS_CACHE_TTL_MS em menuPermissions.ts):
-// mantém os caches abaixo refletindo edições de permissões rapidamente.
-const ROLE_PERMISSIONS_CACHE_TTL_MS = 30_000
+// [0.0.1104] TTL estendido (5 min): a matriz só é recarregada quando o admin salva
+// (saveRolePermission limpa o cache) ou a cada 5 min — navegações do colaborador NÃO
+// reconsultam sellers/role_permissions a cada tela (era a rajada que derrubava 429).
+const ROLE_PERMISSIONS_CACHE_TTL_MS = 300_000
+
+// [0.0.1104] Deduplicação de chamadas em voo: no mount, guard + Layout + página pedem
+// o MESMO cargo ao mesmo tempo — sem isso, N consultas idênticas em rajada (429).
+const canonicalRoleInflight = new Map<string, Promise<CanonicalRole | 'ADMINISTRADOR'>>()
 
 /** Limpa também o cache de cargo (ex.: logout). */
 export function clearCanonicalRoleCache(): void {
   canonicalRoleCache.clear()
 }
 
-export async function getUserCanonicalRole(
+// [0.0.1104] Corpo original preservado; o wrapper ABAIXO (mesmo nome, hoisted via
+// function declaration) adiciona deduplicação de chamadas em voo.
+async function _loadUserCanonicalRoleUncached(
   user: User | null | undefined,
 ): Promise<CanonicalRole | 'ADMINISTRADOR'> {
   if (!user) return 'PRODUÇÃO'
@@ -694,6 +701,8 @@ export async function getUserCanonicalRole(
       filter: `email = '${email}' || user_account = '${user.id}'`,
       expand: 'department',
       limit: 1,
+      // [0.0.1104] Projeção mínima: para o cargo só precisam de role + departamento
+      fields: 'id,role,expand.department.name',
       requestKey: null,
     })
 
@@ -713,18 +722,41 @@ export async function getUserCanonicalRole(
   return 'ADMINISTRATIVO'
 }
 
+export async function getUserCanonicalRole(
+  user: User | null | undefined,
+): Promise<CanonicalRole | 'ADMINISTRADOR'> {
+  if (!user) return 'PRODUÇÃO'
+  if (isUserAdmin(user)) return 'ADMINISTRADOR'
+  const cacheKey = user.id
+  const inflight = canonicalRoleInflight.get(cacheKey)
+  if (inflight) return inflight
+  const promise = _loadUserCanonicalRoleUncached(user).finally(() =>
+    canonicalRoleInflight.delete(cacheKey),
+  )
+  canonicalRoleInflight.set(cacheKey, promise)
+  return promise
+}
+
 /**
  * Carrega a matriz completa de permissões para um cargo específico
  */
-export async function getRolePermissionsMap(role: string): Promise<Record<string, boolean>> {
+export async function getRolePermissionsMapWithInflight(
+  role: string,
+): Promise<Record<string, boolean>> {
   const normRole = role.toUpperCase()
-  const detailedMap = await getRoleDetailedPermissionsMap(normRole)
+  // [0.0.1104] Usa o wrapper com deduplicação em voo (guard + Layout + página pedem
+  // a mesma matriz ao mesmo tempo no mount — sem dedupe, N consultas em rajada).
+  const detailedMap = await getRoleDetailedPermissionsMapWithInflight(normRole)
   const simpleMap: Record<string, boolean> = {}
   for (const [key, rules] of Object.entries(detailedMap)) {
     simpleMap[key] = rules.can_view
   }
   return simpleMap
 }
+
+// [0.0.1104] Nome original preservado para compatibilidade dos demais chamadores
+// (Permissoes.tsx etc.): mesmo comportamento, já passa pelo wrapper com dedupe.
+export const getRolePermissionsMap = getRolePermissionsMapWithInflight
 
 /**
  * Carrega a matriz detalhada com todas as ações (visualizar, adicionar, remover, editar, salvar, enviar, desativar, apenas do usuário)
@@ -734,6 +766,12 @@ export async function getRolePermissionsMap(role: string): Promise<Record<string
 const roleDetailedMapCache = new Map<
   string,
   { at: number; value: Record<string, RoleModulePermissionRules> }
+>()
+
+// [0.0.1104] Deduplicação de chamadas em voo da matriz (mesma rajada do guard/Layout).
+const roleDetailedMapInflight = new Map<
+  string,
+  Promise<Record<string, RoleModulePermissionRules>>
 >()
 
 export function clearRoleDetailedPermissionsCache(): void {
@@ -748,6 +786,8 @@ export async function getRoleDetailedPermissionsMap(
   if (cached && Date.now() - cached.at < ROLE_PERMISSIONS_CACHE_TTL_MS) {
     return cached.value
   }
+  const inflight = roleDetailedMapInflight.get(cacheKey)
+  if (inflight) return inflight
   const normRole = cacheKey
   const defaultViews: Record<string, boolean> = {
     ...(DEFAULT_ROLE_PERMISSIONS[normRole] || DEFAULT_ROLE_PERMISSIONS['ADMINISTRATIVO']),
@@ -778,6 +818,10 @@ export async function getRoleDetailedPermissionsMap(
   try {
     const records = await pb.collection('role_permissions').getFullList<RolePermissionModel>({
       filter: `role = '${normRole}'`,
+      // [0.0.1104] Projeção mínima: só as colunas de decisão da matriz
+      fields:
+        'id,role,module_key,module_name,can_view,can_add,can_delete,can_edit,can_save,can_print,can_export,can_view_totals,can_send,can_deactivate,only_user',
+      requestKey: null,
     })
 
     if (records.length > 0) {
@@ -817,6 +861,25 @@ export async function getRoleDetailedPermissionsMap(
 
   roleDetailedMapCache.set(cacheKey, { at: Date.now(), value: result })
   return result
+}
+
+// Wrapper com deduplicação em voo (a função acima mantém o corpo original)
+const _getRoleDetailedUncached = getRoleDetailedPermissionsMap
+export async function getRoleDetailedPermissionsMapWithInflight(
+  role: string,
+): Promise<Record<string, RoleModulePermissionRules>> {
+  const cacheKey = (role || '').toUpperCase()
+  const cached = roleDetailedMapCache.get(cacheKey)
+  if (cached && Date.now() - cached.at < ROLE_PERMISSIONS_CACHE_TTL_MS) {
+    return cached.value
+  }
+  const inflight = roleDetailedMapInflight.get(cacheKey)
+  if (inflight) return inflight
+  const promise = _getRoleDetailedUncached(role).finally(() =>
+    roleDetailedMapInflight.delete(cacheKey),
+  )
+  roleDetailedMapInflight.set(cacheKey, promise)
+  return promise
 }
 
 /**

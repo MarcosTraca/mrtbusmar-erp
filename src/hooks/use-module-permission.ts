@@ -7,7 +7,7 @@ import {
 } from '@/services/menuPermissions'
 import {
   getUserCanonicalRole,
-  getRoleDetailedPermissionsMap,
+  getRoleDetailedPermissionsMapWithInflight,
   type RoleModulePermissionRules,
 } from '@/services/rolePermissions'
 
@@ -83,7 +83,8 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
       setCurrentRole(role)
       if (role && role !== 'ADMINISTRADOR') {
         const rules = await withPermissionTimeout(
-          getRoleDetailedPermissionsMap(role),
+          // [0.0.1104] wrapper com deduplicação em voo (mesma rajada do guard/Layout)
+          getRoleDetailedPermissionsMapWithInflight(role),
           {} as Record<string, RoleModulePermissionRules>,
         )
         setRoleRulesMap(rules)

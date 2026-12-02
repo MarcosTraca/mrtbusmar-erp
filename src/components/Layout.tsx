@@ -215,26 +215,52 @@ export default function Layout() {
 
   // Permissões por cargo carregadas do banco (role_permissions)
   const [rolePermissionsMap, setRolePermissionsMap] = useState<Record<string, boolean>>({})
+  // [0.0.1104] Indica se a(s) cadeia(s) de permissão do menu já CONCLUÍRAM (ok ou erro).
+  // Enquanto false, o menu usa apenas itens SEMPRE visíveis (painel/manual/busca) —
+  // evita renderizar o menu "pela metade" (só os padrões) durante a carga.
+  const [permissionsLoaded, setPermissionsLoaded] = useState(false)
 
   // Carrega permissões resolvidas por cargo e departamento do colaborador
+  // [0.0.1104] Com Promise.all e fallback: o menu NÃO depende de uma cadeia
+  // sequencial de consultas — se qualquer consulta falhar ou demorar, o estado
+  // de erro NÃO apaga o menu; cada peça resolve no seu tempo.
   useEffect(() => {
     if (!isAdmin && user) {
-      getUserCanonicalRole(user).then(async (userRole) => {
-        setCurrentUserRole(userRole)
-        if (userRole !== 'ADMINISTRADOR') {
-          const map = await getRolePermissionsMap(userRole)
-          setRolePermissionsMap(map)
-        }
+      let active = true
+      const roleTask = getUserCanonicalRole(user)
+        .then(async (userRole) => {
+          if (!active) return
+          setCurrentUserRole(userRole)
+          if (userRole !== 'ADMINISTRADOR') {
+            const map = await getRolePermissionsMap(userRole)
+            if (!active) return
+            setRolePermissionsMap((prev) => ({ ...prev, ...map }))
+          }
+        })
+        .catch((err) => {
+          // Menu NÃO some por erro de permissão: cai no fallback por departamento
+          console.warn('Layout: falha ao carregar matriz de cargo do menu:', err)
+        })
+      const permsTask = resolveUserPermissions(user)
+        .then((res) => {
+          if (active) setUserPermissions(res)
+        })
+        .catch((err) => {
+          console.warn('Layout: falha ao carregar permissões resolvidas do menu:', err)
+        })
+      Promise.allSettled([roleTask, permsTask]).finally(() => {
+        if (active) setPermissionsLoaded(true)
       })
-      resolveUserPermissions(user).then((res) => {
-        setUserPermissions(res)
-      })
+      return () => {
+        active = false
+      }
     } else if (isAdmin) {
       setCurrentUserRole('ADMINISTRADOR')
+      setPermissionsLoaded(true)
     }
   }, [isAdmin, user?.id, user?.email])
 
-  const isMenuVisible = (key: string) => {
+  const resolveMenuVisibleBase = (key: string) => {
     if (isAdmin) return true
 
     // O Painel Geral está sempre visível no menu lateral para todos os usuários autenticados.
@@ -259,6 +285,35 @@ export default function Layout() {
     const mod = userPermissions.modules[key]
     if (!mod) return false
     return Boolean(mod.visible_in_sidebar)
+  }
+
+  // [0.0.1104] Fallback do menu enquanto a cadeia de permissões não termina:
+  // itens SEMPRE visíveis (Painel/Busca/Manual + pastas com filhos liberados)
+  // continuam; os demais aguardam a decisão real (ok ou erro) — o menu não
+  // aparece "pela metade" nem some por erro silencioso.
+  const menuStillLoading = !isAdmin && !permissionsLoaded
+  const isMenuVisible = (key: string) => {
+    if (menuStillLoading) {
+      // Itens liberados por padrão independem da consulta
+      if (
+        key === 'painel' ||
+        key === 'busca' ||
+        key === 'manual_sistema' ||
+        key === 'propostas' ||
+        key === 'ordens_servico' ||
+        key === 'clientes' ||
+        key === 'webdesk' ||
+        key === 'etiquetas' ||
+        key === 'movimentacoes' ||
+        key === 'itens' ||
+        key === 'chapas_estoque' ||
+        key === 'transportadoras'
+      ) {
+        return true
+      }
+      return false
+    }
+    return resolveMenuVisibleBase(key)
   }
 
   // Badges dinâmicos de solicitações pendentes (Compras, Manutenção, etc.)
