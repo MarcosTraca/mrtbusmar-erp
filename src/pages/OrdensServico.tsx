@@ -1941,29 +1941,31 @@ export default function OrdensServico() {
                       {/* 2. Cliente com truncate e tooltip */}
                       <td className="py-2.5 px-3 max-w-[220px]">
                         {ord.expand?.client ? (
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <Link
-                              to={`/clientes/${ord.expand.client.id}`}
-                              onClick={(e) => e.stopPropagation()}
-                              className="p-1 rounded-md text-[#2070A0] hover:text-[#185B84] hover:bg-[#2070A0]/10 transition-colors shrink-0"
-                              title={`ABRIR FICHA DO CLIENTE ${ord.expand.client.name.toUpperCase()}`}
-                              aria-label={`Abrir ficha do cliente ${ord.expand.client.name}`}
-                            >
-                              <Building className="h-3.5 w-3.5" />
-                            </Link>
-                            <span
-                              className="font-bold text-xs text-[#22301E] dark:text-[#E1EAF2] truncate uppercase block"
-                              title={ord.expand.client.name.toUpperCase()}
-                            >
-                              {ord.expand.client.name.toUpperCase()}
-                            </span>
-                          </div>
-                          {/* [0.0.1082] NOME FANTASIA abaixo da razão social (azul do sistema) */}
-                          {ord.expand.client.trade_name && (
-                            <p className="text-[10px] font-semibold text-[#2070A0] dark:text-[#7FC0E0] truncate uppercase pl-5 mt-0.5">
-                              {ord.expand.client.trade_name}
-                            </p>
-                          )}
+                          <>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <Link
+                                to={`/clientes/${ord.expand.client.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="p-1 rounded-md text-[#2070A0] hover:text-[#185B84] hover:bg-[#2070A0]/10 transition-colors shrink-0"
+                                title={`ABRIR FICHA DO CLIENTE ${ord.expand.client.name.toUpperCase()}`}
+                                aria-label={`Abrir ficha do cliente ${ord.expand.client.name}`}
+                              >
+                                <Building className="h-3.5 w-3.5" />
+                              </Link>
+                              <span
+                                className="font-bold text-xs text-[#22301E] dark:text-[#E1EAF2] truncate uppercase block"
+                                title={ord.expand.client.name.toUpperCase()}
+                              >
+                                {ord.expand.client.name.toUpperCase()}
+                              </span>
+                            </div>
+                            {/* [0.0.1082] NOME FANTASIA abaixo da razão social (azul do sistema) */}
+                            {ord.expand.client.trade_name && (
+                              <p className="text-[10px] font-semibold text-[#2070A0] dark:text-[#7FC0E0] truncate uppercase pl-5 mt-0.5">
+                                {ord.expand.client.trade_name}
+                              </p>
+                            )}
+                          </>
                         ) : (
                           <span
                             className="font-medium text-xs text-[#6E7A68] dark:text-[#CBD5E1] uppercase truncate block"

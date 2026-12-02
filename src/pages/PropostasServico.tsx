@@ -1757,26 +1757,28 @@ export default function PropostasServico() {
                       {/* 2. Cliente */}
                       <td className="py-4 px-4">
                         {prop.expand?.client ? (
-                          <div className="flex items-center gap-1.5">
-                            <Link
-                              to={`/clientes/${prop.expand.client.id}`}
-                              onClick={(e) => e.stopPropagation()}
-                              className="p-1 rounded-md text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors shrink-0"
-                              title={`ABRIR FICHA DO CLIENTE ${prop.expand.client.name.toUpperCase()}`}
-                              aria-label={`Abrir ficha do cliente ${prop.expand.client.name}`}
-                            >
-                              <Building className="h-3.5 w-3.5" />
-                            </Link>
-                            <span className="font-bold text-sm text-[#22301E] truncate max-w-[240px] uppercase">
-                              {prop.expand.client.name.toUpperCase()}
-                            </span>
-                          </div>
-                          {/* [0.0.1082] NOME FANTASIA abaixo da razão social (azul do sistema) */}
-                          {prop.expand.client.trade_name && (
-                            <p className="text-[11px] font-semibold text-[#2070A0] dark:text-[#7FC0E0] truncate max-w-[240px] uppercase pl-5 mt-0.5">
-                              {prop.expand.client.trade_name}
-                            </p>
-                          )}
+                          <>
+                            <div className="flex items-center gap-1.5">
+                              <Link
+                                to={`/clientes/${prop.expand.client.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="p-1 rounded-md text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors shrink-0"
+                                title={`ABRIR FICHA DO CLIENTE ${prop.expand.client.name.toUpperCase()}`}
+                                aria-label={`Abrir ficha do cliente ${prop.expand.client.name}`}
+                              >
+                                <Building className="h-3.5 w-3.5" />
+                              </Link>
+                              <span className="font-bold text-sm text-[#22301E] truncate max-w-[240px] uppercase">
+                                {prop.expand.client.name.toUpperCase()}
+                              </span>
+                            </div>
+                            {/* [0.0.1082] NOME FANTASIA abaixo da razão social (azul do sistema) */}
+                            {prop.expand.client.trade_name && (
+                              <p className="text-[11px] font-semibold text-[#2070A0] dark:text-[#7FC0E0] truncate max-w-[240px] uppercase pl-5 mt-0.5">
+                                {prop.expand.client.trade_name}
+                              </p>
+                            )}
+                          </>
                         ) : (
                           <span className="font-medium text-xs text-[#6E7A68] uppercase">
                             CLIENTE NÃO INFORMADO
