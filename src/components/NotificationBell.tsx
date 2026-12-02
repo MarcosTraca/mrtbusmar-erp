@@ -18,6 +18,7 @@ import {
   Volume2,
   VolumeX,
   Lightbulb,
+  Timer,
   Trash2,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -30,6 +31,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
+import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { getUserCanonicalRole, getRolePermissionsMap } from '@/services/rolePermissions'
 import {
@@ -43,6 +45,11 @@ import {
 import { getUserPreference, setUserPreference } from '@/services/userPreferences'
 import { isUserAdmin } from '@/services/menuPermissions'
 import pb from '@/lib/pocketbase/client'
+import {
+  canUserReleaseOvertime,
+  decideOvertimeFromBell,
+  dismissHoraRequestNotification,
+} from '@/services/horaRequest'
 
 function playNotificationAudio(type: string) {
   try {
@@ -219,6 +226,12 @@ function playApprovalAudio() {
   }
 }
 
+// [0.0.1081] Estado da decisão de hora extra por notificação (sino)
+interface HoraDecisionState {
+  deciding: boolean
+  done: boolean
+}
+
 export function NotificationBell() {
   const { user } = useAuth()
   const [notifications, setNotifications] = useState<NotificationModel[]>([])
@@ -237,6 +250,35 @@ export function NotificationBell() {
   const [isManagerOrAdminUser, setIsManagerOrAdminUser] = useState(false)
   const [approvalSoundMuted, setApprovalSoundMuted] = useState(false)
   const approvalSoundMutedRef = useRef(false)
+
+  // [0.0.1081] FLUXO DE HORA EXTRA: decisão direto no sino
+  const { toast } = useToast()
+  const [horaDecisionStates, setHoraDecisionStates] = useState<Record<string, HoraDecisionState>>(
+    {},
+  )
+  const canReleaseOvertimeRef = useRef<boolean | null>(null)
+  const [canReleaseOvertime, setCanReleaseOvertime] = useState<boolean | null>(null)
+
+  // Carrega a permissão granular LIBERAR HORA (admin/diretor sempre podem)
+  useEffect(() => {
+    let active = true
+    if (!user) {
+      canReleaseOvertimeRef.current = null
+      setCanReleaseOvertime(null)
+      return
+    }
+    canUserReleaseOvertime(user)
+      .then((allowed) => {
+        if (active) {
+          canReleaseOvertimeRef.current = allowed
+          setCanReleaseOvertime(allowed)
+        }
+      })
+      .catch(() => null)
+    return () => {
+      active = false
+    }
+  }, [user])
 
   // Carrega: (1) nome do colaborador/vendedor vinculado ao usuário logado,
   // (2) se o usuário é GERENTE/ADMINISTRADOR, (3) preferência de silenciar o som
@@ -357,6 +399,79 @@ export function NotificationBell() {
   const isProductionRole = userRole === 'PRODUÇÃO'
   const isFilialUnit = (user?.unidade || '').toUpperCase() === 'FILIAL'
 
+  // [0.0.1081] Decisão de hora extra direto no sino (LIBERAR / NÃO LIBERAR)
+  const handleHoraDecision = async (notif: NotificationModel, approved: boolean) => {
+    const requestId = String(notif.metadata?.overtime_request_id || '')
+    if (!requestId) {
+      toast({
+        title: 'REGISTRO DA SOLICITAÇÃO NÃO LOCALIZADO',
+        description: 'NÃO FOI POSSÍVEL VINCULAR ESTA NOTIFICAÇÃO À SOLICITAÇÃO DE HORA EXTRA.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setHoraDecisionStates((prev) => ({
+      ...prev,
+      [notif.id]: { deciding: true, done: false },
+    }))
+    try {
+      let allowed = canReleaseOvertimeRef.current === true
+      if (allowed === false) {
+        // Revalida na hora da decisão (a permissão pode ter mudado de sessão)
+        allowed = await canUserReleaseOvertime(user)
+      }
+      if (!allowed) {
+        setHoraDecisionStates((prev) => ({
+          ...prev,
+          [notif.id]: { deciding: false, done: false },
+        }))
+        toast({
+          title: 'SEM PERMISSÃO PARA LIBERAR HORA',
+          description:
+            'VOCÊ NÃO TEM PERMISSÃO PARA LIBERAR HORA EXTRA. SOLICITE AO ADMINISTRADOR O ACESSO EM PERMISSÕES > LIBERAR HORA.',
+          variant: 'destructive',
+        })
+        return
+      }
+
+      const approverName =
+        String(user?.name || '').trim() || String(user?.email || '').split('@')[0] || 'RESPONSÁVEL'
+      await decideOvertimeFromBell({
+        requestId,
+        approved,
+        approverUserId: String(user?.id || ''),
+        approverName,
+      })
+      await dismissHoraRequestNotification(notif.id)
+
+      setHoraDecisionStates((prev) => ({
+        ...prev,
+        [notif.id]: { deciding: false, done: true },
+      }))
+      setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)))
+      toast({
+        title: approved ? 'HORA EXTRA LIBERADA!' : 'HORA EXTRA NÃO LIBERADA.',
+        description: approved
+          ? `AUTORIZADOS ${String(notif.metadata?.minutes || '')} MINUTOS PARA ${String(
+              notif.metadata?.seller_name || '',
+            ).toUpperCase()}. O SOLICITANTE FOI AVISADO NO SINO.`
+          : `SOLICITAÇÃO DE ${String(notif.metadata?.seller_name || '').toUpperCase()} RECUSADA. O SOLICITANTE FOI AVISADO NO SINO.`,
+      })
+    } catch (err: unknown) {
+      setHoraDecisionStates((prev) => ({
+        ...prev,
+        [notif.id]: { deciding: false, done: false },
+      }))
+      toast({
+        title: 'ERRO AO REGISTRAR DECISÃO',
+        description: String(
+          (err as Error)?.message || 'FALHA AO REGISTRAR A DECISÃO.',
+        ).toUpperCase(),
+        variant: 'destructive',
+      })
+    }
+  }
+
   const fetchNotifs = useCallback(
     async (isRealtimeEvent = false) => {
       if (!user) return
@@ -457,6 +572,19 @@ export function NotificationBell() {
                   // [0.0.819] COMERCIAL ouve o som de aprovação de PS como o administrador
                   playApprovalAudio()
                 }
+                break
+              }
+
+              // [0.0.1081] RESULTADO DA HORA EXTRA: som SOMENTE para o solicitante
+              // (vendedor/colaborador); gerente/admin permanecem silenciados (0.0.492/0.0.631)
+              if (item.type === 'hora_request_result' && !isManagerOrAdminRef.current) {
+                playApprovalAudio()
+                break
+              }
+
+              // [0.0.1081] PEDIDO DE HORA EXTRA: chega ao responsável ESCOLHIDO.
+              // Gerente/Admin não têm som (padrão 0.0.617/maintenance), decisão silenciosa.
+              if (item.type === 'hora_request') {
                 break
               }
             }
@@ -563,6 +691,11 @@ export function NotificationBell() {
         return <Mail className="h-4 w-4 text-[#3B82F6] shrink-0" />
       case 'credit_analysis_completed':
         return <Check className="h-4 w-4 text-[#16A34A] stroke-[3] shrink-0" />
+      // [0.0.1081] FLUXO DE HORA EXTRA no sino
+      case 'hora_request':
+        return <Timer className="h-4 w-4 text-[#B45309] shrink-0" />
+      case 'hora_request_result':
+        return <CheckCircle className="h-4 w-4 text-[#16A34A] stroke-[2.5] shrink-0" />
       default:
         return <Bell className="h-4 w-4 text-[var(--mrt-theme-primary)] shrink-0" />
     }
@@ -606,6 +739,21 @@ export function NotificationBell() {
         cardStyle: { backgroundColor: '#FEF2F2', borderColor: '#DC2626' },
         iconStyle: { backgroundColor: '#FEE2E2', borderColor: '#DC2626' },
         dotColor: '#DC2626',
+      }
+    }
+    // [0.0.1081] HORA EXTRA: âmbar para o pedido, verde/vermelho para o resultado
+    if (type === 'hora_request') {
+      return {
+        cardStyle: { backgroundColor: '#FEF3C7', borderColor: '#D97706' },
+        iconStyle: { backgroundColor: '#FEF9C3', borderColor: '#D97706' },
+        dotColor: '#D97706',
+      }
+    }
+    if (type === 'hora_request_result') {
+      return {
+        cardStyle: { backgroundColor: '#DCFCE7', borderColor: '#16A34A' },
+        iconStyle: { backgroundColor: '#F0FDF4', borderColor: '#16A34A' },
+        dotColor: '#16A34A',
       }
     }
     return null
@@ -871,9 +1019,107 @@ export function NotificationBell() {
                         </div>
                       )}
 
+                    {/* [0.0.1081] HORA EXTRA: pedido dirigido ao responsável escolhido */}
+                    {notif.type === 'hora_request' && (
+                      <div className="mt-1.5 p-2 rounded-lg bg-[#FFF8E7] dark:bg-[#2A2313] border border-[#F0D9A0] dark:border-[#4A3E1E] space-y-2">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[9px] font-bold text-[#A66C06] tracking-wider uppercase">
+                            SOLICITAÇÃO DE HORA EXTRA
+                          </span>
+                          <span className="text-[9px] font-mono font-bold text-[#A66C06] bg-white dark:bg-[#131D14] px-1.5 py-0.5 rounded border border-[#E3C88A] uppercase">
+                            {String(notif.metadata?.minutes || '')} MIN
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-bold text-[#7A4E05] dark:text-[#E8C268] uppercase leading-tight">
+                          {String(notif.metadata?.seller_name || notif.title).toUpperCase()}
+                        </p>
+                        <p className="text-[10px] text-[#A66C06] uppercase">
+                          DATA:{' '}
+                          {String(notif.metadata?.requested_date || '')
+                            .split('-')
+                            .reverse()
+                            .join('/')}{' '}
+                          | MOTIVO: {String(notif.metadata?.reason || '—').toUpperCase()}
+                        </p>
+
+                        {horaDecisionStates[notif.id]?.done ? (
+                          <p className="text-[10px] font-bold text-[#16A34A] uppercase">
+                            DECISÃO REGISTRADA — O COLABORADOR FOI AVISADO NO SINO.
+                          </p>
+                        ) : canReleaseOvertime === true ||
+                          horaDecisionStates[notif.id]?.deciding ? (
+                          <div className="flex gap-2 pt-0.5">
+                            <Button
+                              size="sm"
+                              disabled={horaDecisionStates[notif.id]?.deciding}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleHoraDecision(notif, true)
+                              }}
+                              className="h-7 flex-1 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-[10px] font-bold uppercase"
+                            >
+                              {horaDecisionStates[notif.id]?.deciding ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                'LIBERAR'
+                              )}
+                            </Button>
+                            <Button
+                              size="sm"
+                              disabled={horaDecisionStates[notif.id]?.deciding}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleHoraDecision(notif, false)
+                              }}
+                              className="h-7 flex-1 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[10px] font-bold uppercase"
+                            >
+                              NÃO LIBERAR
+                            </Button>
+                          </div>
+                        ) : (
+                          <p className="text-[10px] italic text-[#7A4E05] uppercase">
+                            VOCÊ NÃO TEM PERMISSÃO PARA LIBERAR HORA — AVISE UM ADMINISTRADOR.
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* [0.0.1081] HORA EXTRA: resultado para o colaborador solicitante */}
+                    {notif.type === 'hora_request_result' && (
+                      <div
+                        className={`mt-1.5 p-2 rounded-lg border space-y-1 ${
+                          notif.metadata?.approved === true
+                            ? 'bg-[#EAF7EE] dark:bg-[#1C2C1E] border-[#BDE8C7] dark:border-[#2A4D30]'
+                            : 'bg-[#FEF2F2] dark:bg-[#2C1818] border-[#FECACA] dark:border-[#5C2424]'
+                        }`}
+                      >
+                        <span
+                          className={`text-[9px] font-bold tracking-wider uppercase ${
+                            notif.metadata?.approved === true ? 'text-[#16A34A]' : 'text-[#DC2626]'
+                          }`}
+                        >
+                          {notif.metadata?.approved === true
+                            ? 'SOLICITAÇÃO LIBERADA — PONTO AUTORIZADO'
+                            : 'SOLICITAÇÃO NÃO LIBERADA'}
+                        </span>
+                        <p className="text-[11px] font-bold text-[#7A4E05] dark:text-[#E8C268] uppercase leading-tight">
+                          {notif.metadata?.approved === true
+                            ? `${String(notif.metadata?.minutes || '')} MINUTOS AUTORIZADOS PARA ${String(notif.metadata?.seller_name || '').toUpperCase()}`
+                            : `PEDIDO DE ${String(notif.metadata?.minutes || '')} MINUTOS NÃO AUTORIZADO`}
+                        </p>
+                        {notif.metadata?.approver_name && (
+                          <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                            DECISÃO: {String(notif.metadata.approver_name).toUpperCase()}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
                     {notif.type !== 'proposal_approved' &&
                       notif.type !== 'proposal_rejected' &&
-                      notif.type !== 'suggestion' && (
+                      notif.type !== 'suggestion' &&
+                      notif.type !== 'hora_request' &&
+                      notif.type !== 'hora_request_result' && (
                         <p className="text-[11px] text-[#556350] dark:text-[#9FB19B] mt-0.5 line-clamp-2 leading-relaxed uppercase">
                           {notif.message.toUpperCase()}
                         </p>

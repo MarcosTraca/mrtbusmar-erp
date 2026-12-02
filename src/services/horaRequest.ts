@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 import type { NotificationType } from '@/services/notifications'
+import { clearRoleDetailedPermissionsCache } from '@/services/rolePermissions'
 
 /**
  * FLUXO DE SOLICITAÇÃO DE HORA (0.0.1080)
@@ -188,7 +189,8 @@ export async function canUserReleaseOvertime(
       limit: 1,
       requestKey: null,
     })
-    if (list.length === 0) return user.is_admin === true
+    // user.is_admin já foi avaliado acima (narrowing impede repetir a comparação)
+    if (list.length === 0) return false
     const seller = list[0]
     const role = String(seller.role || '').toUpperCase()
     if (role.includes('ADMIN') || role.includes('DIRETOR')) return true
@@ -253,6 +255,57 @@ export async function decideOvertimeFromBell(params: {
     }
   } catch (err) {
     console.warn('Falha ao notificar solicitante sobre a decisão:', err)
+  }
+}
+
+export const LIBERAR_HORA_MODULE_KEY = 'liberar_hora'
+export const LIBERAR_HORA_MODULE_NAME = 'LIBERAR HORA EXTRA'
+
+/** Lê o estado atual do toggle "Pode liberar hora extra" de um cargo. */
+export async function getRoleCanReleaseOvertime(role: string): Promise<boolean> {
+  const normRole = (role || '').toUpperCase()
+  if (!normRole) return false
+  try {
+    const perms = await pb.collection('role_permissions').getFullList<RecordModel>({
+      filter: `role = "${normRole}" && module_key = "${LIBERAR_HORA_MODULE_KEY}"`,
+      limit: 1,
+      requestKey: null,
+    })
+    return Boolean(perms[0]?.can_release_overtime)
+  } catch (err) {
+    console.warn('Falha ao ler permissão liberar hora do cargo:', err)
+    return false
+  }
+}
+
+/**
+ * Grava o toggle "Pode liberar hora extra" de um cargo em role_permissions
+ * (module_key='liberar_hora', campo can_release_overtime) — caminho próprio,
+ * fora do saveRolePermission (que grava can_view etc.).
+ */
+export async function saveRoleCanReleaseOvertime(role: string, canRelease: boolean): Promise<void> {
+  const normRole = (role || '').toUpperCase()
+  if (!normRole) throw new Error('Cargo inválido')
+  clearRoleDetailedPermissionsCache()
+
+  const existing = await pb.collection('role_permissions').getFullList<RecordModel>({
+    filter: `role = "${normRole}" && module_key = "${LIBERAR_HORA_MODULE_KEY}"`,
+    limit: 1,
+    requestKey: null,
+  })
+
+  const payload = {
+    role: normRole,
+    module_key: LIBERAR_HORA_MODULE_KEY,
+    module_name: LIBERAR_HORA_MODULE_NAME,
+    can_view: false,
+    can_release_overtime: canRelease,
+  }
+
+  if (existing.length > 0) {
+    await pb.collection('role_permissions').update(existing[0].id, payload)
+  } else {
+    await pb.collection('role_permissions').create(payload)
   }
 }
 

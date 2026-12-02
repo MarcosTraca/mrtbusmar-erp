@@ -16,6 +16,8 @@ import { useAuth } from '@/hooks/use-auth'
 import { isUserAdmin } from '@/services/menuPermissions'
 import { createOvertimeRequest } from '@/services/timeTracking'
 import { resolveEffectiveSchedule, minutesToTime } from '@/services/accessControl'
+import { createHoraRequestNotification, type OvertimeTargetOption } from '@/services/horaRequest'
+import { OvertimeTargetModal } from '@/components/OvertimeTargetModal'
 import pb from '@/lib/pocketbase/client'
 import type { CollaboratorModel } from '@/services/sellers'
 
@@ -32,6 +34,9 @@ export function RequestOvertimeModal({ open, onOpenChange, collaboratorId }: Ove
   const [reason, setReason] = useState('')
   const [sending, setSending] = useState(false)
   const [resolvedCollabId, setResolvedCollabId] = useState<string | null>(collaboratorId || null)
+  const [resolvedCollabName, setResolvedCollabName] = useState('')
+  // Etapa 2 do fluxo: escolha do responsável (0.0.1081)
+  const [targetStepOpen, setTargetStepOpen] = useState(false)
 
   useEffect(() => {
     if (collaboratorId) {
@@ -51,13 +56,16 @@ export function RequestOvertimeModal({ open, onOpenChange, collaboratorId }: Ove
         .then((res) => {
           if (res.length > 0) {
             setResolvedCollabId((prev) => (prev === res[0].id ? prev : res[0].id))
+            setResolvedCollabName((prev) =>
+              prev === res[0].name ? prev : String(res[0].name || ''),
+            )
           }
         })
         .catch(() => {})
     }
   }, [collaboratorId, user?.email])
 
-  const handleSendRequest = async () => {
+  const handleProceedToTarget = () => {
     if (!resolvedCollabId) {
       toast({
         title: 'FICHA DE COLABORADOR NÃO LOCALIZADA',
@@ -67,25 +75,51 @@ export function RequestOvertimeModal({ open, onOpenChange, collaboratorId }: Ove
       })
       return
     }
+    setTargetStepOpen(true)
+  }
 
+  const handleTargetChosen = async (target: OvertimeTargetOption) => {
+    if (!resolvedCollabId) return
     setSending(true)
     try {
       const today = new Date().toISOString().substring(0, 10)
       const boundedMinutes = Math.min(60, Math.max(5, minutes))
 
-      await createOvertimeRequest({
+      const created = await createOvertimeRequest({
         sellerId: resolvedCollabId,
         date: today,
         minutes: boundedMinutes,
         reason: reason.trim() || 'NECESSIDADE DE CONCLUSÃO DE TAREFAS / CORTE E DOBRA',
       })
 
+      // Grava quem pediu (requested_by_user) e a quem foi dirigido (target_user)
+      try {
+        await pb.collection('overtime_requests').update(created.id, {
+          requested_by_user: user?.id || '',
+          target_user: target.userId,
+        })
+      } catch (err) {
+        console.warn('Falha ao vincular solicitante/responsável na hora extra:', err)
+      }
+
+      // Notificação vai SOMENTE ao responsável escolhido (target_user)
+      await createHoraRequestNotification(target.userId, {
+        requestId: created.id,
+        sellerName: resolvedCollabName || user?.name || 'COLABORADOR',
+        requestedDate: today,
+        minutes: boundedMinutes,
+        reason: reason.trim() || 'NECESSIDADE DE CONCLUSÃO DE TAREFAS / CORTE E DOBRA',
+      })
+
       toast({
         title: 'SOLICITAÇÃO DE HORA EXTRA ENVIADA!',
-        description: `PEDIDO DE ${boundedMinutes} MINUTOS ENVIADO PARA APROVAÇÃO DO ADMINISTRADOR/FINANCEIRO.`,
+        description: `PEDIDO DE ${boundedMinutes} MINUTOS ENVIADO PARA ${target.name.toUpperCase()} (${
+          target.isOnline ? 'ONLINE' : 'OFFLINE'
+        }). A RESPOSTA CHEGARÁ NO SEU SINO.`,
       })
       onOpenChange(false)
       setReason('')
+      setTargetStepOpen(false)
     } catch (err: any) {
       toast({
         title: 'ERRO AO SOLICITAR',
@@ -98,80 +132,91 @@ export function RequestOvertimeModal({ open, onOpenChange, collaboratorId }: Ove
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
-        <DialogHeader>
-          <div className="h-10 w-10 rounded-2xl bg-emerald-100 text-[#3F6B37] flex items-center justify-center mb-1">
-            <Timer className="h-5 w-5" />
-          </div>
-          <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
-            SOLICITAÇÃO DE HORA
-          </DialogTitle>
-          <DialogDescription className="text-xs text-[#6E7A68] uppercase">
-            ENVIE SUA SOLICITAÇÃO PARA A GESTÃO / FINANCEIRO. LIMITE MÁXIMO PERMITIDO PELO SISTEMA:{' '}
-            <strong>60 MINUTOS</strong> POR LIBERAÇÃO.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4 py-2">
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-[#22301E] uppercase">
-              TEMPO ADICIONAL DESEJADO (MÁX 60 MIN)
-            </Label>
-            <div className="grid grid-cols-4 gap-2">
-              {[15, 30, 45, 60].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMinutes(m)}
-                  className={`py-2 rounded-xl text-xs font-bold border transition-all ${
-                    minutes === m
-                      ? 'bg-[#3F6B37] text-white border-[#3F6B37]'
-                      : 'bg-white text-gray-700 border-gray-200 hover:bg-[#F2F7F0]'
-                  }`}
-                >
-                  +{m} MIN
-                </button>
-              ))}
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <div className="h-10 w-10 rounded-2xl bg-emerald-100 text-[#3F6B37] flex items-center justify-center mb-1">
+              <Timer className="h-5 w-5" />
             </div>
-            <p className="text-[10.5px] text-[#6E7A68] uppercase">
-              TEMPO SELECIONADO: <strong>{minutes} MINUTOS</strong> DE PRORROGAÇÃO.
-            </p>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+              SOLICITAÇÃO DE HORA
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+              ENVIE SUA SOLICITAÇÃO PARA A GESTÃO / FINANCEIRO. LIMITE MÁXIMO PERMITIDO PELO
+              SISTEMA: <strong>60 MINUTOS</strong> POR LIBERAÇÃO.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                TEMPO ADICIONAL DESEJADO (MÁX 60 MIN)
+              </Label>
+              <div className="grid grid-cols-4 gap-2">
+                {[15, 30, 45, 60].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMinutes(m)}
+                    className={`py-2 rounded-xl text-xs font-bold border transition-all ${
+                      minutes === m
+                        ? 'bg-[#3F6B37] text-white border-[#3F6B37]'
+                        : 'bg-white text-gray-700 border-gray-200 hover:bg-[#F2F7F0]'
+                    }`}
+                  >
+                    +{m} MIN
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10.5px] text-[#6E7A68] uppercase">
+                TEMPO SELECIONADO: <strong>{minutes} MINUTOS</strong> DE PRORROGAÇÃO.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="otReason" className="text-xs font-semibold text-[#22301E] uppercase">
+                MOTIVO DA SOLICITAÇÃO
+              </Label>
+              <Textarea
+                id="otReason"
+                rows={2}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="EX.: FINALIZAÇÃO DE ORDEM DE SERVIÇO URGENTE, CARGA DE CAMINHÃO..."
+                className="rounded-xl border-[#DCE8D6] text-xs uppercase"
+              />
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="otReason" className="text-xs font-semibold text-[#22301E] uppercase">
-              MOTIVO DA SOLICITAÇÃO
-            </Label>
-            <Textarea
-              id="otReason"
-              rows={2}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="EX.: FINALIZAÇÃO DE ORDEM DE SERVIÇO URGENTE, CARGA DE CAMINHÃO..."
-              className="rounded-xl border-[#DCE8D6] text-xs uppercase"
-            />
-          </div>
-        </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              className="rounded-xl uppercase"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              disabled={sending}
+              onClick={handleProceedToTarget}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold uppercase"
+            >
+              CONTINUAR
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            className="rounded-xl uppercase"
-          >
-            CANCELAR
-          </Button>
-          <Button
-            disabled={sending}
-            onClick={handleSendRequest}
-            className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold uppercase"
-          >
-            {sending ? 'ENVIANDO...' : 'ENVIAR SOLICITAÇÃO'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      {/* Etapa 2: escolha do responsável que receberá o pedido no sino */}
+      <OvertimeTargetModal
+        open={targetStepOpen}
+        minutes={minutes}
+        date={new Date().toISOString().substring(0, 10)}
+        onConfirm={handleTargetChosen}
+        onCancel={() => setTargetStepOpen(false)}
+      />
+    </>
   )
 }
 

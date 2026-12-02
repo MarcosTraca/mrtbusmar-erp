@@ -55,6 +55,8 @@ import {
   type DashboardCardDefinition,
 } from '@/services/dashboardPermissions'
 import { getCollaborators, type CollaboratorModel } from '@/services/sellers'
+import { getRoleCanReleaseOvertime, saveRoleCanReleaseOvertime } from '@/services/horaRequest'
+import { Timer } from 'lucide-react'
 
 // Módulos que expõem as subpermissões ENVIAR/COMPARTILHAR e DESATIVAR na matriz
 // (regra do usuário: Bancos, Unidades, Envio e Financeiro — propostas e OS ficam de fora)
@@ -96,6 +98,10 @@ export function Permissoes() {
   const [userHasCustomConfig, setUserHasCustomConfig] = useState<boolean>(false)
   const [dashLoading, setDashLoading] = useState<boolean>(false)
   const [dashSavingKey, setDashSavingKey] = useState<string | null>(null)
+
+  // Controle do bloco dedicado "LIBERAR HORA EXTRA" (não é módulo de SYSTEM_MODULES)
+  const [overtimePerms, setOvertimePerms] = useState<Record<string, boolean>>({})
+  const [overtimeSavingRole, setOvertimeSavingRole] = useState<string | null>(null)
 
   // Carrega as permissões de todos os cargos com todas as ações detalhadas
   useEffect(() => {
@@ -209,6 +215,49 @@ export function Permissoes() {
       loadSelectedCollabPermissions()
     }
   }, [selectedCollabId, dashboardMode, collaborators, dashRolePerms])
+
+  // Carrega o toggle "liberar hora" de todos os cargos (bloco dedicado)
+  useEffect(() => {
+    async function loadOvertimePerms() {
+      if (!isAdmin) return
+      try {
+        const roles = [...CANONICAL_ROLES, 'ADMINISTRADOR', 'GERÊNCIA', 'DIRETORIA']
+        const entries = await Promise.all(
+          roles.map(async (r) => [r, await getRoleCanReleaseOvertime(r)] as const),
+        )
+        setOvertimePerms(Object.fromEntries(entries))
+      } catch (err) {
+        console.error('Erro ao carregar permissões de liberar hora:', err)
+      }
+    }
+    loadOvertimePerms()
+  }, [isAdmin])
+
+  // Toggle "Pode liberar hora extra" por cargo (gravação própria em role_permissions)
+  const handleToggleReleaseOvertime = async (role: string, nextValue: boolean) => {
+    setOvertimeSavingRole(role)
+    const prev = overtimePerms[role] === true
+    setOvertimePerms((p) => ({ ...p, [role]: nextValue }))
+    try {
+      await saveRoleCanReleaseOvertime(role, nextValue)
+      toast({
+        title: 'PERMISSÃO ATUALIZADA',
+        description: nextValue
+          ? `O CARGO ${role} AGORA PODE LIBERAR HORA EXTRA PELO SINO.`
+          : `O CARGO ${role} NÃO PODE MAIS LIBERAR HORA EXTRA PELO SINO.`,
+      })
+    } catch (err) {
+      console.error('Erro ao salvar permissão liberar hora:', err)
+      setOvertimePerms((p) => ({ ...p, [role]: prev }))
+      toast({
+        title: 'FALHA AO SALVAR',
+        description: 'NÃO FOI POSSÍVEL GRAVAR A PERMISSÃO DE LIBERAR HORA EXTRA.',
+        variant: 'destructive',
+      })
+    } finally {
+      setOvertimeSavingRole(null)
+    }
+  }
 
   const currentRoleMap = permissionsMap[selectedRole] || {}
 
@@ -1036,6 +1085,77 @@ export function Permissoes() {
                     <XCircle className="h-3.5 w-3.5 mr-1" />
                     <span>BLOQUEAR TODOS VISÍVEIS</span>
                   </Button>
+                </div>
+              </div>
+
+              {/* BLOCO DEDICADO: LIBERAR HORA EXTRA (fora da matriz de módulos) */}
+              <div className="border border-[#E2E8F0] rounded-2xl overflow-hidden shadow-sm">
+                <div className="bg-[#FAFBF9] px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-2">
+                    <Timer className="h-4 w-4 text-[#2070A0]" />
+                    LIBERAR HORA EXTRA (SINO)
+                  </span>
+                  <span className="text-[10px] font-mono font-bold text-[#2070A0] uppercase">
+                    ADMIN E DIRETOR SEMPRE PODEM
+                  </span>
+                </div>
+                <div className="divide-y divide-[#E2E8F0]">
+                  {[...CANONICAL_ROLES, 'ADMINISTRADOR', 'GERÊNCIA', 'DIRETORIA'].map((role) => {
+                    const isChecked = overtimePerms[role] === true
+                    const isFixedRole = role === 'ADMINISTRADOR'
+                    const isBusy = overtimeSavingRole === role
+
+                    return (
+                      <div
+                        key={role}
+                        className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                          isChecked
+                            ? 'bg-white hover:bg-[#FAFBF9]'
+                            : 'bg-red-50/20 hover:bg-red-50/30'
+                        }`}
+                      >
+                        <div className="space-y-1">
+                          <span className="text-xs font-bold text-[#1B2A38] uppercase block">
+                            {role}
+                          </span>
+                          <p className="text-[11px] text-[#5A6D80] uppercase">
+                            {isFixedRole
+                              ? 'ACESSO TOTAL IRRESTRITO — SEMPRE PODE LIBERAR HORA EXTRA.'
+                              : 'PERMITE DECIDIR SOLICITAÇÕES DE HORA EXTRA DIRETO NO SINO DE NOTIFICAÇÕES.'}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                          <div
+                            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold uppercase transition-all ${
+                              isChecked
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                : 'bg-red-50 text-red-800 border-red-300'
+                            }`}
+                          >
+                            {isChecked ? (
+                              <>
+                                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                <span>PODE LIBERAR</span>
+                              </>
+                            ) : (
+                              <>
+                                <XCircle className="h-4 w-4 text-red-600" />
+                                <span>NÃO PODE</span>
+                              </>
+                            )}
+                          </div>
+
+                          <Switch
+                            checked={isChecked}
+                            disabled={isBusy || isFixedRole}
+                            onCheckedChange={(val) => handleToggleReleaseOvertime(role, val)}
+                            className="data-[state=checked]:bg-[#2070A0]"
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
 
