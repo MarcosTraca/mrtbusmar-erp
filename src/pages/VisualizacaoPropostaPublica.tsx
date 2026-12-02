@@ -799,14 +799,25 @@ export default function VisualizacaoPropostaPublica() {
                 </span>
               </div>
 
-              {/* Comentário opcional */}
+              {/* [0.0.1094] Comentário opcional em LETRAS MISTAS — sem a
+                  transformação de caixa-alta do kit, que regenerava o value do
+                  campo controlado e jogava o cursor para o fim. */}
               <div className="space-y-1.5">
+                <label
+                  htmlFor="public_review_comment"
+                  className="text-xs font-semibold text-[#22301E] flex items-center gap-1.5 normal-case"
+                >
+                  <MessageSquare className="h-3.5 w-3.5 text-[#5B8C51]" />
+                  Comentário da avaliação (opcional)
+                </label>
                 <Textarea
+                  id="public_review_comment"
+                  autoUpperCase={false}
                   value={reviewComment}
                   onChange={(e) => setReviewComment(e.target.value)}
                   placeholder="Deixe um comentário sobre a agilidade, qualidade ou atendimento (opcional)..."
                   rows={2}
-                  className="rounded-xl border-[#DCE8D6] text-xs resize-none bg-[#FAFCF9]"
+                  className="rounded-xl border-[#DCE8D6] text-xs resize-none bg-[#FAFCF9] normal-case"
                 />
               </div>
 

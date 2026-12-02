@@ -50,12 +50,19 @@ interface Props {
   /** default 'mes' = mês corrente; 'todos' = todo o histórico. */
   defaultPeriod?: 'mes' | 'todos'
   compact?: boolean
+  /**
+   * [0.0.1094] A tela hospedeira recebe o salvamento próprio da seção: o botão
+   * SALVAR da ficha (Vendedores) chama este handle junto com os dados da ficha,
+   * então gravar a ficha NÃO perde mais os valores da comissão.
+   */
+  registerSaveHandle?: (fn: (() => Promise<void>) | null) => void
 }
 
 const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
   title = 'COMISSÃO POR AVALIAÇÃO',
   defaultPeriod = 'mes',
   compact = false,
+  registerSaveHandle,
 }) => {
   const { toast } = useToast()
   const [loading, setLoading] = useState(true)

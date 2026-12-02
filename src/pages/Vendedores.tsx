@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Users,
@@ -235,6 +235,10 @@ export default function Vendedores() {
   const [editingCollaborator, setEditingCollaborator] = useState<CollaboratorModel | null>(null)
   const [activeTab, setActiveTab] = useState('dados')
   const [saving, setSaving] = useState(false)
+  // [0.0.1094] Hook para a seção COMISSÃO POR AVALIAÇÃO: a seção registra seu
+  // próprio salvamento e o SALVAR da ficha o chama também (gravando os valores
+  // por estrela junto com os dados da ficha).
+  const comissaoAvaliacaoSaveRef = useRef<(() => Promise<void>) | null>(null)
 
   // ================= ABA 1: DADOS DO COLABORADOR =================
   const [name, setName] = useState('')
@@ -3033,8 +3037,13 @@ export default function Vendedores() {
             {/* ABA 2: COMISSÃO (Percentual, Apuração sobre vendas, Atrasos, etc)  */}
             {/* =================================================================== */}
             <TabsContent value="comissao" className="space-y-4 py-3">
-              {/* [0.0.1087] COMISSÃO POR AVALIAÇÃO — valores por estrela definidos pelo usuário */}
-              <ComissaoPorAvaliacaoSection defaultPeriod="mes" />
+              {/* [0.0.1087] COMISSÃO POR AVALIAÇÃO — valores por estrela definidos pelo usuário.
+                  [0.0.1094] A ficha guarda o hook da seção: o SALVAR do topo grava
+                  também a comissão por avaliação junto com os dados da ficha. */}
+              <ComissaoPorAvaliacaoSection
+                defaultPeriod="mes"
+                registerSaveHandle={comissaoAvaliacaoSaveRef}
+              />
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8D6]">
                   <div>

@@ -3,10 +3,21 @@ import * as React from 'react'
 
 import { cn } from '@/lib/utils'
 
-const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<'textarea'>>(
-  ({ className, onChange, ...props }, ref) => {
+interface TextareaProps extends React.ComponentProps<'textarea'> {
+  /**
+   * [0.0.1094] Converte o valor digitado em CAIXA ALTA no onChange (padrão do
+   * sistema). Campos de texto livre do cliente — ex. comentário da avaliação na
+   * PS pública — passam autoUpperCase={false} + classe normal-case: a
+   * transformação em campo controlado regenerava o `value` e jogava o cursor
+   * para o fim (só deixava digitar uma letra).
+   */
+  autoUpperCase?: boolean
+}
+
+const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
+  ({ className, onChange, autoUpperCase = true, ...props }, ref) => {
     const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      if (typeof e.target.value === 'string') {
+      if (autoUpperCase && typeof e.target.value === 'string') {
         e.target.value = e.target.value.toUpperCase()
       }
       if (onChange) {

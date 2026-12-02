@@ -280,13 +280,16 @@ export default function AvaliacaoProposta() {
                   <MessageSquare className="h-3.5 w-3.5 text-[#5B8C51]" />
                   Deixe seu comentário ou sugestão (opcional)
                 </label>
+                {/* [0.0.1094] Comentário em LETRAS MISTAS — sem a transformação de
+                    caixa-alta do kit, que jogava o cursor para o fim. */}
                 <Textarea
                   id="review_comment"
+                  autoUpperCase={false}
                   rows={3}
                   placeholder="Conte-nos como foi a rapidez na cotação, clareza técnica ou o que podemos aprimorar..."
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
-                  className="rounded-2xl border-[#DCE8D6] text-xs resize-none"
+                  className="rounded-2xl border-[#DCE8D6] text-xs resize-none normal-case"
                 />
               </div>
 
