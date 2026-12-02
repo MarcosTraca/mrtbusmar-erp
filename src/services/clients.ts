@@ -170,9 +170,15 @@ export type ClientInput = Omit<
 }
 
 export async function getClients(search?: string): Promise<ClientModel[]> {
-  const options: { sort: string; filter?: string; expand?: string } = {
+  // [0.0.1099] Projeção server-side: lista de clientes só com os campos usados
+  // na tabela/busca/filtros. attachments (binário) e os JSONs de contatos
+  // estruturados (company/purchase/finance_contacts) só entram na ficha
+  // (getClientById), que abre a ficha completa do cliente.
+  const options: { sort: string; filter?: string; expand?: string; fields?: string } = {
     sort: 'name',
     expand: 'seller',
+    fields:
+      '*,expand.seller.id,expand.seller.name,expand.seller.email,expand.seller.role,expand.seller.department',
   }
 
   if (search && search.trim()) {

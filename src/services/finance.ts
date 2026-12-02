@@ -219,9 +219,30 @@ export async function getFinanceEntries(
     parts.push(`due_date <= '${filters.endDate} 23:59:59'`)
   }
 
-  const options: { sort: string; filter?: string; expand: string } = {
+  // [0.0.1099] Expands projetados: a listagem só usa campos-chave das relações
+  // (nome/razão, número da OS, forma de pagamento, autor da alteração) — não o
+  // registro completo de clients/suppliers/service_orders de cada linha.
+  const options: {
+    sort: string
+    filter?: string
+    expand: string
+    fields?: string
+  } = {
     sort: '-due_date',
     expand: 'client,payment_method,service_order,created_by_user,updated_by_user,supplier',
+    fields:
+      '*,expand.client.id,expand.client.name,expand.client.trade_name,expand.client.cnpj,expand.client.cpf,' +
+      'expand.client.phone,expand.client.whatsapp,expand.client.finance_phone,expand.client.finance_whatsapp,' +
+      'expand.client.purchase_phone,expand.client.purchase_whatsapp,expand.client.email,expand.client.address,' +
+      'expand.client.number,expand.client.complement,expand.client.neighborhood,expand.client.city,expand.client.state,' +
+      'expand.client.postal_code,' +
+      'expand.payment_method.id,expand.payment_method.name,' +
+      'expand.service_order.id,expand.service_order.number,expand.service_order.ref_proposal_number,' +
+      'expand.created_by_user.id,expand.created_by_user.name,expand.created_by_user.email,' +
+      'expand.updated_by_user.id,expand.updated_by_user.name,expand.updated_by_user.email,' +
+      'expand.supplier.id,expand.supplier.name,expand.supplier.trade_name,expand.supplier.cnpj,' +
+      'expand.supplier.phone,expand.supplier.whatsapp,expand.supplier.address,expand.supplier.city,' +
+      'expand.supplier.postal_code',
   }
 
   if (parts.length > 0) {
@@ -998,7 +1019,16 @@ export interface FinanceSummaryMetrics {
  * Retorna os totais consolidados para os cards de resumo da tela /financeiro e do /painel.
  */
 export async function getFinanceMetrics(): Promise<FinanceSummaryMetrics> {
-  const allEntries = await pb.collection('finance_entries').getFullList<FinanceEntryModel>()
+  // [0.0.1099] Só os 4 campos usados no cálculo (type, amount, due_date, paid_at)
+  // via projeção server-side — antes baixava TODOS os registros completos.
+  const allEntries = await pb.collection('finance_entries').getFullList<{
+    type: string
+    amount: number
+    due_date: string
+    paid_at?: string
+  }>({
+    fields: 'type,amount,due_date,paid_at',
+  })
 
   const today = new Date()
   today.setHours(0, 0, 0, 0)

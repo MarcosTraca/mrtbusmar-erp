@@ -510,9 +510,22 @@ export async function getServiceOrders(
     parts.push(`client = '${filters.clientId}'`)
   }
 
-  const options: { sort: string; filter?: string; expand: string } = {
+  // [0.0.1099] Projeção server-side: expands só com os campos usados na tabela/busca
+  // (nome/razão/fantasia/CNPJ/contatos do cliente; nome/e-mail do responsável) —
+  // em vez do registro completo de clients e users de cada linha.
+  const options: {
+    sort: string
+    filter?: string
+    expand: string
+    fields?: string
+  } = {
     sort: '-created',
     expand: 'client,responsible_user',
+    fields:
+      '*,expand.client.id,expand.client.name,expand.client.trade_name,expand.client.cnpj,expand.client.cpf,' +
+      'expand.client.phone,expand.client.whatsapp,expand.client.email,expand.client.address,expand.client.number,' +
+      'expand.client.neighborhood,expand.client.city,expand.client.state,expand.client.person_type,' +
+      'expand.responsible_user.id,expand.responsible_user.name,expand.responsible_user.email',
   }
 
   if (parts.length > 0) {

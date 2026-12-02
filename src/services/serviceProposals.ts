@@ -621,9 +621,24 @@ export async function getServiceProposals(
     parts.push(`client = '${filters.clientId}'`)
   }
 
-  const options: { sort: string; filter?: string; expand: string } = {
+  // [0.0.1099] Projeção server-side: a listagem traz a ficha do cliente só com os
+  // campos usados na tabela/busca (nome, fantasia, CNPJ, contatos, endereço) em vez
+  // do registro completo de clients (todos os contatos, json de contatos, anexos).
+  const options: {
+    sort: string
+    filter?: string
+    expand: string
+    fields?: string
+  } = {
     sort: '-created',
     expand: 'client',
+    fields:
+      '*,expand.client.id,expand.client.name,expand.client.trade_name,expand.client.cnpj,expand.client.cpf,' +
+      'expand.client.phone,expand.client.whatsapp,expand.client.email,expand.client.person_type,' +
+      'expand.client.purchase_email,expand.client.finance_email,expand.client.invoice_email,' +
+      'expand.client.state_registration,expand.client.municipal_registration,expand.client.contact_person,' +
+      'expand.client.city,expand.client.state,expand.client.address,expand.client.number,' +
+      'expand.client.neighborhood',
   }
 
   if (parts.length > 0) {
