@@ -13,6 +13,37 @@ import {
 } from 'date-fns'
 import type { PeriodPreset } from '@/components/ReportFilterBar'
 
+/**
+ * [0.0.1092] Candidatos de data de um valor cru (ISO PocketBase ou timestamp).
+ * Um datetime gravado como meia-noite UTC ('2026-12-01 00:00:00.000Z') cai no
+ * dia ANTERIOR (30/11) num browser em UTC−3 — o que zerava o Relatório de
+ * Propostas no período "ESTE MÊS". Como a listagem de PS (serviceProposals),
+ * aceitamos o registro se QUALQUER candidato (data UTC ou data local) cair
+ * dentro do intervalo.
+ */
+const extractDateCandidates = (raw?: string | null): string[] => {
+  if (!raw) return []
+  const s = String(raw).trim()
+  if (!s) return []
+  const candidates = new Set<string>()
+  const slice10 = s.slice(0, 10)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(slice10)) {
+    candidates.add(slice10)
+  }
+  try {
+    const d = new Date(s.includes('T') ? s : s.replace(' ', 'T'))
+    if (!isNaN(d.getTime())) {
+      const year = d.getFullYear()
+      const month = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      candidates.add(`${year}-${month}-${day}`)
+    }
+  } catch {
+    /* ignore */
+  }
+  return Array.from(candidates)
+}
+
 export function useReportPeriod(defaultPreset: PeriodPreset = 'mes') {
   const [preset, setPreset] = useState<PeriodPreset>(defaultPreset)
   const [startDate, setStartDate] = useState<string>(() => {
@@ -58,22 +89,18 @@ export function useReportPeriod(defaultPreset: PeriodPreset = 'mes') {
       // Se não houver filtro de datas ativo
       if (!startDate && !endDate) return true
 
-      try {
-        const itemDate = new Date(itemDateStr)
-        if (isNaN(itemDate.getTime())) return false
+      // [0.0.1092] Comparação por STRING de data (YYYY-MM-DD), com candidatos
+      // UTC + local — imune ao fuso (meia-noite UTC vira dia anterior em UTC−3)
+      // e ao new Date() com espaço ('2026-12-01 10:00:00.000Z' = Invalid Date no
+      // Safari, que zerava o filtro em iOS/Mac).
+      const candidates = extractDateCandidates(itemDateStr)
+      if (candidates.length === 0) return false
 
-        if (startDate) {
-          const s = startOfDay(new Date(startDate + 'T00:00:00'))
-          if (itemDate < s) return false
-        }
-        if (endDate) {
-          const e = endOfDay(new Date(endDate + 'T23:59:59'))
-          if (itemDate > e) return false
-        }
+      return candidates.some((day) => {
+        if (startDate && day < startDate) return false
+        if (endDate && day > endDate) return false
         return true
-      } catch {
-        return false
-      }
+      })
     }
   }, [preset, startDate, endDate])
 

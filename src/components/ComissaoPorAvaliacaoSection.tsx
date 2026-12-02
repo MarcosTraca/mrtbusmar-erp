@@ -127,10 +127,14 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
   const handleSave = async () => {
     setSaving(true)
     try {
-      await saveEvaluationCommissionConfig(normalizeEvaluationCommissionConfig(cfg))
+      // [0.0.1092] Grava e RELÊ do banco: o toast só confirma o que o banco
+      // devolveu (mata "salvou" fantasma quando a escrita não persiste).
+      const saved = await saveEvaluationCommissionConfig(normalizeEvaluationCommissionConfig(cfg))
+      setCfg(saved)
+      setRawValues({})
       toast({
         title: 'Valores salvos',
-        description: 'A comissão por avaliação passa a usar os novos valores.',
+        description: `Gravado no banco: 5★ ${saved.valor5} · 4★ ${saved.valor4} · 3★ ${saved.valor3} · 2★ ${saved.valor2} · 1★ ${saved.valor1}.`,
       })
     } catch (err) {
       console.warn('Erro ao salvar valores da comissão por avaliação:', err)
@@ -196,6 +200,14 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* [0.0.1092] Prova de gravação: mostra o que o banco realmente tem. Se
+          persistir como padrão após um SALVAR, o usuário vê updated/updated_by. */}
+      {!loading && cfg.updated && (
+        <div className="px-3 py-1.5 bg-[#F0F7F0] dark:bg-[#15241F] text-[10px] uppercase text-[#5A6D80] dark:text-[#94A3B8] border-b border-[#D6E3EE] dark:border-[#334155]">
+          Valores gravados no banco
+          {cfg.updated_by ? ` por ${cfg.updated_by}` : ''} em {fmtDia(cfg.updated)}
+        </div>
+      )}
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#5A6D80] dark:text-[#94A3B8]">
           <Loader2 className="h-4 w-4 animate-spin" /> CARREGANDO AVALIAÇÕES...

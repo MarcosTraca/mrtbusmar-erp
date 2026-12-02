@@ -102,8 +102,12 @@ export async function saveEvaluationCommissionConfig(
   })
   try {
     const existing = await pb.collection(COLLECTION).getFirstListItem("setting_key='default'")
-    const rec = await pb.collection(COLLECTION).update(existing.id, payload)
-    return fromRec(rec)
+    await pb.collection(COLLECTION).update(existing.id, payload)
+    // [0.0.1092] RELÊ do banco: o update devolve o registro ANTES da escrita em
+    // algumas cadeias de hook/realtime — o que a tela confirma deve ser o que
+    // persistiu, não o que o cliente mandou.
+    const after = await pb.collection(COLLECTION).getFirstListItem("setting_key='default'")
+    return fromRec(after)
   } catch (err) {
     // [0.0.1091] Só cria quando o registro NÃO existe; erro de permissão/rede
     // PROPAGA — a tela mostra o erro em vez de fingir que salvou.
