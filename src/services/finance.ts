@@ -433,6 +433,8 @@ export async function createFinanceEntry(
     payload.attachments_meta = JSON.stringify(payload.attachments_meta)
   }
 
+  invalidateFinanceMetricsCache()
+
   let created: FinanceEntryModel
   if (files && files.length > 0) {
     const formData = new FormData()
@@ -523,6 +525,8 @@ export async function updateFinanceEntry(
   if (payload.attachments_meta && typeof payload.attachments_meta !== 'string') {
     payload.attachments_meta = JSON.stringify(payload.attachments_meta)
   }
+
+  invalidateFinanceMetricsCache()
 
   // Carrega registro anterior para gerar diff no histórico
   let oldEntry: FinanceEntryModel | null = null
@@ -765,6 +769,8 @@ export async function deleteFinanceEntry(id: string): Promise<boolean> {
     )
   }
 
+  invalidateFinanceMetricsCache()
+
   const entry = await pb.collection('finance_entries').getOne<FinanceEntryModel>(id)
   const clientId = entry.client
   const isReceivable = entry.type === 'receivable'
@@ -861,9 +867,15 @@ export async function getClientFinanceOverview(clientId: string): Promise<Client
     }
   }
 
-  const entries = await pb.collection('finance_entries').getFullList<FinanceEntryModel>({
+  // [0.0.1101] Agregação pura: só os 3 campos do cálculo saem do servidor.
+  const entries = await pb.collection('finance_entries').getFullList<{
+    amount: number
+    due_date: string
+    paid_at?: string
+  }>({
     filter: `client = '${clientId}' && type = 'receivable'`,
     sort: '-due_date',
+    fields: 'amount,due_date,paid_at',
   })
 
   const today = new Date()
@@ -1006,6 +1018,11 @@ export async function syncClientOverdueDebts(clientId: string): Promise<boolean>
   }
 }
 
+// [0.0.1101] Cache curto das métricas do painel financeiro (compartilhado
+// entre /financeiro e /painel — evita recarregar a agregação a cada navegação).
+const FINANCE_METRICS_TTL_MS = 30_000
+let financeMetricsCache: { at: number; value: FinanceSummaryMetrics } | null = null
+
 export interface FinanceSummaryMetrics {
   totalReceivableOpen: number
   totalReceivableOverdue: number
@@ -1019,21 +1036,38 @@ export interface FinanceSummaryMetrics {
  * Retorna os totais consolidados para os cards de resumo da tela /financeiro e do /painel.
  */
 export async function getFinanceMetrics(): Promise<FinanceSummaryMetrics> {
-  // [0.0.1099] Só os 4 campos usados no cálculo (type, amount, due_date, paid_at)
-  // via projeção server-side — antes baixava TODOS os registros completos.
-  const allEntries = await pb.collection('finance_entries').getFullList<{
-    type: string
-    amount: number
-    due_date: string
-    paid_at?: string
-  }>({
-    fields: 'type,amount,due_date,paid_at',
-  })
+  // [0.0.1101] Métricas por DUAS consultas filtradas no servidor (receivable /
+  // payable em aberto) rodando em paralelo — cada uma baixa só os campos do
+  // cálculo. Quitadas de meses anteriores a este mês não entram em nenhum
+  // total, então não são mais baixadas. Cache curto compartilhado evita que
+  // Financeiro e Painel baixem a mesma agregação dentro do mesmo minuto
+  // (invalidado em toda mutação de lançamento).
+  const now = Date.now()
+  if (financeMetricsCache && now - financeMetricsCache.at < FINANCE_METRICS_TTL_MS) {
+    return financeMetricsCache.value
+  }
 
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const currentYear = today.getFullYear()
   const currentMonth = today.getMonth()
+  const monthStartIso = new Date(currentYear, currentMonth, 1).toISOString()
+  const monthEndIso = new Date(currentYear, currentMonth + 1, 1).toISOString()
+
+  const [receivables, openPayables] = await Promise.all([
+    pb.collection('finance_entries').getFullList<{
+      amount: number
+      due_date: string
+      paid_at?: string
+    }>({
+      filter: `type = 'receivable'`,
+      fields: 'amount,due_date,paid_at',
+    }),
+    pb.collection('finance_entries').getFullList<{ amount: number }>({
+      filter: `type = 'payable' && paid_at = ""`,
+      fields: 'amount',
+    }),
+  ])
 
   let totalReceivableOpen = 0
   let totalReceivableOverdue = 0
@@ -1042,7 +1076,7 @@ export async function getFinanceMetrics(): Promise<FinanceSummaryMetrics> {
   let totalReceivableOpenCount = 0
   let totalReceivableOverdueCount = 0
 
-  allEntries.forEach((entry) => {
+  receivables.forEach((entry) => {
     const amount = Number(entry.amount) || 0
     const isPaid = Boolean(entry.paid_at)
     // [0.0.991] due/paid vazio ou inválido não lança Invalid time value
@@ -1050,28 +1084,27 @@ export async function getFinanceMetrics(): Promise<FinanceSummaryMetrics> {
     if (due) due.setHours(0, 0, 0, 0)
     const isOverdue = !isPaid && due ? due.getTime() < today.getTime() : false
 
-    if (entry.type === 'receivable') {
-      if (isPaid && entry.paid_at) {
-        const pDate = parseDateSafe(entry.paid_at) || new Date()
-        if (pDate.getFullYear() === currentYear && pDate.getMonth() === currentMonth) {
-          totalReceivablePaidThisMonth += amount
-        }
-      } else {
-        totalReceivableOpen += amount
-        totalReceivableOpenCount += 1
-        if (isOverdue) {
-          totalReceivableOverdue += amount
-          totalReceivableOverdueCount += 1
-        }
+    if (isPaid && entry.paid_at) {
+      // Só quitadas deste mês entram no total do mês; as demais nem são baixadas
+      const pDate = parseDateSafe(entry.paid_at) || new Date()
+      if (pDate.getFullYear() === currentYear && pDate.getMonth() === currentMonth) {
+        totalReceivablePaidThisMonth += amount
       }
-    } else if (entry.type === 'payable') {
-      if (!isPaid) {
-        totalPayableOpen += amount
+    } else {
+      totalReceivableOpen += amount
+      totalReceivableOpenCount += 1
+      if (isOverdue) {
+        totalReceivableOverdue += amount
+        totalReceivableOverdueCount += 1
       }
     }
   })
 
-  return {
+  openPayables.forEach((entry) => {
+    totalPayableOpen += Number(entry.amount) || 0
+  })
+
+  const value: FinanceSummaryMetrics = {
     totalReceivableOpen,
     totalReceivableOverdue,
     totalReceivablePaidThisMonth,
@@ -1079,6 +1112,13 @@ export async function getFinanceMetrics(): Promise<FinanceSummaryMetrics> {
     totalReceivableOpenCount,
     totalReceivableOverdueCount,
   }
+  financeMetricsCache = { at: now, value }
+  return value
+}
+
+/** Invalida o cache de métricas — chamado a cada criação/edição/exclusão de lançamento. */
+export function invalidateFinanceMetricsCache(): void {
+  financeMetricsCache = null
 }
 
 /**

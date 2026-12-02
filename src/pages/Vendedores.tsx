@@ -932,19 +932,28 @@ export default function Vendedores() {
       setCollaborators(collabsData)
       setDepartments(deptsData)
 
-      // Background auth
+      // [0.0.1101] Background auth em PARALELO (antes: 2 consultas sequenciais por
+      // colaborador — ~2N requests, chegou a 52s de load). Continua em segundo
+      // plano: a tabela renderiza primeiro e os status preenchem em seguida.
       const statusEntries: Record<string, CollaboratorAuthInfo> = {}
-      for (const c of collabsData) {
-        if (c.email) {
+      setAuthStatusMap(statusEntries)
+      const authTasks = collabsData
+        .filter((c) => c.email)
+        .map(async (c) => {
           try {
             const info = await getCollaboratorAuthInfo(c)
-            statusEntries[c.id] = info
+            return [c.id, info] as const
           } catch {
-            /* ignore */
+            return null
           }
+        })
+      Promise.all(authTasks).then((results) => {
+        const merged: Record<string, CollaboratorAuthInfo> = { ...statusEntries }
+        for (const r of results) {
+          if (r) merged[r[0]] = r[1]
         }
-      }
-      setAuthStatusMap(statusEntries)
+        setAuthStatusMap(merged)
+      })
     } catch {
       toast({
         title: 'Erro ao carregar',
