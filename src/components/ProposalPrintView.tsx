@@ -282,7 +282,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                     key={sIdx}
                     className="text-gray-800 flex items-center justify-between gap-1 leading-snug"
                   >
-                    <span className="font-medium truncate">
+                    <span className="font-medium break-words min-w-0">
                       • {svcName}
                       {qty > 1 ? ` (${qty}x)` : ''}
                     </span>
@@ -307,15 +307,20 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         data-testid="proposal-print-area"
         className="proposal-print-root print-root bg-white text-black p-5 sm:p-6 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-normal print:leading-snug"
       >
-        {/* CABEÇALHO DA EMPRESA (Equalizado ao padrão do PDF exportado com azul #2070A0) */}
-        <div className="border-b-2 border-[#2070A0] pb-2.5 mb-3 flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 flex-1 min-w-0">
+        {/* CABEÇALHO DA EMPRESA (Equalizado ao padrão do PDF exportado com azul #2070A0).
+            [0.0.1078] MOBILE: em telas <640px o badge PROPOSTA COMERCIAL desce para
+            a linha de baixo (flex-col) e o logo encolhe — a razão social e o
+            endereço fluem em linhas normais em toda a largura (antes quebravam
+            uma palavra por linha porque o badge shrink-0 espremia o texto).
+            Na impressão/PDF a largura da folha (≥794px) mantém o layout sm: atual. */}
+        <div className="border-b-2 border-[#2070A0] pb-2.5 mb-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-3">
+          <div className="flex items-start gap-2.5 sm:gap-3 flex-1 min-w-0">
             {/* Logo em tamanho compacto para economia de folha A4 */}
             {(() => {
               const logoUrl = getCompanyLogoUrl(companyProfile)
               if (logoUrl && !logoFailed) {
                 return (
-                  <div className="h-16 w-28 bg-white rounded-lg flex items-center justify-center shrink-0 overflow-hidden">
+                  <div className="h-12 w-[4.5rem] sm:h-16 sm:w-28 bg-white rounded-lg flex items-center justify-center shrink-0 overflow-hidden">
                     <img
                       src={logoUrl}
                       alt={companyProfile?.legal_name || 'MRT BUSMAR'}
@@ -332,9 +337,9 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               )
             })()}
 
-            <div className="space-y-0.5 min-w-0">
+            <div className="space-y-0.5 min-w-0 flex-1">
               <h1
-                className="font-bold text-xl text-[#22301E] tracking-tight uppercase leading-none"
+                className="font-bold text-base sm:text-xl text-[#22301E] tracking-tight uppercase leading-tight sm:leading-none break-words"
                 style={{ fontFamily: "'Montserrat', sans-serif" }}
               >
                 {companyProfile?.legal_name || 'MRT BUSMAR'}
@@ -380,8 +385,8 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             </div>
           </div>
 
-          <div className="text-right shrink-0">
-            <div className="inline-block px-3 py-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg text-right">
+          <div className="text-left sm:text-right shrink-0 sm:text-right">
+            <div className="inline-block px-3 py-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg text-left sm:text-right">
               {/* Título unificado e limpo: PROPOSTA COMERCIAL com azul #2070A0 */}
               <span className="text-[10px] uppercase font-bold tracking-wider text-[#2070A0] block">
                 PROPOSTA COMERCIAL
@@ -394,7 +399,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               const commStatus = resolveCommercialStatus(proposal)
               const style = getCommercialStatusStyle(commStatus)
               return (
-                <div className="mt-1 flex justify-end">
+                <div className="mt-1 flex justify-start sm:justify-end">
                   <span
                     className="inline-block px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border print:border-gray-400"
                     style={{
@@ -457,8 +462,8 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         )}
 
         {/* DADOS DO CLIENTE & PROPOSTA (LAYOUT EQUALIZADO AO PDF COM AZUL #2070A0) */}
-        <div className="grid grid-cols-2 gap-3 bg-[#F8FAF7] p-2.5 rounded-xl border border-[#DCE8D6] mb-3 break-inside-avoid">
-          <div className="space-y-0.5">
+        <div className="grid grid-cols-1 min-[430px]:grid-cols-2 gap-3 bg-[#F8FAF7] p-2.5 rounded-xl border border-[#DCE8D6] mb-3 break-inside-avoid">
+          <div className="space-y-0.5 min-w-0">
             <h3 className="font-bold text-[10px] text-[#2070A0] uppercase tracking-wider mb-0.5">
               DADOS DO CLIENTE
             </h3>
@@ -480,7 +485,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             )}
           </div>
 
-          <div className="space-y-0.5 text-right">
+          <div className="space-y-0.5 text-right min-w-0">
             <h3 className="font-bold text-[10px] text-[#2070A0] uppercase tracking-wider mb-0.5">
               PARÂMETROS DA PROPOSTA
             </h3>
@@ -537,26 +542,30 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               <h3 className="font-bold text-[11px] text-[#2070A0] uppercase tracking-wider mb-1.5 pb-0.5">
                 PRODUTOS E SERVIÇOS
               </h3>
-              <table className="ps-items-table w-full text-left border-collapse border border-[#DCE8D6] text-[10.5px]">
+              {/* [0.0.1078] MOBILE: em telas <640px a tabela comprime (fonte/paddings
+                  menores, colunas de valor estreitas, descrição com quebra de
+                  palavra) para caber em ~360px sem cortar VALOR UNIT./SUBTOTAL.
+                  Na impressão/PDF a folha (≥640px de largura) mantém o layout sm: atual. */}
+              <table className="ps-items-table w-full table-fixed text-left border-collapse border border-[#DCE8D6] text-[9.5px] sm:text-[10.5px]">
                 {/* 0.0.1057: cabeçalho SEMPRE azul institucional com letra branca
                     (legível nos dois modos, com e sem valores) */}
                 <thead>
                   <tr className="bg-[#2070A0] text-white font-semibold border-b border-[#2070A0]">
                     {hasAnyCode && (
-                      <th className="border border-[#2070A0] py-1.5 px-3 w-28 text-center uppercase text-[9.5px]">
+                      <th className="border border-[#2070A0] py-1.5 px-2 sm:px-3 w-16 sm:w-28 text-center uppercase text-[8.5px] sm:text-[9.5px]">
                         CÓDIGO
                       </th>
                     )}
-                    <th className="border border-[#2070A0] py-1.5 px-2.5 uppercase text-[9.5px]">
+                    <th className="border border-[#2070A0] py-1.5 px-1.5 sm:px-2.5 uppercase text-[8.5px] sm:text-[9.5px]">
                       DESCRIÇÃO DOS SERVIÇOS / PEÇAS
                     </th>
-                    <th className="border border-[#2070A0] py-1.5 px-2 w-24 text-center uppercase text-[9.5px]">
+                    <th className="border border-[#2070A0] py-1.5 px-1 sm:px-2 w-[3.75rem] sm:w-24 text-center uppercase text-[8.5px] sm:text-[9.5px]">
                       QTD
                     </th>
-                    <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                    <th className="border border-[#2070A0] py-1.5 px-1 sm:px-2.5 w-[4.25rem] sm:w-28 text-right uppercase text-[8.5px] sm:text-[9.5px]">
                       VALOR UNIT.
                     </th>
-                    <th className="border border-[#2070A0] py-1.5 px-2.5 w-28 text-right uppercase text-[9.5px]">
+                    <th className="border border-[#2070A0] py-1.5 px-1 sm:px-2.5 w-[4.25rem] sm:w-28 text-right uppercase text-[8.5px] sm:text-[9.5px]">
                       SUBTOTAL
                     </th>
                   </tr>
@@ -578,23 +587,23 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                         className="border-b border-[#DCE8D6] align-middle even:bg-[#FDFEFC]"
                       >
                         {hasAnyCode && (
-                          <td className="border border-[#DCE8D6] py-1.5 px-3 text-center font-mono font-medium text-gray-700 whitespace-nowrap uppercase">
+                          <td className="border border-[#DCE8D6] py-1.5 px-2 sm:px-3 text-center font-mono font-medium text-gray-700 whitespace-nowrap uppercase">
                             {it.code || '-'}
                           </td>
                         )}
-                        <td className="border border-[#DCE8D6] py-1.5 px-2.5">
-                          <div className="font-bold text-[#22301E] leading-snug uppercase">
+                        <td className="border border-[#DCE8D6] py-1.5 px-1.5 sm:px-2.5 break-words min-w-0">
+                          <div className="font-bold text-[#22301E] leading-snug uppercase break-words">
                             {it.name}
                           </div>
                           {renderItemDescription(it, idx)}
                         </td>
-                        <td className="border border-[#DCE8D6] py-1.5 px-2 text-center font-mono text-gray-800 whitespace-nowrap uppercase">
+                        <td className="border border-[#DCE8D6] py-1.5 px-1 sm:px-2 text-center font-mono text-gray-800 whitespace-nowrap uppercase text-[9px] sm:text-[10.5px]">
                           {formatQty(it.quantity)} {it.unit || 'UN'}
                         </td>
-                        <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
+                        <td className="border border-[#DCE8D6] py-1.5 px-1 sm:px-2.5 text-right font-mono text-gray-800 whitespace-nowrap text-[9px] sm:text-[10.5px]">
                           {formatBRL(it.unitPrice)}
                         </td>
-                        <td className="border border-[#DCE8D6] py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
+                        <td className="border border-[#DCE8D6] py-1.5 px-1 sm:px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap text-[9px] sm:text-[10.5px]">
                           {formatBRL(it.subtotal)}
                         </td>
                       </tr>
@@ -605,11 +614,11 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
 
               {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (COM ESTILO EQUALIZADO AO PDF).
                   Vale nos dois modos (COM e SEM VALORES) na PS. */}
-              <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-3 mt-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg">
+              <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-0.5 pt-2 pb-1 px-3 mt-1.5 bg-[#F8FAF7] border border-[#2070A0] rounded-lg">
                 <span className="font-bold text-[11px] uppercase text-[#22301E] tracking-wide">
                   VALOR TOTAL DA PROPOSTA:
                 </span>
-                <span className="font-mono font-bold text-sm text-[#2E7D32]">
+                <span className="font-mono font-bold text-sm text-[#2E7D32] whitespace-nowrap">
                   {formatBRL(proposal.total)}
                 </span>
               </div>

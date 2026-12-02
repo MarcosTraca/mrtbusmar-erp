@@ -356,8 +356,8 @@ export default function VisualizacaoOSPublica() {
 
       {/* Card principal da OS */}
       <div className="max-w-4xl mx-auto bg-white rounded-3xl border border-[#DCE8D6] shadow-[0_10px_35px_rgba(32,112,160,0.08)] overflow-hidden print:border-0 print:shadow-none print:rounded-none">
-        {/* Cabeçalho azul institucional */}
-        <div className="text-white px-6 py-5" style={{ backgroundColor: AZUL }}>
+        {/* Cabeçalho azul institucional — [0.0.1078] padding reduzido no mobile */}
+        <div className="text-white px-4 py-4 sm:px-6 sm:py-5" style={{ backgroundColor: AZUL }}>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <p className="text-[11px] uppercase tracking-wider text-white/80 font-semibold">
@@ -384,8 +384,8 @@ export default function VisualizacaoOSPublica() {
           </div>
         </div>
 
-        {/* Dados do cliente */}
-        <div className="px-6 py-5 border-b border-[#EDF4E9] grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Dados do cliente — [0.0.1078] padding reduzido no mobile */}
+        <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-[#EDF4E9] grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: AZUL }}>
               Cliente
@@ -410,8 +410,8 @@ export default function VisualizacaoOSPublica() {
           </div>
         </div>
 
-        {/* Itens / descrição */}
-        <div className="px-6 py-5 border-b border-[#EDF4E9]">
+        {/* Itens / descrição — [0.0.1078] padding reduzido no mobile */}
+        <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-[#EDF4E9]">
           <p
             className="text-[11px] font-bold uppercase tracking-wider mb-3"
             style={{ color: AZUL }}
@@ -421,24 +421,34 @@ export default function VisualizacaoOSPublica() {
 
           {items.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="w-full table-fixed text-[11px] sm:text-xs">
                 <thead>
                   <tr className="border-b border-[#DCE8D6] bg-[#2070A0] text-white">
-                    <th className="text-left py-2 pr-3 text-white font-semibold">Descrição</th>
-                    <th className="text-center py-2 px-2 text-white font-semibold">Qtd.</th>
+                    <th className="text-left py-2 pr-2 sm:pr-3 text-white font-semibold">
+                      Descrição
+                    </th>
+                    <th className="text-center py-2 px-1 sm:px-2 text-white font-semibold w-[3.5rem]">
+                      Qtd.
+                    </th>
                     {items.some((i) => i.unitPrice != null) && (
-                      <th className="text-right py-2 px-2 text-white font-semibold">Unit.</th>
+                      <th className="text-right py-2 px-1 sm:px-2 text-white font-semibold w-[4.5rem] sm:w-auto">
+                        Unit.
+                      </th>
                     )}
                     {items.some((i) => i.subtotal != null) && (
-                      <th className="text-right py-2 pl-2 text-white font-semibold">Total</th>
+                      <th className="text-right py-2 pl-1 sm:pl-2 pr-1 sm:pr-2 text-white font-semibold w-[4.5rem] sm:w-auto">
+                        Total
+                      </th>
                     )}
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((it, idx) => (
                     <tr key={it.id || idx} className="border-b border-[#F0F6FA] last:border-0">
-                      <td className="py-2 pr-3 text-[#22301E]">
-                        <span className="font-medium">{it.name || it.description || 'Item'}</span>
+                      <td className="py-2 pr-2 sm:pr-3 text-[#22301E] break-words min-w-0">
+                        <span className="font-medium break-words">
+                          {it.name || it.description || 'Item'}
+                        </span>
                         {Array.isArray(it.serviceTypes) && it.serviceTypes.length > 0 && (
                           <span className="block text-[11px] text-[#6E7A68] mt-0.5">
                             {it.serviceTypes.join(' · ')}
@@ -451,14 +461,16 @@ export default function VisualizacaoOSPublica() {
                           </span>
                         )}
                       </td>
-                      <td className="text-center py-2 px-2 text-[#22301E]">{it.quantity}</td>
+                      <td className="text-center py-2 px-1 sm:px-2 text-[#22301E] whitespace-nowrap">
+                        {it.quantity}
+                      </td>
                       {items.some((i) => i.unitPrice != null) && (
-                        <td className="text-right py-2 px-2 text-[#22301E]">
+                        <td className="text-right py-2 px-1 sm:px-2 text-[#22301E] whitespace-nowrap">
                           {formatCurrency(it.unitPrice)}
                         </td>
                       )}
                       {items.some((i) => i.subtotal != null) && (
-                        <td className="text-right py-2 pl-2 text-[#22301E] font-semibold">
+                        <td className="text-right py-2 pl-1 sm:pl-2 pr-1 sm:pr-2 text-[#22301E] font-semibold whitespace-nowrap">
                           {formatCurrency(it.subtotal)}
                         </td>
                       )}
