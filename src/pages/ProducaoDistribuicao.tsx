@@ -88,8 +88,10 @@ import {
   summarizeOrderAllocationRows,
   summarizeExecutionEntries,
   collectOrderExecutionEntries,
-  type ExecutionUnitEntry,
-  type ExecutionUnitSummary,
+  toUnifiedOrderStatus,
+  isDistributionExcludedOrderStatus,
+  getUnifiedOrderStatusLabel,
+  type UnifiedOrderStatus,
 } from '@/lib/executionUnitStatus'
 import { ExecutionUnitStatusBadges } from '@/components/ExecutionUnitStatusBadges'
 
@@ -449,16 +451,23 @@ export default function ProducaoDistribuicao() {
       let ret = 0
 
       visibleOrdersForStats.forEach((o) => {
+        // [0.0.1073] Status canônico unificado (mesma fonte da OS): avisado_cliente,
+        // pausada, cancelada e entregue NÃO entram como pendentes na Distribuição —
+        // Avisado Cliente e Entregue vivem só na OS (comercial/financeiro).
+        const orderStatus = toUnifiedOrderStatus(o.status)
+        const isDistributionExcluded =
+          isDistributionExcludedOrderStatus(orderStatus) || orderStatus === 'pausada'
+        if (isDistributionExcluded) return
         const oAllocs = allocsByOrder.get(o.id) || []
         const isRetrabalho =
-          o.status?.toUpperCase() === 'RETRABALHO' ||
+          orderStatus === 'retrabalho' ||
           oAllocs.some((a) => {
             if (a.status === 'RETRABALHO') return true
             const tagStatuses = parseJsonMapSafe(a.tag_statuses)
             return Object.values(tagStatuses).some((s) => String(s).toUpperCase() === 'RETRABALHO')
           })
 
-        if (isRetrabalho) {
+        if (orderStatus === 'retrabalho' || (isRetrabalho && !isDistributionExcluded)) {
           ret++
           return
         }
@@ -1513,22 +1522,17 @@ export default function ProducaoDistribuicao() {
       }
 
       if (statusFilter !== 'TODOS') {
+        // [0.0.1073] Normaliza pelo valor canônico unificado (mesma fonte da OS).
+        const os = toUnifiedOrderStatus(o.status)
         if (
           statusFilter === 'PENDENTES' &&
-          o.status !== 'Enviado a Produção' &&
-          o.status !== 'Aberta' &&
-          o.status !== 'em_aberto'
+          !['enviado a producao', 'aberta', 'em_aberto'].includes(os)
         )
           return false
-        if (statusFilter === 'EM PRODUÇÃO' && o.status !== 'em_producao') return false
-        if (statusFilter === 'RETRABALHO' && o.status !== 'retrabalho') return false
-        if (statusFilter === 'PRONTAS' && o.status !== 'pronta') return false
-        if (
-          statusFilter === 'RETIRADAS' &&
-          o.status !== 'entregue' &&
-          (o.status as any) !== 'retirado'
-        )
-          return false
+        if (statusFilter === 'EM PRODUÇÃO' && os !== 'em_producao') return false
+        if (statusFilter === 'RETRABALHO' && os !== 'retrabalho') return false
+        if (statusFilter === 'PRONTAS' && os !== 'pronta') return false
+        if (statusFilter === 'RETIRADAS' && os !== 'entregue') return false
       }
 
       if (searchTerm.trim()) {
@@ -1962,20 +1966,22 @@ export default function ProducaoDistribuicao() {
         const clientName = ord.client_name || ord.expand?.client?.name || '-'
         const itemText = ord.service_type || ord.description || '-'
         const execSummary = getOrderExecutionSummary(ord)
+        // [0.0.1073] Rótulo do PDF usa a lista unificada (mesmos nomes da OS)
+        const ordStatusPdf = toUnifiedOrderStatus(ord.status)
         const isRetrabalhoOrd =
-          ord.status?.toUpperCase() === 'RETRABALHO' ||
+          ordStatusPdf === 'retrabalho' ||
           orderAllocs.some((a) => {
             if (a.status === 'RETRABALHO') return true
             const tagStatuses = parseJsonMapSafe(a.tag_statuses)
             return Object.values(tagStatuses).some((s) => String(s).toUpperCase() === 'RETRABALHO')
           })
         const orderRetirada = getOrderRetiradaDisplay(ord.id)
-        const isPronta = isExecutionUnitReady(execSummary) || ord.status?.toUpperCase() === 'PRONTA'
+        const isPronta = isExecutionUnitReady(execSummary) || ordStatusPdf === 'pronta'
         const statusLabel = isPronta
           ? 'FINALIZADO'
           : isRetrabalhoOrd
             ? 'RETRABALHO'
-            : ord.status?.toUpperCase() || 'ABERTA'
+            : getUnifiedOrderStatusLabel(ordStatusPdf) || 'ABERTA'
         const statusColor: [number, number, number] = isPronta
           ? [0x15 / 255, 0x80 / 255, 0x3d / 255]
           : isRetrabalhoOrd
@@ -2307,7 +2313,8 @@ export default function ProducaoDistribuicao() {
                   },
                   {
                     header: 'STATUS DA PRODUÇÃO',
-                    formatter: (ord: ServiceOrderModel) => (ord.status || 'ABERTA').toUpperCase(),
+                    formatter: (ord: ServiceOrderModel) =>
+                      getUnifiedOrderStatusLabel(toUnifiedOrderStatus(ord.status)) || 'ABERTA',
                   },
                   {
                     header: 'UNIDADE DE EXECUÇÃO',
@@ -2534,9 +2541,10 @@ export default function ProducaoDistribuicao() {
                     ord.order_year,
                   )
                   const execSummary = getOrderExecutionSummary(ord)
+                  const ordStatus = toUnifiedOrderStatus(ord.status) as UnifiedOrderStatus
                   const orderAllocs = allocations.filter((a) => a.service_order === ord.id)
                   const isRetrabalhoOrd =
-                    ord.status?.toUpperCase() === 'RETRABALHO' ||
+                    ordStatus === 'retrabalho' ||
                     orderAllocs.some((a) => {
                       if (a.status === 'RETRABALHO') return true
                       const tagStatuses = parseJsonMapSafe(a.tag_statuses)
@@ -2580,20 +2588,34 @@ export default function ProducaoDistribuicao() {
                         </div>
                       </td>
 
-                      {/* STATUS */}
+                      {/* STATUS — [0.0.1073] reflete o status da OS via lista unificada
+                          (mesmos nomes da OS: ENVIADO A PRODUÇÃO, EM PRODUÇÃO, AGUARDANDO
+                          MATERIAL, PAUSADA, RETRABALHO, PRONTA/FINALIZADO…). Avisado
+                          Cliente e Entregue NÃO aparecem aqui (só na OS). */}
                       <td className="py-2.5 px-4 whitespace-nowrap">
-                        {isExecutionUnitReady(execSummary) ||
-                        ord.status?.toUpperCase() === 'PRONTA' ? (
+                        {isExecutionUnitReady(execSummary) || ordStatus === 'pronta' ? (
                           <Badge className="font-bold text-[10px] uppercase bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] border px-2.5 py-0.5">
                             {EXECUTION_READY_LABEL}
                           </Badge>
-                        ) : isRetrabalhoOrd ? (
+                        ) : ordStatus === 'pausada' ? (
+                          <Badge className="font-bold text-[10px] uppercase bg-[#E2E8F0] text-[#334155] border-[#CBD5E1] border px-2.5 py-0.5">
+                            PAUSADA
+                          </Badge>
+                        ) : ordStatus === 'avisado_cliente' ? (
+                          <Badge className="font-bold text-[10px] uppercase bg-[#F3E8FF] text-[#7C3AED] border-[#DDD6FE] border px-2.5 py-0.5">
+                            {getUnifiedOrderStatusLabel(ordStatus)}
+                          </Badge>
+                        ) : ordStatus === 'entregue' ? (
+                          <Badge className="font-bold text-[10px] uppercase bg-[#E0E7FF] text-[#4338CA] border-[#C7D2FE] border px-2.5 py-0.5">
+                            ENTREGUE
+                          </Badge>
+                        ) : ordStatus === 'retrabalho' || isRetrabalhoOrd ? (
                           <Badge className="font-bold text-[10px] uppercase bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74] border px-2.5 py-0.5">
                             RETRABALHO
                           </Badge>
                         ) : (
                           <Badge className="font-bold text-[10px] uppercase bg-[#E3EEF6] text-[#1B5E86] border-[#D6E3EE] border px-2.5 py-0.5">
-                            {ord.status?.toUpperCase() || 'ABERTA'}
+                            {getUnifiedOrderStatusLabel(ordStatus) || 'ABERTA'}
                           </Badge>
                         )}
                       </td>

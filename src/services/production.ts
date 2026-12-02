@@ -5,7 +5,7 @@ import {
   type ServiceOrderModel,
 } from './serviceOrders'
 import { syncReceivablesFromServiceOrder } from './finance'
-import { collectOrderExecutionEntries } from '@/lib/executionUnitStatus'
+import { collectOrderExecutionEntries, isManualHoldOrderStatus } from '@/lib/executionUnitStatus'
 
 export type ProductionUnitType = 'MATRIZ' | 'FILIAL'
 
@@ -783,6 +783,10 @@ export async function syncServiceOrderStatusFromAllocations(
   const currentNorm = String(order?.status || '')
     .trim()
     .toLowerCase()
+  // [0.0.1073] Status manual gravado pela OS (pausada/retrabalho/avisado cliente/cancelada)
+  // vence: a sincronização automática das alocações NÃO sobrescreve um hold manual —
+  // o usuário volta a evoluir automático apenas quando trocar o status na própria OS.
+  if (isManualHoldOrderStatus(order?.status)) return null
   const canDescend = currentRank > 0 && target !== currentNorm
   if (targetRank > currentRank || canDescend) {
     await updateServiceOrder(orderId, { status: target })
@@ -861,6 +865,8 @@ export async function syncServiceOrdersStatusesFromAllocations(
     }
 
     const target = consolidateProductionStatusFromAllocations(allocs, currentItems)
+    // [0.0.1073] Hold manual gravado pela OS nunca é sobrescrito pela automação.
+    if (isManualHoldOrderStatus((ord as any).status)) continue
     const currentRank =
       OS_STATUS_ELEVATION_RANK[
         String(ord.status || '')
