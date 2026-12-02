@@ -70,6 +70,7 @@ import {
   Bot,
   HeartPulse,
   ShieldAlert,
+  Star,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -398,6 +399,13 @@ export default function Layout() {
       path: '/relatorios/patrimonio',
       icon: Landmark,
       visible: isMenuVisible('patrimonio'),
+    },
+    {
+      key: 'relatorios_avaliacao_atendimento',
+      name: 'AVALIAÇÃO POR ATENDIMENTO',
+      path: '/relatorios/avaliacao-atendimento',
+      icon: Star,
+      visible: isMenuVisible('relatorios'),
     },
   ].filter((item) => item.visible)
 
@@ -893,6 +901,8 @@ export default function Layout() {
     if (path.startsWith('/relatorios/compras')) return 'Relatório de Compras'
     if (path.startsWith('/relatorios/manutencao')) return 'Relatório de Controle de Manutenção'
     if (path.startsWith('/relatorios/patrimonio')) return 'Relatório de Patrimônio'
+    if (path.startsWith('/relatorios/avaliacao-atendimento'))
+      return 'Relatório de Avaliação por Atendimento'
     if (path.startsWith('/relatorios')) return 'Relatórios'
     if (path.startsWith('/painel')) return 'Painel Geral'
     if (path.startsWith('/crm/leads/novo')) return 'Novo Lead — Crm'

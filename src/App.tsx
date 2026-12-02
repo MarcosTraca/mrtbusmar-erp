@@ -95,6 +95,7 @@ import RelatorioFinanceiro from '@/pages/relatorios/RelatorioFinanceiro'
 import RelatorioCompras from '@/pages/relatorios/RelatorioCompras'
 import RelatorioManutencao from '@/pages/relatorios/RelatorioManutencao'
 import RelatorioPatrimonio from '@/pages/relatorios/RelatorioPatrimonio'
+import RelatorioAvaliacaoAtendimento from '@/pages/relatorios/RelatorioAvaliacaoAtendimento'
 import { useLocation } from 'react-router-dom'
 import { RoleRouteGuard } from '@/components/RoleRouteGuard'
 import { AdminOnlyRouteGuard } from '@/components/AdminOnlyRouteGuard'
@@ -775,6 +776,17 @@ function AppRoutes() {
               element={
                 <RoleRouteGuard moduleKey="patrimonio" moduleName="RELATÓRIO DE PATRIMÔNIO">
                   <RelatorioPatrimonio />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/relatorios/avaliacao-atendimento"
+              element={
+                <RoleRouteGuard
+                  moduleKey="relatorios"
+                  moduleName="RELATÓRIO DE AVALIAÇÃO POR ATENDIMENTO"
+                >
+                  <RelatorioAvaliacaoAtendimento />
                 </RoleRouteGuard>
               }
             />

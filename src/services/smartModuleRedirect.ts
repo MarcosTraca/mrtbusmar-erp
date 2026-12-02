@@ -36,6 +36,7 @@ export const MODULE_SUBROUTES: Record<ModuleWithSubroutes, SubRouteDef[]> = {
     { key: 'compras', path: '/relatorios/compras' },
     { key: 'manutencao', path: '/relatorios/manutencao' },
     { key: 'patrimonio', path: '/relatorios/patrimonio' },
+    { key: 'relatorios', path: '/relatorios/avaliacao-atendimento' },
   ],
 }
 
