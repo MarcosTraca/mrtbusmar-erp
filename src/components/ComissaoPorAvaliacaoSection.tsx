@@ -61,6 +61,9 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [cfg, setCfg] = useState<EvaluationCommissionConfig>(DEFAULT_EVALUATION_COMMISSION)
+  // [0.0.1093] Assinatura do que está GRAVADO no banco — base do aviso de
+  // alterações pendentes (o usuário confundia o SALVAR da ficha com o da seção).
+  const [savedSig, setSavedSig] = useState('')
   const [evals, setEvals] = useState<EvaluationRecord[]>([])
   // [0.0.1091] Texto cru digitado por campo, enquanto digita — permite "-" e
   // vírgula sem o input descartar o sinal (type=number devolve "" para "-").
@@ -80,6 +83,9 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
     todos: { start: '', end: '' },
   }
 
+  const sigOf = (c: EvaluationCommissionConfig) =>
+    [c.valor5, c.valor4, c.valor3, c.valor2, c.valor1, c.descontarNegativas].join('|')
+
   const load = useCallback(async () => {
     setLoading(true)
     try {
@@ -88,6 +94,7 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
         listEvaluationRecords(),
       ])
       setCfg(loadedCfg)
+      setSavedSig(sigOf(loadedCfg))
       setRawValues({}) // [0.0.1091] recarrega limpa texto pendente de digitação
       setEvals(records)
       const p = periodos[defaultPeriod] || periodos.todos
@@ -124,6 +131,12 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
 
   const grandTotal = useMemo(() => totals.reduce((acc, t) => acc + t.total, 0), [totals])
 
+  // [0.0.1093] "Sujo" = config difere do que o banco gravou OU há texto de
+  // digitação pendente. O aviso amarelo deixa claro que o SALVAR da FICHA do
+  // topo NÃO grava estes valores — só o botão da própria seção grava.
+  const pendingRaw = Object.keys(rawValues).length > 0
+  const dirty = savedSig !== '' ? sigOf(cfg) !== savedSig || pendingRaw : pendingRaw
+
   const handleSave = async () => {
     setSaving(true)
     try {
@@ -131,10 +144,11 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
       // devolveu (mata "salvou" fantasma quando a escrita não persiste).
       const saved = await saveEvaluationCommissionConfig(normalizeEvaluationCommissionConfig(cfg))
       setCfg(saved)
+      setSavedSig(sigOf(saved))
       setRawValues({})
       toast({
-        title: 'Valores salvos',
-        description: `Gravado no banco: 5★ ${saved.valor5} · 4★ ${saved.valor4} · 3★ ${saved.valor3} · 2★ ${saved.valor2} · 1★ ${saved.valor1}.`,
+        title: 'Comissão por avaliação salva',
+        description: `Valores gravados no banco de dados: 5★ ${saved.valor5} · 4★ ${saved.valor4} · 3★ ${saved.valor3} · 2★ ${saved.valor2} · 1★ ${saved.valor1}.`,
       })
     } catch (err) {
       console.warn('Erro ao salvar valores da comissão por avaliação:', err)
@@ -208,6 +222,14 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
           {cfg.updated_by ? ` por ${cfg.updated_by}` : ''} em {fmtDia(cfg.updated)}
         </div>
       )}
+      {dirty && !loading && (
+        <div className="px-3 py-1.5 bg-[#FEF3C7] dark:bg-[#3A2E10] text-[10px] font-bold uppercase text-[#92400E] dark:text-[#FCD34D] border-b border-[#FCD34D]/60 flex flex-wrap items-center gap-x-2">
+          <span className="text-[9px]">⚠</span>
+          <span>
+            Alterações ainda não gravadas — o botão SALVAR DA FICHA não grava estes valores.
+          </span>
+        </div>
+      )}
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#5A6D80] dark:text-[#94A3B8]">
           <Loader2 className="h-4 w-4 animate-spin" /> CARREGANDO AVALIAÇÕES...
@@ -271,7 +293,7 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
                   type="button"
                   onClick={handleSave}
                   disabled={saving}
-                  className={HEADER_BTN_CLASS}
+                  className={`${HEADER_BTN_CLASS} ${dirty ? 'motion-safe:animate-pulse' : ''}`}
                   style={HEADER_BTN_STYLE}
                   aria-label="Salvar valores da comissão por avaliação"
                 >
