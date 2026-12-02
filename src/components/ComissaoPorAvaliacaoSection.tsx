@@ -1,0 +1,381 @@
+/**
+ * [0.0.1087] COMISSÃO POR AVALIAÇÃO — seção reutilizável
+ * Renderiza a tabela de valores editável por nota (persistida em app_config) e
+ * os totais por vendedor no período. Usada em:
+ *  - RH – Colaboradores, aba COMISSÃO (Vendedores.tsx)
+ *  - Financeiro – Colaboradores (Financeiro.tsx, aba "Colaboradores")
+ * Cálculo: notas 4-5 pagam o valor configurado; notas 1-3 descontam (o usuário
+ * define o valor de cada nota, inclusive negativo).
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { Star, Loader2, Save, RotateCcw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
+import { useToast } from '@/hooks/use-toast'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import {
+  DEFAULT_EVALUATION_COMMISSION,
+  aggregateBySeller,
+  filterEvalsByDateRange,
+  getEvaluationCommissionConfig,
+  listEvaluationRecords,
+  normalizeEvaluationCommissionConfig,
+  saveEvaluationCommissionConfig,
+  type EvaluationCommissionConfig,
+  type EvaluationRecord,
+  type SellerEvaluationTotals,
+} from '@/services/evaluationCommission'
+
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+const fmtDia = (raw: string) => {
+  const d = new Date(raw)
+  if (isNaN(d.getTime())) return raw?.slice(0, 10) || '—'
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
+}
+
+const STAR_FIELDS: Array<{ key: keyof EvaluationCommissionConfig; label: string; hint: string }> = [
+  { key: 'valor5', label: '5 ESTRELAS', hint: 'paga por avaliação' },
+  { key: 'valor4', label: '4 ESTRELAS', hint: 'paga por avaliação' },
+  { key: 'valor3', label: '3 ESTRELAS', hint: 'desconta se negativo' },
+  { key: 'valor2', label: '2 ESTRELAS', hint: 'desconta se negativo' },
+  { key: 'valor1', label: '1 ESTRELA', hint: 'desconta se negativo' },
+]
+
+interface Props {
+  /** Título do cabeçalho azul da seção. */
+  title?: string
+  /** default 'mes' = mês corrente; 'todos' = todo o histórico. */
+  defaultPeriod?: 'mes' | 'todos'
+  compact?: boolean
+}
+
+const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
+  title = 'COMISSÃO POR AVALIAÇÃO',
+  defaultPeriod = 'mes',
+  compact = false,
+}) => {
+  const { toast } = useToast()
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [cfg, setCfg] = useState<EvaluationCommissionConfig>(DEFAULT_EVALUATION_COMMISSION)
+  const [evals, setEvals] = useState<EvaluationRecord[]>([])
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
+  const [expanded, setExpanded] = useState<string | null>(null)
+
+  const periodos: Record<string, { start: string; end: string }> = {
+    mes: (() => {
+      const n = new Date()
+      return {
+        start: `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-01`,
+        end: `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(new Date(n.getFullYear(), n.getMonth() + 1, 0)).padStart(2, '0')}`,
+      }
+    })(),
+    todos: { start: '', end: '' },
+  }
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [loadedCfg, records] = await Promise.all([
+        getEvaluationCommissionConfig(),
+        listEvaluationRecords(),
+      ])
+      setCfg(loadedCfg)
+      setEvals(records)
+      const p = periodos[defaultPeriod] || periodos.todos
+      setStartDate(p.start)
+      setEndDate(p.end)
+    } catch (err) {
+      console.warn('Erro ao carregar comissão por avaliação:', err)
+      toast({
+        title: 'Erro ao carregar comissão por avaliação',
+        description: 'Não foi possível buscar as avaliações ou a configuração de valores.',
+        variant: 'destructive',
+      })
+    } finally {
+      setLoading(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultPeriod])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const periodEvals = useMemo(
+    () => filterEvalsByDateRange(evals, startDate, endDate),
+    [evals, startDate, endDate],
+  )
+
+  const totals = useMemo<SellerEvaluationTotals[]>(() => {
+    const visiveis = periodEvals
+    if (!visiveis.length) return []
+    const t = aggregateBySeller(visiveis, cfg)
+    return t
+  }, [periodEvals, cfg])
+
+  const grandTotal = useMemo(() => totals.reduce((acc, t) => acc + t.total, 0), [totals])
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      await saveEvaluationCommissionConfig(normalizeEvaluationCommissionConfig(cfg))
+      toast({
+        title: 'Valores salvos',
+        description: 'A comissão por avaliação passa a usar os novos valores.',
+      })
+    } catch (err) {
+      console.warn('Erro ao salvar valores da comissão por avaliação:', err)
+      toast({
+        title: 'Erro ao salvar',
+        description: 'Não foi possível gravar os valores da comissão por avaliação.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const setValor = (key: keyof EvaluationCommissionConfig, raw: string) => {
+    const n = Number(raw)
+    setCfg((prev) => ({ ...prev, [key]: isNaN(n) ? 0 : n }))
+  }
+
+  const handleReset = () => setCfg(DEFAULT_EVALUATION_COMMISSION)
+
+  return (
+    <div
+      className={`rounded-2xl overflow-hidden border border-[#D6E3EE] dark:border-[#334155] bg-white dark:bg-[#1A2018] shadow-xs ${
+        compact ? '' : 'space-y-0'
+      }`}
+    >
+      {/* Cabeçalho azul institucional */}
+      <div className="px-3 py-2.5 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-white">
+          <Star className="h-4 w-4 fill-[#F59E0B] text-[#F59E0B]" />
+          <span className="text-xs font-bold uppercase tracking-wide">{title}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="h-8 w-36 text-[11px] rounded-lg bg-white/95 text-[#154C6D] border-white/40 font-semibold"
+            aria-label="Data inicial das avaliações"
+          />
+          <span className="text-white/80 text-xs font-bold">até</span>
+          <Input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="h-8 w-36 text-[11px] rounded-lg bg-white/95 text-[#154C6D] border-white/40 font-semibold"
+            aria-label="Data final das avaliações"
+          />
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#5A6D80] dark:text-[#94A3B8]">
+          <Loader2 className="h-4 w-4 animate-spin" /> CARREGANDO AVALIAÇÕES...
+        </div>
+      ) : (
+        <div className="p-3 space-y-3">
+          {/* Tabela de valores editável por nota */}
+          <div className="rounded-xl border border-[#D6E3EE] dark:border-[#334155] overflow-hidden">
+            <div className="px-3 py-2 bg-[#EBF3F8] dark:bg-[#1E3A52] text-[10px] font-bold uppercase text-[#2070A0] dark:text-[#6DB8E8] border-b border-[#D6E3EE] dark:border-[#334155]">
+              VALOR POR NOTA (R$) — definido por você
+            </div>
+            <div className="p-3 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              {STAR_FIELDS.map(({ key, label, hint }) => (
+                <div key={key} className="space-y-1">
+                  <Label
+                    htmlFor={`cfg-${key}`}
+                    className="text-[10px] font-bold text-[#5A6D80] dark:text-[#94A3B8] uppercase flex items-center gap-1"
+                  >
+                    <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" /> {label}
+                  </Label>
+                  <Input
+                    id={`cfg-${key}`}
+                    type="number"
+                    step="0.01"
+                    value={String(cfg[key])}
+                    onChange={(e) => setValor(key, e.target.value)}
+                    className="h-9 text-sm font-mono font-semibold rounded-lg"
+                    inputMode="decimal"
+                    aria-label={label}
+                  />
+                  <p className="text-[9px] text-[#8A9AA8] dark:text-[#64748B] uppercase">{hint}</p>
+                </div>
+              ))}
+            </div>
+            <div className="px-3 pb-3 flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="descontar-negativas"
+                  checked={cfg.descontarNegativas}
+                  onCheckedChange={(v) =>
+                    setCfg((prev) => ({ ...prev, descontarNegativas: v === true }))
+                  }
+                />
+                <Label
+                  htmlFor="descontar-negativas"
+                  className="text-[11px] font-semibold text-[#1B2A38] dark:text-[#E2E8F0] cursor-pointer uppercase"
+                >
+                  Avaliação negativa (1–3★) desconta
+                </Label>
+              </div>
+              <div className="flex items-center gap-2 ml-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleReset}
+                  className="h-8 text-[11px] rounded-lg uppercase font-bold"
+                  aria-label="Restaurar valores padrão"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Padrão
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={saving}
+                  className={HEADER_BTN_CLASS}
+                  style={HEADER_BTN_STYLE}
+                  aria-label="Salvar valores da comissão por avaliação"
+                >
+                  {saving ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  <span className="text-white">SALVAR VALORES</span>
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Totais por vendedor */}
+          <div className="rounded-xl border border-[#D6E3EE] dark:border-[#334155] overflow-hidden">
+            <div className="px-3 py-2 bg-[#EBF3F8] dark:bg-[#1E3A52] flex flex-wrap items-center justify-between gap-2 border-b border-[#D6E3EE] dark:border-[#334155]">
+              <span className="text-[10px] font-bold uppercase text-[#2070A0] dark:text-[#6DB8E8]">
+                TOTAL POR VENDEDOR — {periodEvals.length} avaliação(ões) no período
+              </span>
+              <span className="text-xs font-bold uppercase text-[#1B2A38] dark:text-[#E2E8F0]">
+                Total geral:{' '}
+                <span className="text-[#2070A0] dark:text-[#6DB8E8]">{brl(grandTotal)}</span>
+              </span>
+            </div>
+            {totals.length === 0 ? (
+              <p className="px-3 py-8 text-center text-xs text-[#5A6D80] dark:text-[#94A3B8] uppercase">
+                Nenhuma avaliação registrada no período.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-left text-[10px] uppercase text-[#5A6D80] dark:text-[#94A3B8] border-b border-[#D6E3EE] dark:border-[#334155]">
+                      <th className="px-3 py-2">Vendedor</th>
+                      <th className="px-2 py-2 text-center">5★</th>
+                      <th className="px-2 py-2 text-center">4★</th>
+                      <th className="px-2 py-2 text-center">3★</th>
+                      <th className="px-2 py-2 text-center">2★</th>
+                      <th className="px-2 py-2 text-center">1★</th>
+                      <th className="px-3 py-2 text-right">Comissão</th>
+                      <th className="px-3 py-2 w-8" aria-hidden />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {totals.map((t) => (
+                      <React.Fragment key={t.seller}>
+                        <tr className="border-b border-[#E2E8F0] dark:border-[#334155] hover:bg-[#F8FAFC] dark:hover:bg-[#141E2B]">
+                          <td className="px-3 py-2 font-semibold text-[#1B2A38] dark:text-[#E2E8F0]">
+                            {t.seller}
+                          </td>
+                          {[t.count5, t.count4, t.count3, t.count2, t.count1].map((c, i) => (
+                            <td
+                              key={i}
+                              className="px-2 py-2 text-center text-[#5A6D80] dark:text-[#94A3B8]"
+                            >
+                              {c > 0 ? c : '–'}
+                            </td>
+                          ))}
+                          <td
+                            className={`px-3 py-2 text-right font-bold ${
+                              t.total < 0
+                                ? 'text-[#B85D19] dark:text-[#FFAB91]'
+                                : 'text-[#2E7D32] dark:text-[#A5D6A7]'
+                            }`}
+                          >
+                            {brl(t.total)}
+                          </td>
+                          <td className="px-2 py-2">
+                            <button
+                              type="button"
+                              onClick={() => setExpanded(expanded === t.seller ? null : t.seller)}
+                              className="text-[10px] font-bold uppercase text-[#2070A0] dark:text-[#6DB8E8] hover:underline"
+                              aria-expanded={expanded === t.seller}
+                              aria-label={`Detalhar avaliações de ${t.seller}`}
+                            >
+                              {expanded === t.seller ? 'FECHAR' : 'DETALHES'}
+                            </button>
+                          </td>
+                        </tr>
+                        {expanded === t.seller && (
+                          <tr className="border-b border-[#E2E8F0] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#141E2B]">
+                            <td colSpan={8} className="px-4 py-2">
+                              <ul className="space-y-1.5">
+                                {t.details.map((d) => (
+                                  <li
+                                    key={d.id}
+                                    className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]"
+                                  >
+                                    <span className="font-semibold text-[#2070A0] dark:text-[#6DB8E8] w-20 shrink-0">
+                                      {fmtDia(d.dateRaw)}
+                                    </span>
+                                    <span className="font-semibold text-[#1B2A38] dark:text-[#E2E8F0] min-w-32 flex-1">
+                                      {d.clientName}
+                                      {d.proposalNumber && (
+                                        <span className="text-[#5A6D80] dark:text-[#94A3B8] font-normal">
+                                          {' '}
+                                          · PS {d.proposalNumber}
+                                        </span>
+                                      )}
+                                    </span>
+                                    <span className="font-bold text-[#F59E0B]">{d.rating}★</span>
+                                    <span
+                                      className={`font-bold w-16 text-right ${
+                                        d.value < 0
+                                          ? 'text-[#B85D19] dark:text-[#FFAB91]'
+                                          : 'text-[#2E7D32] dark:text-[#A5D6A7]'
+                                      }`}
+                                    >
+                                      {brl(d.value)}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <p className="text-[10px] text-[#8A9AA8] dark:text-[#64748B] uppercase leading-relaxed">
+            Notas 4–5 pagam o valor configurado; notas 1–3 descontam quando marcado. Fonte:
+            avaliações registradas nas PS (campo responsible da proposta).
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default ComissaoPorAvaliacaoSection

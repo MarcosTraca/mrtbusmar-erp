@@ -90,6 +90,7 @@ import {
   MIGRATION_PERMISSION_DENIED_MESSAGE,
 } from '@/services/clientMigrationPermissions'
 import { getClients, type ClientModel } from '@/services/clients'
+import ComissaoPorAvaliacaoSection from '@/components/ComissaoPorAvaliacaoSection'
 import { getDepartments, type DepartmentModel } from '@/services/departments'
 import {
   setCollaboratorPassword,
@@ -3032,6 +3033,8 @@ export default function Vendedores() {
             {/* ABA 2: COMISSÃO (Percentual, Apuração sobre vendas, Atrasos, etc)  */}
             {/* =================================================================== */}
             <TabsContent value="comissao" className="space-y-4 py-3">
+              {/* [0.0.1087] COMISSÃO POR AVALIAÇÃO — valores por estrela definidos pelo usuário */}
+              <ComissaoPorAvaliacaoSection defaultPeriod="mes" />
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8D6]">
                   <div>

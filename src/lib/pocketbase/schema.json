@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T03:01:13.951Z",
+  "generatedAt": "2026-12-02T03:20:43.532Z",
   "collections": [
     {
       "name": "users",
@@ -8606,6 +8606,19 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_fin_hist_entry ON finance_history (entry_id, created DESC)"]
+    },
+    {
+      "name": "evaluation_commission_settings",
+      "type": "base",
+      "apiRules": {
+        "list": null,
+        "view": null,
+        "create": null,
+        "update": "",
+        "delete": ""
+      },
+      "fields": [],
+      "indexes": []
     }
   ]
 }
