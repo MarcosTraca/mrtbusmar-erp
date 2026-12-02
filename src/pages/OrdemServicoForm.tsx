@@ -3345,6 +3345,8 @@ export function OrdemServicoForm() {
     setOrderAllocations((prev) => {
       let changed = false
       const next = prev.map((a) => {
+        // Alocação editada manualmente nunca é realinhada ao cadastro
+        if (a.touched) return a
         const realign = (dict?: Record<string, string>) => {
           const out: Record<string, string> = { ...(dict || {}) }
           Object.keys(out).forEach((k) => {
