@@ -521,11 +521,11 @@ export async function getServiceOrders(
   } = {
     sort: '-created',
     expand: 'client,responsible_user',
+    // [0.0.1100/0.0.1102] além dos expands projetados, exclui do corpo da linha os JSONs pesados
+    // que a LISTA não usa (anexos, comentários internos, dados logísticos de transporte/
+    // terceirização/volumes, retiradas parciais). 'items' e 'installments_data' ficam:
+    // a coluna de unidades de execução e o resumo de pagamento da tabela dependem deles.
     fields:
-      // [0.0.1100] além dos expands projetados, exclui do corpo da linha os JSONs pesados
-      // que a LISTA não usa (anexos, comentários internos, dados logísticos de transporte/
-      // terceirização/volumes, retiradas parciais). 'items' e 'installments_data' ficam:
-      // a coluna de unidades de execução e o resumo de pagamento da tabela dependem deles.
       '-attachments_data,-internal_comments,-item_withdrawals,-transporte_dados,' +
       '-terceirizado_dados,-frete_terceirizado_dados,-volume_items,-value_composition,' +
       '*,expand.client.id,expand.client.name,expand.client.trade_name,expand.client.cnpj,expand.client.cpf,' +
@@ -543,9 +543,9 @@ export async function getServiceOrders(
     ...r,
     items: parseOrderItems(r.items),
     installments_data: parseOrderInstallments(r.installments_data),
-    attachments_data: parseOrderAttachments(r.attachments_data),
+    attachments_data: parseOrderAttachments(r.attachments_data), // cortado na projeção: []
     // [0.0.904] retiradas parciais: campo JSON próprio da OS (histórico permanente)
-    item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals),
+    item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals), // cortado na projeção: []
   })) as any
 
   // Filtro por Vendedor / Responsável

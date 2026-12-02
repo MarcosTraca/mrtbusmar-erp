@@ -632,7 +632,11 @@ export async function getServiceProposals(
   } = {
     sort: '-created',
     expand: 'client',
+    // [0.0.1102] além dos expands projetados, corta do corpo da linha os JSONs pesados
+    // que a LISTA não usa (anexos e comentários internos da ficha). 'items' e
+    // 'installments_data' ficam: a busca ampla da listagem e os totais dependem deles.
     fields:
+      '-attachments_data,-internal_comments,' +
       '*,expand.client.id,expand.client.name,expand.client.trade_name,expand.client.cnpj,expand.client.cpf,' +
       'expand.client.phone,expand.client.whatsapp,expand.client.email,expand.client.person_type,' +
       'expand.client.purchase_email,expand.client.finance_email,expand.client.invoice_email,' +
@@ -653,8 +657,8 @@ export async function getServiceProposals(
     ...r,
     items: parseProposalItems(r.items),
     installments_data: parseProposalInstallments(r.installments_data),
-    attachments_data: parseProposalAttachments(r.attachments_data),
-    internal_comments: parseProposalInternalComments(r.internal_comments),
+    attachments_data: parseProposalAttachments(r.attachments_data), // cortado na projeção: []
+    internal_comments: parseProposalInternalComments(r.internal_comments), // cortado na projeção: []
   }))
 
   // Filtro por Data e Período (data de emissão / criação)
