@@ -1568,8 +1568,10 @@ export default function Vendedores() {
     }
 
     try {
-      // [0.0.1094] A ficha também grava a comissão por avaliação: a seção
-      // registra seu próprio salvar e o SALVAR da ficha o chama junto.
+      // [0.0.1094/0.0.1098] A ficha também grava a comissão por avaliação: a
+      // seção registra seu próprio salvar e o SALVAR da ficha o chama junto.
+      // A seção mesma recusa gravar enquanto a config não carregou (blindagem
+      // 0.0.1097/0.0.1098) — aqui o retorno é silencioso mesmo.
       await comissaoAvaliacaoSaveRef.current?.()
       if (editingCollaborator) {
         const updated = await updateCollaborator(editingCollaborator.id, payload)

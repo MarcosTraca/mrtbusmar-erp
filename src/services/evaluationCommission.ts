@@ -2,15 +2,20 @@ import pb from '@/lib/pocketbase/client'
 import { getCurrentAuthUserName } from './financeHistory'
 
 /**
- * 0.0.1091 — CORREÇÃO DA GRAVAÇÃO da COMISSÃO POR AVALIAÇÃO.
- * A 0.0.1087 apontava para a coleção inexistente `app_config` (o create/update
- * falhava em silêncio — o catch devolvia o cfg inalterado, e ao reabrir a tela
- * voltava o valor antigo), e a migração que criou `evaluation_commission_settings`
- * rodou "applied" sem persistir campos no banco vivo. Esta versão grava na
- * coleção CANÔNICA `evaluation_commission_settings` (linha única
- * setting_key='default'), reparada pela migração 1767500001 (campos + regras).
+ * COMISSÃO POR AVALIAÇÃO — persistência da config de valores por nota.
+ * Coleção canônica: `evaluation_commission_settings` (linha única
+ * setting_key='default'), criada/reparada pelas migrações 1767500000/1.
+ *
+ * [0.0.1098] CORREÇÃO DEFINITIVA DO "VOLTA AO PADRÃO": a leitura da config
+ * passou a ter caminho ÚNICO de rede e mapeamento ÚNICO campo→tela:
+ *  1) por ID da coleção (pbc_1987893446) — imune a qualquer problema de
+ *     resolução por nome no bundle em execução;
+ *  2) fallback por nome (cobertura se o backend for reinstalado e o id mudar).
+ * Erro de rede/permissão PROPAGA: o componente mostra aviso vermelho — nunca
+ * "sucesso" silencioso com os valores padrão (20/10/−5/−10/−15).
  */
 const COLLECTION = 'evaluation_commission_settings'
+const COLLECTION_ID = 'pbc_1987893446'
 
 export interface EvaluationCommissionConfig {
   valor5: number
@@ -58,22 +63,54 @@ const toNum = (v: unknown, fallback: number): number => {
   return isFinite(n) ? n : fallback
 }
 
+/**
+ * Mapeamento ÚNICO registro→tela. Funciona com Record do SDK (rec.get) e com
+ * objeto simples (r['campo']) — o valor gravado NUNCA é descartado por
+ * diferença de forma do registro entre versões do SDK.
+ */
+function fromRecord(rec: any): EvaluationCommissionConfig {
+  const get = (field: string): unknown => {
+    if (rec && typeof rec.get === 'function') return rec.get(field)
+    return rec?.[field]
+  }
+  return {
+    valor5: toNum(get('value_5_stars'), DEFAULT_EVALUATION_COMMISSION.valor5),
+    valor4: toNum(get('value_4_stars'), DEFAULT_EVALUATION_COMMISSION.valor4),
+    valor3: toNum(get('value_3_stars'), DEFAULT_EVALUATION_COMMISSION.valor3),
+    valor2: toNum(get('value_2_stars'), DEFAULT_EVALUATION_COMMISSION.valor2),
+    valor1: toNum(get('value_1_star'), DEFAULT_EVALUATION_COMMISSION.valor1),
+    descontarNegativas: get('negative_deducts') !== false,
+    updated_by: String(get('updated_by') ?? ''),
+    updated: String(get('updated') ?? ''),
+  }
+}
+
+/** Lista os registros da coleção de config (paginação leve, sem filtro). */
+async function listConfigRecords(): Promise<any[]> {
+  const res = await pb.collection(COLLECTION_ID).getList(1, 5, { skipTotal: true })
+  return (res?.items ?? []) as any[]
+}
+
 export async function getEvaluationCommissionConfig(): Promise<EvaluationCommissionConfig> {
+  // 1) Por ID da coleção — caminho principal. Sem filtro na URL (a coleção tem
+  //    uma única linha setting_key='default'; se um dia houver outra, ela é
+  //    ignorada abaixo e a leitura canônica por nome decide).
+  try {
+    const items = await listConfigRecords()
+    const def = items.find(
+      (r) => String(r?.setting_key ?? r?.get?.('setting_key') ?? '') === 'default',
+    )
+    if (def) return fromRecord(def)
+  } catch {
+    // id de coleção antigo (backend reinstalado) OU rede instável: cai abaixo.
+  }
+  // 2) Por nome — canônico; 404 = sem linha ainda → padrão (o salvar cria).
   try {
     const rec = await pb.collection(COLLECTION).getFirstListItem("setting_key='default'")
-    return {
-      valor5: toNum(rec.get('value_5_stars'), DEFAULT_EVALUATION_COMMISSION.valor5),
-      valor4: toNum(rec.get('value_4_stars'), DEFAULT_EVALUATION_COMMISSION.valor4),
-      valor3: toNum(rec.get('value_3_stars'), DEFAULT_EVALUATION_COMMISSION.valor3),
-      valor2: toNum(rec.get('value_2_stars'), DEFAULT_EVALUATION_COMMISSION.valor2),
-      valor1: toNum(rec.get('value_1_star'), DEFAULT_EVALUATION_COMMISSION.valor1),
-      descontarNegativas: rec.get('negative_deducts') !== false,
-      updated_by: String(rec.get('updated_by') ?? ''),
-      updated: String(rec.get('updated') ?? ''),
-    }
-  } catch {
-    // [0.0.1091] Sem linha ainda: devolve o padrão — a tela usa e o salvar cria.
-    return { ...DEFAULT_EVALUATION_COMMISSION }
+    return fromRecord(rec)
+  } catch (err) {
+    if (isNotFound(err)) return { ...DEFAULT_EVALUATION_COMMISSION }
+    throw err
   }
 }
 
@@ -90,16 +127,6 @@ export async function saveEvaluationCommissionConfig(
     negative_deducts: cfg.descontarNegativas !== false,
     updated_by: getCurrentAuthUserName() || '',
   }
-  const fromRec = (rec: any): EvaluationCommissionConfig => ({
-    valor5: toNum(rec.get('value_5_stars'), payload.value_5_stars),
-    valor4: toNum(rec.get('value_4_stars'), payload.value_4_stars),
-    valor3: toNum(rec.get('value_3_stars'), payload.value_3_stars),
-    valor2: toNum(rec.get('value_2_stars'), payload.value_2_stars),
-    valor1: toNum(rec.get('value_1_star'), payload.value_1_star),
-    descontarNegativas: rec.get('negative_deducts') !== false,
-    updated_by: String(rec.get('updated_by') ?? ''),
-    updated: String(rec.get('updated') ?? ''),
-  })
   try {
     const existing = await pb.collection(COLLECTION).getFirstListItem("setting_key='default'")
     await pb.collection(COLLECTION).update(existing.id, payload)
@@ -107,13 +134,13 @@ export async function saveEvaluationCommissionConfig(
     // algumas cadeias de hook/realtime — o que a tela confirma deve ser o que
     // persistiu, não o que o cliente mandou.
     const after = await pb.collection(COLLECTION).getFirstListItem("setting_key='default'")
-    return fromRec(after)
+    return fromRecord(after)
   } catch (err) {
     // [0.0.1091] Só cria quando o registro NÃO existe; erro de permissão/rede
     // PROPAGA — a tela mostra o erro em vez de fingir que salvou.
     if (!isNotFound(err)) throw err
     const rec = await pb.collection(COLLECTION).create(payload)
-    return fromRec(rec)
+    return fromRecord(rec)
   }
 }
 
@@ -153,33 +180,54 @@ export function starValue(rating: number, cfg: EvaluationCommissionConfig): numb
 
 /**
  * Fonte das avaliações: PS (service_proposals) com rating preenchido.
- * Vendedor = campo responsible da proposta (padrão 0.0.1084/0.0.1087).
+ * Vendedor = campo responsible da PS (texto gravado na proposta).
+ *
+ * [0.0.1098] PERFORMANCE: a consulta levava 29–53s nos logs. Duas causas
+ * atacadas: (a) payload — `fields` restrito aos campos usados e NENHUM json
+ * (items etc.) trafega; (b) o expand.client (join por linha) saiu — os nomes
+ * dos clientes vêm de UMA consulta extra em lote na coleção clients
+ * (chunks de 40 ids, só id/name/trade_name), em vez de um join por PS.
  */
 export async function listEvaluationRecords(): Promise<EvaluationRecord[]> {
-  // [0.0.1097] Carga pesada (24s nos logs): reduz o payload com `fields` —
-  // a lista inteira de PS vinha com items/notes/attachments etc.; aqui só os
-  // campos da comissão interessam. Mesmo filtro (rating preenchido) e sort.
   const records = await pb.collection('service_proposals').getFullList({
     filter: "rating!='' && rating!=null",
     sort: '-rating_date',
-    fields:
-      'id,rating,rating_date,responsible,number,sequential,client_name,expand.client.name,expand.client.trade_name',
-    expand: 'client',
+    fields: 'id,rating,rating_date,responsible,number,client',
+    skipTotal: true,
   })
-  return records.map((r: any) => {
-    const client = typeof r.expand?.client === 'object' ? r.expand?.client : null
-    return {
-      id: String(r.id),
-      seller: String(r.responsible ?? r.expand?.responsible?.name ?? '—'),
-      rating: toNum(r.rating, 0),
-      clientName: String(
-        client?.name ?? client?.trade_name ?? r.client_name ?? r.expand?.client?.name ?? '—',
-      ),
-      proposalNumber: String(r.number ?? r.sequential ?? ''),
-      value: 0,
-      dateRaw: String(r.rating_date ?? r.updated ?? ''),
+
+  // Nomes de cliente: uma única consulta em lote (sem expand por linha).
+  const clientIds = Array.from(
+    new Set(records.map((r: any) => String(r?.client ?? '')).filter((id) => id && id !== '—')),
+  )
+  const clientNames = new Map<string, string>()
+  for (let i = 0; i < clientIds.length; i += 40) {
+    const chunk = clientIds.slice(i, i + 40)
+    const filter = chunk.map((id) => `id='${id}'`).join(' || ')
+    try {
+      const clients = await pb.collection('clients').getFullList({
+        filter,
+        fields: 'id,name,trade_name',
+        skipTotal: true,
+      })
+      for (const c of clients as any[]) {
+        const label = String(c?.trade_name || c?.name || '').trim()
+        if (label) clientNames.set(String(c.id), label)
+      }
+    } catch {
+      // Sem nomes, os detalhes mostram '—' — a apuração em si não é afetada.
     }
-  })
+  }
+
+  return records.map((r: any) => ({
+    id: String(r.id),
+    seller: String(r.responsible ?? '—'),
+    rating: toNum(r.rating, 0),
+    clientName: clientNames.get(String(r?.client ?? '')) ?? '—',
+    proposalNumber: String(r.number ?? ''),
+    value: 0,
+    dateRaw: String(r.rating_date ?? ''),
+  }))
 }
 
 /** Filtra registros pelo intervalo de datas (rating_date), inclusivo. */

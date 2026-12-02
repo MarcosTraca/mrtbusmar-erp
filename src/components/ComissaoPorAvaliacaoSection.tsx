@@ -71,6 +71,7 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
   // TOTAL POR VENDEDOR, com mini-spinner próprio.
   const [loadingConfig, setLoadingConfig] = useState(true)
   const [loadingEvals, setLoadingEvals] = useState(true)
+  const [configError, setConfigError] = useState(false)
   const [saving, setSaving] = useState(false)
   // [0.0.1097] Espelha o fim da carga da config para o handleSave registrado
   // (a ficha chama via registerSaveHandle): evita gravar o PADRÃO por cima dos
@@ -112,22 +113,29 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
     setLoadingConfig(true)
     setLoadingEvals(true)
     // 1) Configuração: valor ausente = padrão; valor gravado = SEMPRE exibido.
+    // [0.0.1098] A blindagem do SALVAR (cfgReadyRef) agora só abre quando a
+    // carga BEM-SUCEDIDA aplicou os valores ao estado — falha de rede/coleção
+    // deixa o SALVAR desabilitado com aviso vermelho persistente (e botão
+    // TENTAR NOVAMENTE), nunca "sucesso" silencioso mostrando o padrão pronto
+    // para ser gravado por cima dos valores reais do banco.
     try {
       const loadedCfg = await getEvaluationCommissionConfig()
       setCfg(loadedCfg)
       setSavedSig(sigOf(loadedCfg))
       setRawValues({}) // [0.0.1091] recarrega limpa texto pendente de digitação
+      setConfigError(false)
+      cfgReadyRef.current = true
+      setLoadingConfig(false)
     } catch (err) {
       console.warn('Erro ao carregar configuração da comissão por avaliação:', err)
+      setConfigError(true)
+      cfgReadyRef.current = false
+      setLoadingConfig(false)
       toast({
         title: 'Erro ao carregar a configuração de valores',
         description: 'A comissão por avaliação está exibindo os valores padrão.',
         variant: 'destructive',
       })
-    } finally {
-      // A config chega (ou falha) — a tabela de valores renderiza a partir daqui.
-      cfgReadyRef.current = true
-      setLoadingConfig(false)
     }
     // 2) Avaliações + período: falha aqui não derruba mais a configuração.
     try {
@@ -172,12 +180,13 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
   const dirty = savedSig !== '' ? sigOf(cfg) !== savedSig || pendingRaw : pendingRaw
 
   const handleSave = async () => {
-    // [0.0.1097] Blindagem: com a config ainda carregando, os campos mostram o
-    // PADRÃO — gravar agora sobrescreveria os valores reais do banco. A ficha
-    // (registerSaveHandle) pode chamar isto antes da carga: sai sem gravar nada
-    // (loadingConfig no closure é o mais recente — o efeito do registro roda a
-    // cada render — e o ref cobre hospedeiros que memorizem o setter).
-    if (loadingConfig || !cfgReadyRef.current) return
+    // [0.0.1097/0.0.1098] Blindagem: grava SOMENTE com a carga BEM-SUCEDIDA
+    // aplicada ao estado — com a config ainda carregando, ou com erro de carga
+    // (campos mostrando o padrão), sai sem gravar nada. A ficha
+    // (registerSaveHandle) pode chamar isto antes da carga: sai sem gravar.
+    // loadingConfig no closure é o mais recente — o efeito do registro roda a
+    // cada render — e o ref cobre hospedeiros que memorizem o setter.
+    if (loadingConfig || !cfgReadyRef.current || configError) return
     setSaving(true)
     try {
       // [0.0.1092] Grava e RELÊ do banco: o toast só confirma o que o banco
@@ -282,6 +291,28 @@ const ComissaoPorAvaliacaoSection: React.FC<Props> = ({
       {loadingConfig ? (
         <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#5A6D80] dark:text-[#94A3B8]">
           <Loader2 className="h-4 w-4 animate-spin" /> CARREGANDO VALORES...
+        </div>
+      ) : configError ? (
+        /* [0.0.1098] Falha na carga: estado VISÍVEL e PERSISTENTE — os campos
+            mostram o padrão, mas o usuário é avisado de que NÃO são os valores
+            gravados, e o SALVAR fica bloqueado (cfgReadyRef=false). */
+        <div className="p-4 flex flex-col items-center gap-3 text-center">
+          <p className="text-xs font-bold uppercase text-[#B91C1C] dark:text-[#FCA5A5]">
+            Não foi possível carregar os valores gravados no banco.
+          </p>
+          <p className="text-[11px] text-[#5A6D80] dark:text-[#94A3B8] max-w-md">
+            Os números exibidos são apenas o padrão do sistema — NÃO SALVE agora para não
+            sobrescrever a configuração real. Verifique a conexão e tente novamente.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => load()}
+            className="h-8 text-[11px] rounded-lg uppercase font-bold"
+            aria-label="Tentar carregar os valores novamente"
+          >
+            <Loader2 className="h-3.5 w-3.5" /> Tentar novamente
+          </Button>
         </div>
       ) : (
         <div className="p-3 space-y-3">
