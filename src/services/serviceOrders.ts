@@ -522,6 +522,12 @@ export async function getServiceOrders(
     sort: '-created',
     expand: 'client,responsible_user',
     fields:
+      // [0.0.1100] além dos expands projetados, exclui do corpo da linha os JSONs pesados
+      // que a LISTA não usa (anexos, comentários internos, dados logísticos de transporte/
+      // terceirização/volumes, retiradas parciais). 'items' e 'installments_data' ficam:
+      // a coluna de unidades de execução e o resumo de pagamento da tabela dependem deles.
+      '-attachments_data,-internal_comments,-item_withdrawals,-transporte_dados,' +
+      '-terceirizado_dados,-frete_terceirizado_dados,-volume_items,-value_composition,' +
       '*,expand.client.id,expand.client.name,expand.client.trade_name,expand.client.cnpj,expand.client.cpf,' +
       'expand.client.phone,expand.client.whatsapp,expand.client.email,expand.client.address,expand.client.number,' +
       'expand.client.neighborhood,expand.client.city,expand.client.state,expand.client.person_type,' +
