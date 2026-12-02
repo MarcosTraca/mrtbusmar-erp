@@ -2,24 +2,71 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { ReportFilterBar } from '@/components/ReportFilterBar'
 import { useReportPeriod } from '@/hooks/use-report-period'
 import { useModulePermission } from '@/hooks/use-module-permission'
-import { getServiceProposals, type ServiceProposalModel } from '@/services/serviceProposals'
+import { Link } from 'react-router-dom'
+import {
+  getServiceProposals,
+  formatProposalOfficialNumber,
+  parseProposalItems,
+  type ServiceProposalModel,
+} from '@/services/serviceProposals'
 import {
   formatCurrencyBRL as formatCurrency,
   formatDate2Digits as formatDate,
 } from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
+import { exportReportToPdf, printReport, type ReportPrintColumn } from '@/lib/reportPrint'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, AlertCircle, FileText } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Loader2, AlertCircle, FileText, Printer, FileDown } from 'lucide-react'
+
+// [0.0.1089] Valor real da proposta — mesmo critério da listagem de PS (PropostasServico.getProposalTotal)
+const getProposalTotal = (p: ServiceProposalModel): number => {
+  if (typeof p.total === 'number' && !isNaN(p.total) && p.total > 0) return p.total
+  const anyProp = p as any
+  if (
+    typeof anyProp.total_amount === 'number' &&
+    !isNaN(anyProp.total_amount) &&
+    anyProp.total_amount > 0
+  ) {
+    return anyProp.total_amount
+  }
+  const items = parseProposalItems(p.items)
+  if (items.length > 0) {
+    const sum = items.reduce((acc, it) => {
+      const sub =
+        typeof it.subtotal === 'number' && !isNaN(it.subtotal)
+          ? it.subtotal
+          : (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0)
+      return acc + sub
+    }, 0)
+    if (sum > 0) return sum
+  }
+  return p.total ?? 0
+}
+
+const getProposalCode = (p: ServiceProposalModel): string =>
+  formatProposalOfficialNumber(p.number, p.proposal_seq, p.proposal_year)
+
+const getProposalClientName = (p: ServiceProposalModel): string => {
+  const c = p.expand?.client
+  const base = c?.trade_name || c?.name || ''
+  return base ? base.toUpperCase() : 'NÃO INFORMADO'
+}
+
+const getProposalSellerName = (p: ServiceProposalModel): string =>
+  (p.expand?.seller?.name as string) || p.order_responsible || p.responsible || 'NÃO ATRIBUÍDO'
+
+const getProposalStatus = (p: ServiceProposalModel): string =>
+  (p.commercial_status || p.status || '—').toUpperCase()
 
 export const RelatorioPropostas: React.FC = () => {
   const { canView, canExport, isProductionRole, canViewValues } = useModulePermission('propostas')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [propostas, setPropostas] = useState<ServiceProposalModel[]>([])
+  const [proposals, setProposals] = useState<ServiceProposalModel[]>([])
 
   const period = useReportPeriod('mes')
   const [statusFilter, setStatusFilter] = useState<string>('TODOS')
+  const [sellerFilter, setSellerFilter] = useState<string>('TODOS')
   const [searchTerm, setSearchTerm] = useState<string>('')
 
   useEffect(() => {
@@ -29,13 +76,9 @@ export const RelatorioPropostas: React.FC = () => {
       setError(null)
       try {
         const data = await getServiceProposals()
-        if (active) {
-          setPropostas(data || [])
-        }
+        if (active) setProposals(data || [])
       } catch (err: any) {
-        if (active) {
-          setError(err?.message || 'ERRO AO CARREGAR PROPOSTAS')
-        }
+        if (active) setError(err?.message || 'ERRO AO CARREGAR PROPOSTAS DE SERVIÇO')
       } finally {
         if (active) setLoading(false)
       }
@@ -46,85 +89,68 @@ export const RelatorioPropostas: React.FC = () => {
     }
   }, [])
 
-  const filteredPropostas = useMemo(() => {
-    return propostas.filter((p) => {
-      // Data da proposta (created ou updated)
-      const dataRef = p.created || (p as any).data_proposta || p.updated
-      if (!period.isDateInRange(dataRef)) {
-        return false
-      }
+  const sellerNames = useMemo(
+    () =>
+      Array.from(new Set(proposals.map((p) => getProposalSellerName(p))))
+        .filter((n) => n !== 'NÃO ATRIBUÍDO')
+        .sort(),
+    [proposals],
+  )
 
-      // Status
-      if (statusFilter !== 'TODOS') {
-        const currentStatus = (p.status || '').toUpperCase()
-        if (currentStatus !== statusFilter) {
-          return false
-        }
-      }
+  const filteredProposals = useMemo(() => {
+    return proposals.filter((p) => {
+      const dateRef = p.issue_date || p.created || p.updated
+      if (!period.isDateInRange(dateRef)) return false
 
-      // Busca rápida
+      if (statusFilter !== 'TODOS' && getProposalStatus(p) !== statusFilter) return false
+      if (sellerFilter !== 'TODOS' && getProposalSellerName(p) !== sellerFilter) return false
+
       if (searchTerm.trim()) {
         const term = searchTerm.trim().toUpperCase()
-        const matchCode = String(p.code || '')
-          .toUpperCase()
-          .includes(term)
-        const matchClient = String((p as any).client_name || p.client_id || '')
-          .toUpperCase()
-          .includes(term)
-        const matchDesc = String(p.description || '')
-          .toUpperCase()
-          .includes(term)
-        if (!matchCode && !matchClient && !matchDesc) {
-          return false
-        }
+        const matchCode = getProposalCode(p).toUpperCase().includes(term)
+        const matchClient = getProposalClientName(p).includes(term)
+        if (!matchCode && !matchClient) return false
       }
-
       return true
     })
-  }, [propostas, period.isDateInRange, statusFilter, searchTerm])
+  }, [proposals, period.isDateInRange, statusFilter, sellerFilter, searchTerm])
 
-  const totalAmount = useMemo(() => {
-    return filteredPropostas.reduce((acc, p) => acc + (Number(p.total_amount) || 0), 0)
-  }, [filteredPropostas])
+  const totalAmount = useMemo(
+    () => filteredProposals.reduce((acc, p) => acc + getProposalTotal(p), 0),
+    [filteredProposals],
+  )
 
   const shouldShowValues = !isProductionRole && canViewValues
 
-  const exportColumns: ExportColumn<ServiceProposalModel>[] = useMemo(() => {
-    const cols: ExportColumn<ServiceProposalModel>[] = [
-      { header: 'CÓDIGO', key: 'code' },
-      {
-        header: 'DATA',
-        formatter: (p) => formatDate(p.created || p.updated),
-      },
-      {
-        header: 'CLIENTE',
-        formatter: (p) => (p as any).client_name || p.client_id || 'NÃO INFORMADO',
-      },
-      {
-        header: 'STATUS',
-        formatter: (p) => (p.status || 'EM DIGITAÇÃO').toUpperCase(),
-      },
-      {
-        header: 'VENDEDOR / RESPONSÁVEL',
-        formatter: (p) => (p as any).seller_name || 'NÃO ATRIBUÍDO',
-      },
+  const printColumns: ReportPrintColumn<ServiceProposalModel>[] = useMemo(() => {
+    const cols: ReportPrintColumn<ServiceProposalModel>[] = [
+      { header: 'CÓDIGO PS', value: getProposalCode },
+      { header: 'DATA', value: (p) => formatDate(p.issue_date || p.created) },
+      { header: 'CLIENTE', value: getProposalClientName },
+      { header: 'VENDEDOR', value: getProposalSellerName },
+      { header: 'STATUS', value: getProposalStatus },
     ]
-
     if (shouldShowValues) {
       cols.push({
-        header: 'TOTAL (R$)',
-        formatter: (p) => (Number(p.total_amount) || 0).toFixed(2).replace('.', ','),
+        header: 'VALOR (R$)',
+        align: 'right',
+        value: (p) => getProposalTotal(p).toFixed(2).replace('.', ','),
       })
     }
-
     return cols
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shouldShowValues])
+
+  const exportColumns: ExportColumn<ServiceProposalModel>[] = useMemo(
+    () => printColumns.map((c) => ({ header: c.header, formatter: c.value })),
+    [printColumns],
+  )
 
   const handleExportCSV = () => {
     exportToCSV(
       `RELATORIO_PROPOSTAS_${new Date().toISOString().slice(0, 10)}`,
       exportColumns,
-      filteredPropostas,
+      filteredProposals,
     )
   }
 
@@ -132,23 +158,36 @@ export const RelatorioPropostas: React.FC = () => {
     exportToXLSX(
       `RELATORIO_PROPOSTAS_${new Date().toISOString().slice(0, 10)}`,
       exportColumns,
-      filteredPropostas,
+      filteredProposals,
     )
   }
+
+  const subtitle = `PERÍODO: ${formatDate(period.startDate)} A ${formatDate(period.endDate)}`
+
+  const printOptions = {
+    title: 'RELATÓRIO DE PROPOSTAS DE SERVIÇO',
+    subtitle,
+    filename: `RELATORIO_PROPOSTAS_${new Date().toISOString().slice(0, 10)}`,
+    rows: filteredProposals,
+    columns: printColumns,
+    rowKey: (p: ServiceProposalModel, i: number) => p.id || String(i),
+  }
+
+  const handlePrint = () => void printReport(printOptions)
+  const handleExportPdf = () => void exportReportToPdf(printOptions)
 
   const handleReset = () => {
     period.resetPeriod()
     setStatusFilter('TODOS')
+    setSellerFilter('TODOS')
     setSearchTerm('')
   }
 
   const statusOptions = [
     { label: 'EM DIGITAÇÃO', value: 'EM DIGITAÇÃO' },
-    { label: 'ENVIADA', value: 'ENVIADA' },
-    { label: 'LIDA', value: 'LIDA' },
+    { label: 'AGUARDANDO APROVAÇÃO', value: 'AGUARDANDO APROVAÇÃO' },
     { label: 'APROVADA', value: 'APROVADA' },
     { label: 'NÃO APROVADA', value: 'NÃO APROVADA' },
-    { label: 'VENCIDA', value: 'VENCIDA' },
     { label: 'CANCELADA', value: 'CANCELADA' },
   ]
 
@@ -164,7 +203,7 @@ export const RelatorioPropostas: React.FC = () => {
     <div className="p-4 sm:p-6 space-y-6 max-w-[1600px] mx-auto">
       <ReportFilterBar
         title="RELATÓRIO DE PROPOSTAS DE SERVIÇO"
-        description="Acompanhamento detalhado de orçamentos emitidos, status comercial e valores"
+        description="Propostas emitidas, clientes, vendedores e valores do período"
         preset={period.preset}
         onPresetChange={period.handlePresetChange}
         startDate={period.startDate}
@@ -176,21 +215,39 @@ export const RelatorioPropostas: React.FC = () => {
         statusOptions={statusOptions}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
-        searchPlaceholder="BUSCAR POR CÓDIGO, CLIENTE OU DESCRIÇÃO..."
+        searchPlaceholder="BUSCAR POR CÓDIGO PS OU CLIENTE..."
         onReset={handleReset}
         onExportCSV={handleExportCSV}
         onExportXLSX={handleExportXLSX}
-        totalCount={filteredPropostas.length}
+        totalCount={filteredProposals.length}
         totalAmountFormatted={shouldShowValues ? formatCurrency(totalAmount) : null}
         canViewValues={shouldShowValues}
         canExport={canExport}
+        extraActions={
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+            >
+              <Printer className="h-3.5 w-3.5" /> IMPRIMIR
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+            >
+              <FileDown className="h-3.5 w-3.5" /> GERAR PDF
+            </button>
+          </div>
+        }
       />
 
       {loading ? (
         <div className="p-12 text-center text-[#2070A0] flex flex-col items-center justify-center gap-2">
           <Loader2 className="h-8 w-8 animate-spin" />
           <span className="text-xs uppercase font-bold tracking-wider">
-            CARREGANDO DADOS DO RELATÓRIO...
+            CARREGANDO PROPOSTAS...
           </span>
         </div>
       ) : error ? (
@@ -198,7 +255,7 @@ export const RelatorioPropostas: React.FC = () => {
           <AlertCircle className="h-5 w-5 shrink-0" />
           <span>{error}</span>
         </div>
-      ) : filteredPropostas.length === 0 ? (
+      ) : filteredProposals.length === 0 ? (
         <div className="p-12 bg-white dark:bg-[#1E293B] border border-[#D6E3EE] dark:border-[#334155] rounded-xl text-center space-y-2">
           <FileText className="h-10 w-10 text-[#5A6D80] mx-auto opacity-50" />
           <div className="text-sm font-bold text-[#1B2A38] dark:text-white uppercase">
@@ -214,45 +271,45 @@ export const RelatorioPropostas: React.FC = () => {
             <table className="w-full text-left text-xs uppercase border-collapse">
               <thead>
                 <tr className="bg-[#2070A0] text-white font-bold tracking-wider text-[11px]">
-                  <th className="p-3">CÓDIGO</th>
+                  <th className="p-3">CÓDIGO PS</th>
                   <th className="p-3">DATA</th>
                   <th className="p-3">CLIENTE</th>
-                  <th className="p-3">STATUS</th>
                   <th className="p-3">VENDEDOR</th>
-                  {shouldShowValues && <th className="p-3 text-right">TOTAL (R$)</th>}
+                  <th className="p-3">STATUS</th>
+                  {shouldShowValues && <th className="p-3 text-right">VALOR (R$)</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#334155]">
-                {filteredPropostas.map((prop) => (
+                {filteredProposals.map((p) => (
                   <tr
-                    key={prop.id}
+                    key={p.id}
                     className="hover:bg-[#F1F6FA] dark:hover:bg-[#0F172A] transition-colors font-medium text-[#1B2A38] dark:text-[#E2E8F0]"
                   >
                     <td className="p-3 font-bold text-[#2070A0]">
-                      <Link to={`/propostas/${prop.id}`} className="hover:underline">
-                        {prop.code || 'S/N'}
+                      <Link to={`/propostas-servico/${p.id}`} className="hover:underline">
+                        {getProposalCode(p)}
                       </Link>
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
-                      {formatDate(prop.created || prop.updated)}
+                      {formatDate(p.issue_date || p.created)}
                     </td>
                     <td className="p-3 font-semibold truncate max-w-xs">
-                      {(prop as any).client_name || prop.client_id || 'NÃO INFORMADO'}
+                      {getProposalClientName(p)}
+                    </td>
+                    <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8] truncate max-w-[160px]">
+                      {getProposalSellerName(p)}
                     </td>
                     <td className="p-3">
                       <Badge
                         variant="outline"
                         className="text-[10px] uppercase font-bold bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30"
                       >
-                        {prop.status || 'EM DIGITAÇÃO'}
+                        {getProposalStatus(p)}
                       </Badge>
-                    </td>
-                    <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8] truncate max-w-[180px]">
-                      {(prop as any).seller_name || '—'}
                     </td>
                     {shouldShowValues && (
                       <td className="p-3 text-right font-bold text-emerald-700 dark:text-emerald-400">
-                        {formatCurrency(Number(prop.total_amount) || 0)}
+                        {formatCurrency(getProposalTotal(p))}
                       </td>
                     )}
                   </tr>
