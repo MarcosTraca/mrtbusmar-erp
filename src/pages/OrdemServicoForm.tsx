@@ -3335,6 +3335,40 @@ export function OrdemServicoForm() {
     })
   }, [items, productionUnitsList])
 
+  // [0.0.1102] Corrida de carga do cadastro: alocações mapeadas ANTES do fim do
+  // carregamento de productionTypesList nasceram com MATRIZ-padrão (o
+  // deriveTagScopeFromCadastro roda sem a lista ainda). Quando a lista chega,
+  // realinha cada tag MATRIZ-padrão/vazia ao LOCAL do cadastro do tipo de
+  // serviço — escolha explícita FILIAL/TERCEIRIZADO permanece.
+  useEffect(() => {
+    if (productionTypesList.length === 0) return
+    setOrderAllocations((prev) => {
+      let changed = false
+      const next = prev.map((a) => {
+        const realign = (dict?: Record<string, string>) => {
+          const out: Record<string, string> = { ...(dict || {}) }
+          Object.keys(out).forEach((k) => {
+            const cur = String(out[k] || '')
+              .trim()
+              .toUpperCase()
+            const cad = deriveTagScopeFromCadastro(k)
+            if ((cur === '' || cur === 'MATRIZ') && cad !== 'MATRIZ') {
+              out[k] = cad
+              changed = true
+            }
+          })
+          return out
+        }
+        return {
+          ...a,
+          tag_scopes: realign(a.tag_scopes),
+          tag_scopes_auto: realign(a.tag_scopes_auto),
+        }
+      })
+      return changed ? next : prev
+    })
+  }, [productionTypesList])
+
   // Recalcula parcelas quando valor ou condição de pagamento mudam, respeitando edições manuais
   // Regra MUDANÇA 3: apenas quando À VISTA regera parcela única; qualquer outra condição não sobrescreve parcelas manuais
   useEffect(() => {
