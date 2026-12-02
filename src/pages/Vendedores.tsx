@@ -923,14 +923,14 @@ export default function Vendedores() {
   const [loadingAuditHistory, setLoadingAuditHistory] = useState(false)
 
   const loadData = async (query = '') => {
+    // [0.0.1107] A LISTA DE COLABORADORES É A CARGA CRÍTICA: carrega primeiro e
+    // sozinha. Antes o Promise.all derrubava colaboradores E departamentos juntos
+    // quando qualquer carga secundária falhava (rede/rate-limit), e a tela
+    // mostrava "0 COLABORADORES" mesmo com os registros intactos no banco.
     try {
       setLoading(true)
-      const [collabsData, deptsData] = await Promise.all([
-        getCollaborators(query),
-        getDepartments(),
-      ])
+      const collabsData = await getCollaborators(query)
       setCollaborators(collabsData)
-      setDepartments(deptsData)
 
       // [0.0.1101] Background auth em PARALELO (antes: 2 consultas sequenciais por
       // colaborador — ~2N requests, chegou a 52s de load). Continua em segundo
@@ -957,11 +957,18 @@ export default function Vendedores() {
     } catch {
       toast({
         title: 'Erro ao carregar',
-        description: 'Não foi possível buscar a lista de colaboradores ou departamentos.',
+        description: 'Não foi possível buscar a lista de colaboradores.',
         variant: 'destructive',
       })
     } finally {
       setLoading(false)
+    }
+
+    // Cargas secundárias tolerantes a falha: nunca derrubam a listagem.
+    try {
+      setDepartments(await getDepartments())
+    } catch {
+      console.warn('[colaboradores] Departamentos indisponíveis; a listagem segue com fallback.')
     }
   }
 
@@ -1579,9 +1586,18 @@ export default function Vendedores() {
     try {
       // [0.0.1094/0.0.1098] A ficha também grava a comissão por avaliação: a
       // seção registra seu próprio salvar e o SALVAR da ficha o chama junto.
-      // A seção mesma recusa gravar enquanto a config não carregou (blindagem
-      // 0.0.1097/0.0.1098) — aqui o retorno é silencioso mesmo.
-      await comissaoAvaliacaoSaveRef.current?.()
+      // [0.0.1107] A comissão NÃO PODE bloquear o cadastro: antes um erro aqui
+      // abortava create/update antes de começar e a ficha terminava em erro
+      // genérico ("colaborador não encontrado" na visão do usuário). Agora é
+      // tolerante a falha — o colaborador grava, a comissão tenta em sequência.
+      try {
+        await comissaoAvaliacaoSaveRef.current?.()
+      } catch (avErr) {
+        console.warn(
+          '[colaboradores] Comissão por avaliação não gravou; ficha segue salvando:',
+          avErr,
+        )
+      }
       if (editingCollaborator) {
         const updated = await updateCollaborator(editingCollaborator.id, payload)
         setEditingCollaborator(updated)
