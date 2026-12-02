@@ -663,11 +663,26 @@ export function normalizeCanonicalRole(rawRole?: string, deptName?: string): Can
 /**
  * Identifica o cargo de um usuário logado buscando no cadastro de colaboradores (sellers)
  */
+// [0.0.1076] Cache em memória do cargo canônico por usuário (mesma TTL das permissões):
+// o guard do Painel, o Layout e cada página chamam isso de novo a cada navegação.
+const canonicalRoleCache = new Map<string, { at: number; value: CanonicalRole | 'ADMINISTRADOR' }>()
+
+/** Limpa também o cache de cargo (ex.: logout). */
+export function clearCanonicalRoleCache(): void {
+  canonicalRoleCache.clear()
+}
+
 export async function getUserCanonicalRole(
   user: User | null | undefined,
 ): Promise<CanonicalRole | 'ADMINISTRADOR'> {
   if (!user) return 'PRODUÇÃO'
   if (isUserAdmin(user)) return 'ADMINISTRADOR'
+
+  const cacheKey = user.id
+  const cached = canonicalRoleCache.get(cacheKey)
+  if (cached && Date.now() - cached.at < PERMISSIONS_CACHE_TTL_MS) {
+    return cached.value
+  }
 
   const email = (user.email || '').trim().toLowerCase()
   try {
@@ -682,12 +697,15 @@ export async function getUserCanonicalRole(
       const s = list[0]
       const roleStr = String(s.role || '')
       const deptName = String(s.expand?.department?.name || '')
-      return normalizeCanonicalRole(roleStr, deptName)
+      const resolved = normalizeCanonicalRole(roleStr, deptName)
+      canonicalRoleCache.set(cacheKey, { at: Date.now(), value: resolved })
+      return resolved
     }
   } catch (err) {
     console.warn('Erro ao identificar cargo do usuário:', err)
   }
 
+  canonicalRoleCache.set(cacheKey, { at: Date.now(), value: 'ADMINISTRATIVO' })
   return 'ADMINISTRATIVO'
 }
 
@@ -707,10 +725,26 @@ export async function getRolePermissionsMap(role: string): Promise<Record<string
 /**
  * Carrega a matriz detalhada com todas as ações (visualizar, adicionar, remover, editar, salvar, enviar, desativar, apenas do usuário)
  */
+// [0.0.1076] Cache da matriz de cargo (role_permissions) — consultada a cada tela
+// via useModulePermission; TTL curto para refletir edições da matriz rapidamente.
+const roleDetailedMapCache = new Map<
+  string,
+  { at: number; value: Record<string, RoleModulePermissionRules> }
+>()
+
+export function clearRoleDetailedPermissionsCache(): void {
+  roleDetailedMapCache.clear()
+}
+
 export async function getRoleDetailedPermissionsMap(
   role: string,
 ): Promise<Record<string, RoleModulePermissionRules>> {
-  const normRole = role.toUpperCase()
+  const cacheKey = (role || '').toUpperCase()
+  const cached = roleDetailedMapCache.get(cacheKey)
+  if (cached && Date.now() - cached.at < PERMISSIONS_CACHE_TTL_MS) {
+    return cached.value
+  }
+  const normRole = cacheKey
   const defaultViews: Record<string, boolean> = {
     ...(DEFAULT_ROLE_PERMISSIONS[normRole] || DEFAULT_ROLE_PERMISSIONS['ADMINISTRATIVO']),
   }
@@ -777,6 +811,7 @@ export async function getRoleDetailedPermissionsMap(
     }
   }
 
+  roleDetailedMapCache.set(cacheKey, { at: Date.now(), value: result })
   return result
 }
 
@@ -791,6 +826,7 @@ export async function saveRolePermission(
   extraRules?: Partial<RoleModulePermissionRules>,
 ): Promise<void> {
   const normRole = role.toUpperCase()
+  roleDetailedMapCache.delete(normRole)
   const payload: Record<string, any> = {
     role: normRole,
     module_key: moduleKey,

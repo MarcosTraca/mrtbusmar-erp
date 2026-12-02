@@ -602,7 +602,30 @@ export function getAdminFullPermissions(): ResolvedPermissions {
  * 2. Colaborador com departamento = permissões cadastradas na collection department_permissions
  * 3. Fallback legado se não houver depto cadastrado (consulta menu_permissions com role)
  */
+// [0.0.1076] Cache em memória das permissões resolvidas por usuário (TTL curto).
+// Evita refazer a cadeia de consultas (sellers + department_permissions) a cada
+// navegação entre telas — a resolução roda no guard, no Layout e em cada página.
+const PERMISSIONS_CACHE_TTL_MS = 30_000
+const permissionsCache = new Map<string, { at: number; value: ResolvedPermissions }>()
+
+export function clearResolvedPermissionsCache(): void {
+  permissionsCache.clear()
+}
+
 export async function resolveUserPermissions(
+  user: User | null | undefined,
+): Promise<ResolvedPermissions> {
+  const key = user ? `${user.id}|${(user.email || '').trim().toLowerCase()}` : 'anon'
+  const cached = permissionsCache.get(key)
+  if (cached && Date.now() - cached.at < PERMISSIONS_CACHE_TTL_MS) {
+    return cached.value
+  }
+  const value = await resolveUserPermissionsUncached(user)
+  permissionsCache.set(key, { at: Date.now(), value })
+  return value
+}
+
+async function resolveUserPermissionsUncached(
   user: User | null | undefined,
 ): Promise<ResolvedPermissions> {
   if (!user) {

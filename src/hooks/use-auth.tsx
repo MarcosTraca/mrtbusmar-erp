@@ -3,6 +3,11 @@ import type { RecordModel } from 'pocketbase'
 import pb from '@/lib/pocketbase/client'
 import { clearTabClosedMark, shouldRestoreStoredSession } from '@/lib/sessionGrace'
 import { registrarPontoLogin, registrarPontoLogout } from '@/services/timeTracking'
+import { clearResolvedPermissionsCache } from '@/services/menuPermissions'
+import {
+  clearCanonicalRoleCache,
+  clearRoleDetailedPermissionsCache as clearRoleDetailedCache,
+} from '@/services/rolePermissions'
 import {
   checkCollaboratorSchedule,
   resolveEffectiveSchedule,
@@ -245,6 +250,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     registrarPontoLogout()
 
     pb.authStore.clear()
+    // [0.0.1076] limpa caches de permissão/cargo para o próximo login não herdar
+    // a resolução do usuário anterior (TTL de 30s cobriria o caso).
+    clearResolvedPermissionsCache()
+    clearCanonicalRoleCache()
+    clearRoleDetailedCache()
     setUser(null)
     setToken(null)
     setSessionWarning({ active: false })
