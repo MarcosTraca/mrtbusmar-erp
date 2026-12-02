@@ -478,7 +478,7 @@ export async function exportProposalToPdf(
   // (PARÂMETROS DA PROPOSTA). CNPJ/endereço/contato descem só o necessário.
   const clientColMaxW = halfW - 16 // de marginX+8 até marginX+halfW-8
 
-  const clientName = (client?.trade_name || client?.name || 'CLIENTE NÃO INFORMADO').toUpperCase()
+  const clientName = (client?.name || 'CLIENTE NÃO INFORMADO').toUpperCase()
   const clientNameLineH = 9
   const clientNameLines = wrapPdfText(clientName, clientColMaxW, 9, true, 2)
   clientNameLines.forEach((line, idx) => {
@@ -491,8 +491,22 @@ export async function exportProposalToPdf(
       color: COLOR_DARK,
     })
   })
+  // [0.0.1082] Nome fantasia abaixo da razão social (azul do sistema), só quando houver
+  const tradeName = (client?.trade_name || '').trim().toUpperCase()
+  let tradeNameShift = 0
+  if (tradeName) {
+    doc.drawText({
+      text: tradeName,
+      x: marginX + 8,
+      y: currentY + 25 + clientNameLines.length * clientNameLineH,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    tradeNameShift = clientNameLineH
+  }
   // Linhas abaixo descem só o necessário quando o nome ocupa duas linhas
-  const clientNameShift = (clientNameLines.length - 1) * clientNameLineH
+  const clientNameShift = (clientNameLines.length - 1) * clientNameLineH + tradeNameShift
 
   const clientDoc = client?.cnpj ? `CNPJ: ${client.cnpj}` : client?.cpf ? `CPF: ${client.cpf}` : ''
   // [0.0.1059] INSC. ESTADUAL na mesma linha do CNPJ (quando houver espaço) —
@@ -1530,7 +1544,7 @@ export async function exportOrderToPdf(
   // trepa sobre a coluna direita (CONDIÇÕES/PRAZO/RESPONSÁVEL/TRANSPORTE).
   const clientColMaxW = halfW - 16 // de marginX+8 até marginX+halfW-8
 
-  const clientName = (client?.trade_name || client?.name || 'CLIENTE NÃO INFORMADO').toUpperCase()
+  const clientName = (client?.name || 'CLIENTE NÃO INFORMADO').toUpperCase()
   const clientNameLineH = 9
   const clientNameLines = wrapPdfText(clientName, clientColMaxW, 9, true, 2)
   clientNameLines.forEach((line, idx) => {
@@ -1543,8 +1557,22 @@ export async function exportOrderToPdf(
       color: COLOR_DARK,
     })
   })
+  // [0.0.1082] Nome fantasia abaixo da razão social (azul do sistema), só quando houver
+  const tradeName = (client?.trade_name || '').trim().toUpperCase()
+  let tradeNameShift = 0
+  if (tradeName) {
+    doc.drawText({
+      text: tradeName,
+      x: marginX + 8,
+      y: currentY + 25 + clientNameLines.length * clientNameLineH,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    tradeNameShift = clientNameLineH
+  }
   // Linhas abaixo descem só o necessário quando o nome ocupa duas linhas
-  const clientNameShift = (clientNameLines.length - 1) * clientNameLineH
+  const clientNameShift = (clientNameLines.length - 1) * clientNameLineH + tradeNameShift
 
   const clientDoc = client?.cnpj ? `CNPJ: ${client.cnpj}` : client?.cpf ? `CPF: ${client.cpf}` : ''
   // [0.0.1059] INSC. ESTADUAL junto ao CNPJ na OS também (mesma regra da PS).

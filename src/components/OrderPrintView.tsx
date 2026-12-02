@@ -392,8 +392,14 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 DADOS DO CLIENTE
               </h3>
               <p className="font-bold text-xs text-gray-900 leading-tight uppercase">
-                {client?.trade_name || client?.name || 'CLIENTE NÃO INFORMADO'}
+                {client?.name || 'CLIENTE NÃO INFORMADO'}
               </p>
+              {/* [0.0.1082] Nome fantasia abaixo da razão social (azul do sistema), só quando houver */}
+              {client?.trade_name && (
+                <p className="text-[9px] font-semibold text-[#2070A0] leading-tight uppercase">
+                  {client.trade_name}
+                </p>
+              )}
               {/* [0.0.1060] Endereço completo em UMA linha e CNPJ/Insc. Estadual
                   logo abaixo do nome — SEM linha de CONTATO no bloco (o contato
                   segue apenas no topo da folha). */}

@@ -363,7 +363,9 @@ export default function ClienteForm() {
   const creditFileInputRef = React.useRef<HTMLInputElement>(null)
 
   // 1. Dados Principais (PJ ou PF)
+  // [0.0.1082] `name` = RAZÃO SOCIAL; `tradeName` = NOME FANTASIA (campo separado)
   const [name, setName] = useState('')
+  const [tradeName, setTradeName] = useState('')
   const [cnpj, setCnpj] = useState('')
   const [cpf, setCpf] = useState('')
   const [rg, setRg] = useState('')
@@ -605,6 +607,7 @@ export default function ClienteForm() {
         setClientRecord(c)
         setPersonType((c.person_type as 'PJ' | 'PF') || 'PJ')
         setName(c.name || '')
+        setTradeName((c as any).trade_name || '')
         setCnpj(c.cnpj ? formatCnpj(c.cnpj) : '')
         setCpf(c.cpf ? formatCpf(c.cpf) : '')
         setRg(c.rg || '')
@@ -949,6 +952,10 @@ export default function ClienteForm() {
 
       if (data.razao_social) {
         setName(data.razao_social)
+      }
+      // [0.0.1082] Nome Fantasia vem preenchido automaticamente pela consulta de CNPJ
+      if (data.nome_fantasia) {
+        setTradeName(String(data.nome_fantasia).toUpperCase())
       }
       if (data.inscricao_estadual) {
         setStateRegistration(data.inscricao_estadual)
@@ -1327,6 +1334,10 @@ export default function ClienteForm() {
     if (!hasContactPhone) {
       errs.phone = 'Informe ao menos um Telefone ou WhatsApp de contato.'
     }
+    // [0.0.1082] WhatsApp no bloco CONTATOS DA EMPRESA é obrigatório
+    if (cleanDigits(whatsapp).length < 8) {
+      errs.whatsapp = 'WhatsApp é obrigatório no bloco Contatos da Empresa.'
+    }
     setErrors(errs)
     return Object.keys(errs).length === 0
   }
@@ -1346,7 +1357,9 @@ export default function ClienteForm() {
         ? personType === 'PJ'
           ? 'Razão Social é obrigatória.'
           : 'Nome Completo é obrigatório.'
-        : 'Informe ao menos um Telefone ou WhatsApp de contato.'
+        : cleanDigits(whatsapp).length < 8
+          ? 'O WhatsApp do bloco Contatos da Empresa é obrigatório.'
+          : 'Informe ao menos um Telefone ou WhatsApp de contato.'
       toast({
         title: 'Verifique os campos obrigatórios',
         description: desc,
@@ -1482,6 +1495,7 @@ export default function ClienteForm() {
 
     const payload: Partial<ClientModel> = {
       name: name.trim(),
+      trade_name: tradeName.trim(),
       person_type: personType,
       cnpj: personType === 'PJ' ? cnpj.trim() : '',
       cpf: personType === 'PF' ? cpf.trim() : '',
@@ -1960,6 +1974,11 @@ export default function ClienteForm() {
                 <strong>{personType === 'PJ' ? 'Razão Social' : 'Nome Completo'}:</strong>{' '}
                 {name || '-'}
               </p>
+              {tradeName && (
+                <p>
+                  <strong>Nome Fantasia:</strong> {tradeName}
+                </p>
+              )}
               {personType === 'PJ' ? (
                 <>
                   <p>
@@ -2375,10 +2394,10 @@ export default function ClienteForm() {
                         </div>
                       </div>
 
-                      {/* Razão Social / Nome Fantasia em destaque */}
+                      {/* Razão Social em destaque — [0.0.1082] separada do Nome Fantasia */}
                       <div className="lg:col-span-7 space-y-1.5">
                         <Label htmlFor="name" className="text-xs font-semibold text-[#22301E]">
-                          Razão Social / Nome Fantasia *
+                          Razão Social *
                         </Label>
                         <Input
                           id="name"
@@ -2398,6 +2417,21 @@ export default function ClienteForm() {
                         {errors.name && (
                           <p className="text-[11px] text-red-500 font-medium">{errors.name}</p>
                         )}
+                      </div>
+
+                      {/* [0.0.1082] NOME FANTASIA — campo separado da Razão Social */}
+                      <div className="lg:col-span-5 space-y-1.5">
+                        <Label htmlFor="tradeName" className="text-xs font-semibold text-[#22301E]">
+                          Nome Fantasia
+                        </Label>
+                        <Input
+                          id="tradeName"
+                          type="text"
+                          placeholder="Nome Fantasia da Empresa"
+                          value={tradeName}
+                          onChange={(e) => setTradeName(e.target.value.toUpperCase())}
+                          className="h-11 rounded-xl text-xs sm:text-sm uppercase border-[#DCE8D6]"
+                        />
                       </div>
                     </div>
 
@@ -3166,7 +3200,9 @@ export default function ClienteForm() {
                         </div>
 
                         <div className="space-y-1.5">
-                          <Label className="text-xs font-semibold text-[#22301E]">WhatsApp</Label>
+                          <Label className="text-xs font-semibold text-[#22301E]">
+                            WhatsApp <span className="text-red-500">*</span>
+                          </Label>
                           <Input
                             type="text"
                             placeholder="(00) 00000-0000"
@@ -3180,10 +3216,21 @@ export default function ClienteForm() {
                                 setWhatsapp(val)
                                 if (errors.phone)
                                   setErrors((prevErrors) => ({ ...prevErrors, phone: '' }))
+                                if (errors.whatsapp)
+                                  setErrors((prevErrors) => ({ ...prevErrors, whatsapp: '' }))
                               }
                             }}
-                            className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                            className={`h-11 rounded-xl text-xs sm:text-sm bg-white ${
+                              errors.whatsapp && index === 0
+                                ? 'border-red-500 focus-visible:ring-red-500'
+                                : 'border-[#DCE8D6]'
+                            }`}
                           />
+                          {errors.whatsapp && index === 0 && (
+                            <p className="text-[11px] text-red-500 font-medium">
+                              {errors.whatsapp}
+                            </p>
+                          )}
                         </div>
 
                         <div className="space-y-1.5">

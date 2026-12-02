@@ -1958,6 +1958,12 @@ export default function OrdensServico() {
                               {ord.expand.client.name.toUpperCase()}
                             </span>
                           </div>
+                          {/* [0.0.1082] NOME FANTASIA abaixo da razão social (azul do sistema) */}
+                          {ord.expand.client.trade_name && (
+                            <p className="text-[10px] font-semibold text-[#2070A0] dark:text-[#7FC0E0] truncate uppercase pl-5 mt-0.5">
+                              {ord.expand.client.trade_name}
+                            </p>
+                          )}
                         ) : (
                           <span
                             className="font-medium text-xs text-[#6E7A68] dark:text-[#CBD5E1] uppercase truncate block"

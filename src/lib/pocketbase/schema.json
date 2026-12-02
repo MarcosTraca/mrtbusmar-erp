@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T01:44:32.759Z",
+  "generatedAt": "2026-12-02T02:11:04.191Z",
   "collections": [
     {
       "name": "users",
@@ -480,6 +480,12 @@
         },
         {
           "name": "billing_condition",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "trade_name",
           "type": "text",
           "required": false,
           "system": false

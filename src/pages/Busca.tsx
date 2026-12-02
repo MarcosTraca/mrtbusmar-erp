@@ -161,6 +161,11 @@ export default function Busca() {
                           </div>
                           <div>
                             <h3 className="font-semibold text-sm text-[#1B2A38]">{client.name}</h3>
+                            {client.trade_name && (
+                              <p className="text-[11px] font-semibold text-[#2070A0]">
+                                {client.trade_name}
+                              </p>
+                            )}
                             <p className="text-xs font-mono text-[#64748B]">
                               CNPJ: {client.cnpj || 'Não informado'}
                             </p>

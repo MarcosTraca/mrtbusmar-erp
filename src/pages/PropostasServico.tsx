@@ -1771,6 +1771,12 @@ export default function PropostasServico() {
                               {prop.expand.client.name.toUpperCase()}
                             </span>
                           </div>
+                          {/* [0.0.1082] NOME FANTASIA abaixo da razão social (azul do sistema) */}
+                          {prop.expand.client.trade_name && (
+                            <p className="text-[11px] font-semibold text-[#2070A0] dark:text-[#7FC0E0] truncate max-w-[240px] uppercase pl-5 mt-0.5">
+                              {prop.expand.client.trade_name}
+                            </p>
+                          )}
                         ) : (
                           <span className="font-medium text-xs text-[#6E7A68] uppercase">
                             CLIENTE NÃO INFORMADO

@@ -1982,6 +1982,19 @@ export default function Financeiro() {
         'ORDEM DE SERVIÇO / PROPOSTA:',
         officialReferenceText || formOrderNumber || 'NÃO VINCULADA',
       )
+      // [0.0.1082] Nome fantasia do cliente em linha própria (azul do sistema), só quando houver
+      const clientTradeName = (selectedClientObj?.trade_name || '').trim().toUpperCase()
+      if (formType === 'receivable' && clientTradeName) {
+        doc.drawText({
+          text: `NOME FANTASIA: ${clientTradeName}`,
+          x: marginX + 8,
+          y: currentY + 6,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_BLUE,
+        })
+        currentY += 11
+      }
 
       drawInfoRow(
         'TIPO DE LANÇAMENTO:',

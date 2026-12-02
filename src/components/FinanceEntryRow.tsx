@@ -243,6 +243,15 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
                     )}
                     {isReceivable && <FinanceFiscalBalloon client={clientObj} order={matchedSo} />}
                   </div>
+                  {/* [0.0.1082] NOME FANTASIA abaixo da razão social (azul do sistema) */}
+                  {clientObj?.trade_name && (
+                    <span
+                      className="text-[10px] font-semibold text-[#2070A0] dark:text-[#7FC0E0] truncate uppercase leading-tight"
+                      title={clientObj.trade_name}
+                    >
+                      {clientObj.trade_name}
+                    </span>
+                  )}
                   <span
                     className={`font-semibold text-[11px] truncate tracking-tight uppercase ${
                       isPaid

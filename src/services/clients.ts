@@ -68,6 +68,7 @@ export type CreditStatus =
 
 export interface ClientModel extends RecordModel {
   name: string
+  trade_name?: string
   person_type?: 'PJ' | 'PF'
   cnpj?: string
   cpf?: string
@@ -176,7 +177,8 @@ export async function getClients(search?: string): Promise<ClientModel[]> {
 
   if (search && search.trim()) {
     const q = search.trim().replace(/'/g, "''")
-    options.filter = `name ~ '${q}' || cnpj ~ '${q}' || cpf ~ '${q}' || email ~ '${q}' || phone ~ '${q}' || whatsapp ~ '${q}' || city ~ '${q}' || responsible_name ~ '${q}'`
+    // [0.0.1082] busca também pelo NOME FANTASIA (trade_name)
+    options.filter = `name ~ '${q}' || trade_name ~ '${q}' || cnpj ~ '${q}' || cpf ~ '${q}' || email ~ '${q}' || phone ~ '${q}' || whatsapp ~ '${q}' || city ~ '${q}' || responsible_name ~ '${q}'`
   }
 
   return await pb.collection('clients').getFullList<ClientModel>(options)
