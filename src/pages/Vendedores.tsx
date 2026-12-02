@@ -1468,27 +1468,20 @@ export default function Vendedores() {
   }
 
   // Validação dos dados obrigatórios
+  // [0.0.1111] Obrigatórios reais da ficha: NOME e CPF (mesmo com a máscara
+  // "000.000.000-00", que antes era comparada contra um esperado de 11 dígitos).
+  // E-mail/senha de login NÃO são mais validados aqui: a ficha não tem campo
+  // para eles — a credencial é gerada depois em setCollaboratorPassword (com
+  // senha aleatória de 8+ caracteres) e é tolerante a falha. Antes, o cadastro
+  // novo SEMPRE falhava (e-mail vazio sem input para preencher) e o toast
+  // genérico culpava "NOME E CPF" mesmo preenchidos.
   const validateForm = () => {
     const errs: { [key: string]: string } = {}
     if (!name.trim()) {
       errs.name = 'Nome do colaborador é obrigatório.'
     }
-    if (!cpf.trim()) {
+    if (!cpf.replace(/\D/g, '').trim()) {
       errs.cpf = 'CPF é obrigatório.'
-    }
-
-    if (!editingCollaborator) {
-      if (!email.trim()) {
-        errs.email = 'E-mail é obrigatório para criar a conta de login do colaborador.'
-      } else if (!/\S+@\S+\.\S+/.test(email.trim())) {
-        errs.email = 'Formato de e-mail inválido.'
-      }
-
-      if (!initialPassword || initialPassword.length < 8) {
-        errs.initialPassword = 'A senha de login deve ter no mínimo 8 caracteres.'
-      }
-    } else if (email.trim() && !/\S+@\S+\.\S+/.test(email.trim())) {
-      errs.email = 'Formato de e-mail inválido.'
     }
 
     setFormErrors(errs)
@@ -1500,9 +1493,17 @@ export default function Vendedores() {
     if (e) e.preventDefault()
     if (!validateForm()) {
       setActiveTab('dados')
+      // Lê do estado VIVO (formErrors acabou de ser setado e ainda está velho aqui)
+      const missing = [
+        !name.trim() ? 'NOME' : null,
+        !cpf.replace(/\D/g, '').trim() ? 'CPF' : null,
+      ].filter(Boolean)
       toast({
         title: 'CAMPOS OBRIGATÓRIOS PENDENTES',
-        description: 'POR FAVOR PREENCHA NOME E CPF NA ABA DADOS DO COLABORADOR.',
+        description:
+          missing.length > 0
+            ? `POR FAVOR PREENCHA ${missing.join(' E ')} NA ABA DADOS DO COLABORADOR.`
+            : 'POR FAVOR PREENCHA NOME E CPF NA ABA DADOS DO COLABORADOR.',
         variant: 'destructive',
       })
       return
