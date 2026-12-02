@@ -19,6 +19,9 @@ export type NotificationType =
   | 'credit_release_requested'
   | 'suggestion'
   | 'system'
+  | 'maintenance_request'
+  | 'hora_request'
+  | 'hora_request_result'
 
 export interface NotificationModel extends RecordModel {
   title: string
