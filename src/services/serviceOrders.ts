@@ -510,28 +510,25 @@ export async function getServiceOrders(
     parts.push(`client = '${filters.clientId}'`)
   }
 
-  // [0.0.1099] Projeção server-side: expands só com os campos usados na tabela/busca
-  // (nome/razão/fantasia/CNPJ/contatos do cliente; nome/e-mail do responsável) —
-  // em vez do registro completo de clients e users de cada linha.
+  // [0.0.1122] SEM expand=client,responsible_user: o expand sobre clients/users
+  // explodiu o tempo da listagem (24–28s medidos nos logs de produção). As OS vêm
+  // SEM expand e cliente e responsável são resolvidos em consultas separadas
+  // (clients e users, fields só com os campos usados na tabela/busca), casando os
+  // ids aqui — os mesmos dados de expand.client e expand.responsible_user chegam
+  // na tela (nome do cliente e responsável continuam sendo exibidos como antes).
   const options: {
     sort: string
     filter?: string
-    expand: string
     fields?: string
   } = {
     sort: '-created',
-    expand: 'client,responsible_user',
-    // [0.0.1100/0.0.1102] além dos expands projetados, exclui do corpo da linha os JSONs pesados
-    // que a LISTA não usa (anexos, comentários internos, dados logísticos de transporte/
-    // terceirização/volumes, retiradas parciais). 'items' e 'installments_data' ficam:
+    // [0.0.1100/0.0.1102] corta do corpo da linha os JSONs pesados que a LISTA não usa
+    // (anexos, comentários internos, dados logísticos de transporte/terceirização/
+    // volumes, retiradas parciais). 'items' e 'installments_data' ficam:
     // a coluna de unidades de execução e o resumo de pagamento da tabela dependem deles.
     fields:
       '-attachments_data,-internal_comments,-item_withdrawals,-transporte_dados,' +
-      '-terceirizado_dados,-frete_terceirizado_dados,-volume_items,-value_composition,' +
-      '*,expand.client.id,expand.client.name,expand.client.trade_name,expand.client.cnpj,expand.client.cpf,' +
-      'expand.client.phone,expand.client.whatsapp,expand.client.email,expand.client.address,expand.client.number,' +
-      'expand.client.neighborhood,expand.client.city,expand.client.state,expand.client.person_type,' +
-      'expand.responsible_user.id,expand.responsible_user.name,expand.responsible_user.email',
+      '-terceirizado_dados,-frete_terceirizado_dados,-volume_items,-value_composition',
   }
 
   if (parts.length > 0) {
@@ -539,14 +536,64 @@ export async function getServiceOrders(
   }
 
   const records = await pb.collection('service_orders').getFullList<ServiceOrderModel>(options)
-  let result = records.map((r) => ({
-    ...r,
-    items: parseOrderItems(r.items),
-    installments_data: parseOrderInstallments(r.installments_data),
-    attachments_data: parseOrderAttachments(r.attachments_data), // cortado na projeção: []
-    // [0.0.904] retiradas parciais: campo JSON próprio da OS (histórico permanente)
-    item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals), // cortado na projeção: []
-  })) as any
+
+  // [0.0.1122] Reidratação de expand.client e expand.responsible_user: consultas
+  // separadas por id (chunks), fields projetado — sem expand pesado na listagem.
+  const CLIENT_FIELDS =
+    'id,name,trade_name,cnpj,cpf,phone,whatsapp,email,address,number,neighborhood,city,state,person_type'
+  const collectIds = (records as any[]).map((r) => r.client).filter(Boolean)
+  const clientIds = Array.from(new Set(collectIds)) as string[]
+  const responsibleIds = Array.from(
+    new Set((records as any[]).map((r) => r.responsible_user).filter(Boolean)),
+  ) as string[]
+
+  const fetchChunked = async (
+    collection: string,
+    ids: string[],
+    fields: string,
+  ): Promise<Map<string, any>> => {
+    const byId = new Map<string, any>()
+    if (ids.length === 0) return byId
+    const chunks: string[][] = []
+    for (let i = 0; i < ids.length; i += 80) chunks.push(ids.slice(i, i + 80))
+    const lists = await Promise.all(
+      chunks.map((chunk) =>
+        pb
+          .collection(collection)
+          .getFullList<any>({
+            filter: chunk.map((id) => `id = '${id}'`).join(' || '),
+            fields,
+          })
+          .catch(() => [] as any[]),
+      ),
+    )
+    for (const list of lists) for (const rec of list) byId.set(rec.id, rec)
+    return byId
+  }
+
+  const [clientsById, usersById] = await Promise.all([
+    fetchChunked('clients', clientIds, CLIENT_FIELDS),
+    fetchChunked('users', responsibleIds, 'id,name,email'),
+  ])
+
+  let result = (records as any[]).map((r: any) => {
+    const clientRec = r.client ? clientsById.get(r.client) : undefined
+    const respRec = r.responsible_user ? usersById.get(r.responsible_user) : undefined
+    const expandAdd: any = {}
+    if (clientRec) expandAdd.client = clientRec
+    if (respRec) expandAdd.responsible_user = respRec
+    return {
+      ...r,
+      ...(Object.keys(expandAdd).length > 0
+        ? { expand: { ...(r.expand || {}), ...expandAdd } }
+        : {}),
+      items: parseOrderItems(r.items),
+      installments_data: parseOrderInstallments(r.installments_data),
+      attachments_data: parseOrderAttachments(r.attachments_data), // cortado na projeção: []
+      // [0.0.904] retiradas parciais: campo JSON próprio da OS (histórico permanente)
+      item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals), // cortado na projeção: []
+    }
+  }) as any
 
   // Filtro por Vendedor / Responsável
   if (filters?.sellerName && filters.sellerName !== 'all') {

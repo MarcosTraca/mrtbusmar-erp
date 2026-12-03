@@ -176,8 +176,16 @@ export async function getClients(search?: string): Promise<ClientModel[]> {
   // e o vendedor é resolvido em uma consulta separada de sellers (coleção pequena,
   // ~1s), casando os ids aqui — os mesmos dados de expand.seller chegam na tela
   // (nome do vendedor continua sendo exibido como antes).
-  const options: { sort: string; filter?: string } = {
+  // [0.0.1122] Projeção server-side: fields só com os campos lidos na listagem
+  // (Cliente.tsx: tabela, cartões, busca, export, badges e modal de exclusão).
+  // A ficha completa continua carregada por getClientById ao abrir o cadastro.
+  const CLIENT_LIST_FIELDS =
+    'id,collectionName,name,trade_name,cnpj,cpf,person_type,email,purchase_email,finance_email,' +
+    'phone,whatsapp,purchase_whatsapp,city,state,seller,responsible_name,' +
+    'billing_released,billing_condition,has_overdue_debts,client_origin,original_seller_name'
+  const options: { sort: string; filter?: string; fields?: string } = {
     sort: 'name',
+    fields: CLIENT_LIST_FIELDS,
   }
 
   if (search && search.trim()) {

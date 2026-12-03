@@ -163,11 +163,12 @@ export function usePendingBadges(permissions?: {
     }
   }, [user, isAdmin, userUnidade, canViewCompras, canViewManutencao, canViewSugestoes])
 
-  // Busca inicial e ciclo a cada 60s
+  // Busca inicial e ciclo a cada 5 minutos ([0.0.1122] antes 60s — o polling por minuto
+  // desperdiçava conexões no backend; os badges seguem instantâneos pelo realtime).
   useEffect(() => {
     fetchBadges()
 
-    const interval = setInterval(fetchBadges, 60000)
+    const interval = setInterval(fetchBadges, 5 * 60 * 1000)
 
     // Atualiza imediatamente ao voltar para a aba do navegador
     const handleVisibilityChange = () => {

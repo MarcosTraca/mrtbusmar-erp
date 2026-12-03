@@ -621,28 +621,21 @@ export async function getServiceProposals(
     parts.push(`client = '${filters.clientId}'`)
   }
 
-  // [0.0.1099] Projeção server-side: a listagem traz a ficha do cliente só com os
-  // campos usados na tabela/busca (nome, fantasia, CNPJ, contatos, endereço) em vez
-  // do registro completo de clients (todos os contatos, json de contatos, anexos).
+  // [0.0.1122] SEM expand=client: o expand sobre clients explodiu o tempo da listagem
+  // (108–193s medidos nos logs de produção). A listagem vem SEM expand e o cliente é
+  // resolvido em consultas separadas de clients (fields só com os campos usados na
+  // tabela/busca), casando os ids aqui — os mesmos dados de expand.client chegam na
+  // tela (nome do cliente, contatos e cidade continuam sendo exibidos como antes).
   const options: {
     sort: string
     filter?: string
-    expand: string
     fields?: string
   } = {
     sort: '-created',
-    expand: 'client',
-    // [0.0.1102] além dos expands projetados, corta do corpo da linha os JSONs pesados
-    // que a LISTA não usa (anexos e comentários internos da ficha). 'items' e
-    // 'installments_data' ficam: a busca ampla da listagem e os totais dependem deles.
-    fields:
-      '-attachments_data,-internal_comments,' +
-      '*,expand.client.id,expand.client.name,expand.client.trade_name,expand.client.cnpj,expand.client.cpf,' +
-      'expand.client.phone,expand.client.whatsapp,expand.client.email,expand.client.person_type,' +
-      'expand.client.purchase_email,expand.client.finance_email,expand.client.invoice_email,' +
-      'expand.client.state_registration,expand.client.municipal_registration,expand.client.contact_person,' +
-      'expand.client.city,expand.client.state,expand.client.address,expand.client.number,' +
-      'expand.client.neighborhood',
+    // [0.0.1102] corta do corpo da linha os JSONs pesados que a LISTA não usa
+    // (anexos e comentários internos da ficha). 'items' e 'installments_data' ficam:
+    // a busca ampla da listagem e os totais dependem deles.
+    fields: '-attachments_data,-internal_comments',
   }
 
   if (parts.length > 0) {
@@ -653,13 +646,45 @@ export async function getServiceProposals(
     .collection('service_proposals')
     .getFullList<ServiceProposalModel>(options)
 
-  let result = records.map((r) => ({
-    ...r,
-    items: parseProposalItems(r.items),
-    installments_data: parseProposalInstallments(r.installments_data),
-    attachments_data: parseProposalAttachments(r.attachments_data), // cortado na projeção: []
-    internal_comments: parseProposalInternalComments(r.internal_comments), // cortado na projeção: []
-  }))
+  // [0.0.1122] Reidratação de expand.client: consulta separada por id (chunks),
+  // fields projetado — sem expand pesado na listagem.
+  const clientIds = Array.from(
+    new Set(records.map((r: any) => r.client).filter((id: any) => Boolean(id))),
+  ) as string[]
+  const clientsById = new Map<string, any>()
+  if (clientIds.length > 0) {
+    const CLIENT_FIELDS =
+      'id,name,trade_name,cnpj,cpf,phone,whatsapp,email,person_type,purchase_email,finance_email,' +
+      'invoice_email,state_registration,municipal_registration,contact_person,city,state,address,number,neighborhood'
+    const chunks: string[][] = []
+    for (let i = 0; i < clientIds.length; i += 80) chunks.push(clientIds.slice(i, i + 80))
+    const clientLists = await Promise.all(
+      chunks.map((chunk) =>
+        pb
+          .collection('clients')
+          .getFullList<any>({
+            filter: chunk.map((id) => `id = '${id}'`).join(' || '),
+            fields: CLIENT_FIELDS,
+          })
+          .catch(() => [] as any[]),
+      ),
+    )
+    for (const list of clientLists) {
+      for (const c of list) clientsById.set(c.id, c)
+    }
+  }
+
+  let result = records.map((r: any) => {
+    const clientRec = r.client ? clientsById.get(r.client) : undefined
+    return {
+      ...r,
+      ...(clientRec ? { expand: { ...(r.expand || {}), client: clientRec } } : {}),
+      items: parseProposalItems(r.items),
+      installments_data: parseProposalInstallments(r.installments_data),
+      attachments_data: parseProposalAttachments(r.attachments_data), // cortado na projeção: []
+      internal_comments: parseProposalInternalComments(r.internal_comments), // cortado na projeção: []
+    }
+  })
 
   // Filtro por Data e Período (data de emissão / criação)
   // Suporta: período completo (startDate e endDate), apenas startDate (a partir de) ou apenas endDate (até).
