@@ -378,7 +378,21 @@ export default function PropostasServico() {
   // UMA vez; a cada filtro/tecla/realtime só a lista de propostas recarrega (antes: 6
   // coleções inteiras rebaixadas a cada busca — causa da lentidão ao abrir/filtrar).
   const supportLoadedRef = useRef(false)
-  const loadData = async () => {
+  // [0.0.1116] Guard de corrida + dados stale: só a carga MAIS RECENTE pode alterar o
+  // estado (resposta velha de realtime/filtro não sobrescreve dado novo); falha pontual
+  // tem 1 retry com backoff curto e, persistindo, NUNCA limpa a lista já exibida.
+  const fetchRequestRef = useRef(0)
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const loadData = async (attempt = 0) => {
+    const requestId = ++fetchRequestRef.current
+    const isStale = () => !mountedRef.current || requestId !== fetchRequestRef.current
     try {
       const proposalsPromise = getServiceProposals({
         status: statusFilter,
@@ -398,6 +412,7 @@ export default function PropostasServico() {
             getCommercialSellers(),
             getServiceOrders().catch(() => [] as ServiceOrderModel[]),
           ])
+        if (isStale()) return
         supportLoadedRef.current = true
         setProposals(proposalsData)
         setClients(clientsData)
@@ -406,17 +421,36 @@ export default function PropostasServico() {
         setSellers(sellersData)
         setServiceOrdersList(ordersData)
       } else {
-        setProposals(await proposalsPromise)
+        const proposalsData = await proposalsPromise
+        if (isStale()) return
+        setProposals(proposalsData)
       }
     } catch (err) {
+      if (isStale()) return
       console.error('Erro ao carregar propostas:', err)
-      toast({
-        title: 'Erro ao carregar',
-        description: 'Não foi possível carregar as propostas de serviço.',
-        variant: 'destructive',
-      })
+      if (attempt < 1) {
+        // 1 retry automático (backoff ~500ms) para absorver falha pontual/429
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        if (!mountedRef.current || requestId !== fetchRequestRef.current) return
+        return loadData(attempt + 1)
+      }
+      if (supportLoadedRef.current) {
+        // Dados stale são melhores que lista vazia: mantém o que já está na tela
+        toast({
+          title: 'FALHA TEMPORÁRIA AO ATUALIZAR',
+          description:
+            'EXIBINDO OS DADOS ANTERIORES. A LISTA SERÁ ATUALIZADA NA PRÓXIMA TENTATIVA.',
+        })
+      } else {
+        toast({
+          title: 'Erro ao carregar',
+          description: 'Não foi possível carregar as propostas de serviço.',
+          variant: 'destructive',
+        })
+      }
     } finally {
-      setLoading(false)
+      // Só a carga vigente encerra o spinner (retry/carga nova assumem o controle)
+      if (requestId === fetchRequestRef.current) setLoading(false)
     }
   }
 
@@ -1756,34 +1790,44 @@ export default function PropostasServico() {
 
                       {/* 2. Cliente */}
                       <td className="py-4 px-4">
-                        {prop.expand?.client ? (
-                          <>
-                            <div className="flex items-center gap-1.5">
-                              <Link
-                                to={`/clientes/${prop.expand.client.id}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="p-1 rounded-md text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors shrink-0"
-                                title={`ABRIR FICHA DO CLIENTE ${prop.expand.client.name.toUpperCase()}`}
-                                aria-label={`Abrir ficha do cliente ${prop.expand.client.name}`}
-                              >
-                                <Building className="h-3.5 w-3.5" />
-                              </Link>
-                              <span className="font-bold text-sm text-[#22301E] truncate max-w-[240px] uppercase">
-                                {prop.expand.client.name.toUpperCase()}
+                        {(() => {
+                          // [0.0.1116] Fallback: o expand projetado pode não vir (falha
+                          // pontual) — usa o cadastro já em memória antes de marcar
+                          // "CLIENTE NÃO INFORMADO".
+                          const propClient =
+                            prop.expand?.client || clients.find((c) => c.id === prop.client) || null
+                          if (!propClient) {
+                            return (
+                              <span className="font-medium text-xs text-[#6E7A68] uppercase">
+                                CLIENTE NÃO INFORMADO
                               </span>
-                            </div>
-                            {/* [0.0.1082] NOME FANTASIA abaixo da razão social (azul do sistema) */}
-                            {prop.expand.client.trade_name && (
-                              <p className="text-[11px] font-semibold text-[#2070A0] dark:text-[#7FC0E0] truncate max-w-[240px] uppercase pl-5 mt-0.5">
-                                {prop.expand.client.trade_name}
-                              </p>
-                            )}
-                          </>
-                        ) : (
-                          <span className="font-medium text-xs text-[#6E7A68] uppercase">
-                            CLIENTE NÃO INFORMADO
-                          </span>
-                        )}
+                            )
+                          }
+                          return (
+                            <>
+                              <div className="flex items-center gap-1.5">
+                                <Link
+                                  to={`/clientes/${propClient.id}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="p-1 rounded-md text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors shrink-0"
+                                  title={`ABRIR FICHA DO CLIENTE ${propClient.name.toUpperCase()}`}
+                                  aria-label={`Abrir ficha do cliente ${propClient.name}`}
+                                >
+                                  <Building className="h-3.5 w-3.5" />
+                                </Link>
+                                <span className="font-bold text-sm text-[#22301E] truncate max-w-[240px] uppercase">
+                                  {propClient.name.toUpperCase()}
+                                </span>
+                              </div>
+                              {/* [0.0.1082] NOME FANTASIA abaixo da razão social (azul do sistema) */}
+                              {propClient.trade_name && (
+                                <p className="text-[11px] font-semibold text-[#2070A0] dark:text-[#7FC0E0] truncate max-w-[240px] uppercase pl-5 mt-0.5">
+                                  {propClient.trade_name}
+                                </p>
+                              )}
+                            </>
+                          )
+                        })()}
                       </td>
 
                       {/* 3. Data (issue_date, pt-BR) */}

@@ -578,7 +578,21 @@ export default function OrdensServico() {
   // UMA vez; a cada filtro/tecla/realtime só a lista de OS recarrega (antes: 5 coleções
   // inteiras rebaixadas a cada busca — causa da lentidão ao abrir/filtrar).
   const supportLoadedRef = useRef(false)
-  const loadData = async () => {
+  // [0.0.1116] Guard de corrida + dados stale: só a carga MAIS RECENTE pode alterar o
+  // estado (resposta velha de realtime/filtro não sobrescreve dado novo); falha pontual
+  // tem 1 retry com backoff curto e, persistindo, NUNCA limpa a lista já exibida.
+  const fetchRequestRef = useRef(0)
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const loadData = async (attempt = 0) => {
+    const requestId = ++fetchRequestRef.current
+    const isStale = () => !mountedRef.current || requestId !== fetchRequestRef.current
     try {
       const ordersPromise = getServiceOrders({
         status: statusFilter,
@@ -597,6 +611,7 @@ export default function OrdensServico() {
             getAllocations().catch(() => [] as ProductionAllocationModel[]),
           ],
         )
+        if (isStale()) return
         supportLoadedRef.current = true
         setOrders(ordersData)
         setClients(clientsData)
@@ -604,17 +619,36 @@ export default function OrdensServico() {
         setProposalsList(proposalsData)
         setAllocations(allocsData)
       } else {
-        setOrders(await ordersPromise)
+        const ordersData = await ordersPromise
+        if (isStale()) return
+        setOrders(ordersData)
       }
     } catch (err) {
+      if (isStale()) return
       console.error('Erro ao carregar Ordens de Serviço:', err)
-      toast({
-        title: 'Erro ao carregar',
-        description: 'Não foi possível carregar as ordens de serviço.',
-        variant: 'destructive',
-      })
+      if (attempt < 1) {
+        // 1 retry automático (backoff ~500ms) para absorver falha pontual/429
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        if (!mountedRef.current || requestId !== fetchRequestRef.current) return
+        return loadData(attempt + 1)
+      }
+      if (supportLoadedRef.current) {
+        // Dados stale são melhores que lista vazia: mantém o que já está na tela
+        toast({
+          title: 'FALHA TEMPORÁRIA AO ATUALIZAR',
+          description:
+            'EXIBINDO OS DADOS ANTERIORES. A LISTA SERÁ ATUALIZADA NA PRÓXIMA TENTATIVA.',
+        })
+      } else {
+        toast({
+          title: 'Erro ao carregar',
+          description: 'Não foi possível carregar as ordens de serviço.',
+          variant: 'destructive',
+        })
+      }
     } finally {
-      setLoading(false)
+      // Só a carga vigente encerra o spinner (retry/carga nova assumem o controle)
+      if (requestId === fetchRequestRef.current) setLoading(false)
     }
   }
 
@@ -1940,40 +1974,50 @@ export default function OrdensServico() {
 
                       {/* 2. Cliente com truncate e tooltip */}
                       <td className="py-2.5 px-3 max-w-[220px]">
-                        {ord.expand?.client ? (
-                          <>
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <Link
-                                to={`/clientes/${ord.expand.client.id}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="p-1 rounded-md text-[#2070A0] hover:text-[#185B84] hover:bg-[#2070A0]/10 transition-colors shrink-0"
-                                title={`ABRIR FICHA DO CLIENTE ${ord.expand.client.name.toUpperCase()}`}
-                                aria-label={`Abrir ficha do cliente ${ord.expand.client.name}`}
-                              >
-                                <Building className="h-3.5 w-3.5" />
-                              </Link>
+                        {(() => {
+                          // [0.0.1116] Fallback: o expand projetado pode não vir (falha
+                          // pontual) — usa o cadastro já em memória e o client_name da
+                          // própria OS antes de marcar "CLIENTE NÃO INFORMADO".
+                          const ordClient =
+                            ord.expand?.client || clients.find((c) => c.id === ord.client) || null
+                          if (!ordClient) {
+                            return (
                               <span
-                                className="font-bold text-xs text-[#22301E] dark:text-[#E1EAF2] truncate uppercase block"
-                                title={ord.expand.client.name.toUpperCase()}
+                                className="font-medium text-xs text-[#6E7A68] dark:text-[#CBD5E1] uppercase truncate block"
+                                title={ord.client_name || 'CLIENTE NÃO INFORMADO'}
                               >
-                                {ord.expand.client.name.toUpperCase()}
+                                {(ord.client_name || 'CLIENTE NÃO INFORMADO').toUpperCase()}
                               </span>
-                            </div>
-                            {/* [0.0.1082] NOME FANTASIA abaixo da razão social (azul do sistema) */}
-                            {ord.expand.client.trade_name && (
-                              <p className="text-[10px] font-semibold text-[#2070A0] dark:text-[#7FC0E0] truncate uppercase pl-5 mt-0.5">
-                                {ord.expand.client.trade_name}
-                              </p>
-                            )}
-                          </>
-                        ) : (
-                          <span
-                            className="font-medium text-xs text-[#6E7A68] dark:text-[#CBD5E1] uppercase truncate block"
-                            title={ord.client_name || 'CLIENTE NÃO INFORMADO'}
-                          >
-                            {(ord.client_name || 'CLIENTE NÃO INFORMADO').toUpperCase()}
-                          </span>
-                        )}
+                            )
+                          }
+                          return (
+                            <>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <Link
+                                  to={`/clientes/${ordClient.id}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="p-1 rounded-md text-[#2070A0] hover:text-[#185B84] hover:bg-[#2070A0]/10 transition-colors shrink-0"
+                                  title={`ABRIR FICHA DO CLIENTE ${ordClient.name.toUpperCase()}`}
+                                  aria-label={`Abrir ficha do cliente ${ordClient.name}`}
+                                >
+                                  <Building className="h-3.5 w-3.5" />
+                                </Link>
+                                <span
+                                  className="font-bold text-xs text-[#22301E] dark:text-[#E1EAF2] truncate uppercase block"
+                                  title={ordClient.name.toUpperCase()}
+                                >
+                                  {ordClient.name.toUpperCase()}
+                                </span>
+                              </div>
+                              {/* [0.0.1082] NOME FANTASIA abaixo da razão social (azul do sistema) */}
+                              {ordClient.trade_name && (
+                                <p className="text-[10px] font-semibold text-[#2070A0] dark:text-[#7FC0E0] truncate uppercase pl-5 mt-0.5">
+                                  {ordClient.trade_name}
+                                </p>
+                              )}
+                            </>
+                          )
+                        })()}
                       </td>
 
                       {/* 3. Data (issue_date ou created, pt-BR) */}

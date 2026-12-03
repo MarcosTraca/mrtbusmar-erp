@@ -296,7 +296,20 @@ export default function Clientes() {
         if (!mountedRef.current) return
         return fetchClients(attempt + 1)
       }
-      setLoadError('NÃO FOI POSSÍVEL CARREGAR OS CLIENTES. VERIFIQUE A CONEXÃO E TENTE NOVAMENTE.')
+      if (allClientsRef.current.length > 0) {
+        // [0.0.1116] Dados stale são melhores que lista vazia: mantém o que já está
+        // na tela e avisa de forma discreta, sem substituir a lista por erro.
+        setLoadError(null)
+        toast({
+          title: 'FALHA TEMPORÁRIA AO ATUALIZAR',
+          description:
+            'EXIBINDO OS DADOS ANTERIORES. A LISTA SERÁ ATUALIZADA NA PRÓXIMA TENTATIVA.',
+        })
+      } else {
+        setLoadError(
+          'NÃO FOI POSSÍVEL CARREGAR OS CLIENTES. VERIFIQUE A CONEXÃO E TENTE NOVAMENTE.',
+        )
+      }
       setLoading(false)
     }
   }
