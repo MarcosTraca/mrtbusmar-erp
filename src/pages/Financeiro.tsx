@@ -840,6 +840,16 @@ export default function Financeiro() {
               invoice_number: (item.invoice_number || '').trim() || undefined,
             })),
           )
+          // [0.0.1129] O TOTAL do lançamento é sempre a SOMA das parcelas do conjunto
+          // (caso real OS 1182/26: 2 x R$ 1.125,00 = R$ 2.250,00). Sem isso, abrir uma
+          // parcela sem título pai carregava o valor dela como total e a tela acusava
+          // "A SOMA DAS PARCELAS DIVERGE DO TOTAL DO LANÇAMENTO", travando o salvamento.
+          if (parcelas.length > 1) {
+            const parcelSum = parcelas.reduce((acc, p) => acc + (Number(p.amount) || 0), 0)
+            if (parcelSum > 0) {
+              setFormAmount(formatCurrencyValue(parcelSum))
+            }
+          }
           return
         }
       } catch (err) {
@@ -4644,7 +4654,11 @@ export default function Financeiro() {
                               <tbody className="divide-y divide-[#F0F5EE] dark:divide-[#263122]">
                                 {rows.map((rowItem, idx) => {
                                   const isCurrentRow = rowItem.id === editingEntry.id
-                                  const isRowPaid = Boolean(rowItem.paid_at)
+                                  // [0.0.1129] Baixa interligada: a parcela em edição reflete
+                                  // o PAGO EM do cabeçalho imediatamente, sem esperar recarga
+                                  const isRowPaid =
+                                    Boolean(rowItem.paid_at) ||
+                                    (isCurrentRow && Boolean(formPaidAt))
                                   const isRowOverdue =
                                     !isRowPaid &&
                                     rowItem.due_date &&
@@ -4711,13 +4725,26 @@ export default function Financeiro() {
                                             value={rowItem.amount}
                                             onChange={(e) => {
                                               const newAmount = e.target.value
-                                              setEditableInstallments((prev) =>
-                                                prev.map((it) =>
-                                                  it.id === rowItem.id
-                                                    ? { ...it, amount: newAmount }
-                                                    : it,
-                                                ),
+                                              const updatedRows = editableInstallments.map((it) =>
+                                                it.id === rowItem.id
+                                                  ? { ...it, amount: newAmount }
+                                                  : it,
                                               )
+                                              setEditableInstallments(updatedRows)
+                                              // [0.0.1129] O total acompanha a soma das parcelas
+                                              if (rows.length > 1) {
+                                                const gridSum = updatedRows.reduce(
+                                                  (acc, it) =>
+                                                    acc +
+                                                    (parseFloat(
+                                                      String(it.amount)
+                                                        .replace(/\./g, '')
+                                                        .replace(',', '.'),
+                                                    ) || 0),
+                                                  0,
+                                                )
+                                                setFormAmount(formatCurrencyValue(gridSum))
+                                              }
                                               if (isCurrentRow && rows.length === 1) {
                                                 setFormAmount(newAmount)
                                               }
@@ -4726,13 +4753,26 @@ export default function Financeiro() {
                                               const parsed = parseCurrencyInput(rowItem.amount)
                                               const formatted =
                                                 parsed > 0 ? formatCurrencyValue(parsed) : ''
-                                              setEditableInstallments((prev) =>
-                                                prev.map((it) =>
-                                                  it.id === rowItem.id
-                                                    ? { ...it, amount: formatted }
-                                                    : it,
-                                                ),
+                                              const updatedRows = editableInstallments.map((it) =>
+                                                it.id === rowItem.id
+                                                  ? { ...it, amount: formatted }
+                                                  : it,
                                               )
+                                              setEditableInstallments(updatedRows)
+                                              // [0.0.1129] O total acompanha a soma das parcelas
+                                              if (rows.length > 1) {
+                                                const gridSum = updatedRows.reduce(
+                                                  (acc, it) =>
+                                                    acc +
+                                                    (parseFloat(
+                                                      String(it.amount)
+                                                        .replace(/\./g, '')
+                                                        .replace(',', '.'),
+                                                    ) || 0),
+                                                  0,
+                                                )
+                                                setFormAmount(formatCurrencyValue(gridSum))
+                                              }
                                               if (isCurrentRow && rows.length === 1) {
                                                 setFormAmount(formatted)
                                               }
