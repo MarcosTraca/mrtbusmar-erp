@@ -626,16 +626,16 @@ export async function getServiceProposals(
   // resolvido em consultas separadas de clients (fields só com os campos usados na
   // tabela/busca), casando os ids aqui — os mesmos dados de expand.client chegam na
   // tela (nome do cliente, contatos e cidade continuam sendo exibidos como antes).
+  // [0.0.1123] REGRESSÃO: o parâmetro fields do PocketBase é include-only — a sintaxe
+  // de exclusão '-campo' NÃO existe e fez a listagem voltar só com o id (linhas
+  // "PS nº 1/26", "CLIENTE NÃO INFORMADO", R$ 0,00). A listagem volta a buscar TODOS
+  // os campos (dado correto vale mais que o corte de payload); o cliente segue
+  // resolvido em consultas separadas, sem expand pesado.
   const options: {
     sort: string
     filter?: string
-    fields?: string
   } = {
     sort: '-created',
-    // [0.0.1102] corta do corpo da linha os JSONs pesados que a LISTA não usa
-    // (anexos e comentários internos da ficha). 'items' e 'installments_data' ficam:
-    // a busca ampla da listagem e os totais dependem deles.
-    fields: '-attachments_data,-internal_comments',
   }
 
   if (parts.length > 0) {
@@ -681,8 +681,8 @@ export async function getServiceProposals(
       ...(clientRec ? { expand: { ...(r.expand || {}), client: clientRec } } : {}),
       items: parseProposalItems(r.items),
       installments_data: parseProposalInstallments(r.installments_data),
-      attachments_data: parseProposalAttachments(r.attachments_data), // cortado na projeção: []
-      internal_comments: parseProposalInternalComments(r.internal_comments), // cortado na projeção: []
+      attachments_data: parseProposalAttachments(r.attachments_data),
+      internal_comments: parseProposalInternalComments(r.internal_comments),
     }
   })
 

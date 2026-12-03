@@ -516,19 +516,16 @@ export async function getServiceOrders(
   // (clients e users, fields só com os campos usados na tabela/busca), casando os
   // ids aqui — os mesmos dados de expand.client e expand.responsible_user chegam
   // na tela (nome do cliente e responsável continuam sendo exibidos como antes).
+  // [0.0.1123] REGRESSÃO: o parâmetro fields do PocketBase é include-only — a sintaxe
+  // de exclusão '-campo' NÃO existe e fez a listagem de OS voltar só com o id
+  // (linhas genéricas sem número/cliente/valor). A listagem volta a buscar TODOS os
+  // campos (dado correto vale mais que o corte de payload); cliente e responsável
+  // seguem resolvidos em consultas separadas, sem expand pesado.
   const options: {
     sort: string
     filter?: string
-    fields?: string
   } = {
     sort: '-created',
-    // [0.0.1100/0.0.1102] corta do corpo da linha os JSONs pesados que a LISTA não usa
-    // (anexos, comentários internos, dados logísticos de transporte/terceirização/
-    // volumes, retiradas parciais). 'items' e 'installments_data' ficam:
-    // a coluna de unidades de execução e o resumo de pagamento da tabela dependem deles.
-    fields:
-      '-attachments_data,-internal_comments,-item_withdrawals,-transporte_dados,' +
-      '-terceirizado_dados,-frete_terceirizado_dados,-volume_items,-value_composition',
   }
 
   if (parts.length > 0) {
@@ -589,9 +586,9 @@ export async function getServiceOrders(
         : {}),
       items: parseOrderItems(r.items),
       installments_data: parseOrderInstallments(r.installments_data),
-      attachments_data: parseOrderAttachments(r.attachments_data), // cortado na projeção: []
+      attachments_data: parseOrderAttachments(r.attachments_data),
       // [0.0.904] retiradas parciais: campo JSON próprio da OS (histórico permanente)
-      item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals), // cortado na projeção: []
+      item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals),
     }
   }) as any
 
