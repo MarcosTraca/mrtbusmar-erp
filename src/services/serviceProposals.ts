@@ -1197,6 +1197,98 @@ export async function rejectProposalByClient(
   return { proposal: updatedProposal }
 }
 
+/**
+ * [0.0.1117] Converte um data-URL em Blob respeitando os mimetypes aceitos pelo
+ * campo 'files' da coleção service_proposals (tipos fora da lista vão como
+ * application/octet-stream, também aceito pelo campo).
+ */
+function commentDataUrlToBlob(dataUrl: string): Blob {
+  const [meta, b64] = dataUrl.split(',')
+  const mimeMatch = meta ? meta.match(/data:([^;]+)/) : null
+  const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream'
+  const allowed = new Set([
+    'application/pdf',
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+    'application/zip',
+    'application/x-zip-compressed',
+    'application/octet-stream',
+    'image/vnd.dwg',
+    'image/vnd.dxf',
+  ])
+  const blobType = allowed.has(mime) ? mime : 'application/octet-stream'
+  const bin = atob(b64 || '')
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type: blobType })
+}
+
+/**
+ * [0.0.1117] Grava os arquivos pendentes (data-URL) do comentário interno no campo
+ * file 'files' da proposta e devolve os anexos apenas com a referência (URL pública).
+ * O JSON internal_comments NÃO recebe o conteúdo do arquivo: payloads grandes estouram
+ * o limite do PocketBase e o PATCH responde 400 "Failed to update record".
+ */
+async function uploadCommentAttachmentsToFiles(
+  proposalId: string,
+  attachments: CommentAttachmentItem[] | undefined,
+): Promise<CommentAttachmentItem[]> {
+  if (!attachments || attachments.length === 0) return []
+
+  const pending = attachments.filter(
+    (a) => typeof a.file_data === 'string' && a.file_data.startsWith('data:'),
+  )
+  if (pending.length === 0) return attachments
+
+  try {
+    const formData = new FormData()
+    for (const att of pending) {
+      const extMatch = att.name.match(/\.[^.]+$/)
+      const ext = extMatch ? extMatch[0].toLowerCase() : ''
+      const base = (att.name.replace(/\.[^.]+$/, '') || 'arquivo')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(-60)
+      formData.append(
+        'files',
+        commentDataUrlToBlob(att.file_data as string),
+        `comment_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${base}${ext}`,
+      )
+    }
+
+    const updated = await (pb as any)
+      .collection('service_proposals')
+      .update(proposalId, formData as any)
+    const stored: string[] = Array.isArray(updated.files)
+      ? updated.files
+      : updated.files
+        ? [updated.files]
+        : []
+    const newFilenames = stored.slice(-pending.length)
+
+    const uploadedById = new Map<string, CommentAttachmentItem>()
+    pending.forEach((att, i) => {
+      const filename = newFilenames[i]
+      let url = ''
+      if (filename) {
+        try {
+          url = pb.files.getUrl(updated, filename)
+        } catch {
+          url = ''
+        }
+      }
+      uploadedById.set(att.id, { ...att, file_data: url })
+    })
+
+    return attachments.map((a) => uploadedById.get(a.id) || a)
+  } catch (err) {
+    console.error('Erro ao gravar anexos do comentário interno no campo files:', err)
+    throw new Error(
+      'Falha ao gravar o(s) arquivo(s) anexado(s) ao comentário. Tente novamente ou use um arquivo menor.',
+    )
+  }
+}
+
 export async function addProposalInternalComment(
   proposalId: string,
   commentInput: {
@@ -1209,6 +1301,11 @@ export async function addProposalInternalComment(
 ): Promise<ProposalInternalComment[]> {
   const current = await getServiceProposalById(proposalId)
   const currentComments = parseProposalInternalComments(current.internal_comments)
+  // [0.0.1117] arquivos vão para o campo 'files'; no JSON vai só a referência (URL)
+  const safeAttachments = await uploadCommentAttachmentsToFiles(
+    proposalId,
+    commentInput.attachments,
+  )
   const newComment: ProposalInternalComment = {
     id: `comm_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     content: commentInput.content.trim(),
@@ -1216,7 +1313,7 @@ export async function addProposalInternalComment(
     author_email: commentInput.author_email,
     author_user: commentInput.author_user,
     created_at: new Date().toISOString(),
-    attachments: (commentInput.attachments || []).slice(0, 5),
+    attachments: safeAttachments.slice(0, 5),
   }
   const updatedComments = [...currentComments, newComment]
   await updateServiceProposal(proposalId, {
@@ -1235,13 +1332,20 @@ export async function updateProposalInternalComment(
 ): Promise<ProposalInternalComment[]> {
   const current = await getServiceProposalById(proposalId)
   const currentComments = parseProposalInternalComments(current.internal_comments)
+  // [0.0.1117] anexos novos (data-URL) são gravados no campo 'files' antes de salvar o JSON
+  const safeUpdatesAttachments = await uploadCommentAttachmentsToFiles(
+    proposalId,
+    updates.attachments,
+  )
   const updatedComments = currentComments.map((comm) => {
     if (comm.id !== commentId) return comm
     return {
       ...comm,
       content: updates.content !== undefined ? updates.content.trim() : comm.content,
       attachments:
-        updates.attachments !== undefined ? updates.attachments.slice(0, 5) : comm.attachments,
+        safeUpdatesAttachments !== undefined
+          ? safeUpdatesAttachments.slice(0, 5)
+          : comm.attachments,
       updated_at: new Date().toISOString(),
     }
   })

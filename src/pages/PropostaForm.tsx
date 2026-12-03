@@ -4306,7 +4306,12 @@ export default function PropostaForm() {
           author_name: authorName,
           author_email: authorEmail,
           author_user: authorUser,
-          attachments: newCommentAttachments,
+          // [0.0.1117] arquivo vai para o campo 'files' da proposta; no JSON do comentário
+          // vai só a referência — payload grande no internal_comments dava 400 no PATCH
+          attachments: newCommentAttachments.map((a) => ({
+            ...a,
+            file_data: a.file_data?.startsWith('data:') ? '' : a.file_data,
+          })),
         })
         setInternalComments(updated)
         setNewCommentText('')
@@ -4374,7 +4379,11 @@ export default function PropostaForm() {
       try {
         const updated = await updateProposalInternalComment(id, commId, {
           content: editingCommentText,
-          attachments: editingCommentAttachments,
+          // [0.0.1117] data-URL vai para o campo 'files'; no JSON vai só a referência
+          attachments: editingCommentAttachments.map((a) => ({
+            ...a,
+            file_data: a.file_data?.startsWith('data:') ? '' : a.file_data,
+          })),
         })
         setInternalComments(updated)
         handleCancelEditComment()
@@ -9464,11 +9473,15 @@ export default function PropostaForm() {
                                               >
                                                 {att.name}
                                               </span>
-                                              {att.file_data && (
+                                              {(att.file_data || (att as any).file_url) && (
                                                 <button
                                                   type="button"
                                                   onClick={() =>
-                                                    downloadProposalAttachment(att as any)
+                                                    downloadProposalAttachment({
+                                                      ...att,
+                                                      file_data:
+                                                        att.file_data || (att as any).file_url,
+                                                    } as any)
                                                   }
                                                   className="text-[#3F6B37] hover:text-[#2E5028] p-0.5 rounded ml-0.5"
                                                   title="Baixar anexo"
