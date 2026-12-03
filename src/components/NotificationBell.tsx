@@ -478,7 +478,7 @@ export function NotificationBell() {
       try {
         const rawList = await getNotifications({
           userId: user.id,
-          limit: 30,
+          limit: 60,
         })
 
         // Filtro de permissões por perfil:
@@ -524,7 +524,8 @@ export function NotificationBell() {
           return true
         })
 
-        const list = filteredList
+        // [0.0.1121] limite de exibição do sino aplicado após os filtros de perfil
+        const list = filteredList.slice(0, 30)
 
         if (isRealtimeEvent) {
           // Identifica novidade não lida e toca beep para notificações de crédito

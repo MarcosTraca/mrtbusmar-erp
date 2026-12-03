@@ -1,5 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
+import type { SellerModel } from './sellers'
 
 export type AttachmentCategory =
   | 'Contrato Social'
@@ -170,15 +171,13 @@ export type ClientInput = Omit<
 }
 
 export async function getClients(search?: string): Promise<ClientModel[]> {
-  // [0.0.1099] Projeção server-side: lista de clientes só com os campos usados
-  // na tabela/busca/filtros. attachments (binário) e os JSONs de contatos
-  // estruturados (company/purchase/finance_contacts) só entram na ficha
-  // (getClientById), que abre a ficha completa do cliente.
-  const options: { sort: string; filter?: string; expand?: string; fields?: string } = {
+  // [0.0.1121] SEM expand=seller: o expand sobre a coleção sellers explodiu o tempo
+  // da listagem (109.5s medidos nos logs de produção). Os clientes vêm SEM expand
+  // e o vendedor é resolvido em uma consulta separada de sellers (coleção pequena,
+  // ~1s), casando os ids aqui — os mesmos dados de expand.seller chegam na tela
+  // (nome do vendedor continua sendo exibido como antes).
+  const options: { sort: string; filter?: string } = {
     sort: 'name',
-    expand: 'seller',
-    fields:
-      '*,expand.seller.id,expand.seller.name,expand.seller.email,expand.seller.role,expand.seller.department',
   }
 
   if (search && search.trim()) {
@@ -187,7 +186,20 @@ export async function getClients(search?: string): Promise<ClientModel[]> {
     options.filter = `name ~ '${q}' || trade_name ~ '${q}' || cnpj ~ '${q}' || cpf ~ '${q}' || email ~ '${q}' || phone ~ '${q}' || whatsapp ~ '${q}' || city ~ '${q}' || responsible_name ~ '${q}'`
   }
 
-  return await pb.collection('clients').getFullList<ClientModel>(options)
+  const [clients, sellers] = await Promise.all([
+    pb.collection('clients').getFullList<ClientModel>(options),
+    pb
+      .collection('sellers')
+      .getFullList<SellerModel>({ fields: 'id,name,email,role,department' })
+      .catch(() => [] as SellerModel[]),
+  ])
+
+  const sellerById = new Map(sellers.map((s) => [s.id, s]))
+  return clients.map((c) => {
+    const sellerRec = c.seller ? sellerById.get(c.seller) : undefined
+    if (!sellerRec) return c
+    return { ...c, expand: { ...c.expand, seller: sellerRec } }
+  })
 }
 
 export async function getClientById(id: string): Promise<ClientModel> {

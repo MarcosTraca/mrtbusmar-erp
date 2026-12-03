@@ -173,19 +173,23 @@ export async function getNotifications(params?: {
     )
   }
 
-  // Retenção de 30 dias: filtra notificações criadas nos últimos 30 dias
-  const thirtyDaysAgoIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
-  filters.push(`created >= '${thirtyDaysAgoIso}'`)
-
+  // [0.0.1121] SEM filtro de data (created >=) e SEM expand: a comparação de data
+  // explodiu o tempo da consulta (40.3s medidos nos logs de produção) e os expands
+  // de proposta/OS/usuário não são usados pelo sino (o card lê só metadata/link).
+  // A retenção de 30 dias é aplicada AQUI no cliente, mantendo o mesmo resultado.
+  const cutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000
   const filterString = filters.join(' && ')
 
   try {
     const list = await pb.collection('notifications').getList<NotificationModel>(1, limit, {
       filter: filterString || undefined,
       sort: '-created',
-      expand: 'service_proposal,service_order,target_user,target_collaborator',
+      fields: '*,service_proposal,service_order,target_user,target_collaborator',
     })
-    return list.items
+    return list.items.filter((n) => {
+      const createdMs = new Date(n.created).getTime()
+      return !Number.isFinite(createdMs) || createdMs >= cutoffMs
+    })
   } catch (err) {
     console.warn('Erro ao buscar notificações:', err)
     return []
