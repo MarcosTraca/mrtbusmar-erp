@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T11:03:34.596Z",
+  "generatedAt": "2026-12-03T11:16:23.101Z",
   "collections": [
     {
       "name": "users",
@@ -1705,12 +1705,6 @@
           "system": false
         },
         {
-          "name": "files",
-          "type": "file",
-          "required": false,
-          "system": false
-        },
-        {
           "name": "terceirizado_nome",
           "type": "text",
           "required": false,
@@ -1860,6 +1854,12 @@
         {
           "name": "payment_method_id",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "files",
+          "type": "file",
           "required": false,
           "system": false
         }
