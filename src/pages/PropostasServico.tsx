@@ -23,6 +23,7 @@ import {
   Star,
   AlertTriangle,
   RotateCw,
+  ClipboardList,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { TablePagination } from '@/components/TablePagination'
@@ -1979,6 +1980,21 @@ export default function PropostasServico() {
                                 )}
                               </DropdownMenuContent>
                             </DropdownMenu>
+                          )}
+
+                          {/* Botão GERAR OS — apenas proposta APROVADA sem OS vinculada */}
+                          {isApprovedStatus && !hasLinkedOrder && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => navigate(`/propostas/${prop.id}`)}
+                              className="h-8 w-8 p-0 rounded-lg text-[#3F6B37] hover:text-[#2C5028] hover:bg-[#EDF4E9] transition-colors flex items-center justify-center"
+                              title="GERAR OS"
+                              aria-label="GERAR OS"
+                            >
+                              <ClipboardList className="h-4 w-4" />
+                            </Button>
                           )}
 
                           {/* Botão VER PROPOSTA */}
