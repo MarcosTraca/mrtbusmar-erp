@@ -73,6 +73,7 @@ import {
   Star,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
+import { isWebdeskAdminUser, isWebdeskTicketVisibleToUser } from '@/services/webdesk'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   DropdownMenu,
@@ -177,18 +178,21 @@ export default function Layout() {
   useRealtime('company_profile', () => fetchProfile(), true)
 
   // Badge de chamados do Webdesk
+  // [0.0.1128] Mesma regra de privacidade da tela: o badge só conta conversas
+  // visíveis para o usuário logado (participant_users); administrador conta todas.
   const fetchBadge = async () => {
     try {
-      const email = user?.email || ''
-      const filter = email
-        ? `(status = 'Aberto' || status = 'Em atendimento' || status = 'Aguardando solicitante') && (created_by_email = '${email}' || assigned_name ~ '${user?.name || ''}')`
-        : `(status = 'Aberto' || status = 'Em atendimento')`
-      const list = await pb.collection('webdesk_tickets').getList(1, 1, {
-        filter,
-        fields: 'id',
+      const statusFilter = `(status = 'Aberto' || status = 'Em atendimento' || status = 'Aguardando solicitante')`
+      const isAdminWebdesk = isWebdeskAdminUser(user as any)
+      const list = await pb.collection('webdesk_tickets').getList(1, 500, {
+        filter: statusFilter,
+        fields: 'id,participant_users,created_by_user,assigned_user',
         requestKey: null,
       })
-      setPendingWebdeskCount(list.totalItems)
+      const visibleCount = (list.items || []).filter((t) =>
+        isWebdeskTicketVisibleToUser(t as any, user?.id, isAdminWebdesk),
+      ).length
+      setPendingWebdeskCount(visibleCount)
     } catch {
       /* intentionally ignored */
     }

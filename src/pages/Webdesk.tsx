@@ -86,6 +86,7 @@ import { EmojiPickerPopover } from '@/components/webdesk/EmojiPickerPopover'
 import { ForwardModal } from '@/components/webdesk/WhatsAppTransferModals'
 import { WebdeskChatBubble, getAttachmentIcon } from '@/components/webdesk/WebdeskChatBubble'
 import { getCollaborators, type CollaboratorModel } from '@/services/sellers'
+import { isWebdeskAdminUser } from '@/services/webdesk'
 import pb from '@/lib/pocketbase/client'
 
 const STATUSES: TicketStatus[] = [
@@ -247,9 +248,18 @@ export default function Webdesk() {
   const [targetGroup, setTargetGroup] = useState<string>('')
   const [submittingNew, setSubmittingNew] = useState(false)
 
+  // [0.0.1128] Admin vê todas as conversas; demais só as suas (participant_users)
+  const isWebdeskAdmin = isWebdeskAdminUser(user as any)
+
   // Listas de colaboradores, departamentos e grupos para o modal
   const [collaborators, setCollaborators] = useState<
-    Array<{ id: string; name: string; department?: string; whatsapp?: string }>
+    Array<{
+      id: string
+      name: string
+      department?: string
+      whatsapp?: string
+      user_account?: string
+    }>
   >([])
   const [departments, setDepartments] = useState<Array<{ id: string; name: string }>>([])
   const [groups, setGroups] = useState<Array<{ id: string; name: string }>>([])
@@ -326,6 +336,7 @@ export default function Webdesk() {
                 (typeof c.department === 'string' ? c.department : '') ||
                 '',
               whatsapp: c.whatsapp || c.phone,
+              user_account: c.user_account || undefined,
             })),
           )
         }
@@ -347,7 +358,12 @@ export default function Webdesk() {
     async (quiet = false) => {
       try {
         if (!quiet) setLoadingTickets(true)
-        const ticketList = await getWebdeskTickets()
+        // [0.0.1128] Privacidade: colaborador comum só recebe conversas em que
+        // participa; administrador recebe todas
+        const ticketList = await getWebdeskTickets(undefined, {
+          currentUserId: user?.id,
+          isAdmin: isWebdeskAdmin,
+        })
         setTickets(ticketList)
 
         const map: Record<string, WebdeskReplyModel> = {}
@@ -374,7 +390,7 @@ export default function Webdesk() {
         if (!quiet) setLoadingTickets(false)
       }
     },
-    [toast],
+    [toast, user?.id, isWebdeskAdmin],
   )
 
   useEffect(() => {
@@ -835,16 +851,26 @@ export default function Webdesk() {
       setSubmittingNew(true)
       let assignedName = ''
       let assignedCollabId: string | undefined
+      let assignedUserAccountId: string | undefined
       if (targetType === 'collaborator') {
         const c = collaborators.find((col) => col.id === targetCollaborator)
         assignedName = c ? c.name : ''
         assignedCollabId = c ? c.id : undefined
+        assignedUserAccountId = c?.user_account || undefined
       } else if (targetType === 'department') {
         const d = departments.find((dep) => dep.id === targetDepartment)
         assignedName = d ? `Depto ${d.name}` : ''
       } else if (targetType === 'group') {
         const g = groups.find((grp) => grp.id === targetGroup)
         assignedName = g ? `Grupo ${g.name}` : ''
+      }
+
+      // [0.0.1128] Privacidade: participantes da conversa individual = remetente
+      // (quem criou) + destinatário (conta de usuário do colaborador escolhido)
+      const participantUsers: string[] = []
+      if (user?.id) participantUsers.push(user.id)
+      if (assignedUserAccountId && assignedUserAccountId !== user?.id) {
+        participantUsers.push(assignedUserAccountId)
       }
 
       const created = await createWebdeskTicket({
@@ -857,10 +883,12 @@ export default function Webdesk() {
         target_department: targetType === 'department' ? targetDepartment : undefined,
         target_group: targetType === 'group' ? targetGroup : undefined,
         assigned_collaborator: assignedCollabId,
+        assigned_user: assignedUserAccountId,
         assigned_name: assignedName,
         created_by_user: user?.id,
         created_by_name: user?.name || user?.email || 'Colaborador',
         created_by_email: user?.email || '',
+        participant_users: participantUsers,
       })
 
       if (newDesc.trim()) {

@@ -23,6 +23,28 @@ export type ReplyType = 'text' | 'audio' | 'file' | 'system' | 'whatsapp_in' | '
 
 export type DeliveryStatus = 'sending' | 'sent' | 'delivered' | 'read'
 
+export function isWebdeskAdminUser(
+  user:
+    | {
+        email?: string
+        role?: string
+        is_admin?: boolean
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!user) return false
+  const email = (user.email || '').trim().toLowerCase()
+  return (
+    email === 'marcostraca@icloud.com' ||
+    email === 'marcos@mrtbusmar.com.br' ||
+    email.includes('admin') ||
+    user.role === 'admin' ||
+    user.role === 'ADMINISTRADOR' ||
+    user.is_admin === true
+  )
+}
+
 export interface WebdeskTicketModel extends RecordModel {
   ticket_number: string
   ticket_seq?: number
@@ -44,6 +66,7 @@ export interface WebdeskTicketModel extends RecordModel {
   created_by_user?: string
   created_by_name?: string
   created_by_email?: string
+  participant_users?: string[]
   updated_by_user?: string
   updated_by_name?: string
   resolved_at?: string
@@ -100,6 +123,31 @@ export interface WebdeskTicketInput {
   created_by_user?: string
   created_by_name?: string
   created_by_email?: string
+  participant_users?: string[]
+}
+
+/**
+ * [0.0.1128] Regra de privacidade do WebChat: conversa individual é visível
+ * somente aos seus participantes (participant_users). Regras:
+ * - Administrador: sem filtro, vê todas as conversas.
+ * - Conversa legada com participant_users vazio: continua visível para todos
+ *   (não somem conversas antigas).
+ * - Conversa com participantes gravados: visível só se o usuário estiver na lista.
+ * Aplicada em JavaScript (não em filter do PocketBase): relação múltipla vazia
+ * não distingue "nunca preenchido" de "preenchido e removido" via filter,
+ * e um 400 no filtro esconderia toda a lista.
+ */
+export function isWebdeskTicketVisibleToUser(
+  ticket: Pick<WebdeskTicketModel, 'participant_users' | 'created_by_user' | 'assigned_user'>,
+  currentUserId?: string,
+  isAdmin = false,
+): boolean {
+  if (isAdmin) return true
+  if (!currentUserId) return true
+  const participants = Array.isArray(ticket.participant_users) ? ticket.participant_users : []
+  // Legado: sem participantes gravados — mantém a visibilidade de sempre
+  if (participants.length === 0) return true
+  return participants.includes(currentUserId)
 }
 
 export async function getNextTicketNumber(): Promise<{ number: string; seq: number }> {
@@ -116,24 +164,38 @@ export async function getNextTicketNumber(): Promise<{ number: string; seq: numb
   }
 }
 
-export async function getWebdeskTickets(filter?: string): Promise<WebdeskTicketModel[]> {
+export async function getWebdeskTickets(
+  filter?: string,
+  opts?: { currentUserId?: string; isAdmin?: boolean },
+): Promise<WebdeskTicketModel[]> {
   try {
-    return await pb.collection('webdesk_tickets').getFullList<WebdeskTicketModel>({
+    const isAdmin = opts?.isAdmin ?? false
+    const tickets = await pb.collection('webdesk_tickets').getFullList<WebdeskTicketModel>({
       filter: filter || '',
       sort: '-created',
       expand: 'target_collaborator,target_department,target_group',
+      requestKey: null,
     })
+    // [0.0.1128] Privacidade: conversa individual só aparece para seus participantes
+    return tickets.filter((t) => isWebdeskTicketVisibleToUser(t, opts?.currentUserId, isAdmin))
   } catch (err) {
     console.error('Erro ao buscar chamados webdesk:', err)
     return []
   }
 }
 
-export async function getWebdeskTicketById(id: string): Promise<WebdeskTicketModel | null> {
+export async function getWebdeskTicketById(
+  id: string,
+  opts?: { currentUserId?: string; isAdmin?: boolean },
+): Promise<WebdeskTicketModel | null> {
   try {
-    return await pb.collection('webdesk_tickets').getOne<WebdeskTicketModel>(id, {
+    const ticket = await pb.collection('webdesk_tickets').getOne<WebdeskTicketModel>(id, {
       expand: 'target_collaborator,target_department,target_group',
     })
+    if (!isWebdeskTicketVisibleToUser(ticket, opts?.currentUserId, opts?.isAdmin ?? false)) {
+      return null
+    }
+    return ticket
   } catch (err) {
     console.error('Erro ao buscar chamado:', err)
     return null
@@ -163,6 +225,7 @@ export async function createWebdeskTicket(input: WebdeskTicketInput): Promise<We
     created_by_user: input.created_by_user || null,
     created_by_name: input.created_by_name || '',
     created_by_email: input.created_by_email || '',
+    participant_users: input.participant_users || [],
   }
   return await pb.collection('webdesk_tickets').create<WebdeskTicketModel>(data)
 }
