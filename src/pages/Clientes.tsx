@@ -10,6 +10,7 @@ import {
   Eye,
   AlertTriangle,
   FileText,
+  RefreshCw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -86,6 +87,8 @@ export default function Clientes() {
   const [loading, setLoading] = useState(true)
   const [overdueClientsMap, setOverdueClientsMap] = useState<{ [clientId: string]: boolean }>({})
   const [sellersList, setSellersList] = useState<SellerModel[]>([])
+  // Erro de carregamento (após 1 retry automático) — evita mostrar lista vazia falsa
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   // Estado de Exclusão Manual de Cliente na listagem
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -247,18 +250,31 @@ export default function Clientes() {
   // filtra localmente a lista já em memória (antes: 3 coleções inteiras rebaixadas a cada tecla).
   const supportLoadedRef = useRef(false)
   const allClientsRef = useRef<ClientModel[]>([])
-  const fetchClients = async () => {
+  // Corrida de carga: só a resposta da consulta MAIS RECENTE pode alterar o estado
+  const fetchRequestRef = useRef(0)
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const fetchClients = async (attempt = 0): Promise<void> => {
+    if (supportLoadedRef.current) {
+      applyClientFilter()
+      return
+    }
+    const requestId = ++fetchRequestRef.current
+    const isStale = () => !mountedRef.current || requestId !== fetchRequestRef.current
     try {
-      if (supportLoadedRef.current) {
-        applyClientFilter()
-        return
-      }
       // Busca clientes (com tolerância local a acentos e maiúsculas além do filtro da API)
       const [data, financeData, sellers] = await Promise.all([
         getClients(),
         getFinanceEntries({ type: 'receivable', status: 'vencido' }).catch(() => []),
         getSellers().catch(() => []),
       ])
+      if (isStale()) return
       supportLoadedRef.current = true
       allClientsRef.current = data
       setSellersList(sellers)
@@ -268,12 +284,27 @@ export default function Clientes() {
         if (fe.client) map[fe.client] = true
       })
       setOverdueClientsMap(map)
+      setLoadError(null)
       applyClientFilter(data)
+      setLoading(false)
     } catch (err) {
+      if (isStale()) return
       console.error('Erro ao buscar clientes:', err)
-    } finally {
+      if (attempt < 1) {
+        // 1 retry automático antes de exibir erro
+        await new Promise((resolve) => setTimeout(resolve, 800))
+        if (!mountedRef.current) return
+        return fetchClients(attempt + 1)
+      }
+      setLoadError('NÃO FOI POSSÍVEL CARREGAR OS CLIENTES. VERIFIQUE A CONEXÃO E TENTE NOVAMENTE.')
       setLoading(false)
     }
+  }
+
+  const retryLoadClients = () => {
+    setLoadError(null)
+    setLoading(true)
+    fetchClients()
   }
 
   const applyClientFilter = (base?: ClientModel[]) => {
@@ -595,7 +626,22 @@ export default function Clientes() {
         {loading ? (
           <div className="py-16 text-center">
             <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#2070A0] border-t-transparent mx-auto mb-2" />
-            <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0]">Carregando clientes...</p>
+            <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase">CARREGANDO...</p>
+          </div>
+        ) : loadError && clients.length === 0 ? (
+          <div className="py-16 text-center px-4" role="alert">
+            <AlertTriangle className="h-10 w-10 text-[#C62828] mx-auto mb-3" />
+            <p className="text-sm font-semibold text-[#1B2A38] dark:text-white uppercase max-w-md mx-auto mb-4">
+              {loadError}
+            </p>
+            <Button
+              type="button"
+              onClick={retryLoadClients}
+              className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185B84] text-white text-xs font-semibold uppercase"
+            >
+              <RefreshCw className="h-4 w-4 mr-2" />
+              TENTAR NOVAMENTE
+            </Button>
           </div>
         ) : clients.length === 0 ? (
           <div className="py-16 text-center px-4">
