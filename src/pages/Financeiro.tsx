@@ -1240,7 +1240,7 @@ export default function Financeiro() {
       return
     }
 
-    const num = parseCurrencyInput(formAmount)
+    let num = parseCurrencyInput(formAmount)
     if (isNaN(num) || num <= 0) {
       toast({
         title: 'VALOR INVÁLIDO',
@@ -1287,19 +1287,35 @@ export default function Financeiro() {
         const v = parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
         return acc + Math.round(v * 100)
       }, 0)
-      const totalCents = Math.round(num * 100)
 
-      if (Math.abs(sumCents - totalCents) > 1) {
-        const sumFormatted = formatCurrencyBRL(sumCents / 100)
-        const totalFormatted = formatCurrencyBRL(num)
-        toast({
-          title: 'DIVERGÊNCIA NA SOMA DAS PARCELAS',
-          description: `A SOMA DAS PARCELAS (${sumFormatted}) DIVERGE DO TOTAL DO LANÇAMENTO (${totalFormatted}). AJUSTE OS VALORES ATÉ FECHAR O TOTAL.`,
-          variant: 'destructive',
-        })
-        return
+      if (sumCents > 0) {
+        num = sumCents / 100
       }
     }
+
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
 
     // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
     // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
