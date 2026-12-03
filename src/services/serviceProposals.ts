@@ -2708,6 +2708,115 @@ export async function syncOrderToLinkedProposal(
 }
 
 /**
+ * [0.0.1118] Converte um data-URL em Blob (mimetypes fora da lista aceita vão como
+ * application/octet-stream, também aceito pelo campo 'files').
+ */
+function attachmentDataUrlToBlob(dataUrl: string): Blob {
+  const [meta, b64] = dataUrl.split(',')
+  const mimeMatch = meta ? meta.match(/data:([^;]+)/) : null
+  const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream'
+  const allowed = new Set([
+    'application/pdf',
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+    'application/zip',
+    'application/x-zip-compressed',
+    'application/octet-stream',
+    'image/vnd.dwg',
+    'image/vnd.dxf',
+  ])
+  const blobType = allowed.has(mime) ? mime : 'application/octet-stream'
+  const bin = atob(b64 || '')
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type: blobType })
+}
+
+/**
+ * [0.0.1118] SANITIZAÇÃO de anexos legados: registros antigos receberam o fallback
+ * base64 no JSON attachments_data. Como o save reenvia o JSON inteiro a cada anexo,
+ * o payload volta gigante e o PATCH responde 400 "Failed to update record" para
+ * QUALQUER tipo de arquivo. Antes de mesclar, converte cada data-URL legado para um
+ * arquivo real no campo 'files' (uma única vez, tolerante a falha) e substitui o
+ * file_data pela URL pública; se a conversão falhar, mantém o item com file_data
+ * vazio, preservando name/size/category.
+ */
+async function sanitizeProposalLegacyAttachments(
+  proposalId: string,
+  current: any,
+): Promise<ProposalAttachmentItem[]> {
+  const existing = parseProposalAttachments(current.attachments_data)
+  const pending = existing.filter(
+    (a) => typeof a.file_data === 'string' && a.file_data.startsWith('data:'),
+  )
+  if (pending.length === 0) return existing
+
+  console.warn(
+    `[0.0.1118] Sanitizando ${pending.length} anexo(s) legado(s) com base64 em attachments_data da PS ${proposalId}`,
+  )
+
+  try {
+    const formData = new FormData()
+    for (const att of pending) {
+      const extMatch = att.name.match(/\.[^.]+$/)
+      const ext = extMatch ? extMatch[0].toLowerCase() : ''
+      const base = (att.name.replace(/\.[^.]+$/, '') || 'arquivo')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(-60)
+      formData.append(
+        'files',
+        attachmentDataUrlToBlob(att.file_data as string),
+        `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${base}${ext}`,
+      )
+    }
+
+    const updated = await pb.collection('service_proposals').update<any>(proposalId, formData)
+    const stored: string[] = Array.isArray(updated.files)
+      ? updated.files
+      : updated.files
+        ? [updated.files]
+        : []
+    const newFilenames = stored.slice(-pending.length)
+
+    const uploadedById = new Map<string, ProposalAttachmentItem>()
+    pending.forEach((att, i) => {
+      const filename = newFilenames[i]
+      let url = ''
+      if (filename) {
+        try {
+          url = pb.files.getUrl(updated, filename)
+        } catch {
+          url = ''
+        }
+      }
+      uploadedById.set(att.id, { ...att, file_data: url })
+    })
+
+    const sanitized = existing.map((a) => uploadedById.get(a.id) || a)
+    try {
+      await pb.collection('service_proposals').update(proposalId, {
+        attachments_data: JSON.stringify(sanitized),
+      })
+    } catch {
+      // se falhar, segue com a lista sanitizada em memória (o update seguinte do anexo novo a grava)
+    }
+    return sanitized
+  } catch (err) {
+    // tolerante: nunca bloquear o anexo novo por causa da sanitização
+    console.warn(
+      '[0.0.1118] Falha ao sanitizar anexos legados da PS, seguindo sem sanitização:',
+      err,
+    )
+    return existing.map((a) =>
+      typeof a.file_data === 'string' && a.file_data.startsWith('data:')
+        ? { ...a, file_data: '' }
+        : a,
+    )
+  }
+}
+
+/**
  * Salva um ou mais arquivos nos anexos da proposta (attachments_data) sob a categoria indicada.
  * Retorna os itens de anexo gerados.
  */
@@ -2719,97 +2828,68 @@ export async function uploadProposalAttachment(
   if (!proposalId || files.length === 0) return []
 
   const current = await pb.collection('service_proposals').getOne<any>(proposalId)
-  const existingAttachments = parseProposalAttachments(current.attachments_data)
+  // [0.0.1118] remove base64 legado do attachments_data antes de mesclar
+  const existingAttachments = await sanitizeProposalLegacyAttachments(proposalId, current)
+
+  // 1. Upload no campo de arquivos do PocketBase 'files'
+  const formData = new FormData()
+  for (const file of files) {
+    formData.append('files', file)
+  }
+
+  let updatedRecord: any
+  try {
+    updatedRecord = await pb.collection('service_proposals').update<any>(proposalId, formData)
+  } catch (uploadErr) {
+    // [0.0.1118] NUNCA gravar data-URL no JSON: payload gigante estoura o limite
+    // do PocketBase e volta 400 "Failed to update record". Propaga o erro real.
+    console.error('Falha no upload para o campo files do PocketBase:', uploadErr)
+    throw new Error(
+      'Não foi possível enviar o arquivo — verifique o tamanho/formato e tente novamente.',
+    )
+  }
+
+  const storedFiles: string[] = Array.isArray(updatedRecord.files)
+    ? updatedRecord.files
+    : updatedRecord.files
+      ? [updatedRecord.files]
+      : []
+
+  // Para cada arquivo enviado nesta rodada, pega os últimos N gravados ou constrói as URLs
+  const filesCount = files.length
+  const latestUploadedFilenames = storedFiles.slice(-filesCount)
 
   const newItems: ProposalAttachmentItem[] = []
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i]
+    const serverFilename = latestUploadedFilenames[i] || file.name
+    let publicUrl = ''
 
-  try {
-    // 1. Tenta upload no campo de arquivos do PocketBase 'files'
-    const formData = new FormData()
-    for (const file of files) {
-      formData.append('files', file)
-    }
-
-    const updatedRecord = await pb.collection('service_proposals').update<any>(proposalId, formData)
-    const storedFiles: string[] = Array.isArray(updatedRecord.files)
-      ? updatedRecord.files
-      : updatedRecord.files
-        ? [updatedRecord.files]
-        : []
-
-    // Para cada arquivo enviado nesta rodada, pega os últimos N gravados ou constrói as URLs
-    const filesCount = files.length
-    const latestUploadedFilenames = storedFiles.slice(-filesCount)
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]
-      const serverFilename = latestUploadedFilenames[i] || file.name
-      let publicUrl = ''
-
-      if (latestUploadedFilenames[i]) {
-        try {
-          publicUrl = pb.files.getUrl(updatedRecord, serverFilename)
-        } catch {
-          publicUrl = ''
-        }
-      }
-
-      const item: ProposalAttachmentItem = {
-        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${i}`,
-        name: file.name,
-        size: file.size,
-        category,
-        uploadedAt: new Date().toISOString().slice(0, 10),
-        file_data: publicUrl || '',
-      }
-      newItems.push(item)
-    }
-
-    // Grava no attachments_data com as URLs públicas resolvidas
-    const merged = [...existingAttachments, ...newItems]
-    await pb.collection('service_proposals').update(proposalId, {
-      attachments_data: JSON.stringify(merged),
-    })
-
-    return newItems
-  } catch (uploadErr) {
-    console.warn(
-      'Falha no upload para o campo files do PocketBase, usando fallback em attachments_data:',
-      uploadErr,
-    )
-
-    // Fallback: Converte arquivos para DataURL ou guarda no attachments_data para não perder a referência
-    for (const file of files) {
-      let dataUrl = ''
+    if (latestUploadedFilenames[i]) {
       try {
-        dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result as string)
-          reader.onerror = reject
-          reader.readAsDataURL(file)
-        })
+        publicUrl = pb.files.getUrl(updatedRecord, serverFilename)
       } catch {
-        dataUrl = ''
+        publicUrl = ''
       }
-
-      const item: ProposalAttachmentItem = {
-        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: file.name,
-        size: file.size,
-        category,
-        uploadedAt: new Date().toISOString().slice(0, 10),
-        file_data: dataUrl,
-      }
-      newItems.push(item)
     }
 
-    const merged = [...existingAttachments, ...newItems]
-    await pb.collection('service_proposals').update(proposalId, {
-      attachments_data: JSON.stringify(merged),
+    newItems.push({
+      id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${i}`,
+      name: file.name,
+      size: file.size,
+      category,
+      uploadedAt: new Date().toISOString().slice(0, 10),
+      file_data: publicUrl || '',
     })
-
-    return newItems
   }
+
+  // Grava no attachments_data apenas com as URLs públicas (sem conteúdo de arquivo)
+  const merged = [...existingAttachments, ...newItems]
+  await pb.collection('service_proposals').update(proposalId, {
+    attachments_data: JSON.stringify(merged),
+  })
+
+  return newItems
 }
 
 export async function deleteServiceProposal(id: string): Promise<boolean> {

@@ -850,90 +850,171 @@ export async function uploadOrderAttachment(
   if (!orderId || files.length === 0) return []
 
   const current = await pb.collection('service_orders').getOne<any>(orderId)
-  const existingAttachments = parseOrderAttachments(current.attachments_data)
+  // [0.0.1118] remove base64 legado do attachments_data antes de mesclar
+  const existingAttachments = await sanitizeOrderLegacyAttachments(orderId, current)
+
+  const formData = new FormData()
+  for (const file of files) {
+    formData.append('files', file)
+  }
+
+  let updatedRecord: any
+  try {
+    updatedRecord = await pb.collection('service_orders').update<any>(orderId, formData)
+  } catch (uploadErr) {
+    // [0.0.1118] NUNCA gravar data-URL no JSON: payload gigante estoura o limite
+    // do PocketBase e volta 400 "Failed to update record". Propaga o erro real.
+    console.error('Falha no upload para o campo files do PocketBase:', uploadErr)
+    throw new Error(
+      'Não foi possível enviar o arquivo — verifique o tamanho/formato e tente novamente.',
+    )
+  }
+
+  const storedFiles: string[] = Array.isArray(updatedRecord.files)
+    ? updatedRecord.files
+    : updatedRecord.files
+      ? [updatedRecord.files]
+      : []
+
+  const filesCount = files.length
+  const latestUploadedFilenames = storedFiles.slice(-filesCount)
+
   const newItems: ProposalAttachmentItem[] = []
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i]
+    const serverFilename = latestUploadedFilenames[i] || file.name
+    let publicUrl = ''
+
+    if (latestUploadedFilenames[i]) {
+      try {
+        publicUrl = pb.files.getUrl(updatedRecord, serverFilename)
+      } catch {
+        publicUrl = ''
+      }
+    }
+
+    newItems.push({
+      id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${i}`,
+      name: file.name,
+      size: file.size,
+      category: category as any,
+      uploadedAt: new Date().toISOString().slice(0, 10),
+      file_data: publicUrl || '',
+    })
+  }
+
+  // Grava no attachments_data apenas com as URLs públicas (sem conteúdo de arquivo)
+  const merged = [...existingAttachments, ...newItems]
+  await pb.collection('service_orders').update(orderId, {
+    attachments_data: JSON.stringify(merged),
+  })
+
+  return newItems
+}
+
+/**
+ * [0.0.1118] Converte um data-URL em Blob (mimetypes fora da lista aceita vão como
+ * application/octet-stream, também aceito pelo campo 'files').
+ */
+function orderAttachmentDataUrlToBlob(dataUrl: string): Blob {
+  const [meta, b64] = dataUrl.split(',')
+  const mimeMatch = meta ? meta.match(/data:([^;]+)/) : null
+  const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream'
+  const allowed = new Set([
+    'application/pdf',
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+    'application/zip',
+    'application/x-zip-compressed',
+    'application/octet-stream',
+    'image/vnd.dwg',
+    'image/vnd.dxf',
+  ])
+  const blobType = allowed.has(mime) ? mime : 'application/octet-stream'
+  const bin = atob(b64 || '')
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type: blobType })
+}
+
+/**
+ * [0.0.1118] SANITIZAÇÃO de anexos legados na OS: converte cada data-URL gravado no
+ * JSON attachments_data (fallback antigo) para um arquivo real no campo 'files',
+ * substituindo o file_data pela URL pública. Tolerante a falha: se a conversão não
+ * funcionar, o item fica com file_data vazio mas conserva name/size/category.
+ */
+async function sanitizeOrderLegacyAttachments(
+  orderId: string,
+  current: any,
+): Promise<ProposalAttachmentItem[]> {
+  const existing = parseOrderAttachments(current.attachments_data)
+  const pending = existing.filter(
+    (a) => typeof a.file_data === 'string' && a.file_data.startsWith('data:'),
+  )
+  if (pending.length === 0) return existing
+
+  console.warn(
+    `[0.0.1118] Sanitizando ${pending.length} anexo(s) legado(s) com base64 em attachments_data da OS ${orderId}`,
+  )
 
   try {
     const formData = new FormData()
-    for (const file of files) {
-      formData.append('files', file)
+    for (const att of pending) {
+      const extMatch = att.name.match(/\.[^.]+$/)
+      const ext = extMatch ? extMatch[0].toLowerCase() : ''
+      const base = (att.name.replace(/\.[^.]+$/, '') || 'arquivo')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(-60)
+      formData.append(
+        'files',
+        orderAttachmentDataUrlToBlob(att.file_data as string),
+        `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${base}${ext}`,
+      )
     }
 
-    const updatedRecord = await pb.collection('service_orders').update<any>(orderId, formData)
-    const storedFiles: string[] = Array.isArray(updatedRecord.files)
-      ? updatedRecord.files
-      : updatedRecord.files
-        ? [updatedRecord.files]
+    const updated = await pb.collection('service_orders').update<any>(orderId, formData)
+    const stored: string[] = Array.isArray(updated.files)
+      ? updated.files
+      : updated.files
+        ? [updated.files]
         : []
+    const newFilenames = stored.slice(-pending.length)
 
-    const filesCount = files.length
-    const latestUploadedFilenames = storedFiles.slice(-filesCount)
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]
-      const serverFilename = latestUploadedFilenames[i] || file.name
-      let publicUrl = ''
-
-      if (latestUploadedFilenames[i]) {
+    const uploadedById = new Map<string, ProposalAttachmentItem>()
+    pending.forEach((att, i) => {
+      const filename = newFilenames[i]
+      let url = ''
+      if (filename) {
         try {
-          publicUrl = pb.files.getUrl(updatedRecord, serverFilename)
+          url = pb.files.getUrl(updated, filename)
         } catch {
-          publicUrl = ''
+          url = ''
         }
       }
-
-      const item: ProposalAttachmentItem = {
-        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${i}`,
-        name: file.name,
-        size: file.size,
-        category: category as any,
-        uploadedAt: new Date().toISOString().slice(0, 10),
-        file_data: publicUrl || '',
-      }
-      newItems.push(item)
-    }
-
-    const merged = [...existingAttachments, ...newItems]
-    await pb.collection('service_orders').update(orderId, {
-      attachments_data: JSON.stringify(merged),
+      uploadedById.set(att.id, { ...att, file_data: url })
     })
 
-    return newItems
-  } catch (uploadErr) {
+    const sanitized = existing.map((a) => uploadedById.get(a.id) || a)
+    try {
+      await pb.collection('service_orders').update(orderId, {
+        attachments_data: JSON.stringify(sanitized),
+      })
+    } catch {
+      // se falhar, segue com a lista sanitizada em memória (o update seguinte do anexo novo a grava)
+    }
+    return sanitized
+  } catch (err) {
+    // tolerante: nunca bloquear o anexo novo por causa da sanitização
     console.warn(
-      'Falha no upload para o campo files do PocketBase, usando fallback em attachments_data:',
-      uploadErr,
+      '[0.0.1118] Falha ao sanitizar anexos legados da OS, seguindo sem sanitização:',
+      err,
     )
-    for (const file of files) {
-      let dataUrl = ''
-      try {
-        dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result as string)
-          reader.onerror = reject
-          reader.readAsDataURL(file)
-        })
-      } catch {
-        dataUrl = ''
-      }
-
-      const item: ProposalAttachmentItem = {
-        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: file.name,
-        size: file.size,
-        category: category as any,
-        uploadedAt: new Date().toISOString().slice(0, 10),
-        file_data: dataUrl,
-      }
-      newItems.push(item)
-    }
-
-    const merged = [...existingAttachments, ...newItems]
-    await pb.collection('service_orders').update(orderId, {
-      attachments_data: JSON.stringify(merged),
-    })
-
-    return newItems
+    return existing.map((a) =>
+      typeof a.file_data === 'string' && a.file_data.startsWith('data:')
+        ? { ...a, file_data: '' }
+        : a,
+    )
   }
 }
 
