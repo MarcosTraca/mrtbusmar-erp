@@ -82,6 +82,11 @@ import {
   type DayScheduleConfig,
 } from '@/services/sellers'
 import {
+  findCollaboratorReferences,
+  deleteCollaboratorWithMigration,
+  type CollaboratorReferenceGroup,
+} from '@/services/collaboratorDelete'
+import {
   filterMigrationEligibleTargets,
   checkClientMigrationPermission,
   getMigrationAuthorizersList,
@@ -912,6 +917,16 @@ export default function Vendedores() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [collaboratorToDelete, setCollaboratorToDelete] = useState<CollaboratorModel | null>(null)
   const [deleting, setDeleting] = useState(false)
+  // [0.0.1119] Passo de MIGRAÇÃO DE VÍNCULOS: após "SIM, EXCLUIR" verificamos as
+  // relações obrigatórias do PocketBase (ponto, holerite, comissões, clientes,
+  // credenciais etc.). Havendo vínculos, o modal pede o destino da migração.
+  const [deleteStep, setDeleteStep] = useState<'confirm' | 'migrate'>('confirm')
+  const [deleteReferences, setDeleteReferences] = useState<CollaboratorReferenceGroup[]>([])
+  const [scanningReferences, setScanningReferences] = useState(false)
+  const [migrationTargetId, setMigrationTargetId] = useState('')
+  const [scanError, setScanError] = useState<string | null>(null)
+  const [deleteProgressMsg, setDeleteProgressMsg] = useState('')
+  const otherCollaboratorsForDelete = collaborators.filter((c) => c.id !== collaboratorToDelete?.id)
 
   // Modal de Bloqueio / Desbloqueio Individual
   const [blockModalOpen, setBlockModalOpen] = useState(false)
@@ -1942,17 +1957,52 @@ export default function Vendedores() {
 
   const confirmDelete = (collab: CollaboratorModel) => {
     setCollaboratorToDelete(collab)
+    setDeleteStep('confirm')
+    setDeleteReferences([])
+    setMigrationTargetId('')
+    setScanError(null)
     setDeleteModalOpen(true)
   }
 
+  // [0.0.1119] Após "SIM, EXCLUIR": detecta os vínculos reais antes de tentar
+  // o delete. Sem vínculos exclui direto; com vínculos mostra o passo MIGRAR.
   const handleDelete = async () => {
     if (!collaboratorToDelete) return
+    setScanningReferences(true)
+    setScanError(null)
+    try {
+      const refs = await findCollaboratorReferences(collaboratorToDelete.id)
+      if (refs.length === 0) {
+        await performDelete([])
+      } else {
+        setDeleteReferences(refs)
+        setDeleteStep('migrate')
+      }
+    } catch (err: any) {
+      setScanError(
+        err?.message || 'Não foi possível verificar os vínculos do colaborador. Tente novamente.',
+      )
+    } finally {
+      setScanningReferences(false)
+    }
+  }
+
+  const performDelete = async (refs: CollaboratorReferenceGroup[]) => {
+    if (!collaboratorToDelete) return
+    const target = otherCollaboratorsForDelete.find((c) => c.id === migrationTargetId)
     setDeleting(true)
     try {
-      await deleteCollaborator(collaboratorToDelete.id)
+      await deleteCollaboratorWithMigration(
+        collaboratorToDelete.id,
+        migrationTargetId,
+        refs,
+        (msg) => setDeleteProgressMsg(msg),
+      )
       toast({
         title: 'Colaborador excluído',
-        description: `${collaboratorToDelete.name} foi removido com sucesso.`,
+        description: target
+          ? `${collaboratorToDelete.name} foi removido — vínculos migrados para ${target.name}.`
+          : `${collaboratorToDelete.name} foi removido com sucesso.`,
       })
       setDeleteModalOpen(false)
       setCollaboratorToDelete(null)
@@ -5746,33 +5796,137 @@ export default function Vendedores() {
 
       {/* Modal de Exclusão */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-md p-4 sm:p-6">
-          <DialogHeader>
-            <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
-              EXCLUIR COLABORADOR?
-            </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68] pt-2 uppercase">
-              TEM CERTEZA QUE DESEJA REMOVER O COLABORADOR{' '}
-              <strong>"{collaboratorToDelete?.name}"</strong>?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="mt-4">
-            <Button
-              variant="outline"
-              onClick={() => setDeleteModalOpen(false)}
-              className="uppercase"
-            >
-              CANCELAR
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={deleting}
-              onClick={handleDelete}
-              className="bg-[#C76A5A] uppercase font-bold"
-            >
-              {deleting ? 'EXCLUINDO...' : 'SIM, EXCLUIR'}
-            </Button>
-          </DialogFooter>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-md max-h-[92vh] overflow-y-auto p-4 sm:p-6">
+          {deleteStep === 'confirm' ? (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+                  EXCLUIR COLABORADOR?
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#6E7A68] pt-2 uppercase">
+                  TEM CERTEZA QUE DESEJA REMOVER O COLABORADOR{' '}
+                  <strong>"{collaboratorToDelete?.name}"</strong>?
+                </DialogDescription>
+              </DialogHeader>
+              {scanError && (
+                <p className="mt-2 text-xs text-red-600 uppercase font-semibold">{scanError}</p>
+              )}
+              <DialogFooter className="mt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => setDeleteModalOpen(false)}
+                  className="uppercase"
+                  disabled={scanningReferences || deleting}
+                >
+                  CANCELAR
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={scanningReferences || deleting}
+                  onClick={handleDelete}
+                  className="bg-[#C76A5A] uppercase font-bold"
+                >
+                  {scanningReferences
+                    ? 'VERIFICANDO VÍNCULOS...'
+                    : deleting
+                      ? 'EXCLUINDO...'
+                      : 'SIM, EXCLUIR'}
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+                  MIGRAR VÍNCULOS
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#6E7A68] pt-2 uppercase">
+                  <strong>"{collaboratorToDelete?.name}"</strong> POSSUI REGISTROS VINCULADOS.
+                  ESCOLHA PARA QUEM ELES SERÃO MIGRADOS ANTES DA EXCLUSÃO.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="mt-3 space-y-3">
+                <div>
+                  <p className="text-[11px] font-bold uppercase text-[#22301E] mb-1.5">
+                    O que está vinculado:
+                  </p>
+                  <ul className="space-y-1">
+                    {deleteReferences.map((ref) => (
+                      <li
+                        key={`${ref.collection}.${ref.field}`}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#EDF4E9] bg-[#F7FBF5] px-3 py-1.5 text-xs"
+                      >
+                        <span className="uppercase text-[#3B4A38]">{ref.label}</span>
+                        <span className="font-bold text-[#3F6B37] shrink-0">
+                          {ref.count} {ref.count === 1 ? 'registro' : 'registros'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div>
+                  <Label
+                    htmlFor="migration-target"
+                    className="text-[11px] font-bold uppercase text-[#22301E]"
+                  >
+                    Migrar para:
+                  </Label>
+                  <Select
+                    value={migrationTargetId}
+                    onValueChange={setMigrationTargetId}
+                    disabled={deleting}
+                  >
+                    <SelectTrigger id="migration-target" className="mt-1.5 w-full">
+                      <SelectValue placeholder="SELECIONE O COLABORADOR DESTINO" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {otherCollaboratorsForDelete.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {otherCollaboratorsForDelete.length === 0 && (
+                    <p className="mt-2 text-xs text-red-600 font-semibold uppercase">
+                      NÃO HÁ OUTRO COLABORADOR CADASTRADO. CADASTRE OUTRO COLABORADOR ANTES DE
+                      EXCLUIR ESTE.
+                    </p>
+                  )}
+                </div>
+
+                {scanError && (
+                  <p className="text-xs text-red-600 font-semibold uppercase">{scanError}</p>
+                )}
+              </div>
+
+              <DialogFooter className="mt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setDeleteStep('confirm')
+                    setMigrationTargetId('')
+                  }}
+                  className="uppercase"
+                  disabled={deleting}
+                >
+                  CANCELAR
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={
+                    deleting || !migrationTargetId || otherCollaboratorsForDelete.length === 0
+                  }
+                  onClick={() => performDelete(deleteReferences)}
+                  className="bg-[#C76A5A] uppercase font-bold"
+                >
+                  {deleting ? deleteProgressMsg || 'EXCLUINDO...' : 'MIGRAR E EXCLUIR'}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 
