@@ -3984,7 +3984,13 @@ export default function PropostaForm() {
     // (antes essa validação rodava na aprovação automática durante o salvamento, que
     // deixou de existir — a aprovação agora para na proposta APROVADA).
     const clientData = selectedClient || clients.find((c) => c.id === clientId)
-    const isApprovedNow = isApprovedCommercialStatus(commercialStatus)
+    // [0.0.1126] mesmo fallback do gate: o estado pode chegar vazio com o registro
+    // gravado como 'Aprovada' — sem isso o clique era bloqueado por "liberação de
+    // faturamento" mesmo com o comercial Aprovada. Não consulta client_response:
+    // a aprovação do cliente no link público é irrelevante para GERAR OS.
+    const isApprovedNow = isApprovedCommercialStatus(
+      commercialStatus || proposalRecord?.commercial_status || '',
+    )
     const autoResNow = resolveAutomaticAuthorization(
       commercialStatus,
       paymentTerm,
@@ -4156,6 +4162,9 @@ export default function PropostaForm() {
   // ('Em Digitação' default) mesmo com o registro gravado como 'Aprovada', escondendo o
   // botão. O gate agora consulta também o commercial_status REAL do registro carregado
   // do banco (proposalRecord), além do ref_order_number do registro como fallback.
+  // [0.0.1126] O critério é SÓ commercial_status "Aprovada" + sem OS vinculada: a
+  // interação do vendedor com o botão NÃO depende da resposta do cliente no link
+  // público (/p/:token) — client_response/aprovação do cliente é irrelevante aqui.
   const effectiveCommercialStatus = normalizeCommercialStatusName(
     commercialStatus || proposalRecord?.commercial_status || '',
   )
