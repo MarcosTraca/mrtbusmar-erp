@@ -4152,11 +4152,19 @@ export default function PropostaForm() {
 
   // [0.0.973] O botão GERAR OS só existe para proposta APROVADA (manual ou pelo link do
   // cliente) que ainda NÃO possui OS vinculada — nunca gera duplicada.
+  // [0.0.1124] REGRESSÃO da 0.0.1122/1123: o estado `commercialStatus` podia chegar vazio
+  // ('Em Digitação' default) mesmo com o registro gravado como 'Aprovada', escondendo o
+  // botão. O gate agora consulta também o commercial_status REAL do registro carregado
+  // do banco (proposalRecord), além do ref_order_number do registro como fallback.
+  const effectiveCommercialStatus = normalizeCommercialStatusName(
+    commercialStatus || proposalRecord?.commercial_status || '',
+  )
+  const effectiveRefOrder = (refOrderNumber || proposalRecord?.ref_order_number || '').trim()
   const canGenerateOrderNow =
-    isApprovedCommercialStatus(commercialStatus) &&
-    !refOrderNumber.trim() &&
+    isApprovedCommercialStatus(effectiveCommercialStatus) &&
+    !effectiveRefOrder &&
     !isCancelled &&
-    Boolean(clientId)
+    Boolean(clientId || proposalRecord?.client)
 
   // Atualiza título da aba do navegador para o formato padrão da empresa
   useEffect(() => {
