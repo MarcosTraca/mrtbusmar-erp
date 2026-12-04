@@ -2626,7 +2626,6 @@ export default function ProducaoDistribuicao() {
                         <OrderStatusQuickChange
                           orderId={ord.id}
                           currentStatus={ord.status}
-                          currentAuthorizationStatus={ord.authorization_status}
                           canEdit={canUpdateOS}
                           onChanged={(updated) =>
                             setOrders((prev) =>

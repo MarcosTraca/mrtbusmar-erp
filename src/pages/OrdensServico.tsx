@@ -2035,7 +2035,6 @@ export default function OrdensServico() {
                           <OrderStatusQuickChange
                             orderId={ord.id}
                             currentStatus={ord.status}
-                            currentAuthorizationStatus={ord.authorization_status}
                             canEdit={canUpdate}
                             onChanged={(updated) =>
                               setOrders((prev) =>
