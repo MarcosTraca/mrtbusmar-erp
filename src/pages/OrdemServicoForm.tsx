@@ -171,6 +171,7 @@ import {
   toIsoDateSafe,
   parseDateSafe,
 } from '@/lib/formatters'
+import pb from '@/lib/pocketbase/client'
 import { createNotification } from '@/services/notifications'
 import {
   getManagersAndAdminsList,
