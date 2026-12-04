@@ -166,6 +166,14 @@ function collectItemServiceTags(item: OrderItemInput): string[] {
 // órfã quando o service_type dela (ou qualquer tag dela) corresponde ao service_type /
 // serviceTypes / tags / nome / descrição de um item ATUAL da OS — mesmo que o
 // service_order_item_id não bata mais (id morto de item regenerado).
+// [0.0.1158] OS 1178/26: o critério acima ainda deixava passar a órfã quando o item foi
+// EDITADO na OS (o id regenera E o nome/descrição também mudou) — nem o id nem o
+// service_type casavam com os itens atuais. Critério robusto: quando a OS tem uma lista
+// de itens parseável, uma alocação cujo service_order_item_id NÃO existe entre os ids
+// dos itens ATUAIS é órfã e SAI do cálculo, independente de tag_scopes/tag_statuses/
+// service_type coincidirem com itens vivos. Sem lista parseável (hasCurrent=false),
+// mantém o comportamento conservador atual (não filtra nada). Ids legados gerados na
+// rodada antiga ("item-0"/"item-1" por índice) continuam aceitos como vivos.
 export function collectOrderExecutionEntries(
   rows: ExecutionRowInput[],
   currentItems: OrderItemInput[],
@@ -175,10 +183,19 @@ export function collectOrderExecutionEntries(
   const validTagSet = new Set<string>() // chaves canônicas de tags de serviço legítimas
   const ghostTagSet = new Set<string>() // chaves canônicas de nomes de peça (nunca são serviço)
   let hasServiceTags = false
+  // [0.0.1158] A OS tem pelo menos um item com id EXPLÍCITO (id gerado ao salvar/editar
+  // a OS). Só quando existe id explícito é que o service_order_item_id da alocação é
+  // confiável como critério primário de órfã.
+  let hasExplicitItemIds = false
 
   currentItems.forEach((it, idx) => {
     const id = String(it?.id || '').trim()
-    if (id) idSet.add(id)
+    if (id) {
+      idSet.add(id)
+      // id de índice legado ("item-0") não prova que a rodada atual gravou ids
+      // explícitos; ids gerados pelo formulário (ex. item-1796216909337) provam.
+      if (!/^item-\d+$/.test(id)) hasExplicitItemIds = true
+    }
     // Chaves legadas usadas na geração antiga das alocações
     idSet.add(`item-${idx}`)
     idSet.add(`item-${idx + 1}`)
@@ -198,9 +215,21 @@ export function collectOrderExecutionEntries(
   })
   const hasCurrent = idSet.size > 0 || nameSet.size > 0
 
+  // [0.0.1158] Critério primário de órfã (OS 1178/26): com a lista de itens parseável e
+  // pelo menos um id explícito na lista atual, alocação cujo service_order_item_id NÃO
+  // existe entre os ids dos itens ATUAIS é órfã — sai do cálculo mesmo que service_type
+  // ou tags coincidam com itens vivos (o item foi editado: id regenerou e o nome mudou).
+  // Sem ids explícitos (lista sem id, ou só ids legados de índice) ou sem lista
+  // parseável (hasCurrent=false), cai no critério anterior [0.0.1027], por referência
+  // de service_type/tags — comportamento conservador.
   const filtered = hasCurrent
     ? rows.filter((a) => {
         const itemKey = String(a.service_order_item_id || '').trim()
+        if (hasExplicitItemIds) {
+          // id vivo = mantida; id ausente/morto = órfã, SEM heurísticas de nome/tag
+          if (!itemKey) return false
+          return idSet.has(itemKey)
+        }
         // id vivo = match positivo adicional (nunca critério de exclusão sozinho)
         if (itemKey && idSet.has(itemKey)) return true
         const svc = canonKey(a.service_type)
