@@ -54,21 +54,58 @@ onRecordCreate((e) => {
     }
 
     // Mapa department.id -> nome, para resolver o vínculo colaborador→departamento
-    const deptNameById = {}
+    const deptNameById = new Map()
     try {
       const depts = $app.findAllRecords('departments')
       for (const d of depts) {
-        deptNameById[String(d.get('id') || '')] = String(d.get('name') || '')
-          .trim()
-          .toUpperCase()
+        deptNameById.set(
+          String(d.get('id') || ''),
+          String(d.get('name') || '')
+            .trim()
+            .toUpperCase(),
+        )
       }
     } catch (errDept) {
       console.log('[CREDITO_NOTIFY] erro ao carregar departamentos:', errDept)
     }
 
     const notifCol = $app.findCollectionByNameOrId('notifications')
-    const usuarios = $app.findAllRecords('users')
-    for (const u of usuarios) {
+
+    // Consulta única e filtrada: somente candidatos do financeiro (admin fixo,
+    // heurística de e-mail e vendedores com cargo/departamento FINANCEIRO) —
+    // sem carregar nem iterar todos os usuários.
+    const partesFiltro = [
+      "email = 'marcostraca@icloud.com'",
+      "email ~ 'financeiro'",
+      "email ~ 'admin'",
+    ]
+    try {
+      const vendedoresFin = $app.findRecordsByFilter(
+        'sellers',
+        "role ~ 'FINANCEIRO' || department.name ~ 'FINANCEIRO'",
+        '',
+        1000,
+        0,
+      )
+      for (const s of vendedoresFin) {
+        const vendedorUid = String(s.get('user_account') || '')
+        if (vendedorUid) partesFiltro.push("id = '" + vendedorUid + "'")
+        const vendedorEmail = String(s.get('email') || '')
+          .trim()
+          .toLowerCase()
+        if (vendedorEmail) partesFiltro.push("email = '" + vendedorEmail + "'")
+      }
+    } catch (errSellers) {
+      console.log('[CREDITO_NOTIFY] erro ao buscar vendedores do financeiro:', errSellers)
+    }
+
+    let candidatos = []
+    try {
+      candidatos = $app.findRecordsByFilter('users', partesFiltro.join(' || '), '', 1000, 0)
+    } catch (errUsers) {
+      console.log('[CREDITO_NOTIFY] erro na consulta filtrada de usuários:', errUsers)
+    }
+    for (const u of candidatos) {
       try {
         const userId = String(u.get('id') || '')
         if (!userId) continue
@@ -95,7 +132,7 @@ onRecordCreate((e) => {
               .trim()
               .toUpperCase()
             const deptId = String(sellers[0].get('department') || '').trim()
-            if (deptId) deptName = deptNameById[deptId] || ''
+            if (deptId) deptName = deptNameById.get(deptId) || ''
           }
         } catch (_) {}
 
@@ -160,21 +197,58 @@ onRecordUpdate((e) => {
         solicitante_nome: solicitanteNome,
       }
 
-      const deptNameById = {}
+      const deptNameById = new Map()
       try {
         const depts = $app.findAllRecords('departments')
         for (const d of depts) {
-          deptNameById[String(d.get('id') || '')] = String(d.get('name') || '')
-            .trim()
-            .toUpperCase()
+          deptNameById.set(
+            String(d.get('id') || ''),
+            String(d.get('name') || '')
+              .trim()
+              .toUpperCase(),
+          )
         }
       } catch (errDept) {
         console.log('[CREDITO_NOTIFY] erro ao carregar departamentos:', errDept)
       }
 
       const notifCol = $app.findCollectionByNameOrId('notifications')
-      const usuarios = $app.findAllRecords('users')
-      for (const u of usuarios) {
+
+      // Consulta única e filtrada: somente candidatos do financeiro (admin fixo,
+      // heurística de e-mail e vendedores com cargo/departamento FINANCEIRO) —
+      // sem carregar nem iterar todos os usuários.
+      const partesFiltro = [
+        "email = 'marcostraca@icloud.com'",
+        "email ~ 'financeiro'",
+        "email ~ 'admin'",
+      ]
+      try {
+        const vendedoresFin = $app.findRecordsByFilter(
+          'sellers',
+          "role ~ 'FINANCEIRO' || department.name ~ 'FINANCEIRO'",
+          '',
+          1000,
+          0,
+        )
+        for (const s of vendedoresFin) {
+          const vendedorUid = String(s.get('user_account') || '')
+          if (vendedorUid) partesFiltro.push("id = '" + vendedorUid + "'")
+          const vendedorEmail = String(s.get('email') || '')
+            .trim()
+            .toLowerCase()
+          if (vendedorEmail) partesFiltro.push("email = '" + vendedorEmail + "'")
+        }
+      } catch (errSellers) {
+        console.log('[CREDITO_NOTIFY] erro ao buscar vendedores do financeiro:', errSellers)
+      }
+
+      let candidatos = []
+      try {
+        candidatos = $app.findRecordsByFilter('users', partesFiltro.join(' || '), '', 1000, 0)
+      } catch (errUsers) {
+        console.log('[CREDITO_NOTIFY] erro na consulta filtrada de usuários:', errUsers)
+      }
+      for (const u of candidatos) {
         try {
           const userId = String(u.get('id') || '')
           if (!userId) continue
@@ -200,7 +274,7 @@ onRecordUpdate((e) => {
                 .trim()
                 .toUpperCase()
               const deptId = String(sellers[0].get('department') || '').trim()
-              if (deptId) deptName = deptNameById[deptId] || ''
+              if (deptId) deptName = deptNameById.get(deptId) || ''
             }
           } catch (_) {}
 
