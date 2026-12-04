@@ -117,7 +117,15 @@ import {
   createMirrorServiceOrder,
   sanitizeProposalItemsServiceTypes,
 } from '@/services/serviceProposals'
-import { uploadAttachmentDataUrls, sanitizeSavedAttachments } from '@/lib/attachmentUpload'
+import {
+  hasPendingAttachmentData,
+  uploadAttachmentDataUrls,
+  sanitizeSavedAttachments,
+} from '@/lib/attachmentUpload'
+import {
+  uploadCommentPendingAttachments,
+  sanitizeCommentAttachmentsForPayload,
+} from '@/lib/commentAttachmentUpload'
 import {
   getDocumentTextByKey,
   getProposalPredeterminedNotes,
@@ -251,16 +259,18 @@ function parseLegacyServices(_desc?: string): string[] {
 }
 
 // [0.0.1172] Anexos de comentário (PS): mesmo tratamento dos anexos do card —
-// o JSON internal_comments NUNCA recebe base64/blob:, só a referência (URL pública)
-function sanitizeCommentAttachments(
-  comments?: ProposalInternalComment[] | null,
-): ProposalInternalComment[] {
-  return (Array.isArray(comments) ? comments : []).map((c) => ({
-    ...c,
-    attachments: sanitizeSavedAttachments(
-      (Array.isArray(c?.attachments) ? c.attachments : []) as ProposalAttachmentItem[],
-    ),
-  }))
+// o JSON internal_comments NUNCA recebe base64/blob:, só a referência (URL pública).
+// Anexos grandes (>1MB) sobem antes por upload real no campo 'files'.
+async function prepareCommentAttachmentsForSave(
+  proposalId: string,
+  comments: ProposalInternalComment[],
+): Promise<ProposalInternalComment[]> {
+  const withUrls = await uploadCommentPendingAttachments(
+    'service_proposals',
+    proposalId || '',
+    comments as any,
+  )
+  return sanitizeCommentAttachmentsForPayload(withUrls as any) as ProposalInternalComment[]
 }
 
 /**
@@ -271,14 +281,18 @@ function sanitizeCommentAttachments(
  */
 async function uploadProposalAttachmentsToFiles(
   proposalId: string,
+  inMemoryAttachments: ProposalAttachmentItem[],
   saved: ServiceProposalModel,
 ): Promise<ServiceProposalModel> {
-  if (!proposalId || !hasPendingAttachmentData(saved.attachments_data as any)) return saved
+  if (!proposalId || !hasPendingAttachmentData(inMemoryAttachments as any)) return saved
 
+  // [0.0.1172] A lista EM MEMÓRIA ainda tem os data-URLs — o payload salvo já veio
+  // sanitizado e não serve de gatilho. Sobem como arquivos reais no campo 'files'
+  // e a lista devolvida carrega as URLs públicas no lugar dos data-URLs.
   const updatedAttachments = await uploadAttachmentDataUrls(
     'service_proposals',
     proposalId,
-    (saved.attachments_data || []) as any,
+    (inMemoryAttachments || []) as any,
   )
   const safeAttachments = sanitizeSavedAttachments(updatedAttachments as any)
 
@@ -3591,6 +3605,7 @@ export default function PropostaForm() {
 
       const payload: Partial<ServiceProposalModel> = {
         number: officialNumber,
+        internal_comments: internalComments,
         proposal_seq: proposalSeq,
         proposal_year: proposalYear,
         client: clientId,
@@ -3672,7 +3687,6 @@ export default function PropostaForm() {
         // [0.0.1172] anexos pendentes sobem como arquivos reais (campo 'files') APÓS o
         // save base — o JSON NUNCA recebe base64/blob:, só a URL pública do arquivo
         attachments_data: sanitizeSavedAttachments(allAttachments),
-        internal_comments: sanitizeCommentAttachments(internalComments),
         value_composition: {
           materialValue: totalMaterialSum,
           serviceValues: serviceCosts,
@@ -3791,13 +3805,20 @@ export default function PropostaForm() {
           }
         }
 
-        saved = await updateServiceProposal(id, payload)
+        // [0.0.1172] Anexos de comentário grandes (>1MB) sobem ANTES do save — o
+        // JSON internal_comments nunca recebe o conteúdo, só a URL pública.
+        const preparedComments = await prepareCommentAttachmentsForSave(id || '', internalComments)
+
+        saved = await updateServiceProposal(id, {
+          ...payload,
+          internal_comments: preparedComments,
+        })
 
         // [0.0.1172] Upload real dos anexos pendentes (data-URL) para o campo 'files' —
         // payload compacto, sem risco de estourar o limite do PocketBase; o
         // attachments_data do registro passa a apontar para as URLs públicas
         try {
-          await uploadProposalAttachmentsToFiles(id, saved)
+          await uploadProposalAttachmentsToFiles(id, allAttachments, saved)
         } catch (upErr) {
           console.error('Falha no upload real dos anexos da PS:', upErr)
           toast({
@@ -3806,6 +3827,7 @@ export default function PropostaForm() {
             variant: 'destructive',
           })
         }
+        setInternalComments(preparedComments)
 
         // Se o status comercial mudou para Aprovada ou Não Aprovada, dispara notificação específica sem duplicata
         const prevComm = (prev?.commercial_status || '').trim().toUpperCase()
@@ -3915,7 +3937,7 @@ export default function PropostaForm() {
         // [0.0.1172] Upload real dos anexos pendentes (data-URL) para o campo 'files',
         // seguido da gravação das URLs públicas no attachments_data do registro novo
         try {
-          await uploadProposalAttachmentsToFiles(saved.id, saved)
+          await uploadProposalAttachmentsToFiles(saved.id, allAttachments, saved)
         } catch (upErr) {
           console.error('Falha no upload real dos anexos da PS (criação):', upErr)
           toast({
@@ -3923,6 +3945,23 @@ export default function PropostaForm() {
             description: 'A PS foi salva, mas os anexos novos não foram gravados no arquivo.',
             variant: 'destructive',
           })
+        }
+
+        // [0.0.1172] Anexos de comentário grandes: upload real pós-create (o registro
+        // precisa existir para receber os arquivos no campo 'files')
+        try {
+          const preparedCreatedComments = await prepareCommentAttachmentsForSave(
+            saved.id,
+            preparedComments,
+          )
+          if (preparedCreatedComments !== preparedComments) {
+            await updateServiceProposal(saved.id, {
+              internal_comments: preparedCreatedComments,
+            })
+            setInternalComments(preparedCreatedComments)
+          }
+        } catch (cmErr) {
+          console.warn('Falha ao gravar anexos de comentário da PS criada:', cmErr)
         }
 
         // Se criada já como Aprovada, gera notificação inicial de aprovação

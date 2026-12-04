@@ -90,6 +90,10 @@ import {
   sanitizeSavedAttachments,
 } from '@/lib/attachmentUpload'
 import {
+  uploadCommentPendingAttachments,
+  sanitizeCommentAttachmentsForPayload,
+} from '@/lib/commentAttachmentUpload'
+import {
   syncReceivablesFromServiceOrder,
   cancelReceivablesFromServiceOrder,
   updateFinanceEntry,
@@ -144,6 +148,7 @@ import {
   syncOrderToLinkedProposal,
   ProposalAttachmentCategory as OrderAttachmentCategory,
   ProposalAttachmentItem as OrderAttachmentItem,
+  ProposalInternalComment,
   getServiceProposalById,
   parseValueComposition,
   findOrderLinkedProposal,
@@ -323,14 +328,18 @@ function getCommercialStatusSelectTriggerClass(commercialStatus?: string): strin
  */
 async function uploadOrderAttachmentsToFiles(
   orderId: string,
+  inMemoryAttachments: OrderAttachmentItem[],
   saved: ServiceOrderModel,
 ): Promise<ServiceOrderModel | null> {
-  if (!orderId || !hasPendingAttachmentData((saved as any).attachments_data)) return null
+  // [0.0.1172] A lista EM MEMÓRIA ainda tem os data-URLs — o payload salvo já veio
+  // sanitizado e não serve de gatilho. Sobem como arquivos reais no campo 'files'
+  // e a lista devolvida carrega as URLs públicas no lugar dos data-URLs.
+  if (!orderId || !hasPendingAttachmentData(inMemoryAttachments as any)) return null
 
   const updatedAttachments = await uploadAttachmentDataUrls(
     'service_orders',
     orderId,
-    ((saved as any).attachments_data || []) as any,
+    (inMemoryAttachments || []) as any,
   )
   const safeAttachments = sanitizeSavedAttachments(updatedAttachments as any)
 
@@ -345,16 +354,18 @@ async function uploadOrderAttachmentsToFiles(
 }
 
 // [0.0.1172] Anexos de comentário (OS): o JSON internal_comments NUNCA recebe
-// base64/blob: — só a referência (URL pública) após o upload
-function sanitizeCommentAttachments(
-  comments?: ProposalInternalComment[] | null,
-): ProposalInternalComment[] {
-  return (Array.isArray(comments) ? comments : []).map((c) => ({
-    ...c,
-    attachments: sanitizeSavedAttachments(
-      (Array.isArray(c?.attachments) ? c.attachments : []) as OrderAttachmentItem[],
-    ),
-  }))
+// base64/blob: — só a referência (URL pública) após o upload real (>1MB sobe
+// para o campo 'files' ANTES do save; ≤1MB pode seguir no JSON como hoje).
+async function prepareCommentAttachmentsForSave(
+  orderId: string,
+  comments: ProposalInternalComment[],
+): Promise<ProposalInternalComment[]> {
+  const withUrls = await uploadCommentPendingAttachments(
+    'service_orders',
+    orderId || '',
+    comments as any,
+  )
+  return sanitizeCommentAttachmentsForPayload(withUrls as any) as ProposalInternalComment[]
 }
 
 const OS_EXPORT_COLUMNS: ExportColumn[] = [
@@ -4707,15 +4718,14 @@ export function OrdemServicoForm() {
 
     setSaving(true)
     try {
-      let allAttachments: OrderAttachmentItem[] = [
+      // [0.0.1172] allAttachments EM MEMÓRIA (com os data-URLs) — é esta lista que
+      // alimenta o upload real. O payload recebe a cópia sanitizada (sem conteúdo).
+      const allAttachments: OrderAttachmentItem[] = [
         ...drawingsAttachments,
         ...fiscalAttachments,
         ...otherAttachments,
       ]
-
-      // [0.0.1172] Cinta de segurança: NENHUM anexo vai para o JSON com conteúdo
-      // (base64 de pendente ou blob: de memória). O JSON grava só metadados + URL.
-      allAttachments = sanitizeSavedAttachments(allAttachments)
+      const sanitizedAttachments = sanitizeSavedAttachments(allAttachments)
 
       // [0.0.897] RESPONSÁVEL = vendedor/usuário: OS criada DIRETA grava o usuário
       // logado (o estado orderResponsible nasce vazio numa OS nova); OS de proposta
@@ -4787,8 +4797,9 @@ export function OrdemServicoForm() {
         // [0.0.800] toggle SAIR NA DISTRIBUIÇÃO
         print_distribuicao: printDistribuicao,
         // [0.0.1172] anexos de comentário: mesmo tratamento do card — o JSON NUNCA
-        // recebe base64/blob:, só a referência (URL pública)
-        internal_comments: sanitizeCommentAttachments(internalComments),
+        // recebe base64/blob:, só a referência (URL pública). Grandes (>1MB) sobem
+        // por upload real ANTES do save (prepareCommentAttachmentsForSave abaixo).
+        internal_comments: internalComments,
         // [0.0.774] name = descrição digitada pelo vendedor; tags ficam em serviceTypes
         items: items.map((it) => ({
           ...it,
@@ -4804,7 +4815,7 @@ export function OrdemServicoForm() {
         })),
         total: totalAmount,
         installments_data: installments,
-        attachments_data: allAttachments,
+        attachments_data: sanitizedAttachments,
         value_composition: {
           materialValue: totalMaterialSum,
           serviceValues: serviceCosts,
@@ -4832,13 +4843,20 @@ export function OrdemServicoForm() {
 
       let saved: ServiceOrderModel
       if (isEditing && id) {
-        saved = await updateServiceOrder(id, payload)
+        // [0.0.1172] anexos de comentário grandes (>1MB) sobem ANTES do save — o
+        // JSON internal_comments nunca recebe o conteúdo, só a URL pública.
+        const preparedComments = await prepareCommentAttachmentsForSave(id, internalComments)
+        saved = await updateServiceOrder(id, {
+          ...payload,
+          internal_comments: preparedComments,
+        })
+        setInternalComments(preparedComments)
 
         // [0.0.1172] Upload real dos anexos pendentes (data-URL) para o campo 'files' —
         // payload compacto, sem risco de estourar o limite do PocketBase; o
         // attachments_data do registro passa a apontar para as URLs públicas
         try {
-          const withUrls = await uploadOrderAttachmentsToFiles(id, saved)
+          const withUrls = await uploadOrderAttachmentsToFiles(id, allAttachments, saved)
           if (withUrls) saved = withUrls
         } catch (upErr) {
           console.error('Falha no upload real dos anexos da OS:', upErr)
@@ -4989,12 +5007,34 @@ export function OrdemServicoForm() {
           setPostSaveSendModalOpen(true)
         }
       } else {
-        saved = await createServiceOrder(payload)
+        // [0.0.1172] comentários: no CREATE o payload base leva o sanitized leve; os
+        // anexos grandes sobem logo após o create (o registro precisa existir).
+        const baseComments = sanitizeCommentAttachmentsForPayload(internalComments) as any
+        saved = await createServiceOrder({
+          ...payload,
+          internal_comments: baseComments,
+        })
+
+        // [0.0.1172] anexos de comentário grandes: upload real pós-create
+        try {
+          const preparedCreatedComments = await prepareCommentAttachmentsForSave(
+            saved.id,
+            internalComments,
+          )
+          if (preparedCreatedComments !== internalComments) {
+            await updateServiceOrder(saved.id, {
+              internal_comments: preparedCreatedComments,
+            })
+            setInternalComments(preparedCreatedComments)
+          }
+        } catch (cmErr) {
+          console.warn('Falha ao gravar anexos de comentário da OS criada:', cmErr)
+        }
 
         // [0.0.1172] Upload real dos anexos pendentes (data-URL) para o campo 'files',
         // seguido da gravação das URLs públicas no attachments_data do registro novo
         try {
-          const withUrls = await uploadOrderAttachmentsToFiles(saved.id, saved)
+          const withUrls = await uploadOrderAttachmentsToFiles(saved.id, allAttachments, saved)
           if (withUrls) saved = withUrls
         } catch (upErr) {
           console.error('Falha no upload real dos anexos da OS (criação):', upErr)
