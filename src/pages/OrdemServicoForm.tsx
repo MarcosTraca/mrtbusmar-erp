@@ -4850,7 +4850,7 @@ export function OrdemServicoForm() {
           ...payload,
           internal_comments: preparedComments,
         })
-        setInternalComments(preparedComments)
+        setInternalComments(preparedComments as unknown as OrderInternalComment[])
 
         // [0.0.1172] Upload real dos anexos pendentes (data-URL) para o campo 'files' —
         // payload compacto, sem risco de estourar o limite do PocketBase; o
@@ -5025,7 +5025,7 @@ export function OrdemServicoForm() {
             await updateServiceOrder(saved.id, {
               internal_comments: preparedCreatedComments,
             })
-            setInternalComments(preparedCreatedComments)
+            setInternalComments(preparedCreatedComments as unknown as OrderInternalComment[])
           }
         } catch (cmErr) {
           console.warn('Falha ao gravar anexos de comentário da OS criada:', cmErr)
