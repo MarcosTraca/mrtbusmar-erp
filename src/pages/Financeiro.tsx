@@ -1,4 +1,714 @@
 =======
+/*G-A*/
+=======
+=======
+      if (sumCents =======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+    }
+=======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents     // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents =======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+    }
+=======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase() 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+=======
+>
+=======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents =======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+    }
+=======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents     // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents =======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+    }
+=======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase() 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+=======
+>
+=======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      const sumCents = editableInstallments.reduce((acc, curr) => {
+        const v = parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
+        return acc + Math.round(v * 100)
+      }, 0)
+
+      // [0.0.1131] Lançamento COM parcelamento: o total grava como a SOMA da grade
+      // (caso OS 1182/26) em vez de rejeitar o salvamento. Sem parcelamento, a
+      // validação original permanece intacta.
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+=======
+> 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase() 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+=======
+>
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      const sumCents = editableInstallments.reduce((acc, curr) => {
+        const v = parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
+        return acc + Math.round(v * 100)
+      }, 0)
+
+      // [0.0.1131] Lançamento COM parcelamento: o total grava como a SOMA da grade
+      // (caso OS 1182/26) em vez de rejeitar o salvamento. Sem parcelamento, a
+      // validação original permanece intacta.
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+=======
+>
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+    const previousNfNumber = (editingEntry?.invoice_number || '').trim().toUpperCase()
+    const nfChangedForSend =
+      formType === 'receivable' && savedNfNumber !== '' && savedNfNumber !== previousNfNumber
+=======
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+    const previousNfNumber = (editingEntry?.invoice_number || '').trim().toUpperCase()
+    const nfChangedForSend =
+      formType === 'receivable' && savedNfNumber !== '' && savedNfNumber !== previousNfNumber
+=======
+      // [0.0.1131] Lançamento COM parcelamento: o total grava como a SOMA da grade
+      // (caso OS 1182/26) em vez de rejeitar o salvamento. Sem parcelamento, a
+      // validação original permanece intacta.
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+    const previousNfNumber = (editingEntry?.invoice_number || '').trim().toUpperCase()
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+=======
+>
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      const sumCents = editableInstallments.reduce((acc, curr) => {
+        const v = parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
+        return acc + Math.round(v * 100)
+      }, 0)
+
+      // [0.0.1131] Lançamento COM parcelamento: o total grava como a SOMA da grade
+      // (caso OS 1182/26) em vez de rejeitar o salvamento. Sem parcelamento, a
+      // validação original permanece intacta.
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+=======
+>
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+    const previousNfNumber = (editingEntry?.invoice_number || '').trim().toUpperCase()
+    const nfChangedForSend =
+      formType === 'receivable' && savedNfNumber !== '' && savedNfNumber !== previousNfNumber
+    const nfShareTokenForPayload =
+      formType === 'receivable' && savedNfNumber
+        ? (editingEntry?.nf_share_token || '').trim() || generateNfShareToken()
+        : undefined
+
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      const sumCents = editableInstallments.reduce((acc, curr) => {
+        const v = parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
+        return acc + Math.round(v * 100)
+      }, 0)
+
+      // [0.0.1131] Lançamento COM parcelamento: o total grava como a SOMA da grade
+      // (caso OS 1182/26) em vez de rejeitar o salvamento. Sem parcelamento, a
+      // validação original permanece intacta.
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+=======
+>
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+=======
+      // [0.0.1131] Lançamento COM parcelamento: o total grava como a SOMA da grade
+      // (caso real OS 1182/26) em vez de rejeitar o salvamento. Para lançamento SEM
+      // parcelamento a validação original permanece intacta.
+      const sumCents = editableInstallments.reduce((acc, curr) => {
+        const v = parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
+        return acc + Math.round(v * 100)
+      }, 0)
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+    const previousNfNumber = (editingEntry?.invoice_number || '').trim().toUpperCase()
+    const nfChangedForSend =
+      formType === 'receivable' && savedNfNumber !== '' && savedNfNumber !== previousNfNumber
+    const nfShareTokenForPayload =
+      formType === 'receivable' && savedNfNumber
+        ? (editingEntry?.nf_share_token || '').trim() || generateNfShareToken()
+        : undefined
+
+=======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+    const previousNfNumber = (editingEntry?.invoice_number || '').trim().toUpperCase()
+    const nfChangedForSend =
+      formType === 'receivable' && savedNfNumber !== '' && savedNfNumber !== previousNfNumber
+=======
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+    const previousNfNumber = (editingEntry?.invoice_number || '').trim().toUpperCase()
+    const nfChangedForSend =
+      formType === 'receivable' && savedNfNumber !== '' && savedNfNumber !== previousNfNumber
+=======
+      // [0.0.1131] Lançamento COM parcelamento: o total grava como a SOMA da grade
+      // (caso OS 1182/26) em vez de rejeitar o salvamento. Sem parcelamento, a
+      // validação original permanece intacta.
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+    const previousNfNumber = (editingEntry?.invoice_number || '').trim().toUpperCase()
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+=======
+>
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      const sumCents = editableInstallments.reduce((acc, curr) => {
+        const v = parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
+        return acc + Math.round(v * 100)
+      }, 0)
+
+      // [0.0.1131] Lançamento COM parcelamento: o total grava como a SOMA da grade
+      // (caso OS 1182/26) em vez de rejeitar o salvamento. Sem parcelamento, a
+      // validação original permanece intacta.
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+=======
+>
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+    const previousNfNumber = (editingEntry?.invoice_number || '').trim().toUpperCase()
+    const nfChangedForSend =
+      formType === 'receivable' && savedNfNumber !== '' && savedNfNumber !== previousNfNumber
+    const nfShareTokenForPayload =
+      formType === 'receivable' && savedNfNumber
+        ? (editingEntry?.nf_share_token || '').trim() || generateNfShareToken()
+        : undefined
+=======
+=======
+>
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      const sumCents = editableInstallments.reduce((acc, curr) => {
+        const v = parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
+        return acc + Math.round(v * 100)
+      }, 0)
+
+      // [0.0.1131] Lançamento COM parcelamento: o total grava como a SOMA da grade
+      // (caso OS 1182/26) em vez de rejeitar o salvamento. Sem parcelamento, a
+      // validação original permanece intacta.
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+=======
+>
+=======
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======import { useState, useEffect, useRef, useMemo } from 'react'
+=======
+import { useState, useEffect, useRef, useMemo } from 'react'=======
 =======
 /*G-A*/
 =======
