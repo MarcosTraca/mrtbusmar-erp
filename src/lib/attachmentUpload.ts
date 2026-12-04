@@ -1,11 +1,12 @@
 import pb from '@/lib/pocketbase/client'
 
 /**
- * [0.0.1169] Anexos dos cards dos formulários PS/OS chegam como data-URL (base64) no
- * estado. Gravá-los dentro do JSON attachments_data estoura o limite de payload do
- * PocketBase e o save volta 400 "Failed to update record". A correção: nunca enviar
- * data-URL no JSON — enviá-los como arquivos reais no campo 'files' (sem whitelist de
- * MIME desde a migração 1767500002) e guardar em attachments_data apenas a URL pública.
+ * [0.0.1169/0.0.1171] Anexos dos cards dos formulários PS/OS chegam como data-URL
+ * (base64) no estado. Gravá-los dentro do JSON attachments_data estoura o limite de
+ * payload do PocketBase e o save volta 400 "Failed to update record". A correção: nunca
+ * enviar data-URL no JSON — enviá-los como arquivos reais no campo 'files' (sem
+ * whitelist de MIME desde a migração 1767500002) e guardar em attachments_data apenas
+ * a URL pública.
  */
 
 export interface PendingAttachmentItem {
@@ -17,15 +18,36 @@ export interface PendingAttachmentItem {
   [key: string]: any
 }
 
-/** True quando existe algum anexo carregado como data-URL (ainda não gravado no campo files). */
-export function hasPendingAttachmentData(attachments?: PendingAttachmentItem[] | null): boolean {
-  return (
-    Array.isArray(attachments) &&
-    attachments.some((a) => typeof a?.file_data === 'string' && a.file_data.startsWith('data:'))
-  )
+/** Limiar seguro para manter um anexo inline (base64) no JSON quando o upload falha. */
+export const ATTACHMENT_INLINE_LIMIT = 1024 * 1024 // 1MB
+
+/** True quando o anexo está pendente (conteúdo ainda como data-URL base64). */
+export function isPendingAttachmentData(a?: { file_data?: string } | null): boolean {
+  return typeof a?.file_data === 'string' && a.file_data.startsWith('data:')
 }
 
-/** Separa os anexos pendentes (data-URL) dos já gravados (URL pública). */
+/** True quando existe algum anexo carregado como data-URL (ainda não gravado no campo files). */
+export function hasPendingAttachmentData(attachments?: PendingAttachmentItem[] | null): boolean {
+  return Array.isArray(attachments) && attachments.some((a) => isPendingAttachmentData(a))
+}
+
+/**
+ * Remove o conteúdo base64 dos anexos pendentes (mantém os metadados) — usado no payload
+ * do save, para que NENHUM data-URL vá dentro do JSON attachments_data.
+ */
+export function stripPendingAttachmentData<T extends { file_data?: string }>(
+  attachments: T[],
+): T[] {
+  return (Array.isArray(attachments) ? attachments : []).map((a) => {
+    if (isPendingAttachmentData(a)) {
+      const { file_data: _omit, ...rest } = a
+      return rest as T
+    }
+    return a
+  })
+}
+
+/** True quando existe algum anexo carregado como data-URL (ainda não gravado no campo files). */
 export function splitPendingAttachments(attachments: PendingAttachmentItem[]): {
   pending: PendingAttachmentItem[]
   stored: PendingAttachmentItem[]
@@ -33,7 +55,7 @@ export function splitPendingAttachments(attachments: PendingAttachmentItem[]): {
   const pending: PendingAttachmentItem[] = []
   const stored: PendingAttachmentItem[] = []
   for (const a of attachments) {
-    if (typeof a?.file_data === 'string' && a.file_data.startsWith('data:')) {
+    if (isPendingAttachmentData(a)) {
       pending.push(a)
     } else {
       stored.push(a)
