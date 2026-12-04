@@ -4843,21 +4843,16 @@ export function OrdemServicoForm() {
 
       let saved: ServiceOrderModel
       if (isEditing && id) {
-        // [0.0.1172] anexos de comentário grandes (>1MB) sobem ANTES do save — o
-        // JSON internal_comments nunca recebe o conteúdo, só a URL pública.
-        const preparedComments = await prepareCommentAttachmentsForSave(id, internalComments)
-        saved = await updateServiceOrder(id, {
-          ...payload,
-          internal_comments: preparedComments,
-        })
-        setInternalComments(preparedComments as unknown as OrderInternalComment[])
-
-        // [0.0.1172] Upload real dos anexos pendentes (data-URL) para o campo 'files' —
-        // payload compacto, sem risco de estourar o limite do PocketBase; o
-        // attachments_data do registro passa a apontar para as URLs públicas
+        // [0.0.1176] ORDEM CORRETA (upload → save, espelho da PS 0.0.1175): os anexos
+        // pendentes (data-URL) do card 5 sobem como arquivos reais no campo 'files'
+        // ANTES do save — o JSON nunca recebe base64/blob:, só a URL pública.
+        let uploadableAttachments: OrderAttachmentItem[] = [...allAttachments]
         try {
-          const withUrls = await uploadOrderAttachmentsToFiles(id, allAttachments, saved)
-          if (withUrls) saved = withUrls
+          uploadableAttachments = (await uploadAttachmentDataUrls(
+            'service_orders',
+            id,
+            uploadableAttachments as any,
+          )) as unknown as OrderAttachmentItem[]
         } catch (upErr) {
           console.error('Falha no upload real dos anexos da OS:', upErr)
           toast({
@@ -4866,6 +4861,16 @@ export function OrdemServicoForm() {
             variant: 'destructive',
           })
         }
+
+        // [0.0.1172] anexos de comentário grandes (>1MB) sobem ANTES do save — o
+        // JSON internal_comments nunca recebe o conteúdo, só a URL pública.
+        const preparedComments = await prepareCommentAttachmentsForSave(id, internalComments)
+        saved = await updateServiceOrder(id, {
+          ...payload,
+          attachments_data: sanitizeSavedAttachments(uploadableAttachments),
+          internal_comments: preparedComments,
+        })
+        setInternalComments(preparedComments as unknown as OrderInternalComment[])
 
         // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
         try {
@@ -5007,15 +5012,16 @@ export function OrdemServicoForm() {
           setPostSaveSendModalOpen(true)
         }
       } else {
-        // [0.0.1172] comentários: no CREATE o payload base leva o sanitized leve; os
+        // [0.0.1176] comentários: no CREATE o payload base leva o sanitized leve; os
         // anexos grandes sobem logo após o create (o registro precisa existir).
         const baseComments = sanitizeCommentAttachmentsForPayload(internalComments) as any
+        // [0.0.1176] o payload NUNCA leva data-URL no attachments_data (JSON leve)
         saved = await createServiceOrder({
           ...payload,
           internal_comments: baseComments,
         })
 
-        // [0.0.1172] anexos de comentário grandes: upload real pós-create
+        // [0.0.1176] anexos de comentário grandes: upload real pós-create
         try {
           const preparedCreatedComments = await prepareCommentAttachmentsForSave(
             saved.id,
@@ -5031,8 +5037,8 @@ export function OrdemServicoForm() {
           console.warn('Falha ao gravar anexos de comentário da OS criada:', cmErr)
         }
 
-        // [0.0.1172] Upload real dos anexos pendentes (data-URL) para o campo 'files',
-        // seguido da gravação das URLs públicas no attachments_data do registro novo
+        // [0.0.1176] Upload real dos anexos pendentes (data-URL) para o campo 'files' do
+        // registro novo, seguido da gravação das URLs públicas no attachments_data
         try {
           const withUrls = await uploadOrderAttachmentsToFiles(saved.id, allAttachments, saved)
           if (withUrls) saved = withUrls
@@ -5290,7 +5296,15 @@ export function OrdemServicoForm() {
         print_comentarios: printComentarios,
         // [0.0.800] duplicação leva o toggle SAIR NA DISTRIBUIÇÃO
         print_distribuicao: printDistribuicao,
-        internal_comments: internalComments,
+        // [0.0.1176] duplicação: anexos do card 5 seguem para a cópia SEM base64 —
+        // JSON leve aqui; o conteúdo real sobe logo após o create (upload → save).
+        attachments_data: sanitizeSavedAttachments([
+          ...drawingsAttachments,
+          ...fiscalAttachments,
+          ...otherAttachments,
+        ]),
+        // [0.0.1176] comentários também entram sanitizados (sem data-URL no JSON)
+        internal_comments: sanitizeCommentAttachmentsForPayload(internalComments) as any,
         items: items.map((it, idx) => ({
           ...it,
           id: `item-${idx + 1}`,
@@ -5329,6 +5343,48 @@ export function OrdemServicoForm() {
       }
 
       const created = await createServiceOrder(duplicatedPayload)
+
+      // [0.0.1176] O anexo pendente (data-URL) NÃO entra no create (JSON leve): o
+      // conteúdo real sobe AGORA via FormData no campo 'files' do registro criado.
+      try {
+        const duplicatedAll = [
+          ...drawingsAttachments,
+          ...fiscalAttachments,
+          ...otherAttachments,
+        ] as any
+        if (hasPendingAttachmentData(duplicatedAll)) {
+          const uploaded = await uploadAttachmentDataUrls(
+            'service_orders',
+            created.id,
+            duplicatedAll,
+          )
+          await pb
+            .collection('service_orders')
+            .update(created.id, { attachments_data: sanitizeSavedAttachments(uploaded as any) })
+        }
+      } catch (upErr) {
+        console.error('Falha no upload real dos anexos da OS duplicada:', upErr)
+        toast({
+          title: 'Falha no upload dos anexos',
+          description: 'A OS foi duplicada, mas os anexos novos não foram gravados no arquivo.',
+          variant: 'destructive',
+        })
+      }
+
+      // [0.0.1176] comentários: anexos grandes sobem para o registro recém-criado
+      try {
+        const preparedDupComments = await prepareCommentAttachmentsForSave(
+          created.id,
+          internalComments as any,
+        )
+        if (preparedDupComments !== internalComments) {
+          await pb
+            .collection('service_orders')
+            .update(created.id, { internal_comments: preparedDupComments })
+        }
+      } catch (cmErr) {
+        console.warn('Falha ao gravar anexos de comentário da OS duplicada:', cmErr)
+      }
 
       try {
         await recordOrderHistory({
