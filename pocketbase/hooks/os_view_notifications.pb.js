@@ -57,79 +57,69 @@ routerAdd('POST', '/backend/v1/mrt/os-view/{token}', (e) => {
     // Notificação só na PRIMEIRA visualização (não repete a cada abertura)
     if (firstView) {
       try {
-        const titulo = 'OS nº ' + (orderNumber || orderId) + ' visualizada pelo cliente'
-        const msg =
-          'O cliente ' +
-          (clientName || '—') +
-          ' abriu a OS nº ' +
-          (orderNumber || orderId) +
-          ' pelo link compartilhável.'
+        // 0.0.1152 — Regra do criador: destinatário ÚNICO = criador da OS, resolvido
+        // via cadastro de vendedores (sellers) em consulta FILTRADA (sem loop por
+        // todos os usuários, mesmo padrão de credito_notifications.pb.js). A OS não
+        // tem campo de criador: casa order_responsible/responsible com sellers.name
+        // e leva o vínculo user_account (ou e-mail → users).
+        const respName = String(order.get('order_responsible') || order.get('responsible') || '')
+          .trim()
+          .toLowerCase()
 
-        const metadata = {
-          kind: 'order_viewed',
-          order_id: orderId,
-          order_number: orderNumber,
-          client_name: clientName,
-          viaPublicLink: true,
-        }
-
-        const notifCol = $app.findCollectionByNameOrId('notifications')
-        const usuarios = $app.findAllRecords('users')
-        for (const u of usuarios) {
+        let creatorUserId = ''
+        if (respName) {
           try {
-            const userId = String(u.get('id') || '')
-            if (!userId) continue
-            if (String(u.get('is_blocked') || '') === 'true') continue
-
-            // Papel canônico: sellers.role via user_account/email + bypass admin fixo
-            const email = String(u.get('email') || '')
-              .trim()
-              .toLowerCase()
-            let isGerenteOuAdmin = email === 'marcostraca@icloud.com'
-            if (!isGerenteOuAdmin) {
-              let role = ''
-              try {
-                const sellers = $app.findRecordsByFilter(
-                  'sellers',
-                  'user_account = {:uid} || email = {:email}',
-                  '',
-                  1,
-                  0,
-                  { uid: userId, email: email },
-                )
-                if (sellers.length > 0) {
-                  role = String(sellers[0].get('role') || '')
-                    .trim()
-                    .toUpperCase()
+            const sellers = $app.findRecordsByFilter('sellers', "name = '{:nm}'", '', 1, 0, {
+              nm: respName,
+            })
+            if (sellers.length > 0) {
+              creatorUserId = String(sellers[0].get('user_account') || '').trim()
+              if (!creatorUserId) {
+                const sellerEmail = String(sellers[0].get('email') || '')
+                  .trim()
+                  .toLowerCase()
+                if (sellerEmail) {
+                  try {
+                    const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
+                      em: sellerEmail,
+                    })
+                    if (users.length > 0) creatorUserId = String(users[0].get('id') || '')
+                  } catch (_) {}
                 }
-              } catch (_) {}
-              if (!role) {
-                if (
-                  email.includes('gerente') ||
-                  email.includes('financeiro') ||
-                  email.includes('admin')
-                ) {
-                  isGerenteOuAdmin = true
-                }
-              } else if (role === 'GERENTE' || role === 'ADMINISTRADOR' || role === 'ADMIN') {
-                isGerenteOuAdmin = true
               }
             }
-
-            if (!isGerenteOuAdmin) continue
-
-            const notif = new Record(notifCol)
-            notif.set('title', titulo)
-            notif.set('message', msg)
-            notif.set('type', 'order_viewed')
-            notif.set('link', '/ordens-servico')
-            notif.set('read', false)
-            notif.set('metadata', metadata)
-            notif.set('target_user', userId)
-            $app.save(notif)
-          } catch (errUser) {
-            console.log('[OS_VIEW] erro ao notificar usuário:', errUser)
+          } catch (errSeller) {
+            console.log('[OS_VIEW] erro ao resolver criador via sellers:', errSeller)
           }
+        }
+
+        if (creatorUserId) {
+          const titulo = 'OS nº ' + (orderNumber || orderId) + ' visualizada pelo cliente'
+          const msg =
+            'O cliente ' +
+            (clientName || '—') +
+            ' abriu a OS nº ' +
+            (orderNumber || orderId) +
+            ' pelo link compartilhável.'
+
+          const metadata = {
+            kind: 'order_viewed',
+            order_id: orderId,
+            order_number: orderNumber,
+            client_name: clientName,
+            viaPublicLink: true,
+          }
+
+          const notifCol = $app.findCollectionByNameOrId('notifications')
+          const notif = new Record(notifCol)
+          notif.set('title', titulo)
+          notif.set('message', msg)
+          notif.set('type', 'order_viewed')
+          notif.set('link', '/ordens-servico')
+          notif.set('read', false)
+          notif.set('metadata', metadata)
+          notif.set('target_user', creatorUserId)
+          $app.save(notif)
         }
       } catch (errNotif) {
         console.log('[OS_VIEW] erro ao criar notificações:', errNotif)

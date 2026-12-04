@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import {
   Save,
@@ -171,8 +171,8 @@ import {
   toIsoDateSafe,
   parseDateSafe,
 } from '@/lib/formatters'
-import pb from '@/lib/pocketbase/client'
 import { createNotification } from '@/services/notifications'
+import pb from '@/lib/pocketbase/client'
 import {
   getManagersAndAdminsList,
   verifyManagerOrAdminPassword,
@@ -4487,6 +4487,38 @@ export function OrdemServicoForm() {
     }
   }
 
+  // [0.0.1152] Regra do criador: resolve o usuário CRIADOR da OS — a OS não tem
+  // campo de criador, então casa o VENDEDOR/RESPONSÁVEL com o cadastro de
+  // vendedores (sellers) e, pelo vínculo user_account ou e-mail, com o registro
+  // de users (mesmo padrão do pré-preenchimento do seletor em loadData).
+  const resolveOrderCreatorUserId = useCallback(async (): Promise<string | undefined> => {
+    const respName = (
+      orderResponsible ||
+      orderRecord?.order_responsible ||
+      orderRecord?.responsible ||
+      ''
+    )
+      .trim()
+      .toLowerCase()
+    if (!respName) return undefined
+    const seller = (sellersList || []).find((s) => (s.name || '').trim().toLowerCase() === respName)
+    if (!seller) return undefined
+    if (seller.user_account) return seller.user_account
+    const email = (seller.email || '').trim().toLowerCase()
+    if (!email) return undefined
+    try {
+      const found = await pb.collection('users').getList(1, 1, {
+        filter: `email = '${email.replace(/'/g, "''")}'`,
+        requestKey: null,
+      })
+      return found.items[0]?.id || undefined
+    } catch {
+      return undefined
+    }
+    // orderRecord entra só como fallback de leitura na hora da chamada
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderResponsible, sellersList])
+
   // Salvar Ordem de Serviço (Criação ou Edição)
   // [0.0.1068] impressão = só imprimir: o salvamento automático que acontece no
   // fluxo de imprimir NÃO mostra o toast de sucesso (o papel/screenshot saía com
@@ -4767,6 +4799,33 @@ export function OrdemServicoForm() {
           loadHistory(id)
         } catch (histErr) {
           console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // [0.0.1152] Notificação "OS alterada": vai SÓ ao criador da OS (resolvido via
+        // sellers), com o diff dos campos alterados (ex. quantidade, prazo de pagamento).
+        // O ator da edição (quem alterou) não recebe notificação da própria ação.
+        if (!silentSaveRef.current && diffChanges.length > 0) {
+          try {
+            const creatorUserId = await resolveOrderCreatorUserId()
+            if (creatorUserId && creatorUserId !== user?.id) {
+              await createNotification({
+                title: `OS ${officialNumber} alterada`,
+                message: `A OS ${officialNumber} foi alterada por ${currentUserName}: ${diffChanges.join('; ')}.`,
+                type: 'system',
+                service_order: id,
+                link: `/ordens-servico/${id}`,
+                target_user: creatorUserId,
+                metadata: {
+                  orderNumber: officialNumber,
+                  clientName: selectedClient?.name,
+                  changedBy: currentUserName,
+                  diffChanges,
+                },
+              })
+            }
+          } catch (notifErr) {
+            console.warn('Erro ao notificar criador da OS sobre a alteração:', notifErr)
+          }
         }
 
         // Sincronização automática OS -> Proposta vinculada (se houver)
@@ -10339,17 +10398,26 @@ export function OrdemServicoForm() {
                         }) as ServiceOrderModel
 
                         const targetClientName = client?.name || 'Cliente'
-                        createNotification({
-                          title: `OS ${officialNumber} enviada por WhatsApp`,
-                          message: `Notificação de OS ${officialNumber} enviada via WhatsApp para ${targetClientName}.`,
-                          type: 'order_sent_whatsapp',
-                          service_order: id && id !== 'novo' ? id : undefined,
-                          link: id && id !== 'novo' ? `/ordens-servico/${id}` : undefined,
-                          metadata: {
-                            orderNumber: officialNumber,
-                            clientName: targetClientName,
-                          },
-                        }).catch(() => null)
+                        // [0.0.1152] Regra do criador: só o criador da OS recebe;
+                        // o ator do envio não recebe notificação da própria ação.
+                        resolveOrderCreatorUserId()
+                          .then((creatorUserId) => {
+                            if (creatorUserId && creatorUserId !== user?.id) {
+                              createNotification({
+                                title: `OS ${officialNumber} enviada por WhatsApp`,
+                                message: `Notificação de OS ${officialNumber} enviada via WhatsApp para ${targetClientName}.`,
+                                type: 'order_sent_whatsapp',
+                                service_order: id && id !== 'novo' ? id : undefined,
+                                link: id && id !== 'novo' ? `/ordens-servico/${id}` : undefined,
+                                target_user: creatorUserId,
+                                metadata: {
+                                  orderNumber: officialNumber,
+                                  clientName: targetClientName,
+                                },
+                              }).catch(() => null)
+                            }
+                          })
+                          .catch(() => null)
 
                         window.open(whatsappUrl, '_blank')
                         setFinishNotificationModalOpen(false)
@@ -10371,14 +10439,26 @@ export function OrdemServicoForm() {
                       variant={hasWhatsApp ? 'outline' : 'default'}
                       onClick={() => {
                         const targetClientName = client?.name || 'Cliente'
-                        createNotification({
-                          title: `OS ${officialNumber} enviada por E-mail`,
-                          message: `Notificação de OS ${officialNumber} enviada por e-mail para ${targetClientName}.`,
-                          type: 'order_sent_email',
-                          service_order: id && id !== 'novo' ? id : undefined,
-                          link: id && id !== 'novo' ? `/ordens-servico/${id}` : undefined,
-                          metadata: { orderNumber: officialNumber, clientName: targetClientName },
-                        }).catch(() => null)
+                        // [0.0.1152] Regra do criador: só o criador da OS recebe;
+                        // o ator do envio não recebe notificação da própria ação.
+                        resolveOrderCreatorUserId()
+                          .then((creatorUserId) => {
+                            if (creatorUserId && creatorUserId !== user?.id) {
+                              createNotification({
+                                title: `OS ${officialNumber} enviada por E-mail`,
+                                message: `Notificação de OS ${officialNumber} enviada por e-mail para ${targetClientName}.`,
+                                type: 'order_sent_email',
+                                service_order: id && id !== 'novo' ? id : undefined,
+                                link: id && id !== 'novo' ? `/ordens-servico/${id}` : undefined,
+                                target_user: creatorUserId,
+                                metadata: {
+                                  orderNumber: officialNumber,
+                                  clientName: targetClientName,
+                                },
+                              }).catch(() => null)
+                            }
+                          })
+                          .catch(() => null)
 
                         window.location.href = mailtoUrl
                         setFinishNotificationModalOpen(false)
