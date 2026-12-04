@@ -871,12 +871,17 @@ export function OrdemServicoForm() {
   // [0.0.1143] O botão REGISTRAR RETIRADA passou a obedecer TAMBÉM à permissão
   // individual REGISTRO DE RETIRADA DE MERCADORIA (OS) (liga-desliga por
   // colaborador na tela /permissoes). Administrador Master sempre pode.
+  // [0.0.1144] CORREÇÃO: o gate anterior exigia cargo ADMINISTRATIVO/COMERCIAL
+  // (canMarkWithdrawal) E effectiveReadOnly (= isAllowedToSave, que para não-admin
+  // exige can_add da matriz ORDENS DE SERVIÇO — FINANCEIRO tem can_add=false),
+  // então o liga-desliga de /permissoes nunca chegava ao botão. Agora o botão é
+  // controlado SÓ pela permissão individual (admin continua sempre podendo);
+  // a gravação da retirada persiste direto via updateServiceOrder, sem passar
+  // pelo save do formulário.
   const { canRegisterMerchandiseWithdrawal, loading: merchandisePermLoading } =
     useMerchandiseWithdrawalPermission()
   const canWithdraw =
-    canMarkWithdrawal({ isAdmin: Boolean(isAdmin), role: canonicalUserRole }) &&
-    (Boolean(isAdmin) || canAddWithdrawalHistory) &&
-    (Boolean(isAdmin) || (canRegisterMerchandiseWithdrawal && !merchandisePermLoading))
+    Boolean(isAdmin) || (canRegisterMerchandiseWithdrawal && !merchandisePermLoading)
   // Enquanto a permissão carrega, os gates do card 10 NÃO escondem conteúdo
   // (evita flash de sumir/aparecer); a matriz responde ou cai no fallback em 8s.
   const withdrawalGatesReady = Boolean(isAdmin) || !withdrawalPermsLoading
