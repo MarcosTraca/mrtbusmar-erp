@@ -117,7 +117,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
-import { useFinanceWithdrawalPermission } from '@/hooks/use-finance-withdrawal-permission'
+
 import { GmpeImportPreviewModal } from '@/components/GmpeImportPreviewModal'
 import { convertGmpeRow, extractPaidDateFromNotes } from '@/lib/financeImport'
 import pb from '@/lib/pocketbase/client'
@@ -171,9 +171,9 @@ export default function Financeiro() {
     canExport,
     isAdmin,
   } = useModulePermission('financeiro')
-  // [0.0.1142] REGISTRO DE RETIRADA: liga-desliga POR COLABORADOR (tela /permissoes).
-  // Administrador Master sempre pode; quem não tem o toggle não dá baixa.
-  const { canRegisterWithdrawal } = useFinanceWithdrawalPermission()
+  // [0.0.1143] O gate individual REGISTRO DE RETIRADA DE MERCADORIA (OS) NÃO se aplica
+  // mais à baixa do Financeiro — volta a ser controlada apenas pelas permissões
+  // normais do módulo financeiro (como era antes da 0.0.1142).
 
   const urlClientId = searchParams.get('client') || ''
 
@@ -3724,8 +3724,8 @@ export default function Financeiro() {
               serviceOrders={serviceOrders}
               clients={clients}
               canViewValues={canViewValues}
-              canSettleReceivable={canRegisterWithdrawal && canSettleReceivable}
-              canSettlePayable={canRegisterWithdrawal && canSettlePayable}
+              canSettleReceivable={canSettleReceivable}
+              canSettlePayable={canSettlePayable}
               canUpdate={canUpdate}
               canDeleteEntries={canDeleteEntries}
               revertingQuotation={revertingQuotation}

@@ -7,9 +7,17 @@ import { isUserAdmin } from '@/services/menuPermissions'
  * apoiadas na MESMA coleção usada pelas seções do Painel Geral
  * (dashboard_permissions, target_type = 'user'), com widget_key próprio.
  * O Administrador Master sempre tem todas, sem consultar registro.
+ *
+ * [0.0.1143] A permissão de retirada passou a ser REGISTRO DE RETIRADA DE MERCADORIA (OS) —
+ * controla o botão REGISTRAR RETIRADA do card 10 HISTÓRICO DE RETIRADAS da Ordem de Serviço.
+ * O widget_key antigo ('financeiro_registro_retirada') é migrado para o novo
+ * ('os_registro_retirada_mercadoria') pela migração 1767500004, preservando os toggles já marcados.
  */
-export const FINANCE_WITHDRAWAL_FEATURE_KEY = 'financeiro_registro_retirada'
+export const MERCHANDISE_WITHDRAWAL_FEATURE_KEY = 'os_registro_retirada_mercadoria'
 export const AI_AGENTS_FEATURE_KEY = 'agentes_ia'
+
+/** [0.0.1142→0.0.1143] Chave antiga (legada): migrada pela 1767500004, mantida só p/ referência. */
+export const LEGACY_FINANCE_WITHDRAWAL_FEATURE_KEY = 'financeiro_registro_retirada'
 
 export interface FeaturePermissionDefinition {
   key: string
@@ -19,10 +27,10 @@ export interface FeaturePermissionDefinition {
 
 export const FEATURE_PERMISSIONS: FeaturePermissionDefinition[] = [
   {
-    key: FINANCE_WITHDRAWAL_FEATURE_KEY,
-    name: 'REGISTRO DE RETIRADA (FINANCEIRO)',
+    key: MERCHANDISE_WITHDRAWAL_FEATURE_KEY,
+    name: 'REGISTRO DE RETIRADA DE MERCADORIA (OS)',
     description:
-      'PERMITE DAR BAIXA NO FINANCEIRO — CONTAS & CAIXA (REGISTRAR RETIRADA / MARCAR COMO PAGO OU RECEBIDO).',
+      'PERMITE REGISTRAR A RETIRADA DE MERCADORIA NA ORDEM DE SERVIÇO — CARD 10 HISTÓRICO DE RETIRADAS (BOTÃO REGISTRAR RETIRADA).',
   },
   {
     key: AI_AGENTS_FEATURE_KEY,

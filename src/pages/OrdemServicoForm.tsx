@@ -181,6 +181,7 @@ import { getOrderHistory, recordOrderHistory, OrderHistoryModel } from '@/servic
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
 import { useSendItemPermission } from '@/hooks/useSendItemPermission'
 import { useWithdrawalHistoryPermissions } from '@/hooks/use-withdrawal-history-permissions'
+import { useMerchandiseWithdrawalPermission } from '@/hooks/use-merchandise-withdrawal-permission'
 import {
   SendRecipientModal,
   SendChannel,
@@ -867,9 +868,15 @@ export function OrdemServicoForm() {
   // [0.0.936] RETIRADA PARCIAL DE ITENS — permissão (Comercial/Gerência/Admin) e estado do modal.
   // [0.0.972] INCLUIR retirada também obedece à matriz (can_add do módulo HISTÓRICO
   // DE RETIRADA); sem registro gravado, o fallback do hook mantém a regra 0.0.965.
+  // [0.0.1143] O botão REGISTRAR RETIRADA passou a obedecer TAMBÉM à permissão
+  // individual REGISTRO DE RETIRADA DE MERCADORIA (OS) (liga-desliga por
+  // colaborador na tela /permissoes). Administrador Master sempre pode.
+  const { canRegisterMerchandiseWithdrawal, loading: merchandisePermLoading } =
+    useMerchandiseWithdrawalPermission()
   const canWithdraw =
     canMarkWithdrawal({ isAdmin: Boolean(isAdmin), role: canonicalUserRole }) &&
-    (Boolean(isAdmin) || canAddWithdrawalHistory)
+    (Boolean(isAdmin) || canAddWithdrawalHistory) &&
+    (Boolean(isAdmin) || (canRegisterMerchandiseWithdrawal && !merchandisePermLoading))
   // Enquanto a permissão carrega, os gates do card 10 NÃO escondem conteúdo
   // (evita flash de sumir/aparecer); a matriz responde ou cai no fallback em 8s.
   const withdrawalGatesReady = Boolean(isAdmin) || !withdrawalPermsLoading

@@ -61,7 +61,7 @@ import {
   getFeaturePermissionsMatrix,
   saveFeatureUserPermission,
 } from '@/services/featurePermissions'
-import { Bot, Wallet } from 'lucide-react'
+import { Bot, PackageOpen } from 'lucide-react'
 import { Timer } from 'lucide-react'
 
 // Módulos que expõem as subpermissões ENVIAR/COMPARTILHAR e DESATIVAR na matriz
@@ -1254,7 +1254,7 @@ export function Permissoes() {
                             {feature.key === 'agentes_ia' ? (
                               <Bot className="h-4 w-4 text-[#2070A0]" />
                             ) : (
-                              <Wallet className="h-4 w-4 text-[#2070A0]" />
+                              <PackageOpen className="h-4 w-4 text-[#2070A0]" />
                             )}
                             <span className="text-xs font-bold text-[#1B2A38] uppercase">
                               {feature.name}
