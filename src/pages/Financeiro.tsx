@@ -7140,25 +7140,7 @@ export default function Financeiro() {
                 </Button>
                 <Button
                   type="submit"
-                  disabled={
-                    saving ||
-                    Boolean(
-                      editingEntry &&
-                      editableInstallments.length > 1 &&
-                      Math.abs(
-                        editableInstallments.reduce((acc, curr) => {
-                          const v =
-                            parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) ||
-                            0
-                          return acc + Math.round(v * 100)
-                        }, 0) -
-                          Math.round(
-                            (parseFloat(formAmount.replace(/\./g, '').replace(',', '.')) || 0) *
-                              100,
-                          ),
-                      ) > 1,
-                    )
-                  }
+                  disabled={saving}
                   className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold uppercase disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {saving ? (
