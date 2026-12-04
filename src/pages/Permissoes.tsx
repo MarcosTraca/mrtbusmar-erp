@@ -56,6 +56,12 @@ import {
 } from '@/services/dashboardPermissions'
 import { getCollaborators, type CollaboratorModel } from '@/services/sellers'
 import { getRoleCanReleaseOvertime, saveRoleCanReleaseOvertime } from '@/services/horaRequest'
+import {
+  FEATURE_PERMISSIONS,
+  getFeaturePermissionsMatrix,
+  saveFeatureUserPermission,
+} from '@/services/featurePermissions'
+import { Bot, Wallet } from 'lucide-react'
 import { Timer } from 'lucide-react'
 
 // Módulos que expõem as subpermissões ENVIAR/COMPARTILHAR e DESATIVAR na matriz
@@ -102,6 +108,11 @@ export function Permissoes() {
   // Controle do bloco dedicado "LIBERAR HORA EXTRA" (não é módulo de SYSTEM_MODULES)
   const [overtimePerms, setOvertimePerms] = useState<Record<string, boolean>>({})
   const [overtimeSavingRole, setOvertimeSavingRole] = useState<string | null>(null)
+
+  // [0.0.1142] Permissões individuais POR COLABORADOR (liga-desliga na lista):
+  // REGISTRO DE RETIRADA (FINANCEIRO) e AGENTES DE IA — matriz[featureKey][collabId]
+  const [featurePerms, setFeaturePerms] = useState<Record<string, Record<string, boolean>>>({})
+  const [featureSavingKey, setFeatureSavingKey] = useState<string | null>(null)
 
   // Carrega as permissões de todos os cargos com todas as ações detalhadas
   useEffect(() => {
@@ -232,6 +243,63 @@ export function Permissoes() {
     }
     loadOvertimePerms()
   }, [isAdmin])
+
+  // [0.0.1142] Carrega o liga-desliga individual de REGISTRO DE RETIRADA e
+  // AGENTES DE IA de todos os colaboradores (uma única consulta à coleção).
+  useEffect(() => {
+    async function loadFeaturePerms() {
+      if (!isAdmin) return
+      try {
+        setFeaturePerms(await getFeaturePermissionsMatrix())
+      } catch (err) {
+        console.error('Erro ao carregar permissões individuais:', err)
+      }
+    }
+    loadFeaturePerms()
+  }, [isAdmin])
+
+  // [0.0.1142] Liga/desliga individual por colaborador (gravação imediata,
+  // mesmo padrão dos demais toggles desta tela).
+  const handleToggleFeatureUser = async (
+    featureKey: string,
+    collab: CollaboratorModel,
+    nextValue: boolean,
+  ) => {
+    const prev = featurePerms[featureKey]?.[collab.id] === true
+    setFeatureSavingKey(`${featureKey}-${collab.id}`)
+    setFeaturePerms((prevMatrix) => ({
+      ...prevMatrix,
+      [featureKey]: { ...(prevMatrix[featureKey] || {}), [collab.id]: nextValue },
+    }))
+    try {
+      await saveFeatureUserPermission(
+        collab.user_account || '',
+        collab.id,
+        collab.name,
+        featureKey,
+        nextValue,
+      )
+      toast({
+        title: 'PERMISSÃO INDIVIDUAL ATUALIZADA',
+        description: nextValue
+          ? `${collab.name.toUpperCase()} AGORA PODE USAR: ${FEATURE_PERMISSIONS.find((f) => f.key === featureKey)?.name || featureKey}.`
+          : `${collab.name.toUpperCase()} NÃO PODE MAIS USAR: ${FEATURE_PERMISSIONS.find((f) => f.key === featureKey)?.name || featureKey}.`,
+      })
+    } catch (err) {
+      console.error('Erro ao salvar permissão individual:', err)
+      setFeaturePerms((prevMatrix) => ({
+        ...prevMatrix,
+        [featureKey]: { ...(prevMatrix[featureKey] || {}), [collab.id]: prev },
+      }))
+      toast({
+        title: 'FALHA AO SALVAR',
+        description: 'NÃO FOI POSSÍVEL GRAVAR A PERMISSÃO INDIVIDUAL.',
+        variant: 'destructive',
+      })
+    } finally {
+      setFeatureSavingKey(null)
+    }
+  }
 
   // Toggle "Pode liberar hora extra" por cargo (gravação própria em role_permissions)
   const handleToggleReleaseOvertime = async (role: string, nextValue: boolean) => {
@@ -1152,6 +1220,119 @@ export function Permissoes() {
                             onCheckedChange={(val) => handleToggleReleaseOvertime(role, val)}
                             className="data-[state=checked]:bg-[#2070A0]"
                           />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* ============================================================ */}
+              {/* BLOCO [0.0.1142]: PERMISSÕES INDIVIDUAIS POR COLABORADOR      */}
+              {/* (REGISTRO DE RETIRADA FINANCEIRO e AGENTES DE IA)             */}
+              {/* ============================================================ */}
+              <div className="border border-[#E2E8F0] rounded-2xl overflow-hidden shadow-sm">
+                <div className="bg-[#FAFBF9] px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-2">
+                    <User className="h-4 w-4 text-[#2070A0]" />
+                    PERMISSÕES INDIVIDUAIS (POR COLABORADOR)
+                  </span>
+                  <span className="text-[10px] font-mono font-bold text-[#2070A0] uppercase">
+                    ADMINISTRADOR MASTER SEMPRE TEM ACESSO
+                  </span>
+                </div>
+                <div className="divide-y divide-[#E2E8F0]">
+                  {FEATURE_PERMISSIONS.map((feature) => {
+                    const featureMatrix = featurePerms[feature.key] || {}
+                    const grantedCount = Object.values(featureMatrix).filter(Boolean).length
+
+                    return (
+                      <div key={feature.key} className="bg-white">
+                        {/* Cabeçalho da permissão */}
+                        <div className="px-4 py-3 bg-[#F2F7FA] border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            {feature.key === 'agentes_ia' ? (
+                              <Bot className="h-4 w-4 text-[#2070A0]" />
+                            ) : (
+                              <Wallet className="h-4 w-4 text-[#2070A0]" />
+                            )}
+                            <span className="text-xs font-bold text-[#1B2A38] uppercase">
+                              {feature.name}
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-mono font-bold text-[#2070A0] uppercase">
+                            {grantedCount} COLABORADOR(ES) COM PERMISSÃO
+                          </span>
+                        </div>
+
+                        {/* Lista de colaboradores com liga-desliga individual */}
+                        <div className="p-2">
+                          {collaborators.length === 0 ? (
+                            <div className="p-4 text-center text-xs text-[#5A6D80] uppercase">
+                              NENHUM COLABORADOR CADASTRADO NO SISTEMA.
+                            </div>
+                          ) : (
+                            <div className="divide-y divide-[#F0F4F8]">
+                              {collaborators.map((collab) => {
+                                const isChecked = featureMatrix[collab.id] === true
+                                const isBusy = featureSavingKey === `${feature.key}-${collab.id}`
+                                const collabRole = (collab.role || '').toUpperCase()
+
+                                return (
+                                  <div
+                                    key={`${feature.key}-${collab.id}`}
+                                    className={`px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl transition-colors ${
+                                      isChecked
+                                        ? 'hover:bg-[#FAFBF9]'
+                                        : 'bg-red-50/20 hover:bg-red-50/30'
+                                    }`}
+                                  >
+                                    <div className="min-w-0">
+                                      <span className="text-xs font-semibold text-[#1B2A38] uppercase block truncate">
+                                        {collab.name}
+                                      </span>
+                                      <span className="text-[10px] text-[#5A6D80] uppercase">
+                                        {collabRole || 'SEM CARGO'}
+                                        {collab.unidade ? ` · ${collab.unidade}` : ''}
+                                      </span>
+                                    </div>
+
+                                    <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                                      <div
+                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-bold uppercase transition-all ${
+                                          isChecked
+                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                            : 'bg-red-50 text-red-800 border-red-300'
+                                        }`}
+                                      >
+                                        {isChecked ? (
+                                          <>
+                                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                            <span>PODE</span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <XCircle className="h-3.5 w-3.5 text-red-600" />
+                                            <span>NÃO PODE</span>
+                                          </>
+                                        )}
+                                      </div>
+
+                                      <Switch
+                                        checked={isChecked}
+                                        disabled={isBusy}
+                                        aria-label={`${feature.name} — ${collab.name}`}
+                                        onCheckedChange={(val) =>
+                                          handleToggleFeatureUser(feature.key, collab, val)
+                                        }
+                                        className="data-[state=checked]:bg-[#2070A0]"
+                                      />
+                                    </div>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          )}
                         </div>
                       </div>
                     )
