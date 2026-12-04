@@ -85,6 +85,11 @@ import {
   getOrderPublicUrl,
 } from '@/services/serviceOrders'
 import {
+  hasPendingAttachmentData,
+  uploadAttachmentDataUrls,
+  sanitizeSavedAttachments,
+} from '@/lib/attachmentUpload'
+import {
   syncReceivablesFromServiceOrder,
   cancelReceivablesFromServiceOrder,
   updateFinanceEntry,
@@ -311,6 +316,47 @@ function getCommercialStatusSelectTriggerClass(commercialStatus?: string): strin
 /**
  * 0.0.749 — Colunas do exportador de OS para planilha (botão IMPORTAR/EXPORTAR do cabeçalho).
  */
+/**
+ * [0.0.1172] Upload real dos anexos pendentes da OS: sobe o conteúdo (data-URL) como
+ * arquivo no campo 'files' do registro já salvo e grava as URLs públicas no
+ * attachments_data — um PATCH extra, leve, sem risco de estourar o limite do PocketBase.
+ */
+async function uploadOrderAttachmentsToFiles(
+  orderId: string,
+  saved: ServiceOrderModel,
+): Promise<ServiceOrderModel | null> {
+  if (!orderId || !hasPendingAttachmentData((saved as any).attachments_data)) return null
+
+  const updatedAttachments = await uploadAttachmentDataUrls(
+    'service_orders',
+    orderId,
+    ((saved as any).attachments_data || []) as any,
+  )
+  const safeAttachments = sanitizeSavedAttachments(updatedAttachments as any)
+
+  const updated = await pb.collection('service_orders').update<any>(orderId, {
+    attachments_data: safeAttachments,
+  })
+  return {
+    ...saved,
+    attachments_data: safeAttachments,
+    ...updated,
+  } as ServiceOrderModel
+}
+
+// [0.0.1172] Anexos de comentário (OS): o JSON internal_comments NUNCA recebe
+// base64/blob: — só a referência (URL pública) após o upload
+function sanitizeCommentAttachments(
+  comments?: ProposalInternalComment[] | null,
+): ProposalInternalComment[] {
+  return (Array.isArray(comments) ? comments : []).map((c) => ({
+    ...c,
+    attachments: sanitizeSavedAttachments(
+      (Array.isArray(c?.attachments) ? c.attachments : []) as OrderAttachmentItem[],
+    ),
+  }))
+}
+
 const OS_EXPORT_COLUMNS: ExportColumn[] = [
   { header: 'ITEM', key: 'item' },
   { header: 'DESCRIÇÃO', key: 'descricao' },
@@ -4661,11 +4707,15 @@ export function OrdemServicoForm() {
 
     setSaving(true)
     try {
-      const allAttachments: OrderAttachmentItem[] = [
+      let allAttachments: OrderAttachmentItem[] = [
         ...drawingsAttachments,
         ...fiscalAttachments,
         ...otherAttachments,
       ]
+
+      // [0.0.1172] Cinta de segurança: NENHUM anexo vai para o JSON com conteúdo
+      // (base64 de pendente ou blob: de memória). O JSON grava só metadados + URL.
+      allAttachments = sanitizeSavedAttachments(allAttachments)
 
       // [0.0.897] RESPONSÁVEL = vendedor/usuário: OS criada DIRETA grava o usuário
       // logado (o estado orderResponsible nasce vazio numa OS nova); OS de proposta
@@ -4736,7 +4786,9 @@ export function OrdemServicoForm() {
         print_comentarios: printComentarios,
         // [0.0.800] toggle SAIR NA DISTRIBUIÇÃO
         print_distribuicao: printDistribuicao,
-        internal_comments: internalComments,
+        // [0.0.1172] anexos de comentário: mesmo tratamento do card — o JSON NUNCA
+        // recebe base64/blob:, só a referência (URL pública)
+        internal_comments: sanitizeCommentAttachments(internalComments),
         // [0.0.774] name = descrição digitada pelo vendedor; tags ficam em serviceTypes
         items: items.map((it) => ({
           ...it,
@@ -4781,6 +4833,21 @@ export function OrdemServicoForm() {
       let saved: ServiceOrderModel
       if (isEditing && id) {
         saved = await updateServiceOrder(id, payload)
+
+        // [0.0.1172] Upload real dos anexos pendentes (data-URL) para o campo 'files' —
+        // payload compacto, sem risco de estourar o limite do PocketBase; o
+        // attachments_data do registro passa a apontar para as URLs públicas
+        try {
+          const withUrls = await uploadOrderAttachmentsToFiles(id, saved)
+          if (withUrls) saved = withUrls
+        } catch (upErr) {
+          console.error('Falha no upload real dos anexos da OS:', upErr)
+          toast({
+            title: 'Falha no upload dos anexos',
+            description: 'A OS foi salva, mas os anexos novos não foram gravados no arquivo.',
+            variant: 'destructive',
+          })
+        }
 
         // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
         try {
@@ -4923,6 +4990,20 @@ export function OrdemServicoForm() {
         }
       } else {
         saved = await createServiceOrder(payload)
+
+        // [0.0.1172] Upload real dos anexos pendentes (data-URL) para o campo 'files',
+        // seguido da gravação das URLs públicas no attachments_data do registro novo
+        try {
+          const withUrls = await uploadOrderAttachmentsToFiles(saved.id, saved)
+          if (withUrls) saved = withUrls
+        } catch (upErr) {
+          console.error('Falha no upload real dos anexos da OS (criação):', upErr)
+          toast({
+            title: 'Falha no upload dos anexos',
+            description: 'A OS foi salva, mas os anexos novos não foram gravados no arquivo.',
+            variant: 'destructive',
+          })
+        }
 
         // Salva alocações de produção da nova OS
         try {
