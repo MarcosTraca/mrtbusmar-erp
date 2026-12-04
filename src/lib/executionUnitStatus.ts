@@ -256,6 +256,12 @@ export function collectExecutionEntries(
   const byKey = new Map<string, ExecutionUnitEntry>()
   const taggedBaseKeys = new Set<string>()
   const taggedItemIds = new Set<string>()
+  // [0.0.1157] Ids de item (ou qualquer chave de service_order_item_id) que têm pelo
+  // menos UMA alocação COM tags (linha real preenchida no modal de distribuição).
+  // Diferente de taggedItemIds: aqui entram também ids de itens que JÁ FORAM REMOVIDOS
+  // da OS (ids mortos) — a linha órfã PENDENTE gravada para o item antigo não pode
+  // rebaixar a linha PRONTA gravada para o item atual do MESMO serviço.
+  const taggedLiveOrDeadItemIds = new Set<string>()
   const legacyRows: Array<{ row: ExecutionRowInput; baseKey: string }> = []
   // Última alocação COM tags por serviço (ordem ascendente por updated → o último set é o mais novo)
   const newestTagged = new Map<string, ExecutionRowInput>()
@@ -274,7 +280,10 @@ export function collectExecutionEntries(
       const iid = String(a.service_order_item_id || '')
         .trim()
         .toUpperCase()
-      if (iid) taggedItemIds.add(iid)
+      if (iid) {
+        taggedItemIds.add(iid)
+        taggedLiveOrDeadItemIds.add(iid)
+      }
       newestTagged.set(baseKey, a)
     } else if (a.exec_scope) {
       // Alocação legada sem tags: uma entrada por item, status geral da alocação
@@ -333,7 +342,7 @@ export function collectExecutionEntries(
     const rowItemId = String(row.service_order_item_id || '')
       .trim()
       .toUpperCase()
-    if (rowItemId && taggedItemIds.has(rowItemId)) return
+    if (rowItemId && taggedLiveOrDeadItemIds.has(rowItemId)) return
     const effStatus = (row.status || 'PENDENTE').toUpperCase()
     byKey.set(`${baseKey}|__row__`, {
       scope: row.exec_scope,
