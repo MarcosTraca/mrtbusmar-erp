@@ -1,15 +1,20 @@
 /// <reference path="../pb_data/types.d.ts" />
 /**
- * 0.0.670 / 0.0.819 — Notificações do sino para SUGESTÕES E IDEIAS (suggestions).
+ * 0.0.670 / 0.0.819 (regra do criador 0.0.1154) — Notificações do sino para
+ * SUGESTÕES E IDEIAS (suggestions).
  *
- * onCreate (0.0.670):
- * - Notifica TODOS os usuários ativos, EXCETO o autor (author_user).
- * - [0.0.819] Cria também a MENSAGEM AUTOMÁTICA de confirmação para o AUTOR
- *   ("SUGESTÃO RECEBIDA — ESTAREMOS ANALISANDO").
+ * onCreate:
+ * - [0.0.819] MENSAGEM AUTOMÁTICA de confirmação para o AUTOR
+ *   ("SUGESTÃO RECEBIDA — ESTAREMOS ANALISANDO") — mantida.
+ * - [0.0.1154] REGRA DO CRIADOR: a notificação de "NOVA SUGESTÃO" vai SOMENTE
+ *   para o criador/autor da sugestão (author_user; fallback author_email →
+ *   users, em consulta FILTRADA). Quem executou a ação não recebe
+ *   (anti-auto-notificação). NENHUM broadcast para todos os usuários.
  *
  * onUpdate (0.0.819):
  * - Quando o ADMIN/GERÊNCIA responde a sugestão (status/admin_notes/reviewed_at
- *   mudam), cria notificação de RESPOSTA para o AUTOR da sugestão.
+ *   mudam), cria notificação de RESPOSTA para o AUTOR da sugestão — já no
+ *   padrão destinatário único.
  *
  * type='suggestion' (select de notifications ampliado na migração 1741900101).
  * Frontend: NotificationBell renderiza kind='suggestion_confirmation',
@@ -36,6 +41,15 @@ onRecordCreate((e) => {
     if (!titulo) {
       e.next()
       return
+    }
+
+    // Ator (quem executou a ação) — não recebe a própria notificação
+    let actorId = ''
+    try {
+      const auth = e.requestInfo().auth
+      if (auth && auth.get) actorId = String(auth.get('id') || '')
+    } catch (errAuth) {
+      /* sem token — segue vazio */
     }
 
     const notifCol = $app.findCollectionByNameOrId('notifications')
@@ -73,41 +87,64 @@ onRecordCreate((e) => {
       console.log('[SUGESTAO_NOTIFY] erro na confirmação ao autor:', errConfirm)
     }
 
-    // ---------- Notificação para TODOS os demais usuários (0.0.670) ----------
-    const msg =
-      'NOVA SUGESTÃO REGISTRADA POR ' +
-      (autorNome || 'USUÁRIO').toUpperCase() +
-      (categoria ? ' — ' + categoria.toUpperCase() : '') +
-      ': ' +
-      titulo.slice(0, 160)
-
-    const metadata = {
-      kind: 'suggestion',
-      suggestion_id: sugestaoId,
-      title: titulo,
-      category: categoria,
-      author_name: autorNome,
-      author_email: autorEmail,
+    // ---------- [0.0.1154] REGRA DO CRIADOR: destinatário único = autor ----------
+    // Resolve o autor quando não há author_user: author_email → users (consulta
+    // FILTRADA); sem e-mail, author_name → sellers → user_account/email.
+    if (!autorUsuarioId) {
+      if (autorEmail) {
+        try {
+          const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
+            em: autorEmail,
+          })
+          if (users.length > 0) autorUsuarioId = String(users[0].get('id') || '')
+        } catch (errUser) {
+          console.log('[SUGESTAO_NOTIFY] erro ao resolver autor por e-mail:', errUser)
+        }
+      } else if (autorNome) {
+        try {
+          const sellers = $app.findRecordsByFilter('sellers', "name = '{:nm}'", '', 1, 0, {
+            nm: autorNome.toLowerCase(),
+          })
+          if (sellers.length > 0) {
+            autorUsuarioId = String(sellers[0].get('user_account') || '').trim()
+            if (!autorUsuarioId) {
+              const sellerEmail = String(sellers[0].get('email') || '')
+                .trim()
+                .toLowerCase()
+              if (sellerEmail) {
+                try {
+                  const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
+                    em: sellerEmail,
+                  })
+                  if (users.length > 0) autorUsuarioId = String(users[0].get('id') || '')
+                } catch (_) {}
+              }
+            }
+          }
+        } catch (errSeller) {
+          console.log('[SUGESTAO_NOTIFY] erro ao resolver autor via sellers:', errSeller)
+        }
+      }
     }
 
-    const usuarios = $app.findAllRecords('users')
-    for (const u of usuarios) {
-      try {
-        const userId = String(u.get('id') || '')
-        if (!userId) continue
-        // O autor da sugestão não recebe a própria notificação
-        if (autorUsuarioId && userId === autorUsuarioId) continue
-        // Fallback: quando a sugestão não tem author_user, casa por e-mail
-        const uEmail = String(u.get('email') || '')
-          .trim()
-          .toLowerCase()
-        if (!autorUsuarioId && autorEmail && uEmail === autorEmail) continue
-        if (String(u.get('is_blocked') || '') === 'true') continue
+    if (autorUsuarioId && autorUsuarioId !== actorId) {
+      const msg =
+        'NOVA SUGESTÃO REGISTRADA POR ' +
+        (autorNome || 'USUÁRIO').toUpperCase() +
+        (categoria ? ' — ' + categoria.toUpperCase() : '') +
+        ': ' +
+        titulo.slice(0, 160)
 
-        saveNotif(userId, 'NOVA SUGESTÃO E IDEIA', msg, metadata)
-      } catch (errUser) {
-        console.log('[SUGESTAO_NOTIFY] erro ao notificar usuário:', errUser)
+      const metadata = {
+        kind: 'suggestion',
+        suggestion_id: sugestaoId,
+        title: titulo,
+        category: categoria,
+        author_name: autorNome,
+        author_email: autorEmail,
       }
+
+      saveNotif(autorUsuarioId, 'NOVA SUGESTÃO E IDEIA', msg, metadata)
     }
   } catch (err) {
     console.log('[SUGESTAO_NOTIFY] erro no onCreate:', err)
@@ -118,7 +155,7 @@ onRecordCreate((e) => {
 // ---------------------------------------------------------------------------
 // [0.0.819] RESPOSTA DO ADMIN: ao atualizar a sugestão (status/admin_notes/
 // reviewed_at), notifica o AUTOR com a resposta — apenas quando há mudança
-// relevante e somente UMA vez por revisão.
+// relevante e somente UMA vez por revisão (padrão destinatário único mantido).
 // ---------------------------------------------------------------------------
 onRecordUpdate((e) => {
   try {
@@ -146,7 +183,67 @@ onRecordUpdate((e) => {
     const revisadoAgora = novoReviewedAt && novoReviewedAt !== prevReviewedAt
 
     // Nada relevante mudou (ex.: só toque em outro campo) — segue o fluxo normal
-    if (!autorUsuarioId || (!statusMudou && !notasMudaram && !revisadoAgora)) {
+    if (!statusMudou && !notasMudaram && !revisadoAgora) {
+      e.next()
+      return
+    }
+
+    // Resolve o autor quando não há author_user (mesma cascata do onCreate)
+    let targetUserId = autorUsuarioId
+    if (!targetUserId) {
+      if (autorEmail) {
+        try {
+          const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
+            em: autorEmail,
+          })
+          if (users.length > 0) targetUserId = String(users[0].get('id') || '')
+        } catch (errUser) {
+          console.log('[SUGESTAO_NOTIFY] erro ao resolver autor por e-mail:', errUser)
+        }
+      } else {
+        const autorNome = String(record.get('author_name') || '').trim()
+        if (autorNome) {
+          try {
+            const sellers = $app.findRecordsByFilter('sellers', "name = '{:nm}'", '', 1, 0, {
+              nm: autorNome.toLowerCase(),
+            })
+            if (sellers.length > 0) {
+              targetUserId = String(sellers[0].get('user_account') || '').trim()
+              if (!targetUserId) {
+                const sellerEmail = String(sellers[0].get('email') || '')
+                  .trim()
+                  .toLowerCase()
+                if (sellerEmail) {
+                  try {
+                    const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
+                      em: sellerEmail,
+                    })
+                    if (users.length > 0) targetUserId = String(users[0].get('id') || '')
+                  } catch (_) {}
+                }
+              }
+            }
+          } catch (errSeller) {
+            console.log('[SUGESTAO_NOTIFY] erro ao resolver autor via sellers:', errSeller)
+          }
+        }
+      }
+    }
+
+    if (!targetUserId) {
+      e.next()
+      return
+    }
+
+    // Ator (quem respondeu) não recebe a própria notificação
+    let actorId = ''
+    try {
+      const auth = e.requestInfo().auth
+      if (auth && auth.get) actorId = String(auth.get('id') || '')
+    } catch (errAuth) {
+      /* sem token — segue vazio */
+    }
+    if (targetUserId === actorId) {
       e.next()
       return
     }
@@ -155,7 +252,7 @@ onRecordUpdate((e) => {
     const jaExistente = $app.findRecordsByFilter(
       'notifications',
       "type = 'suggestion' && target_user = '" +
-        autorUsuarioId +
+        targetUserId +
         "' && created > '" +
         (novoReviewedAt || new Date().toISOString().slice(0, 19).replace('T', ' ')) +
         "'",
@@ -194,7 +291,7 @@ onRecordUpdate((e) => {
       /* sem token — segue vazio */
     }
 
-    const autorNome = String(record.get('author_name') || 'USUÁRIO').trim()
+    const autorNome2 = String(record.get('author_name') || 'USUÁRIO').trim()
     const msg =
       (respondedorNome ? respondedorNome.toUpperCase() : 'A ADMINISTRAÇÃO') +
       ' RESPONDEU SUA SUGESTÃO "' +
@@ -217,12 +314,12 @@ onRecordUpdate((e) => {
       notes: novasNotas,
       answered_by: respondedorNome,
     })
-    notif.set('target_user', autorUsuarioId)
+    notif.set('target_user', targetUserId)
     $app.save(notif)
 
     console.log(
       '[SUGESTAO_NOTIFY] resposta enviada ao autor ' +
-        (autorNome || autorEmail) +
+        (autorNome2 || autorEmail) +
         ' (sugestão ' +
         sugestaoId +
         ')',

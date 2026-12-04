@@ -1,187 +1,214 @@
 /// <reference path="../pb_data/types.d.ts" />
 /**
- * pos_venda_notifications.pb.js — 0.0.654
- * Aviso diário de PÓS-VENDA & COBRANÇA (nível 1: apenas notifica, nunca envia mensagem).
+ * Pós-venda MRT Busmar (regra do criador 0.0.1154) — notificação com
+ * destinatário ÚNICO = criador/responsável pelo registro (crm_pos_venda);
+ * quem executou a ação não recebe (anti-auto-notificação). NENHUM broadcast
+ * para departamento/cargo nem lista de usuários.
  *
- * Agendado (cron 07:10) e reexecutável on demand via rota autenticada:
- *   POST /api/mrt/pos-venda/aviso  { "secret": "<MRT_POS_VENDA_SECRET>" }
+ * Destinatário: campo direto `responsavel` (relation → users); sem vínculo,
+ * resolve via sellers por `responsavel_nome` → user_account (ou e-mail →
+ * users), em consulta FILTRADA — nunca carregar tudo e filtrar em loop.
  *
- * Grava notifications type='pos_venda_pendencia' (link /pos-venda, SEM som) para os usuários
- * dos departamentos Financeiro, Gerência e Administrador quando houver:
- *  - títulos a receber vencendo hoje/amanhã, ou vencidos;
- *  - OS entregue há 7+ dias sem contato de retorno (crm_pos_venda não cancelado).
+ * Toda a lógica vive DENTRO dos callbacks: a VM do PocketBase executa callbacks
+ * em um pool separado — declarações de nível superior não são acessíveis lá.
  */
-const POS_VENDA_LINK = '/pos-venda'
-const POS_VENDA_TYPE = 'pos_venda_pendencia'
-const POS_VENDA_DEDUP_DAYS = 1
 
-cronAdd('pos_venda_aviso_diario', '10 7 * * *', () => {
+onRecordCreate((e) => {
   try {
-    gerarAvisoPosVenda()
-  } catch (err) {
-    console.log('[pos-venda] falha no aviso diário: ' + err)
-  }
-})
+    const record = e.record
+    const crmId = String(record.get('id') || '')
+    const responsavelId = String(record.get('responsavel') || '').trim()
+    const responsavelNome = String(record.get('responsavel_nome') || '').trim()
 
-routerAdd(
-  'POST',
-  '/mrt/pos-venda/aviso',
-  (e) => {
-    const secret = $os.getenv('MRT_POS_VENDA_SECRET', '')
-    const body = e.requestInfo().body || {}
-    if (secret !== '' && String(body.secret || '') !== secret) {
-      return e.json(401, { error: 'não autorizado' })
+    // Ator (quem executou a ação) — não recebe a própria notificação
+    let actorId = ''
+    try {
+      const auth = e.requestInfo().auth
+      if (auth && auth.get) actorId = String(auth.get('id') || '')
+    } catch (errAuth) {
+      /* sem token — segue vazio */
     }
-    const res = gerarAvisoPosVenda()
-    return e.json(200, res)
-  },
-  $apis.requireAuth(),
-)
 
-function gerarAvisoPosVenda() {
-  // --- Janelas de data ---
-  const fmt = (d) => d.toISOString().replace('T', ' ').substring(0, 10)
-  const hoje = new Date()
-  const amanha = new Date()
-  amanha.setDate(amanha.getDate() + 1)
-  const limiteEntrega = new Date()
-  limiteEntrega.setDate(limiteEntrega.getDate() - 7)
-  const dHoje = fmt(hoje)
-  const dAmanha = fmt(amanha)
-  const dEntregaLimite = fmt(limiteEntrega)
-
-  // --- Pós-venda: OS entregues há 7+ dias sem contato posterior ---
-  const orders = $app.findRecordsByFilter(
-    'service_orders',
-    "delivered_at != '' && delivered_at <= {:d}",
-    '-delivered_at',
-    300,
-    0,
-    { d: dEntregaLimite },
-  )
-  const comRetorno = {}
-  try {
-    const contatos = $app.findRecordsByFilter(
-      'crm_pos_venda',
-      "status != 'CANCELADO'",
-      '-created',
-      800,
-      0,
-    )
-    contatos.forEach((c) => {
-      comRetorno[c.getString('service_order')] = true
-    })
-  } catch (err) {
-    console.log('[pos-venda] falha ao ler crm_pos_venda: ' + err)
-  }
-  const osPendentes = orders.filter((o) => !comRetorno[o.id])
-
-  // --- Financeiro: a vencer hoje/amanhã + vencidos ---
-  const aVencer = $app.findRecordsByFilter(
-    'finance_entries',
-    "type = 'receivable' && status != 'pago' && due_date >= {:d1} && due_date <= {:d2}",
-    'due_date',
-    300,
-    0,
-    { d1: dHoje, d2: dAmanha },
-  )
-  const vencidos = $app.findRecordsByFilter(
-    'finance_entries',
-    "type = 'receivable' && status != 'pago' && due_date < {:d}",
-    'due_date',
-    300,
-    0,
-    { d: dHoje },
-  )
-
-  const totalOS = osPendentes.length
-  const totalAVencer = aVencer.length
-  const totalVencidos = vencidos.length
-  if (totalOS + totalAVencer + totalVencidos === 0) {
-    return { os: 0, a_vencer: 0, vencidos: 0, notificados: 0 }
-  }
-
-  const partes = []
-  if (totalOS > 0) partes.push(totalOS + ' OS aguardando pós-venda (7+ dias da entrega)')
-  if (totalAVencer > 0) partes.push(totalAVencer + ' título(s) a vencer em 2 dias')
-  if (totalVencidos > 0) partes.push(totalVencidos + ' título(s) vencido(s)')
-
-  const titulo =
-    'Pós-venda & Cobrança: ' +
-    partes.join(', ') +
-    (partes.length > 1 ? ' — revisar em /pos-venda' : ' — revisar em /pos-venda')
-  const mensagem =
-    'Há pendências para revisão humana: ' +
-    partes.join(', ') +
-    '. Abra PÓS-VENDA & COBRANÇA para ver as mensagens prontas antes de qualquer envio.'
-
-  // --- Destinatários: usuários ativos de Financeiro, Gerência e Administrador ---
-  const alvo = ['FINANCEIRO', 'GERÊNCIA', 'ADMINISTRADOR']
-  let destinatarios = []
-  try {
-    destinatarios = $app.findRecordsByFilter('users', '', '', 1000, 0).filter((u) => {
-      if (u.getBool('is_blocked')) return false
-      const role = String(u.getString('role') || '').toUpperCase()
-      if (alvo.includes(role)) return true
+    // REGRA DO CRIADOR: destinatário ÚNICO = criador do registro — campo direto
+    // `responsavel` quando existir; senão sellers por nome → user_account
+    // (ou e-mail → users), em consulta FILTRADA.
+    let creatorUserId = responsavelId
+    if (!creatorUserId && responsavelNome) {
       try {
-        const dep = $app.findRecordById('departments', u.getString('department'))
-        const nomeDep = String(dep.getString('name') || '').toUpperCase()
-        return alvo.some((a) => nomeDep.indexOf(a) !== -1)
-      } catch (err) {
-        return false
+        const sellers = $app.findRecordsByFilter('sellers', "name = '{:nm}'", '', 1, 0, {
+          nm: responsavelNome.toLowerCase(),
+        })
+        if (sellers.length > 0) {
+          creatorUserId = String(sellers[0].get('user_account') || '').trim()
+          if (!creatorUserId) {
+            const sellerEmail = String(sellers[0].get('email') || '')
+              .trim()
+              .toLowerCase()
+            if (sellerEmail) {
+              try {
+                const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
+                  em: sellerEmail,
+                })
+                if (users.length > 0) creatorUserId = String(users[0].get('id') || '')
+              } catch (_) {}
+            }
+          }
+        }
+      } catch (errSeller) {
+        console.log('[POS_VENDA_NOTIFY] erro ao resolver criador via sellers:', errSeller)
       }
-    })
-  } catch (err) {
-    console.log('[pos-venda] falha ao listar usuários: ' + err)
-    return { os: totalOS, a_vencer: totalAVencer, vencidos: totalVencidos, notificados: 0 }
-  }
+    }
 
-  // --- Deduplicação: uma notificação por usuário por dia ---
-  const desde = new Date()
-  desde.setDate(desde.getDate() - POS_VENDA_DEDUP_DAYS)
-  const existentes = {}
-  try {
-    const recentes = $app.findRecordsByFilter(
-      'notifications',
-      "type = '" + POS_VENDA_TYPE + "' && created >= {:d}",
-      '-created',
-      1000,
-      0,
-      { d: desde.toISOString().replace('T', ' ').substring(0, 19).replace('T', ' ') },
+    if (!creatorUserId) {
+      e.next()
+      return // sem criador identificável: ninguém é notificado
+    }
+    if (actorId && creatorUserId === actorId) {
+      e.next()
+      return // anti-auto-notificação
+    }
+
+    const tipo = String(record.get('tipo') || '').toUpperCase()
+    const status = String(record.get('status') || '').toUpperCase()
+    const clienteRel = String(record.get('client') || '').trim()
+    let clienteNome = ''
+    if (clienteRel) {
+      try {
+        const cli = $app.findRecordById('clients', clienteRel)
+        if (cli) clienteNome = String(cli.get('name') || '').toUpperCase()
+      } catch (_) {}
+    }
+
+    const notifCol = $app.findCollectionByNameOrId('notifications')
+    const notif = new Record(notifCol)
+    notif.set('title', 'NOVO REGISTRO DE PÓS-VENDA')
+    notif.set(
+      'message',
+      'PÓS-VENDA (' +
+        (tipo || 'CONTATO') +
+        ') PARA ' +
+        (clienteNome || 'CLIENTE') +
+        (responsavelNome ? ' POR ' + responsavelNome.toUpperCase() : '') +
+        ' — STATUS: ' +
+        (status || 'PENDENTE'),
     )
-    recentes.forEach((n) => {
-      const alvo = n.getString('target_user')
-      if (alvo !== '') existentes[alvo] = true
+    notif.set('type', 'pos_sale')
+    notif.set('link', '/crm/pos-venda')
+    notif.set('read', false)
+    notif.set('metadata', {
+      kind: 'pos_venda_created',
+      pos_venda_id: crmId,
+      client_name: clienteNome,
+      tipo: tipo,
+      status: status,
+      responsavel_nome: responsavelNome,
     })
+    notif.set('target_user', creatorUserId)
+    $app.save(notif)
   } catch (err) {
-    console.log('[pos-venda] falha ao checar deduplicação: ' + err)
+    console.log('[POS_VENDA_NOTIFY] erro no onCreate:', err)
   }
+  e.next()
+}, 'crm_pos_venda')
 
-  let criadas = 0
-  const collection = $app.findCollectionByNameOrId('notifications')
-  destinatarios.forEach((u) => {
-    if (existentes[u.id]) return
-    const n = new Record(collection)
-    n.set('title', titulo)
-    n.set('message', mensagem)
-    n.set('type', POS_VENDA_TYPE)
-    n.set('link', POS_VENDA_LINK)
-    n.set('read', false)
-    n.set('target_user', u.id)
-    $app.save(n)
-    criadas++
-  })
+onRecordUpdate((e) => {
+  try {
+    const record = e.record
+    const original = record.original()
+    const prevStatus = String(original.get('status') || '')
+    const nextStatus = String(record.get('status') || '')
+    if (!nextStatus || nextStatus === prevStatus) {
+      e.next()
+      return
+    }
 
-  console.log(
-    '[pos-venda] aviso: ' +
-      totalOS +
-      ' OS, ' +
-      totalAVencer +
-      ' a vencer, ' +
-      totalVencidos +
-      ' vencidos, ' +
-      criadas +
-      ' notificações',
-  )
-  return { os: totalOS, a_vencer: totalAVencer, vencidos: totalVencidos, notificados: criadas }
-}
+    const crmId = String(record.get('id') || '')
+    const responsavelId = String(record.get('responsavel') || '').trim()
+    const responsavelNome = String(record.get('responsavel_nome') || '').trim()
+
+    // Ator (quem executou a ação) — não recebe a própria notificação
+    let actorId = ''
+    try {
+      const auth = e.requestInfo().auth
+      if (auth && auth.get) actorId = String(auth.get('id') || '')
+    } catch (errAuth) {
+      /* sem token — segue vazio */
+    }
+
+    // REGRA DO CRIADOR: destinatário ÚNICO = criador do registro
+    let creatorUserId = responsavelId
+    if (!creatorUserId && responsavelNome) {
+      try {
+        const sellers = $app.findRecordsByFilter('sellers', "name = '{:nm}'", '', 1, 0, {
+          nm: responsavelNome.toLowerCase(),
+        })
+        if (sellers.length > 0) {
+          creatorUserId = String(sellers[0].get('user_account') || '').trim()
+          if (!creatorUserId) {
+            const sellerEmail = String(sellers[0].get('email') || '')
+              .trim()
+              .toLowerCase()
+            if (sellerEmail) {
+              try {
+                const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
+                  em: sellerEmail,
+                })
+                if (users.length > 0) creatorUserId = String(users[0].get('id') || '')
+              } catch (_) {}
+            }
+          }
+        }
+      } catch (errSeller) {
+        console.log('[POS_VENDA_NOTIFY] erro ao resolver criador via sellers:', errSeller)
+      }
+    }
+
+    if (!creatorUserId) {
+      e.next()
+      return
+    }
+    if (actorId && creatorUserId === actorId) {
+      e.next()
+      return // anti-auto-notificação
+    }
+
+    const tipo = String(record.get('tipo') || '').toUpperCase()
+    const clienteRel = String(record.get('client') || '').trim()
+    let clienteNome = ''
+    if (clienteRel) {
+      try {
+        const cli = $app.findRecordById('clients', clienteRel)
+        if (cli) clienteNome = String(cli.get('name') || '').toUpperCase()
+      } catch (_) {}
+    }
+
+    const notifCol = $app.findCollectionByNameOrId('notifications')
+    const notif = new Record(notifCol)
+    notif.set('title', 'PÓS-VENDA ALTERADO')
+    notif.set(
+      'message',
+      'PÓS-VENDA (' +
+        (tipo || 'CONTATO') +
+        ') DE ' +
+        (clienteNome || 'CLIENTE') +
+        ' ALTERADO — STATUS: ' +
+        (nextStatus || '—').toUpperCase() +
+        (responsavelNome ? ' (RESPONSÁVEL: ' + responsavelNome.toUpperCase() + ')' : ''),
+    )
+    notif.set('type', 'pos_sale')
+    notif.set('link', '/crm/pos-venda')
+    notif.set('read', false)
+    notif.set('metadata', {
+      kind: 'pos_venda_updated',
+      pos_venda_id: crmId,
+      client_name: clienteNome,
+      status: nextStatus,
+      responsavel_nome: responsavelNome,
+    })
+    notif.set('target_user', creatorUserId)
+    $app.save(notif)
+  } catch (err) {
+    console.log('[POS_VENDA_NOTIFY] erro no onUpdate:', err)
+  }
+  e.next()
+}, 'crm_pos_venda')

@@ -2,14 +2,16 @@
 
 /**
  * Hook de Agenda Corporativa MRT Busmar
- * Envia notificação por e-mail para os destinatários da marcação (colaboradores ou departamento)
- * Mantendo o padrão institucional: azul da marca #2070A0, textos em caixa alta e e-mails em minúsculas.
+ * (regra do criador 0.0.1154) — Envia notificação por E-MAIL para o CRIADOR do
+ * evento/agendamento (campo created_by → users.email), pulando o ator (quem
+ * executou a ação não recebe a própria notificação). NENHUM broadcast para
+ * departamento/cargo nem para lista de colaboradores (target_users).
+ * Padrão institucional: azul da marca #2070A0, textos em caixa alta e e-mails em minúsculas.
  */
 
 onRecordAfterCreateSuccess((e) => {
   try {
     const record = e.record
-    const targetMode = record.getString('target_mode')
     const title = record.getString('title') || 'COMPROMISSO AGENDADO'
     const description = record.getString('description') || ''
     const eventDate = record.getString('event_date') || ''
@@ -28,45 +30,53 @@ onRecordAfterCreateSuccess((e) => {
       }
     }
 
-    const recipientEmails = []
+    // REGRA DO CRIADOR: destinatário ÚNICO = created_by (fallback created_by_name
+    // → sellers → user_account/email). O ator não recebe (anti-auto-notificação).
+    let actorId = ''
+    try {
+      const auth = e.requestInfo().auth
+      if (auth && auth.get) actorId = String(auth.get('id') || '')
+    } catch (errAuth) {
+      /* sem token — segue vazio */
+    }
 
-    if (targetMode === 'colaborador') {
-      const targetUserIds = record.getStringSlice('target_users') || []
-      for (let i = 0; i < targetUserIds.length; i++) {
-        const uId = targetUserIds[i]
-        try {
-          const uRec = $app.findRecordById('users', uId)
-          if (uRec) {
-            const em = (uRec.getString('email') || '').trim().toLowerCase()
-            if (em && recipientEmails.indexOf(em) === -1) {
-              recipientEmails.push(em)
+    let recipientEmails = []
+
+    let creatorUserId = String(record.getString('created_by') || '').trim()
+    if (!creatorUserId && createdByName && createdByName !== 'EQUIPE MRT BUSMAR') {
+      try {
+        const sellers = $app.findRecordsByFilter('sellers', "name = '{:nm}'", '', 1, 0, {
+          nm: createdByName.toLowerCase(),
+        })
+        if (sellers.length > 0) {
+          creatorUserId = String(sellers[0].get('user_account') || '').trim()
+          if (!creatorUserId) {
+            const sellerEmail = String(sellers[0].get('email') || '')
+              .trim()
+              .toLowerCase()
+            if (sellerEmail) {
+              try {
+                const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
+                  em: sellerEmail,
+                })
+                if (users.length > 0) creatorUserId = String(users[0].get('id') || '')
+              } catch (_) {}
             }
           }
-        } catch (_) {}
-      }
-    } else if (targetMode === 'departamento') {
-      const targetRole = (record.getString('target_role') || '').trim().toUpperCase()
-      if (targetRole) {
-        try {
-          // Busca vendedores/colaboradores com o cargo especificado
-          const sellers = $app.findRecordsByFilter(
-            'sellers',
-            `active = true && role = '${targetRole}'`,
-            '',
-            100,
-            0,
-          )
-          for (let i = 0; i < sellers.length; i++) {
-            const sRec = sellers[i]
-            const em = (sRec.getString('email') || '').trim().toLowerCase()
-            if (em && recipientEmails.indexOf(em) === -1) {
-              recipientEmails.push(em)
-            }
-          }
-        } catch (errDept) {
-          console.log('[AGENDA_HOOK] Erro ao buscar colaboradores do departamento:', errDept)
         }
+      } catch (errSeller) {
+        console.log('[AGENDA_HOOK] erro ao resolver criador via sellers:', errSeller)
       }
+    }
+
+    if (creatorUserId && creatorUserId !== actorId) {
+      try {
+        const uRec = $app.findRecordById('users', creatorUserId)
+        if (uRec) {
+          const em = (uRec.getString('email') || '').trim().toLowerCase()
+          if (em) recipientEmails.push(em)
+        }
+      } catch (_) {}
     }
 
     if (recipientEmails.length > 0) {
@@ -91,11 +101,11 @@ onRecordAfterCreateSuccess((e) => {
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background-color: #ffffff;">
           <div style="background-color: #2070A0; padding: 20px; text-align: center; color: #ffffff;">
             <h2 style="margin: 0; font-size: 18px; letter-spacing: 0.5px; text-transform: uppercase;">AGENDA CORPORATIVA MRT BUSMAR</h2>
-            <p style="margin: 5px 0 0 0; font-size: 12px; opacity: 0.9;">NOVO COMPROMISSO MARCADO PARA VOCÊ</p>
+            <p style="margin: 5px 0 0 0; font-size: 12px; opacity: 0.9;">NOVO COMPROMISSO MARCADO</p>
           </div>
           <div style="padding: 24px; color: #1e293b; line-height: 1.5;">
             <h3 style="margin-top: 0; color: #2070A0; font-size: 16px; text-transform: uppercase;">${title.toUpperCase()}</h3>
-            
+
             <table style="width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px;">
               <tr>
                 <td style="padding: 8px 0; color: #64748b; font-weight: bold; width: 140px; text-transform: uppercase;">DATA:</td>
