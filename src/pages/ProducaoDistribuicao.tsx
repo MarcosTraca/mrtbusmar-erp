@@ -2524,7 +2524,7 @@ export default function ProducaoDistribuicao() {
         </div>
       </div>
 
-      {/* Listagem de Ordens de Serviço — SOMENTE AS COLUNAS SOLICITADAS: N.º OS / DATA / STATUS / UND. EXECUÇÃO DO SERVIÇO */}
+      {/* Listagem de Ordens de Serviço — COLUNAS: N.º OS / CLIENTE / DATA / STATUS / UND. EXECUÇÃO DO SERVIÇO */}
       <div className="bg-white rounded-xl border border-[#DCE8D6] overflow-hidden shadow-2xs">
         {loading ? (
           <div className="p-8 text-center text-xs font-mono text-[#6E7A68] uppercase">
@@ -2536,10 +2536,11 @@ export default function ProducaoDistribuicao() {
           </div>
         ) : (
           <div className="overflow-x-auto w-full">
-            <table className="w-full min-w-[680px] text-left text-xs">
+            <table className="w-full min-w-[780px] text-left text-xs">
               <thead>
                 <tr className="bg-[#2070A0] border-b border-[#154C6D] text-white font-semibold uppercase sticky top-0 z-10">
                   <th className="py-2.5 px-4 font-semibold uppercase min-w-[150px]">Nº OS</th>
+                  <th className="py-2.5 px-4 font-semibold uppercase min-w-[180px]">CLIENTE</th>
                   <th className="py-2.5 px-4 font-semibold uppercase min-w-[120px]">DATA</th>
                   <th className="py-2.5 px-4 font-semibold uppercase min-w-[140px]">STATUS</th>
                   <th className="py-2.5 px-4 font-semibold uppercase min-w-[220px]">
@@ -2585,6 +2586,16 @@ export default function ProducaoDistribuicao() {
                       <td className="py-2.5 px-4 whitespace-nowrap">
                         <span className="font-mono font-bold text-xs text-[#2070A0] bg-[#EFF6FA] px-2.5 py-1 rounded-md border border-[#A5CBE3] uppercase group-hover:border-[#2070A0]">
                           {offNum}
+                        </span>
+                      </td>
+
+                      {/* CLIENTE — [0.0.1156] nome do cliente da OS (expand reidratado pelo getServiceOrders) */}
+                      <td className="py-2.5 px-4 max-w-[220px]">
+                        <span
+                          className="font-medium text-xs text-[#22301E] dark:text-[#E1EAF2] uppercase truncate block"
+                          title={ord.expand?.client?.name || ''}
+                        >
+                          {ord.expand?.client?.name?.toUpperCase() || '—'}
                         </span>
                       </td>
 
