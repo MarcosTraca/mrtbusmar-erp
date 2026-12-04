@@ -4057,13 +4057,13 @@ export function OrdemServicoForm() {
 
     const publicLink = await resolveOrderPublicLink(order)
 
-    // [0.0.1006] Itens/serviços no corpo do WhatsApp da OS — descrição, QTD,
-    // valor unitário e total de cada item (mesmo modelo lean do envio da proposta).
+    // [0.0.1161] Mensagem de WhatsApp da OS concluída SEM a lista de itens:
+    // o cliente acompanha tudo pelo link público. Itens só entram quando o
+    // template personalizado usa explicitamente o placeholder {itens}.
     const orderItems = Array.isArray((order as any).items) ? (order as any).items : []
     const itemsText =
       orderItems.length > 0
-        ? '\n📦 *Itens / Serviços:*\n' +
-          orderItems
+        ? orderItems
             .map((it: any, idx: number) => {
               const num = String(idx + 1).padStart(2, '0')
               const desc = String(it?.name || it?.description || 'Item').trim()
@@ -4076,8 +4076,7 @@ export function OrdemServicoForm() {
               }
               return line
             })
-            .join('\n') +
-          '\n'
+            .join('\n')
         : ''
 
     let message = ''
@@ -4093,7 +4092,7 @@ export function OrdemServicoForm() {
     } else {
       const term = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
       message =
-        `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Condição de Pagamento: *${term}*\n• Status: *Pronta / Finalizada*\n${itemsText}\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${sellerName}* · MRT Busmar Corte e Dobra` +
+        `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Condição de Pagamento: *${term}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${sellerName}* · MRT Busmar Corte e Dobra` +
         (publicLink ? `\n\n🔗 Acompanhe sua OS: ${publicLink}` : '')
     }
 
