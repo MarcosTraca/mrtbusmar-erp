@@ -230,8 +230,15 @@ export function collectOrderExecutionEntries(
           if (!itemKey) return false
           return idSet.has(itemKey)
         }
-        // id vivo = match positivo adicional (nunca critério de exclusão sozinho)
+        // id vivo = mantida
         if (itemKey && idSet.has(itemKey)) return true
+        // [0.0.1160] OS 1178/26: id GERADO pelo formulário ("item-<timestamp>") que NÃO
+        // existe entre os ids dos itens atuais é órfã MESMO quando a lista atual não tem
+        // nenhum id explícito — o formulário da OS sempre grava ids gerados, então um id
+        // morto desses não pode continuar contando por casar tag/service_type com um item
+        // vivo de OUTRO serviço. Ids legados de índice ("item-0"/"item-1") seguem no
+        // critério conservador por service_type/tags.
+        if (itemKey && /^item-\d{10,}/.test(itemKey)) return false
         const svc = canonKey(a.service_type)
         // [0.0.1027] service_type da alocação casa com serviço/nome/descrição de item atual
         if (svc && nameSet.has(svc)) return true
