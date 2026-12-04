@@ -215,8 +215,8 @@ export default function ProducaoDistribuicao() {
   const attachmentPreviewUrl = previewAttachment?.file_data || ''
   // [0.0.797] OS selecionada não tem nenhum serviço destinado à unidade do usuário logado
   const [orderHasNoServicesForUserUnit, setOrderHasNoServicesForUserUnit] = useState(false)
-  // [0.0.800] Observações técnicas & produção, exibidas só com o toggle SAIR NA DISTRIBUIÇÃO marcado
-  const [orderPrintDistribuicao, setOrderPrintDistribuicao] = useState(false)
+  // [0.0.1167] Observações técnicas & produção da OS/PS: exibidas SEMPRE no modal
+  // (o toggle SAIR NA DISTRIBUIÇÃO/print_distribuicao da OS controla apenas a impressão)
   const [orderTechNotes, setOrderTechNotes] = useState('')
 
   // Resumo de contadores de status de produção
@@ -698,7 +698,6 @@ export default function ProducaoDistribuicao() {
         (isDocumentOrDrawingAttachment(att) || isImageAttachment(att)),
     )
     setOrderDrawingsAttachments(drawingsAndDocs)
-    setOrderPrintDistribuicao(order.print_distribuicao === true)
     setOrderTechNotes(order.notes || '')
     setOrderHasNoServicesForUserUnit(false)
 
@@ -2864,12 +2863,12 @@ export default function ProducaoDistribuicao() {
                                       )) && (
                                       <div className="pt-1.5 p-2 rounded-lg bg-[#FFF7ED] border border-[#FDBA74]">
                                         <label className="text-[9px] font-bold text-[#C2410C] uppercase block mb-0.5">
-                                          MOTIVO DO RETRABALHO:{' '}
-                                          <span className="text-red-600">*</span>
+                                          MOTIVO DO RETRABALHO: O QUE ACONTECEU / INSTRUÇÃO PARA O
+                                          OPERADOR <span className="text-red-600">*</span>
                                         </label>
-                                        <Input
-                                          type="text"
-                                          placeholder="INFORME O MOTIVO DO RETRABALHO..."
+                                        <Textarea
+                                          rows={4}
+                                          placeholder="INFORME O MOTIVO DO RETRABALHO / O QUE ACONTECEU..."
                                           value={item.motivo_retrabalho || ''}
                                           onChange={(e) =>
                                             handleUpdateItemAllocation(
@@ -2878,7 +2877,7 @@ export default function ProducaoDistribuicao() {
                                               e.target.value.toUpperCase(),
                                             )
                                           }
-                                          className="h-8 text-xs uppercase bg-white border-[#FDBA74] text-[#C2410C] focus-visible:ring-[#C2410C]"
+                                          className="w-full min-h-[96px] text-xs uppercase bg-white border-[#FDBA74] text-[#C2410C] focus-visible:ring-[#C2410C] resize-y leading-relaxed p-2"
                                         />
                                       </div>
                                     )}
@@ -3404,7 +3403,11 @@ export default function ProducaoDistribuicao() {
                 )}
 
                 {/* Bloco dedicado: ANEXOS DA ORDEM DE SERVIÇO (DWG / DXF / PDF) */}
-                {orderPrintDistribuicao && !orderHasNoServicesForUserUnit && (
+                {/* [0.0.1167] OBSERVAÇÕES TÉCNICAS & PRODUÇÃO da OS/PS voltam a aparecer
+                    sempre — o gate print_distribuicao (toggle SAIR NA DISTRIBUIÇÃO da OS,
+                    que controla só a IMPRESSÃO) escondia o bloco no modal e o texto da
+                    OS/PS "sumia" atrás do campo de motivo do retrabalho. */}
+                {!orderHasNoServicesForUserUnit && (
                   <div className="mt-3.5 bg-white border border-[#DCE8D6] rounded-xl p-3 sm:p-4 shadow-2xs">
                     <h3 className="font-bold text-xs text-[#1B5E86] uppercase pb-2 border-b border-[#E3EEF6]">
                       OBSERVAÇÕES TÉCNICAS &amp; PRODUÇÃO
