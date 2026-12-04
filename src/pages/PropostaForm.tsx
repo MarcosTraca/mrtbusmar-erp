@@ -308,6 +308,18 @@ async function uploadProposalAttachmentsToFiles(
   return merged
 }
 
+/**
+ * [0.0.1175] DUPLICAÇÃO da PS: o registro da cópia não existe ainda, então não há id
+ * para receber o campo 'files'. A lista EM MEMÓRIA é sanitizada (JSON leve, sem
+ * base64) antes do create; logo depois o CALLER sobe os data-URLs pelo
+ * uploadAttachmentDataUrls usando o id do registro recém-criado. Função pura.
+ */
+function sanitizeDuplicateProposalAttachments(
+  inMemoryAttachments: ProposalAttachmentItem[],
+): ProposalAttachmentItem[] {
+  return sanitizeSavedAttachments(inMemoryAttachments)
+}
+
 // Casamento tolerante entre o texto gravado da condição de pagamento e as formas
 // cadastradas: remove sufixo entre parênteses (ex.: " (2X)"), trim e comparação
 // case-insensitive/sem acentos. Usado na carga de proposta existente e na duplicação.
@@ -3220,6 +3232,9 @@ export default function PropostaForm() {
         ...receiptAttachments,
         ...clientDocsAttachments,
       ]
+      // [0.0.1175] lista mutável para o fluxo upload → save: os data-URLs pendentes
+      // são substituídos por URLs públicas antes do registro ser gravado
+      let uploadableAttachments: ProposalAttachmentItem[] = [...allAttachments]
 
       const newPayload: Partial<ServiceProposalModel> = {
         number: nextNum.number,
@@ -3289,7 +3304,7 @@ export default function PropostaForm() {
         ),
         total: totalAmount,
         installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
-        attachments_data: allAttachments,
+        attachments_data: sanitizeDuplicateProposalAttachments(allAttachments),
         internal_comments: internalComments,
         print_observacoes: printObservacoes,
         print_comentarios: printComentarios,
@@ -3314,6 +3329,21 @@ export default function PropostaForm() {
       }
 
       const created = await createServiceProposal(newPayload)
+
+      // [0.0.1175] O anexo pendente (data-URL) NÃO entra no create: a cópia é criada
+      // com o attachments_data sanitizado (JSON leve) e o conteúdo real sobe AGORA,
+      // via FormData no campo 'files' do registro recém-criado (upload → save).
+      try {
+        await uploadAttachmentDataUrls('service_proposals', created.id, allAttachments as any)
+      } catch (upErr) {
+        console.error('Falha no upload real dos anexos da PS duplicada:', upErr)
+        toast({
+          title: 'Falha no upload dos anexos',
+          description: 'A PS foi duplicada, mas os anexos novos não foram gravados no arquivo.',
+          variant: 'destructive',
+        })
+      }
+
       toast({
         title: 'Proposta duplicada!',
         description: `Nova proposta ${formatProposalOfficialNumber(created.number, created.proposal_seq, created.proposal_year)} criada com sucesso.`,
@@ -3586,6 +3616,9 @@ export default function PropostaForm() {
         ...receiptAttachments,
         ...clientDocsAttachments,
       ]
+      // [0.0.1175] lista mutável para o fluxo upload → save: os data-URLs pendentes
+      // são substituídos por URLs públicas ANTES do registro ser gravado
+      let uploadableAttachments: ProposalAttachmentItem[] = [...allAttachments]
 
       // Bloqueio rigoroso: se proposta for cancelada, jamais gera OS
       if (isApprovedStatus && isCancelled) {
@@ -3684,9 +3717,9 @@ export default function PropostaForm() {
         ),
         total: totalAmount,
         installments_data: installments,
-        // [0.0.1172] anexos pendentes sobem como arquivos reais (campo 'files') APÓS o
-        // save base — o JSON NUNCA recebe base64/blob:, só a URL pública do arquivo
-        attachments_data: sanitizeSavedAttachments(allAttachments),
+        // [0.0.1175] anexos pendentes sobem como arquivos reais (campo 'files') ANTES do
+        // save — o JSON NUNCA recebe base64/blob:, só a URL pública do arquivo
+        attachments_data: sanitizeSavedAttachments(uploadableAttachments),
         value_composition: {
           materialValue: totalMaterialSum,
           serviceValues: serviceCosts,
@@ -3805,6 +3838,24 @@ export default function PropostaForm() {
           }
         }
 
+        // [0.0.1175] ORDEM CORRETA (upload → save): os anexos pendentes (data-URL) sobem
+        // como arquivos reais no campo 'files' ANTES do save — o JSON nunca recebe
+        // base64/blob:, só a URL pública. Nada estoura o limite do PocketBase.
+        try {
+          uploadableAttachments = (await uploadAttachmentDataUrls(
+            'service_proposals',
+            id,
+            uploadableAttachments as any,
+          )) as unknown as ProposalAttachmentItem[]
+        } catch (upErr) {
+          console.error('Falha no upload real dos anexos da PS:', upErr)
+          toast({
+            title: 'Falha no upload dos anexos',
+            description: 'A PS foi salva, mas os anexos novos não foram gravados no arquivo.',
+            variant: 'destructive',
+          })
+        }
+
         // [0.0.1172] Anexos de comentário grandes (>1MB) sobem ANTES do save — o
         // JSON internal_comments nunca recebe o conteúdo, só a URL pública.
         const preparedComments = await prepareCommentAttachmentsForSave(id || '', internalComments)
@@ -3814,19 +3865,6 @@ export default function PropostaForm() {
           internal_comments: preparedComments,
         })
 
-        // [0.0.1172] Upload real dos anexos pendentes (data-URL) para o campo 'files' —
-        // payload compacto, sem risco de estourar o limite do PocketBase; o
-        // attachments_data do registro passa a apontar para as URLs públicas
-        try {
-          await uploadProposalAttachmentsToFiles(id, allAttachments, saved)
-        } catch (upErr) {
-          console.error('Falha no upload real dos anexos da PS:', upErr)
-          toast({
-            title: 'Falha no upload dos anexos',
-            description: 'A PS foi salva, mas os anexos novos não foram gravados no arquivo.',
-            variant: 'destructive',
-          })
-        }
         setInternalComments(preparedComments)
 
         // Se o status comercial mudou para Aprovada ou Não Aprovada, dispara notificação específica sem duplicata
@@ -3934,35 +3972,9 @@ export default function PropostaForm() {
       } else {
         saved = await createServiceProposal(payload)
 
-        // [0.0.1172] Upload real dos anexos pendentes (data-URL) para o campo 'files',
-        // seguido da gravação das URLs públicas no attachments_data do registro novo
-        try {
-          await uploadProposalAttachmentsToFiles(saved.id, allAttachments, saved)
-        } catch (upErr) {
-          console.error('Falha no upload real dos anexos da PS (criação):', upErr)
-          toast({
-            title: 'Falha no upload dos anexos',
-            description: 'A PS foi salva, mas os anexos novos não foram gravados no arquivo.',
-            variant: 'destructive',
-          })
-        }
-
-        // [0.0.1172] Anexos de comentário grandes: upload real pós-create (o registro
-        // precisa existir para receber os arquivos no campo 'files')
-        try {
-          const preparedCreatedComments = await prepareCommentAttachmentsForSave(
-            saved.id,
-            preparedComments,
-          )
-          if (preparedCreatedComments !== preparedComments) {
-            await updateServiceProposal(saved.id, {
-              internal_comments: preparedCreatedComments,
-            })
-            setInternalComments(preparedCreatedComments)
-          }
-        } catch (cmErr) {
-          console.warn('Falha ao gravar anexos de comentário da PS criada:', cmErr)
-        }
+        // [0.0.1172] No CREATE o anexo já subiu ANTES (upload do próprio registro criado
+        // pelo uploadAttachmentDataUrls — a proposta nasce com o campo 'files' populado,
+        // o attachments_data do payload já carrega a URL pública) — nada a fazer aqui.
 
         // Se criada já como Aprovada, gera notificação inicial de aprovação
         const initialComm = (commercialStatus || '').trim().toUpperCase()
