@@ -1,4 +1,74 @@
+=======
+=======
+/*G-A*/
+=======
+=======
+      if (sumCents =======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+    }
+=======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents     // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents =======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+    }
+=======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase()
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
 
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+    const savedNfNumber = formInvoiceNumber.trim().toUpperCase() 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+=======
+>
+=======
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+    // da NF foi informado e é novo ou mudou em relação ao lançamento salvo.
+=======
+      if (sumCents > 0) {
+        num = sumCents / 100
+      }
+    }
+
+    // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
+=======
 =======
 
     // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
