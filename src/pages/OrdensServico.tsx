@@ -127,6 +127,7 @@ import { ImportDataModal } from '@/components/ImportDataModal'
 import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { isCashOrDividedCash } from '@/services/serviceProposals'
+import { OrderStatusQuickChange } from '@/components/OrderStatusQuickChange'
 
 // Badge verde PRONTA / FINALIZADO — mesmo padrão visual dos chips da unidade de execução
 const CHIP_READY_CLASS =
@@ -2031,7 +2032,18 @@ export default function OrdensServico() {
                       {/* 4. Status Operacional / Faturamento */}
                       <td className="py-2.5 px-2 whitespace-nowrap">
                         <div className="flex flex-col gap-0.5 items-start">
-                          {getStatusBadge(ord.status)}
+                          <OrderStatusQuickChange
+                            orderId={ord.id}
+                            currentStatus={ord.status}
+                            canEdit={canUpdate}
+                            onChanged={(updated) =>
+                              setOrders((prev) =>
+                                prev.map((o) => (o.id === updated.id ? { ...o, ...updated } : o)),
+                              )
+                            }
+                          >
+                            {getStatusBadge(ord.status)}
+                          </OrderStatusQuickChange>
                           {isOrderViewed(ord) && (
                             <span
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-[#F0F7FB] text-[#2070A0] border border-[#2070A0]/40 whitespace-nowrap"
