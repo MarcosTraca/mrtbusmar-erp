@@ -1145,6 +1145,8 @@ export async function approveProposalByClient(
     )
     const clientName = proposal.expand?.client?.name || 'Cliente'
 
+    // [0.0.1150] Regra do criador: a notificação de aprovação vai SÓ para o criador
+    // da PS (responsible_user) — não é mais broadcast para toda a matriz.
     await createProposalApprovalNotification({
       proposalId: proposal.id,
       proposalNumber: officialNum,
@@ -1155,6 +1157,7 @@ export async function approveProposalByClient(
       responsibleName: proposal.responsible || proposal.order_responsible,
       localExecucao: proposal.local_execucao || 'Matriz',
       orderNumber: proposal.ref_order_number,
+      targetUserId: proposal.responsible_user || undefined,
     })
   } catch (notifErr) {
     console.error('Erro ao criar notificação de proposta aprovada:', notifErr)
@@ -1204,6 +1207,8 @@ export async function rejectProposalByClient(
     )
     const clientName = proposal.expand?.client?.name || 'Cliente'
 
+    // [0.0.1150] Regra do criador: a notificação de não aprovação vai SÓ para o
+    // criador da PS (responsible_user) — não é mais broadcast para toda a matriz.
     await createProposalApprovalNotification({
       proposalId: proposal.id,
       proposalNumber: officialNum,
@@ -1214,6 +1219,7 @@ export async function rejectProposalByClient(
       rejectionReason: cleanReason,
       responsibleName: proposal.responsible || proposal.order_responsible,
       localExecucao: proposal.local_execucao || 'Matriz',
+      targetUserId: proposal.responsible_user || undefined,
     })
   } catch (notifErr) {
     console.error('Erro ao criar notificação de proposta não aprovada:', notifErr)

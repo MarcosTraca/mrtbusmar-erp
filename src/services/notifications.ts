@@ -67,6 +67,8 @@ export interface ProposalApprovalNotificationPayload {
   responsibleName?: string
   localExecucao?: string
   orderNumber?: string
+  /** [0.0.1150] Regra do criador: usuário destinatário (criador da PS) — sem broadcast */
+  targetUserId?: string
 }
 
 /**
@@ -126,12 +128,16 @@ export async function createProposalApprovalNotification(
       } | DATA: ${formattedDate}`
 
   // Dispara a criação da notificação com metadados estruturados
+  // [0.0.1150] Regra do criador: com targetUserId preenchido a notificação vai SÓ
+  // para o criador da PS (regra de visibilidade por target_user já existente no
+  // getNotifications); sem o campo, mantém o comportamento de broadcast anterior.
   return await createNotification({
     title,
     message,
     type: notifType,
     service_proposal: payload.proposalId,
     link: `/propostas/${payload.proposalId}`,
+    target_user: payload.targetUserId || undefined,
     metadata: {
       clientName: clientUpper,
       proposalNumber: propNumUpper,

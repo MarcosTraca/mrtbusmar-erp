@@ -161,6 +161,8 @@ export default function VisualizacaoPropostaPublica() {
             type: 'proposal_viewed',
             service_proposal: prop.id,
             link: `/propostas/${prop.id}`,
+            // [0.0.1150] Regra do criador: só o criador da PS recebe (não é broadcast)
+            target_user: prop.responsible_user || undefined,
             metadata: { proposalNumber: officialNum, clientName, viaPublicLink: true },
           }).catch(() => null)
         }
@@ -302,6 +304,8 @@ export default function VisualizacaoPropostaPublica() {
         type: 'proposal_rated',
         service_proposal: proposal.id,
         link: `/propostas/${proposal.id}`,
+        // [0.0.1150] Regra do criador: só o criador da PS recebe (não é broadcast)
+        target_user: proposal.responsible_user || undefined,
         metadata: {
           rating,
           comment: reviewComment.trim(),

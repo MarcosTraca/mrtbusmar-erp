@@ -1910,25 +1910,29 @@ export default function PropostaForm() {
       }
 
       // Notificar no sino o vendedor / responsável que solicitou ou elaborou a proposta
+      // [0.0.1150] Regra do criador: só o criador da PS (responsible_user) recebe;
+      // o ator (quem liberou o faturamento) não recebe notificação da própria ação.
       try {
         const targetUserId = proposalRecord?.responsible_user || undefined
         const respName = orderResponsible || proposalRecord?.order_responsible || 'Vendedor'
 
-        await createNotification({
-          title: `Faturamento Liberado — Proposta ${officialNumber}`,
-          message: `A condição de faturamento da proposta ${officialNumber} (${selectedClient?.name || 'Cliente'}) foi liberada por ${user?.name || user?.email || 'Financeiro'}. A proposta já está apta para geração de Ordem de Serviço.`,
-          target_user: targetUserId,
-          type: 'credit_analysis_completed',
-          link: id && id !== 'nova' && id !== 'novo' ? `/propostas/${id}` : '/propostas',
-          metadata: {
-            proposalNumber: officialNumber,
-            authorizedBy: user?.name || user?.email,
-            clientId,
-            clientName: selectedClient?.name,
-            recipientRole: 'vendedor',
-            recipientName: respName,
-          },
-        })
+        if (targetUserId && targetUserId !== user?.id) {
+          await createNotification({
+            title: `Faturamento Liberado — Proposta ${officialNumber}`,
+            message: `A condição de faturamento da proposta ${officialNumber} (${selectedClient?.name || 'Cliente'}) foi liberada por ${user?.name || user?.email || 'Financeiro'}. A proposta já está apta para geração de Ordem de Serviço.`,
+            target_user: targetUserId,
+            type: 'credit_analysis_completed',
+            link: id && id !== 'nova' && id !== 'novo' ? `/propostas/${id}` : '/propostas',
+            metadata: {
+              proposalNumber: officialNumber,
+              authorizedBy: user?.name || user?.email,
+              clientId,
+              clientName: selectedClient?.name,
+              recipientRole: 'vendedor',
+              recipientName: respName,
+            },
+          })
+        }
       } catch (notifErr) {
         console.warn('Erro ao enviar notificação de liberação ao vendedor:', notifErr)
       }
@@ -4123,6 +4127,31 @@ export default function PropostaForm() {
         console.warn('Erro ao atualizar status da proposta para Aprovada:', updErr)
       }
 
+      // [0.0.1150] Regra do criador: gerar a OS notifica SÓ o criador da proposta
+      // (responsible_user); quem gerou (ator) não recebe notificação da própria ação.
+      try {
+        const proposalCreatorUserId =
+          targetProposal.responsible_user || proposalRecord?.responsible_user || undefined
+        if (proposalCreatorUserId && proposalCreatorUserId !== user?.id) {
+          await createNotification({
+            title: `OS ${orderNumber} gerada — Proposta ${officialNumber}`,
+            message: `A OS ${orderNumber} foi gerada a partir da proposta ${officialNumber} (${selectedClient?.name || 'Cliente'}) por ${user?.name || user?.email || 'Comercial'}.`,
+            type: 'system',
+            target_user: proposalCreatorUserId,
+            service_proposal: targetProposal.id,
+            link: `/propostas/${targetProposal.id}`,
+            metadata: {
+              proposalNumber: officialNumber,
+              orderNumber,
+              clientName: selectedClient?.name,
+              generatedBy: user?.name || user?.email,
+            },
+          })
+        }
+      } catch (notifErr) {
+        console.warn('Erro ao notificar criador da proposta sobre a OS gerada:', notifErr)
+      }
+
       // Garante que o estado local continue íntegro após createMirrorServiceOrder
       if (preservedItems.length > 0) {
         setItems(preservedItems)
@@ -4668,16 +4697,22 @@ export default function PropostaForm() {
         .catch(() => null)
     }
 
-    // Registra notificação para o vendedor sobre o envio via WhatsApp
+    // Registra notificação sobre o envio via WhatsApp
+    // [0.0.1150] Regra do criador: só o criador da PS (responsible_user) recebe;
+    // o ator do envio não recebe notificação da própria ação.
     const clientName = selectedClient?.name || 'Cliente'
-    createNotification({
-      title: `Proposta ${officialNumber} enviada por WhatsApp`,
-      message: `Proposta ${officialNumber} enviada por WhatsApp para ${clientName}.`,
-      type: 'proposal_sent_whatsapp',
-      service_proposal: id,
-      link: `/propostas/${id}`,
-      metadata: { proposalNumber: officialNumber, clientName },
-    }).catch(() => null)
+    const creatorUserId = proposalRecord?.responsible_user || undefined
+    if (creatorUserId && creatorUserId !== user?.id) {
+      createNotification({
+        title: `Proposta ${officialNumber} enviada por WhatsApp`,
+        message: `Proposta ${officialNumber} enviada por WhatsApp para ${clientName}.`,
+        type: 'proposal_sent_whatsapp',
+        service_proposal: id,
+        link: `/propostas/${id}`,
+        target_user: creatorUserId,
+        metadata: { proposalNumber: officialNumber, clientName },
+      }).catch(() => null)
+    }
 
     if (waUrl) {
       window.open(waUrl, '_blank', 'noopener,noreferrer')
@@ -4934,17 +4969,22 @@ export default function PropostaForm() {
           'noopener,noreferrer',
         )
       }
-      createNotification({
-        title: `Proposta ${officialNumber} enviada por WhatsApp`,
-        message:
-          copyTargets.length > 0
-            ? `Proposta ${officialNumber} enviada por WhatsApp para ${clientName} + ${copyTargets.length} contato(s) em cópia.`
-            : `Proposta ${officialNumber} enviada por WhatsApp para ${clientName}.`,
-        type: 'proposal_sent_whatsapp',
-        service_proposal: id,
-        link: `/propostas/${id}`,
-        metadata: { proposalNumber: officialNumber, clientName },
-      }).catch(() => null)
+      // [0.0.1150] Regra do criador: só o criador da PS (responsible_user) recebe;
+      // o ator do envio não recebe notificação da própria ação.
+      if (proposalRecord?.responsible_user && proposalRecord.responsible_user !== user?.id) {
+        createNotification({
+          title: `Proposta ${officialNumber} enviada por WhatsApp`,
+          message:
+            copyTargets.length > 0
+              ? `Proposta ${officialNumber} enviada por WhatsApp para ${clientName} + ${copyTargets.length} contato(s) em cópia.`
+              : `Proposta ${officialNumber} enviada por WhatsApp para ${clientName}.`,
+          type: 'proposal_sent_whatsapp',
+          service_proposal: id,
+          link: `/propostas/${id}`,
+          target_user: proposalRecord.responsible_user,
+          metadata: { proposalNumber: officialNumber, clientName },
+        }).catch(() => null)
+      }
       return
     }
 
@@ -4971,17 +5011,22 @@ export default function PropostaForm() {
       )
       emailBody = message
     }
-    createNotification({
-      title: `Proposta ${officialNumber} enviada por E-mail`,
-      message:
-        copyTargets.length > 0
-          ? `Proposta ${officialNumber} enviada por e-mail para ${clientName} + ${copyTargets.length} contato(s) em cópia.`
-          : `Proposta ${officialNumber} enviada por e-mail para ${clientName}.`,
-      type: 'proposal_sent_email',
-      service_proposal: id,
-      link: `/propostas/${id}`,
-      metadata: { proposalNumber: officialNumber, clientName },
-    }).catch(() => null)
+    // [0.0.1150] Regra do criador: só o criador da PS (responsible_user) recebe;
+    // o ator do envio não recebe notificação da própria ação.
+    if (proposalRecord?.responsible_user && proposalRecord.responsible_user !== user?.id) {
+      createNotification({
+        title: `Proposta ${officialNumber} enviada por E-mail`,
+        message:
+          copyTargets.length > 0
+            ? `Proposta ${officialNumber} enviada por e-mail para ${clientName} + ${copyTargets.length} contato(s) em cópia.`
+            : `Proposta ${officialNumber} enviada por e-mail para ${clientName}.`,
+        type: 'proposal_sent_email',
+        service_proposal: id,
+        link: `/propostas/${id}`,
+        target_user: proposalRecord.responsible_user,
+        metadata: { proposalNumber: officialNumber, clientName },
+      }).catch(() => null)
+    }
     const ccList = copyTargets.map((c) => c.email).join(',')
     openEmailComposer(
       getPreferredEmailClient() || 'desktop',
@@ -5073,16 +5118,22 @@ export default function PropostaForm() {
         .catch(() => null)
     }
 
-    // Registra notificação para o vendedor sobre o envio via E-mail
+    // Registra notificação sobre o envio via E-mail
+    // [0.0.1150] Regra do criador: só o criador da PS (responsible_user) recebe;
+    // o ator do envio não recebe notificação da própria ação.
     const clientName = selectedClient?.name || 'Cliente'
-    createNotification({
-      title: `Proposta ${officialNumber} enviada por E-mail`,
-      message: `Proposta ${officialNumber} enviada por e-mail para ${clientName}.`,
-      type: 'proposal_sent_email',
-      service_proposal: id,
-      link: `/propostas/${id}`,
-      metadata: { proposalNumber: officialNumber, clientName },
-    }).catch(() => null)
+    const creatorUserId = proposalRecord?.responsible_user || undefined
+    if (creatorUserId && creatorUserId !== user?.id) {
+      createNotification({
+        title: `Proposta ${officialNumber} enviada por E-mail`,
+        message: `Proposta ${officialNumber} enviada por e-mail para ${clientName}.`,
+        type: 'proposal_sent_email',
+        service_proposal: id,
+        link: `/propostas/${id}`,
+        target_user: creatorUserId,
+        metadata: { proposalNumber: officialNumber, clientName },
+      }).catch(() => null)
+    }
 
     openEmailComposer(clientOption, targetEmail, subject, emailBody)
   }
