@@ -665,17 +665,94 @@ export async function updateFinanceEntry(
 }
 
 /**
+ * [0.0.1139] PARTE 2 — Baixa interligada entre parcelas:
+ * busca as parcelas irmãs do conjunto (mesma OS e/ou mesmo nº da ordem) e
+ * propaga o STATUS DO CONJUNTO ao título pai/mestre (o que exibia DIVERGE):
+ * - Cada parcela tem baixa própria — a irmã NUNCA é forçada a ficar paga.
+ * - O lançamento de origem só é quitado quando a ÚLTIMA parcela do conjunto
+ *   for paga; enquanto houver parcela em aberto, ele permanece em aberto,
+ *   refletindo o estado real do conjunto no banco.
+ * Vale para Contas a Pagar e Contas a Receber (mesmo mecanismo do Financeiro).
+ */
+async function syncInstallmentSetStatus(groupId: string, excludeId: string): Promise<void> {
+  try {
+    const entry = await pb.collection('finance_entries').getOne<FinanceEntryModel>(groupId)
+    const orClauses: string[] = []
+    if (entry.service_order) orClauses.push(`service_order = '${entry.service_order}'`)
+    if (entry.order_number) orClauses.push(`order_number = '${entry.order_number}'`)
+    if (orClauses.length === 0) return
+
+    const siblings = await pb.collection('finance_entries').getFullList<FinanceEntryModel>({
+      filter: `type = '${entry.type}' && (${orClauses.join(' || ')})`,
+    })
+
+    const others = siblings.filter((e) => e.id !== excludeId)
+    if (others.length === 0) return
+
+    // Título pai/mestre = o mais rico do conjunto (NF, anexos, notas próprias),
+    // mesma heurística de loadRelatedInstallments/syncReceivablesFromServiceOrder.
+    const richness = (e: FinanceEntryModel): number => {
+      let s = 0
+      if (e.attachments && e.attachments.length > 0) s += 4
+      if (e.invoice_number && String(e.invoice_number).trim()) s += 2
+      const notes = (e.notes || '').trim()
+      if (notes && !notes.startsWith('Gerado automaticamente')) s += 1
+      return s
+    }
+    let parent: FinanceEntryModel | undefined
+    let bestScore = 1 // exige score >= 2 (apply_fees sozinho não é pai)
+    for (const e of others) {
+      const sc = richness(e)
+      if (sc > bestScore) {
+        bestScore = sc
+        parent = e
+      }
+    }
+    // Sem pai identificado, o status do conjunto não precisa de ajuste: cada
+    // parcela já carrega sua própria baixa e a listagem deriva o estado delas.
+    if (!parent) return
+
+    const allPaid = others.every((e) => Boolean(e.paid_at))
+    const parentPaid = Boolean(parent.paid_at)
+
+    if (allPaid && !parentPaid) {
+      // Última parcela em aberto do conjunto foi paga → origem quitada também.
+      await updateFinanceEntry(parent.id, { paid_at: new Date().toISOString(), status: 'pago' })
+      await recordFinanceHistory({
+        entry_id: parent.id,
+        acao: 'QUITAÇÃO DO CONJUNTO DE PARCELAS',
+        detalhe: 'TODAS AS PARCELAS DO CONJUNTO FORAM QUITADAS — TÍTULO DE ORIGEM QUITADO.',
+      })
+    } else if (!allPaid && parentPaid) {
+      // Ainda há parcela em aberto → conjunto permanece em aberto (estado real).
+      await updateFinanceEntry(parent.id, { paid_at: '', status: 'aberto' })
+      await recordFinanceHistory({
+        entry_id: parent.id,
+        acao: 'AJUSTE DO CONJUNTO DE PARCELAS',
+        detalhe: 'HÁ PARCELA(S) EM ABERTO NO CONJUNTO — TÍTULO DE ORIGEM PERMANECE EM ABERTO.',
+      })
+    }
+  } catch (err) {
+    console.warn('Erro ao sincronizar status do conjunto de parcelas:', err)
+  }
+}
+
+/**
  * Marca como pago rapidamente e registra no histórico.
+ * [0.0.1139] Ao pagar uma parcela de um conjunto, propaga o status do conjunto
+ * ao lançamento de origem (pai/mestre): quitado só quando a última parcela for paga.
  */
 export async function markFinanceEntryAsPaid(
   id: string,
   paidAtDate?: string,
 ): Promise<FinanceEntryModel> {
   const paid_at = paidAtDate || new Date().toISOString()
-  return await updateFinanceEntry(id, {
+  const result = await updateFinanceEntry(id, {
     paid_at,
     status: 'pago',
   })
+  await syncInstallmentSetStatus(id, id)
+  return result
 }
 
 /**

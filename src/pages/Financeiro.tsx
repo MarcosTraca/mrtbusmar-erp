@@ -1259,7 +1259,9 @@ export default function Financeiro() {
       return
     }
 
-    // Se estiver editando e houver parcelas na grade, valida se a soma bate com o total
+    // [0.0.1139] PARTE 2: o total deixa de ser validado contra a soma da grade —
+    // o TOTAL gravado passa a ser a SOMA DAS PARCELAS (ver bloco de persistência
+    // logo após o updateFinanceEntry). Nada trava mais o usuário por divergência.
     if (editingEntry && editableInstallments.length > 1) {
       // Checa se todas as parcelas têm valor e data válidos
       for (let i = 0; i < editableInstallments.length; i++) {
@@ -1283,22 +1285,9 @@ export default function Financeiro() {
         }
       }
 
-      const sumCents = editableInstallments.reduce((acc, curr) => {
-        const v = parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
-        return acc + Math.round(v * 100)
-      }, 0)
-      const totalCents = Math.round(num * 100)
-
-      if (Math.abs(sumCents - totalCents) > 1) {
-        const sumFormatted = formatCurrencyBRL(sumCents / 100)
-        const totalFormatted = formatCurrencyBRL(num)
-        toast({
-          title: 'DIVERGÊNCIA NA SOMA DAS PARCELAS',
-          description: `A SOMA DAS PARCELAS (${sumFormatted}) DIVERGE DO TOTAL DO LANÇAMENTO (${totalFormatted}). AJUSTE OS VALORES ATÉ FECHAR O TOTAL.`,
-          variant: 'destructive',
-        })
-        return
-      }
+      // [0.0.1139] PARTE 2: o total deixa de ser validado contra a soma da grade —
+      // o TOTAL gravado passa a ser a SOMA DAS PARCELAS (ver bloco de persistência
+      // logo após o updateFinanceEntry). Nada trava mais o usuário por divergência.
     }
 
     // [0.0.954] NF no contas a receber: dispara a pergunta de envio quando o nº
@@ -1328,6 +1317,19 @@ export default function Financeiro() {
       // Se a entrada atual foi editada na grade de parcelas, sincroniza amount e due_date
       let currentAmount = num
       let currentDueDate = formDueDate
+      // [0.0.1139] PARTE 2: com grade de parcelas, o TOTAL do lançamento passa a ser
+      // a SOMA da grade — recalculado aqui antes de montar o payload. O caso real
+      // OS 1182/26 (2 x R$ 1.125,00) grava R$ 2.250,00 na aba de detalhe, mantendo
+      // o conjunto consistente e sem nunca acusar DIVERGE.
+      if (editingEntry && editableInstallments.length > 1) {
+        const gridSumCents = editableInstallments.reduce((acc, curr) => {
+          const v = parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
+          return acc + Math.round(v * 100)
+        }, 0)
+        if (gridSumCents > 0) {
+          currentAmount = gridSumCents / 100
+        }
+      }
       if (editingEntry && editableInstallments.length > 0) {
         const currentInGrid = editableInstallments.find((it) => it.id === editingEntry.id)
         if (currentInGrid) {
@@ -4620,11 +4622,8 @@ export default function Financeiro() {
                         return acc + v
                       }, 0)
 
-                      const entryTotal =
-                        parseFloat(formAmount.replace(/\./g, '').replace(',', '.')) || 0
-                      const sumCents = Math.round(totalSum * 100)
-                      const totalCents = Math.round(entryTotal * 100)
-                      const isDivergent = rows.length > 1 && Math.abs(sumCents - totalCents) > 1
+                      // [0.0.1139] PARTE 2: sem cálculo de divergência — o total gravado é
+                      // sempre a soma da grade (handleSaveEntry recalcula o total).
 
                       return (
                         <div className="space-y-3">
@@ -4833,23 +4832,14 @@ export default function Financeiro() {
                                   >
                                     TOTAL DO DESMEMBRAMENTO
                                   </td>
-                                  <td
-                                    className={`py-2.5 px-3 text-right font-bold ${
-                                      isDivergent
-                                        ? 'text-[#C62828] dark:text-[#EF9A9A]'
-                                        : 'text-[#2E7D32] dark:text-[#81C784]'
-                                    }`}
-                                  >
+                                  {/* [0.0.1139] PARTE 2: o rodapé mostra o total (soma da grade)
+                                      sempre em verde — sem estado de divergência, pois o total
+                                      gravado passa a ser exatamente essa soma. */}
+                                  <td className="py-2.5 px-3 text-right font-bold text-[#2E7D32] dark:text-[#81C784]">
                                     {formatCurrencyBRL(totalSum)}
                                   </td>
                                   <td className="py-2.5 px-3 text-center text-[10px] font-bold">
-                                    {isDivergent ? (
-                                      <span className="text-[#C62828] dark:text-[#EF9A9A]">
-                                        DIVERGE
-                                      </span>
-                                    ) : (
-                                      <span className="text-[#5B8C51]">CONFERIDO</span>
-                                    )}
+                                    <span className="text-[#5B8C51]">CONFERIDO</span>
                                   </td>
                                   {formType === 'receivable' && (
                                     <td
@@ -4876,22 +4866,8 @@ export default function Financeiro() {
                             </table>
                           </div>
 
-                          {/* AVISO CLARO SE A SOMA DIVERGIR DO TOTAL */}
-                          {isDivergent && (
-                            <div className="p-3 rounded-xl bg-[#FFEBEE] dark:bg-[#341B1B] border border-[#FFCDD2] dark:border-[#632323] text-[#C62828] dark:text-[#EF9A9A] flex items-start gap-2 text-xs">
-                              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                              <div className="space-y-0.5 font-bold uppercase text-[11px]">
-                                <p>
-                                  A SOMA DAS PARCELAS ({formatCurrencyBRL(totalSum)}) DIVERGE DO
-                                  TOTAL DO LANÇAMENTO ({formatCurrencyBRL(entryTotal)}).
-                                </p>
-                                <p className="font-normal text-[10px] normal-case">
-                                  Ajuste o valor das parcelas para que a soma feche exatamente com o
-                                  total antes de salvar.
-                                </p>
-                              </div>
-                            </div>
-                          )}
+                          {/* [0.0.1139] PARTE 2: o aviso "A SOMA DAS PARCELAS DIVERGE DO TOTAL"
+                              foi removido — o total gravado é a soma da grade, nunca diverge. */}
                         </div>
                       )
                     })()
@@ -4992,27 +4968,11 @@ export default function Financeiro() {
                 >
                   Cancelar
                 </Button>
+                {/* [0.0.1139] PARTE 2: botão salvar nunca fica bloqueado por divergência
+                    de parcelas — o total gravado é a soma da grade (handleSaveEntry). */}
                 <Button
                   type="submit"
-                  disabled={
-                    saving ||
-                    Boolean(
-                      editingEntry &&
-                      editableInstallments.length > 1 &&
-                      Math.abs(
-                        editableInstallments.reduce((acc, curr) => {
-                          const v =
-                            parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) ||
-                            0
-                          return acc + Math.round(v * 100)
-                        }, 0) -
-                          Math.round(
-                            (parseFloat(formAmount.replace(/\./g, '').replace(',', '.')) || 0) *
-                              100,
-                          ),
-                      ) > 1,
-                    )
-                  }
+                  disabled={saving}
                   className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold uppercase disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {saving ? (
