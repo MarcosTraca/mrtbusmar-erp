@@ -505,12 +505,23 @@ export async function saveBatchDepartmentPermissions(
  * Resolve o departamento do usuário logado via registro de colaborador (coleção sellers).
  */
 export async function getUserDepartmentId(user: User | null | undefined): Promise<string | null> {
-  if (!user || !user.email) return null
-  const email = user.email.trim().toLowerCase()
+  if (!user) return null
+  // Vínculo colaborador↔usuário: user_account = user.id OU e-mail igual
+  // (mesmo critério usado no resto do sistema — ver manualSections.ts);
+  // colaboradores sem e-mail preenchido (ex.: lucas@mrtbusmar.com.br vinculado
+  // só por user_account) resolvem o departamento normalmente.
+  const email = (user.email || '').trim().toLowerCase()
+  const userId = user.id || ''
+  if (!email && !userId) return null
 
   try {
+    const filter = userId
+      ? email
+        ? `user_account = '${userId}' || email = '${email}'`
+        : `user_account = '${userId}'`
+      : `email = '${email}'`
     const sellers = await pb.collection('sellers').getFullList({
-      filter: `email = '${email}'`,
+      filter,
       expand: 'department',
       limit: 1,
     })
