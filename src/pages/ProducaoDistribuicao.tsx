@@ -96,6 +96,7 @@ import {
   type ExecutionUnitEntry,
 } from '@/lib/executionUnitStatus'
 import { ExecutionUnitStatusBadges } from '@/components/ExecutionUnitStatusBadges'
+import { OrderStatusQuickChange } from '@/components/OrderStatusQuickChange'
 
 interface EditableAllocationItem {
   id?: string
@@ -177,6 +178,8 @@ export default function ProducaoDistribuicao() {
   const { user } = useAuth()
   const { toast } = useToast()
   const { canExport, isAdmin } = useModulePermission('producao')
+  // Balão de status da OS clicável usa o MESMO gate de edição de OS da listagem
+  const { canUpdate: canUpdateOS } = useModulePermission('ordens_servico')
 
   // Unidade do usuário logado: MATRIZ ou FILIAL (default MATRIZ)
   const userUnidade: UserUnidade = user?.unidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
@@ -2620,32 +2623,44 @@ export default function ProducaoDistribuicao() {
                           finalizada — nunca mais "FINALIZADO" para uma OS PAUSADA. Avisado
                           Cliente e Entregue continuam fora dos pendentes da lista. */}
                       <td className="py-2.5 px-4 whitespace-nowrap">
-                        {ordStatus === 'pausada' ? (
-                          <Badge className="font-bold text-[10px] uppercase bg-[#E2E8F0] text-[#334155] border-[#CBD5E1] border px-2.5 py-0.5">
-                            PAUSADA
-                          </Badge>
-                        ) : ordStatus === 'retrabalho' ||
-                          (isRetrabalhoOrd && ordStatus !== 'pronta') ? (
-                          <Badge className="font-bold text-[10px] uppercase bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74] border px-2.5 py-0.5">
-                            RETRABALHO
-                          </Badge>
-                        ) : ordStatus === 'avisado_cliente' ? (
-                          <Badge className="font-bold text-[10px] uppercase bg-[#F3E8FF] text-[#7C3AED] border-[#DDD6FE] border px-2.5 py-0.5">
-                            {getUnifiedOrderStatusLabel(ordStatus)}
-                          </Badge>
-                        ) : ordStatus === 'entregue' ? (
-                          <Badge className="font-bold text-[10px] uppercase bg-[#E0E7FF] text-[#4338CA] border-[#C7D2FE] border px-2.5 py-0.5">
-                            ENTREGUE
-                          </Badge>
-                        ) : isExecutionUnitReady(execSummary) || ordStatus === 'pronta' ? (
-                          <Badge className="font-bold text-[10px] uppercase bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] border px-2.5 py-0.5">
-                            {EXECUTION_READY_LABEL}
-                          </Badge>
-                        ) : (
-                          <Badge className="font-bold text-[10px] uppercase bg-[#E3EEF6] text-[#1B5E86] border-[#D6E3EE] border px-2.5 py-0.5">
-                            {getUnifiedOrderStatusLabel(ordStatus) || 'ABERTA'}
-                          </Badge>
-                        )}
+                        <OrderStatusQuickChange
+                          orderId={ord.id}
+                          currentStatus={ord.status}
+                          currentAuthorizationStatus={ord.authorization_status}
+                          canEdit={canUpdateOS}
+                          onChanged={(updated) =>
+                            setOrders((prev) =>
+                              prev.map((o) => (o.id === updated.id ? { ...o, ...updated } : o)),
+                            )
+                          }
+                        >
+                          {ordStatus === 'pausada' ? (
+                            <Badge className="font-bold text-[10px] uppercase bg-[#E2E8F0] text-[#334155] border-[#CBD5E1] border px-2.5 py-0.5">
+                              PAUSADA
+                            </Badge>
+                          ) : ordStatus === 'retrabalho' ||
+                            (isRetrabalhoOrd && ordStatus !== 'pronta') ? (
+                            <Badge className="font-bold text-[10px] uppercase bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74] border px-2.5 py-0.5">
+                              RETRABALHO
+                            </Badge>
+                          ) : ordStatus === 'avisado_cliente' ? (
+                            <Badge className="font-bold text-[10px] uppercase bg-[#F3E8FF] text-[#7C3AED] border-[#DDD6FE] border px-2.5 py-0.5">
+                              {getUnifiedOrderStatusLabel(ordStatus)}
+                            </Badge>
+                          ) : ordStatus === 'entregue' ? (
+                            <Badge className="font-bold text-[10px] uppercase bg-[#E0E7FF] text-[#4338CA] border-[#C7D2FE] border px-2.5 py-0.5">
+                              ENTREGUE
+                            </Badge>
+                          ) : isExecutionUnitReady(execSummary) || ordStatus === 'pronta' ? (
+                            <Badge className="font-bold text-[10px] uppercase bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] border px-2.5 py-0.5">
+                              {EXECUTION_READY_LABEL}
+                            </Badge>
+                          ) : (
+                            <Badge className="font-bold text-[10px] uppercase bg-[#E3EEF6] text-[#1B5E86] border-[#D6E3EE] border px-2.5 py-0.5">
+                              {getUnifiedOrderStatusLabel(ordStatus) || 'ABERTA'}
+                            </Badge>
+                          )}
+                        </OrderStatusQuickChange>
                       </td>
 
                       {/* UND. EXECUÇÃO DO SERVIÇO */}
