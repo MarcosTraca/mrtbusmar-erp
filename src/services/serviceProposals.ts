@@ -657,11 +657,22 @@ export async function getServiceProposals(
   // "PS nº 1/26", "CLIENTE NÃO INFORMADO", R$ 0,00). A listagem volta a buscar TODOS
   // os campos (dado correto vale mais que o corte de payload); o cliente segue
   // resolvido em consultas separadas, sem expand pesado.
+  // [0.0.1185] PERFORMANCE: a listagem pede ao PocketBase APENAS os campos que a
+  // tabela/grade/busca usam (parâmetro fields é include-only) — SEM attachments_data,
+  // SEM files e SEM internal_comments, que carregam anexos antigos em base64 e
+  // explodem o payload do 1º lote. Os parse* toleram a ausência (voltam []) e a
+  // abertura de registro individual (getServiceProposalById) NÃO muda: continua
+  // baixando tudo, inclusive anexos legados.
+  const PROPOSAL_LIST_FIELDS =
+    'id,number,client,status,items,total,valid_until,notes,responsible,created,updated,issue_date,delivery_forecast,service_type,ref_order_number,payment_term,installments_data,authorization_status,order_responsible,purchase_order_number,invoice_number,invoice_type,execution_deadline,commercial_status,proposal_seq,proposal_year,rating,rating_comment,rating_date,frete,requester_name,requester_contact,requester_phone,requester_email,share_token,local_execucao,fornecedor_terceirizado,client_response,client_response_date,rejection_reason,client_response_ip,value_composition,client_response_channel,invoice_notes,frete_tipo_terceirizado,frete_terceirizado_nome,frete_terceirizado_placa,frete_terceirizado_cpf,frete_terceirizado_telefone,show_installments_on_print,read_at,cancelled_by_name,cancelled_authorized_by,credit_requested_by,credit_requested_by_name,credit_requested_at,credit_reviewed_by_name,credit_reviewed_at,cancel_reason,transporte_id,transporte_nome,numero_coleta,data_pedido_coleta,nome_atendente,valor_transporte,quant_volumes,peso_por_volume,total_volume,total_peso,volume_items,transporte_dados,frete_incluso_mercadoria,pedido_coleta,coleta_contato_nome,coleta_contato_telefone,coleta_cep,coleta_endereco,coleta_numero,coleta_complemento,coleta_bairro,coleta_cidade,coleta_uf,coleta_data_hora_desejada,coleta_observacoes,frete_tipo_veiculo,frete_motorista_nome,frete_motorista_cpf_cnh,frete_motorista_telefone,payment_modality,card_brand,payment_modalities,print_observacoes,print_comentarios,payment_method_id'
+
   const options: {
     sort: string
     filter?: string
+    fields?: string
   } = {
     sort: '-created',
+    fields: PROPOSAL_LIST_FIELDS,
   }
 
   if (parts.length > 0) {

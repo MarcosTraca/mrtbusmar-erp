@@ -528,11 +528,22 @@ export async function getServiceOrders(
   // (linhas genéricas sem número/cliente/valor). A listagem volta a buscar TODOS os
   // campos (dado correto vale mais que o corte de payload); cliente e responsável
   // seguem resolvidos em consultas separadas, sem expand pesado.
+  // [0.0.1185] PERFORMANCE: a listagem pede ao PocketBase APENAS os campos que a
+  // tabela/grade/busca usam (parâmetro fields é include-only) — SEM attachments_data,
+  // SEM files e SEM internal_comments, que carregam anexos antigos em base64 e
+  // explodem o payload do 1º lote. Os parse* toleram a ausência (voltam []) e a
+  // abertura de registro individual (getServiceOrderById) NÃO muda: continua
+  // baixando tudo, inclusive anexos legados.
+  const ORDER_LIST_FIELDS =
+    'id,number,client,status,items,total,description,responsible,responsible_user,due_date,delivered_at,notes,created,updated,issue_date,service_type,execution_deadline,payment_term,installments_data,authorization_status,commercial_status,order_responsible,purchase_order_number,invoice_number,invoice_type,order_seq,order_year,ref_proposal_number,frete,local_execucao,fornecedor_terceirizado,frete_tipo_terceirizado,frete_terceirizado_nome,frete_terceirizado_placa,frete_terceirizado_cpf,frete_terceirizado_telefone,value_composition,transporte_id,transporte_nome,numero_coleta,data_pedido_coleta,nome_atendente,valor_transporte,quant_volumes,peso_por_volume,total_volume,total_peso,volume_items,transporte_dados,frete_incluso_mercadoria,pedido_coleta,coleta_contato_nome,coleta_contato_telefone,coleta_cep,coleta_endereco,coleta_numero,coleta_complemento,coleta_bairro,coleta_cidade,coleta_uf,coleta_data_hora_desejada,coleta_observacoes,frete_tipo_veiculo,frete_motorista_nome,frete_motorista_cpf_cnh,frete_motorista_telefone,payment_modality,card_brand,terceirizado_nome,terceirizado_data_envio,terceirizado_responsavel,terceirizado_valor,terceirizado_recebedor,terceirizado_dados,payment_modalities,print_observacoes,print_comentarios,print_distribuicao,share_token,read_at,viewed_at,view_count,invoice_client_number,invoice_client_type,invoice_client_cfop,item_withdrawals,requester_name,invoice_notes,payment_method_id'
+
   const options: {
     sort: string
     filter?: string
+    fields?: string
   } = {
     sort: '-created',
+    fields: ORDER_LIST_FIELDS,
   }
 
   if (parts.length > 0) {
@@ -603,7 +614,10 @@ export async function getServiceOrders(
           : {}),
         items: parseOrderItems(r.items),
         installments_data: parseOrderInstallments(r.installments_data),
+        // [0.0.1185] listagem enxuta: attachments_data/internal_comments podem NÃO vir
+        // no payload (fields) — parse tolerante devolve [] sem erro no console.
         attachments_data: parseOrderAttachments(r.attachments_data),
+        internal_comments: parseOrderInternalComments(r.internal_comments),
         // [0.0.904] retiradas parciais: campo JSON próprio da OS (histórico permanente)
         item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals),
       }

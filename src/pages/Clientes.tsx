@@ -268,12 +268,20 @@ export default function Clientes() {
     const requestId = ++fetchRequestRef.current
     const isStale = () => !mountedRef.current || requestId !== fetchRequestRef.current
     try {
-      // [0.0.1182] PERFORMANCE: a tabela desenha com o 1º lote de clientes; os demais
-      // lotes entram em segundo plano. Vendedores e vencidos NÃO bloqueiam a tela.
+      // [0.0.1185] PERFIL DE CARGA do getClients: o 1º lote de clientes é entregue via
+      // onBatch ANTES de esperar a consulta de vendedores — a tabela desenha com ele e
+      // os vendedores chegam depois (cada lote já reidratado com expand.seller).
       const data = await getClients(undefined, (batch) => {
         if (isStale()) return
         allClientsRef.current = [...allClientsRef.current, ...batch]
-        applyClientFilter()
+        if (supportLoadedRef.current) {
+          applyClientFilter()
+        } else {
+          // 1º lote: desenha imediatamente, sem esperar o retorno completo.
+          setLoadError(null)
+          applyClientFilter([...allClientsRef.current])
+          setLoading(false)
+        }
       })
       if (isStale()) return
       supportLoadedRef.current = true
