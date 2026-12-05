@@ -133,7 +133,14 @@ export interface FinanceFilterOptions {
   serviceOrderId?: string
   startDate?: string
   endDate?: string
+  // [0.0.1181] Carregamento progressivo: lotes seguintes da listagem entram na tela
+  // por este callback, sem bloquear o desenho do 1º lote (padrão já validado na
+  // listagem de PS e OS). Quem chama sem callback recebe a lista completa ao final.
+  onBatch?: (batch: FinanceEntryModel[]) => void
 }
+
+// [0.0.1181] Tamanho do lote da listagem do financeiro (mesmo padrão das PS/OS)
+export const FINANCE_LIST_BATCH_SIZE = 400
 
 export function parseFinanceAttachmentsMeta(meta: any): FinanceAttachmentMeta[] {
   if (!meta) return []
@@ -260,17 +267,60 @@ export async function getFinanceEntries(
     options.filter = parts.join(' && ')
   }
 
-  const records = await pb.collection('finance_entries').getFullList<FinanceEntryModel>(options)
-
   // Atualiza em memória o status derivado e parseia meta de anexos
-  let resolved = records.map((r) => {
-    const derived = deriveFinanceStatus(r)
-    return {
-      ...r,
-      status: derived,
-      attachments_meta: parseFinanceAttachmentsMeta(r.attachments_meta),
-    }
-  })
+  const resolveBatch = (batch: FinanceEntryModel[]): FinanceEntryModel[] =>
+    batch.map((r) => {
+      const derived = deriveFinanceStatus(r)
+      return {
+        ...r,
+        status: derived,
+        attachments_meta: parseFinanceAttachmentsMeta(r.attachments_meta),
+      }
+    })
+
+  // [0.0.1181] SEM onBatch: contrato da função preservado — consultas pontuais
+  // (parcelas por OS, títulos por cliente, etc.) recebem a LISTA COMPLETA, como
+  // antes. Nada muda para quem não pede carregamento progressivo.
+  if (!filters?.onBatch) {
+    const all = await pb.collection('finance_entries').getFullList<FinanceEntryModel>(options)
+    return resolveBatch(all)
+  }
+
+  // [0.0.1181] PERFORMANCE (COM onBatch): a listagem NÃO baixa mais a coleção
+  // inteira de uma vez (getFullList esperava TODOS os registros — com milhares de
+  // títulos e 6 relações em expand por linha, o 1º desenho só acontecia depois da
+  // resposta completa). O 1º lote (FINANCE_LIST_BATCH_SIZE) chega rápido, a tela
+  // renderiza imediatamente e os próximos lotes entram em segundo plano, cada um
+  // entregue via onBatch assim que chega.
+  const pageSize = FINANCE_LIST_BATCH_SIZE
+  const firstPage = await pb
+    .collection('finance_entries')
+    .getList<FinanceEntryModel>(1, pageSize, options)
+  const records = firstPage.items as FinanceEntryModel[]
+  const totalItems = firstPage.totalItems
+  const totalRemainingPages = Math.ceil(totalItems / pageSize) - 1
+
+  let resolved = resolveBatch(records)
+
+  if (totalRemainingPages > 0) {
+    const onBatch = filters.onBatch
+    ;(async () => {
+      try {
+        for (let page = 2; page <= totalRemainingPages + 1; page++) {
+          const next = await pb
+            .collection('finance_entries')
+            .getList<FinanceEntryModel>(page, pageSize, options)
+          const batchRecords = next.items as FinanceEntryModel[]
+          if (batchRecords.length === 0) break
+          const parsedBatch = resolveBatch(batchRecords)
+          resolved = resolved.concat(parsedBatch)
+          onBatch(parsedBatch)
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar lote posterior de lançamentos financeiros:', err)
+      }
+    })()
+  }
 
   // Busca textual tolerante a acentos e maiúsculas cobrindo todos os campos solicitados:
   // nome, cpf, cnpj, endereço, cep, telefone, whatsapp, valor, data pagamento, nº os, nº proposta, data vencimento

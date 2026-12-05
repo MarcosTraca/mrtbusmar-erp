@@ -481,7 +481,21 @@ export default function Financeiro() {
   // métricas carregam UMA vez; a cada filtro/aba/tecla/realtime só a lista de lançamentos
   // recarrega (antes: 7 consultas completas rebaixadas a cada busca — causa da lentidão).
   const supportLoadedRef = useRef(false)
+  // [0.0.1181] Gate por requestId: os lotes chegam em segundo plano (onBatch), então
+  // uma carga velha (usuário trocou filtro/aba/tecla de busca no meio) NÃO pode
+  // escrever na lista — padrão já validado nas listagens de PS e OS.
+  const fetchRequestRef = useRef(0)
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
   const loadData = async (refreshMetrics = false) => {
+    const requestId = ++fetchRequestRef.current
+    const isStale = () => !mountedRef.current || requestId !== fetchRequestRef.current
     try {
       const isPaidTab = activeTab === 'paid'
       const computedType = isPaidTab ? 'all' : activeTab === 'all' ? 'all' : activeTab
@@ -495,10 +509,11 @@ export default function Financeiro() {
         search,
         startDate: startDateFilter || undefined,
         endDate: endDateFilter || undefined,
-        // [0.0.1180] Carregamento progressivo: 1º lote desenha a tabela, os próximos
-        // entram em segundo plano (o mesmo padrão das listagens de PS e OS).
+        // [0.0.1181] Carregamento progressivo: 1º lote desenha a tabela, os próximos
+        // entram em segundo plano (o mesmo padrão das listagens de PS e OS — o gate
+        // por requestId evita atualização de carga velha).
         onBatch: (batch) => {
-          if (batch.length === 0) return
+          if (isStale() || batch.length === 0) return
           setEntries((prev) => {
             const seen = new Set(prev.map((e) => e.id))
             const fresh = batch.filter((e) => !seen.has(e.id))
@@ -524,6 +539,7 @@ export default function Financeiro() {
           getServiceOrders().catch(() => []),
           getActiveCostCategories().catch(() => []),
         ])
+        if (isStale()) return
         supportLoadedRef.current = true
         setEntries(entriesData)
         setMetrics(metricsData)
@@ -536,11 +552,13 @@ export default function Financeiro() {
           setCostCategoryOptions(costCategoriesData.map((c) => c.name.trim()))
         }
       } else {
-        setEntries(await entriesPromise)
+        const entriesData = await entriesPromise
+        if (isStale()) return
+        setEntries(entriesData)
       }
 
       // [0.0.884] métricas (cards) seguem os DADOS: atualizadas no realtime/pós-operação
-      if (refreshMetrics) {
+      if (refreshMetrics && !isStale()) {
         try {
           setMetrics(await getFinanceMetrics())
         } catch (metricsErr) {
@@ -548,6 +566,7 @@ export default function Financeiro() {
         }
       }
     } catch (err) {
+      if (isStale()) return
       console.error('Erro ao carregar dados financeiros:', err)
       // Durante lote GMPE: falha de refresh é esperada; sem toast (0.0.726).
       if (!isImportingGmpeRef.current) {
@@ -558,7 +577,8 @@ export default function Financeiro() {
         })
       }
     } finally {
-      setLoading(false)
+      // Só a carga vigente encerra o spinner (carga nova assume o controle)
+      if (requestId === fetchRequestRef.current) setLoading(false)
     }
   }
 
