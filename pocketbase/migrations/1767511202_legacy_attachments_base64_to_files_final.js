@@ -12,9 +12,9 @@
 // Decodificador base64 puro (JSVM): devolve array numérico de bytes, formato
 // aceito por $filesystem.fileFromBytes (b: string | number[]).
 const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-const B64_INDEX = {}
+const B64_INDEX = new Map()
 for (let ci = 0; ci < 64; ci++) {
-  B64_INDEX[B64_CHARS.charAt(ci)] = ci
+  B64_INDEX.set(B64_CHARS.charAt(ci), ci)
 }
 
 function base64ToBytes(b64) {
@@ -24,24 +24,24 @@ function base64ToBytes(b64) {
   let i = 0
   while (i + 3 < len) {
     const n =
-      (B64_INDEX[clean.charAt(i)] << 18) |
-      (B64_INDEX[clean.charAt(i + 1)] << 12) |
-      (B64_INDEX[clean.charAt(i + 2)] << 6) |
-      B64_INDEX[clean.charAt(i + 3)]
+      (B64_INDEX.get(clean.charAt(i)) << 18) |
+      (B64_INDEX.get(clean.charAt(i + 1)) << 12) |
+      (B64_INDEX.get(clean.charAt(i + 2)) << 6) |
+      B64_INDEX.get(clean.charAt(i + 3))
     if (isNaN(n)) throw new Error('base64 invalido')
     out.push((n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff)
     i += 4
   }
   const rem = len - i
   if (rem === 2) {
-    const n = (B64_INDEX[clean.charAt(i)] << 18) | (B64_INDEX[clean.charAt(i + 1)] << 12)
+    const n = (B64_INDEX.get(clean.charAt(i)) << 18) | (B64_INDEX.get(clean.charAt(i + 1)) << 12)
     if (isNaN(n)) throw new Error('base64 invalido')
     out.push((n >> 16) & 0xff)
   } else if (rem === 3) {
     const n =
-      (B64_INDEX[clean.charAt(i)] << 18) |
-      (B64_INDEX[clean.charAt(i + 1)] << 12) |
-      (B643_INDEX[clean.charAt(i + 2)] << 6)
+      (B64_INDEX.get(clean.charAt(i)) << 18) |
+      (B64_INDEX.get(clean.charAt(i + 1)) << 12) |
+      (B64_INDEX.get(clean.charAt(i + 2)) << 6)
     if (isNaN(n)) throw new Error('base64 invalido')
     out.push((n >> 16) & 0xff, (n >> 8) & 0xff)
   } else if (rem === 1) {
@@ -109,7 +109,7 @@ migrate(
       let convertedRecords = 0
       let convertedFiles = 0
       let skippedRecords = 0
-      const skipIds = {}
+      const skipIds = new Map()
 
       // Loop SEMPRE do offset 0: cada lote convertido deixa de casar com o filtro.
       let rounds = 0
@@ -117,7 +117,7 @@ migrate(
         rounds++
 
         let filter = 'attachments_data ~ "data:"'
-        for (const skipId of Object.keys(skipIds)) {
+        for (const skipId of skipIds.keys()) {
           filter += ' && id != "' + String(skipId).replace(/[^a-zA-Z0-9]/g, '') + '"'
         }
 
@@ -146,7 +146,7 @@ migrate(
             }
             if (!Array.isArray(list) || list.length === 0) {
               skippedRecords++
-              skipIds[recordId] = true
+              skipIds.set(recordId, true)
               continue
             }
 
@@ -247,7 +247,7 @@ migrate(
             if (!changed) {
               if (failedAttachment) {
                 skippedRecords++
-                skipIds[recordId] = true // pulado — nada apagado
+                skipIds.set(recordId, true) // pulado — nada apagado
               }
               continue
             }
@@ -262,7 +262,7 @@ migrate(
               check = app.findRecordById(collectionName, recordId)
             } catch (eRead) {
               check = null
-          }
+            }
             let checkHasData = false
             if (check) {
               const checkRaw = check.get('attachments_data')
@@ -281,7 +281,7 @@ migrate(
                   ' — registro pulado, nada apagado.',
               )
               skippedRecords++
-              skipIds[recordId] = true
+              skipIds.set(recordId, true)
               continue
             }
             convertedRecords++
@@ -295,7 +295,7 @@ migrate(
                 recErr,
             )
             skippedRecords++
-            skipIds[recordId] = true
+            skipIds.set(recordId, true)
           }
         }
       }
@@ -310,9 +310,7 @@ migrate(
           ' anexo(s) legado(s) movido(s) para o campo files, ' +
           skippedRecords +
           ' pulado(s)' +
-          (Object.keys(skipIds).length > 0
-            ? ' [' + Object.keys(skipIds).slice(0, 20).join(',') + ']'
-            : ''),
+          (skipIds.size > 0 ? ' [' + Array.from(skipIds.keys()).slice(0, 20).join(',') + ']' : ''),
       )
     }
   },
