@@ -8,7 +8,10 @@
  * se o colaborador não tiver ficha/horário ou os 4 registros do dia já estiverem
  * preenchidos, apenas NÃO registra (sem erro para o usuário).
  * Rota: POST /backend/v1/mrt/login-registrar-ponto  (requer token de auth)
- * Body: { email? } — o e-mail autenticado tem prioridade sobre o body.
+ * SEGURANÇA (0.0.1178): o e-mail vem SEMPRE do usuário autenticado (e.auth),
+ * nunca do corpo da requisição — impede registrar ponto por outra pessoa.
+ * Antes de gravar, valida que a ficha está vinculada ao usuário autenticado
+ * pelo campo user_account; sem vínculo, o ponto NÃO é gravado.
  */
 routerAdd('POST', '/backend/v1/mrt/login-registrar-ponto', (e) => {
   const toSafeStr = (v) => {
@@ -16,23 +19,6 @@ routerAdd('POST', '/backend/v1/mrt/login-registrar-ponto', (e) => {
     const s = String(v)
     if (s.indexOf('function') !== -1 && s.indexOf('[native code]') !== -1) return ''
     return s
-  }
-
-  const extractBody = () => {
-    let b = {}
-    try {
-      if (e.requestInfo && typeof e.requestInfo === 'function') {
-        const info = e.requestInfo()
-        if (info && info.body) b = info.body
-      }
-    } catch (_) {}
-    if (!b || Object.keys(b).length === 0) {
-      try {
-        const raw = toString(e.request.body)
-        if (raw) b = JSON.parse(raw)
-      } catch (_) {}
-    }
-    return b || {}
   }
 
   const timeToMinutes = (t) => {
@@ -73,15 +59,11 @@ routerAdd('POST', '/backend/v1/mrt/login-registrar-ponto', (e) => {
     })
   }
 
-  // E-mail do usuário logado tem prioridade; body.email é apenas fallback
+  // E-mail vem SEMPRE do usuário autenticado (e.auth) — nunca do corpo da requisição
   let email = ''
   try {
     email = toSafeStr(authRecord.getString('email')).trim().toLowerCase()
   } catch (_) {}
-  if (!email || email.indexOf('@') === -1) {
-    const body = extractBody()
-    email = toSafeStr(body.email).trim().toLowerCase()
-  }
   email = email.replace(/'/g, '')
 
   if (!email || email.indexOf('@') === -1) {
@@ -92,30 +74,43 @@ routerAdd('POST', '/backend/v1/mrt/login-registrar-ponto', (e) => {
     })
   }
 
-  // Localiza a ficha do colaborador pelo e-mail (sem PIN); se a ficha não tiver
-  // e-mail (ou tiver e-mail diferente do login), cai no vínculo user_account,
-  // que é a referência canônica entre o login e a ficha (padrão do ERP).
+  // Localiza a ficha do colaborador: referência canônica é o vínculo
+  // user_account com o usuário autenticado (padrão do ERP). O e-mail do
+  // USUÁRIO LOGADO serve apenas de busca auxiliar — e o vínculo
+  // user_account continua sendo obrigatório antes de gravar o ponto.
   let seller = null
   try {
-    seller = $app.findFirstRecordByFilter('sellers', `email = '${email}'`)
+    seller = $app.findFirstRecordByFilter('sellers', `user_account = '${authRecord.id}'`)
   } catch (_) {
     seller = null
   }
-  if (!seller) {
+  if (!seller && email && email.indexOf('@') !== -1) {
     try {
-      seller = $app.findFirstRecordByFilter('sellers', `user_account = '${authRecord.id}'`)
+      seller = $app.findFirstRecordByFilter('sellers', `email = '${email}'`)
     } catch (_) {
       seller = null
+    }
+    if (!seller) {
+      try {
+        // Último recurso: e-mail da ficha igual ao do login SEM @domínio (parte local)
+        const localPart = email.split('@')[0]
+        seller = $app.findFirstRecordByFilter('sellers', `email ~ '${localPart}'`)
+      } catch (_) {
+        seller = null
+      }
     }
   }
-  if (!seller) {
-    try {
-      // Último recurso: e-mail da ficha igual ao do login SEM @domínio (parte local)
-      const localPart = email.split('@')[0]
-      seller = $app.findFirstRecordByFilter('sellers', `email ~ '${localPart}'`)
-    } catch (_) {
-      seller = null
-    }
+
+  // VÍNCULO OBRIGATÓRIO (0.0.1178): a ficha precisa pertencer ao usuário
+  // autenticado via user_account. Ficha encontrada por e-mail mas vinculada
+  // a outro usuário => rejeita SEM gravar ponto.
+  if (seller && toSafeStr(seller.getString('user_account')) !== toSafeStr(authRecord.id)) {
+    return e.json(200, {
+      success: true,
+      registered: false,
+      reason: 'NAO_VINCULADO',
+      message: 'FICHA DE COLABORADOR NÃO VINCULADA AO USUÁRIO AUTENTICADO. PONTO NÃO REGISTRADO.',
+    })
   }
 
   // Sem ficha vinculada: resposta silenciosa (o front não mostra erro)
