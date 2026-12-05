@@ -402,6 +402,16 @@ export default function PropostasServico() {
         startDate: startDateFilter || undefined,
         endDate: endDateFilter || undefined,
         search,
+        // [0.0.1180] Carregamento progressivo: lotes seguintes entram na tela sem
+        // recarregar tudo (o gate por requestId evita atualização de carga velha).
+        onBatch: (batch) => {
+          if (isStale() || batch.length === 0) return
+          setProposals((prev) => {
+            const seen = new Set(prev.map((p) => p.id))
+            const fresh = batch.filter((p) => !seen.has(p.id))
+            return fresh.length > 0 ? [...prev, ...fresh] : prev
+          })
+        },
       })
       if (!supportLoadedRef.current) {
         const [proposalsData, clientsData, itemsData, csData, sellersData, ordersData] =

@@ -188,7 +188,14 @@ export interface ServiceOrderFilterOptions {
   startDate?: string
   endDate?: string
   search?: string
+  /** [0.0.1180] Callback de carregamento progressivo: chamado a cada lote de
+   *  registros que chega do servidor (além do 1º). Permite a tela mostrar o 1º
+   *  lote sem esperar a lista completa. */
+  onBatch?: (batch: ServiceOrderModel[]) => void
 }
+
+// [0.0.1180] Tamanho do lote da listagem de OS: mesmo padrão da listagem de PS.
+export const ORDER_LIST_BATCH_SIZE = 100
 
 /**
  * Desacoplamento estrito: serviceTypes NUNCA deve ser derivado de description.
@@ -532,17 +539,23 @@ export async function getServiceOrders(
     options.filter = parts.join(' && ')
   }
 
-  const records = await pb.collection('service_orders').getFullList<ServiceOrderModel>(options)
+  // [0.0.1180] PERFORMANCE: a listagem NÃO baixa mais a coleção inteira de uma vez
+  // (getFullList esperava TODOS os registros). O 1º lote chega rápido, a tela
+  // renderiza imediatamente e os próximos lotes entram em segundo plano por um
+  // callback opcional (onBatch). Sem callback, o comportamento é o de antes
+  // (lista completa ao final).
+  const pageSize = ORDER_LIST_BATCH_SIZE
+  const firstPage = await pb
+    .collection('service_orders')
+    .getList<ServiceOrderModel>(1, pageSize, options)
+  const records = firstPage.items as any[]
+  const totalItems = firstPage.totalItems
+  const totalRemainingPages = Math.ceil(totalItems / pageSize) - 1
 
   // [0.0.1122] Reidratação de expand.client e expand.responsible_user: consultas
   // separadas por id (chunks), fields projetado — sem expand pesado na listagem.
   const CLIENT_FIELDS =
     'id,name,trade_name,cnpj,cpf,phone,whatsapp,email,address,number,neighborhood,city,state,person_type'
-  const collectIds = (records as any[]).map((r) => r.client).filter(Boolean)
-  const clientIds = Array.from(new Set(collectIds)) as string[]
-  const responsibleIds = Array.from(
-    new Set((records as any[]).map((r) => r.responsible_user).filter(Boolean)),
-  ) as string[]
 
   const fetchChunked = async (
     collection: string,
@@ -568,29 +581,57 @@ export async function getServiceOrders(
     return byId
   }
 
-  const [clientsById, usersById] = await Promise.all([
-    fetchChunked('clients', clientIds, CLIENT_FIELDS),
-    fetchChunked('users', responsibleIds, 'id,name,email'),
-  ])
+  const rehydrateBatch = async (batch: any[]) => {
+    const clientIds = Array.from(new Set(batch.map((r) => r.client).filter(Boolean))) as string[]
+    const responsibleIds = Array.from(
+      new Set(batch.map((r) => r.responsible_user).filter(Boolean)),
+    ) as string[]
+    const [clientsById, usersById] = await Promise.all([
+      fetchChunked('clients', clientIds, CLIENT_FIELDS),
+      fetchChunked('users', responsibleIds, 'id,name,email'),
+    ])
+    return batch.map((r: any) => {
+      const clientRec = r.client ? clientsById.get(r.client) : undefined
+      const respRec = r.responsible_user ? usersById.get(r.responsible_user) : undefined
+      const expandAdd: any = {}
+      if (clientRec) expandAdd.client = clientRec
+      if (respRec) expandAdd.responsible_user = respRec
+      return {
+        ...r,
+        ...(Object.keys(expandAdd).length > 0
+          ? { expand: { ...(r.expand || {}), ...expandAdd } }
+          : {}),
+        items: parseOrderItems(r.items),
+        installments_data: parseOrderInstallments(r.installments_data),
+        attachments_data: parseOrderAttachments(r.attachments_data),
+        // [0.0.904] retiradas parciais: campo JSON próprio da OS (histórico permanente)
+        item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals),
+      }
+    }) as any
+  }
 
-  let result = (records as any[]).map((r: any) => {
-    const clientRec = r.client ? clientsById.get(r.client) : undefined
-    const respRec = r.responsible_user ? usersById.get(r.responsible_user) : undefined
-    const expandAdd: any = {}
-    if (clientRec) expandAdd.client = clientRec
-    if (respRec) expandAdd.responsible_user = respRec
-    return {
-      ...r,
-      ...(Object.keys(expandAdd).length > 0
-        ? { expand: { ...(r.expand || {}), ...expandAdd } }
-        : {}),
-      items: parseOrderItems(r.items),
-      installments_data: parseOrderInstallments(r.installments_data),
-      attachments_data: parseOrderAttachments(r.attachments_data),
-      // [0.0.904] retiradas parciais: campo JSON próprio da OS (histórico permanente)
-      item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals),
-    }
-  }) as any
+  let result = await rehydrateBatch(records)
+
+  // Lotes seguintes em segundo plano (mesmo padrão da listagem de PS).
+  if (filters?.onBatch && totalRemainingPages > 0) {
+    const onBatch = filters.onBatch
+    ;(async () => {
+      try {
+        for (let page = 2; page <= totalRemainingPages + 1; page++) {
+          const next = await pb
+            .collection('service_orders')
+            .getList<ServiceOrderModel>(page, pageSize, options)
+          const batchRecords = next.items as any[]
+          if (batchRecords.length === 0) break
+          const parsedBatch = await rehydrateBatch(batchRecords)
+          result = result.concat(parsedBatch)
+          onBatch(parsedBatch)
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar lote posterior de ordens de serviço:', err)
+      }
+    })()
+  }
 
   // Filtro por Vendedor / Responsável
   if (filters?.sellerName && filters.sellerName !== 'all') {

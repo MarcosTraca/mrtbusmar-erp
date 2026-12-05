@@ -265,6 +265,10 @@ export interface ServiceProposalFilterOptions {
   search?: string
   startDate?: string
   endDate?: string
+  /** [0.0.1180] Callback de carregamento progressivo: chamado a cada lote de registros
+   *  que chega do servidor (além do 1º). Permite a tela mostrar o 1º lote sem
+   *  esperar a lista completa. */
+  onBatch?: (batch: ServiceProposalModel[]) => void
 }
 
 /**
@@ -603,6 +607,28 @@ export async function getNextProposalNumber(targetYear?: number): Promise<{
   }
 }
 
+// [0.0.1180] Tamanho do lote da listagem de PS: o primeiro lote chega rápido na tela e
+// os próximos entram em segundo plano (carregamento progressivo), em vez de esperar a
+// coleção INTEIRA (getFullList) chegar para só então renderizar a 1ª página.
+export const PROPOSAL_LIST_BATCH_SIZE = 100
+
+/**
+ * [0.0.1180] Conta (barata) quantos registros um filtro retorna — o PocketBase responde
+ * só com o meta totalItems quando limit=1. Usado para a paginação da listagem sem
+ * baixar a coleção inteira.
+ */
+export async function countServiceProposals(filter?: string): Promise<number> {
+  try {
+    const res = await pb.collection('service_proposals').getList(1, 1, {
+      filter,
+      fields: 'id',
+    })
+    return res.totalItems
+  } catch {
+    return 0
+  }
+}
+
 export async function getServiceProposals(
   filters?: ServiceProposalFilterOptions,
 ): Promise<ServiceProposalModel[]> {
@@ -642,22 +668,29 @@ export async function getServiceProposals(
     options.filter = parts.join(' && ')
   }
 
-  const records = await pb
+  // [0.0.1180] PERFORMANCE: a listagem NÃO baixa mais a coleção inteira de uma vez
+  // (getFullList esperava TODOS os registros — com milhares de PS, o 1º desenho só
+  // acontecia depois da resposta completa). Agora o 1º lote (PROPOSAL_LIST_BATCH_SIZE)
+  // chega rápido, a tela renderiza imediatamente e os próximos lotes entram em
+  // segundo plano por um callback opcional (onBatch). Quem chama sem callback recebe
+  // o mesmo comportamento de antes (lista completa ao final).
+  const pageSize = PROPOSAL_LIST_BATCH_SIZE
+  const firstPage = await pb
     .collection('service_proposals')
-    .getFullList<ServiceProposalModel>(options)
+    .getList<ServiceProposalModel>(1, pageSize, options)
+  const records = firstPage.items as any[]
+  const totalItems = firstPage.totalItems
+  const totalRemainingPages = Math.ceil(totalItems / pageSize) - 1
 
-  // [0.0.1122] Reidratação de expand.client: consulta separada por id (chunks),
-  // fields projetado — sem expand pesado na listagem.
-  const clientIds = Array.from(
-    new Set(records.map((r: any) => r.client).filter((id: any) => Boolean(id))),
-  ) as string[]
-  const clientsById = new Map<string, any>()
-  if (clientIds.length > 0) {
+  const rehydrateClients = async (batch: any[]): Promise<Map<string, any>> => {
+    const byId = new Map<string, any>()
+    const ids = Array.from(new Set(batch.map((r: any) => r.client).filter(Boolean))) as string[]
+    if (ids.length === 0) return byId
     const CLIENT_FIELDS =
       'id,name,trade_name,cnpj,cpf,phone,whatsapp,email,person_type,purchase_email,finance_email,' +
       'invoice_email,state_registration,municipal_registration,contact_person,city,state,address,number,neighborhood'
     const chunks: string[][] = []
-    for (let i = 0; i < clientIds.length; i += 80) chunks.push(clientIds.slice(i, i + 80))
+    for (let i = 0; i < ids.length; i += 80) chunks.push(ids.slice(i, i + 80))
     const clientLists = await Promise.all(
       chunks.map((chunk) =>
         pb
@@ -670,21 +703,50 @@ export async function getServiceProposals(
       ),
     )
     for (const list of clientLists) {
-      for (const c of list) clientsById.set(c.id, c)
+      for (const c of list) byId.set(c.id, c)
     }
+    return byId
   }
 
-  let result = records.map((r: any) => {
-    const clientRec = r.client ? clientsById.get(r.client) : undefined
-    return {
-      ...r,
-      ...(clientRec ? { expand: { ...(r.expand || {}), client: clientRec } } : {}),
-      items: parseProposalItems(r.items),
-      installments_data: parseProposalInstallments(r.installments_data),
-      attachments_data: parseProposalAttachments(r.attachments_data),
-      internal_comments: parseProposalInternalComments(r.internal_comments),
-    }
-  })
+  const parseBatch = (batch: any[], clientsById: Map<string, any>) =>
+    batch.map((r: any) => {
+      const clientRec = r.client ? clientsById.get(r.client) : undefined
+      return {
+        ...r,
+        ...(clientRec ? { expand: { ...(r.expand || {}), client: clientRec } } : {}),
+        items: parseProposalItems(r.items),
+        installments_data: parseProposalInstallments(r.installments_data),
+        attachments_data: parseProposalAttachments(r.attachments_data),
+        internal_comments: parseProposalInternalComments(r.internal_comments),
+      }
+    })
+
+  const firstClientsById = await rehydrateClients(records)
+  let result = parseBatch(records, firstClientsById)
+
+  // Lotes seguintes em segundo plano: cada lote é entregue via onBatch assim que
+  // chega (a tela vai ganhando registros sem bloquear), e o retorno final continua
+  // sendo a lista COMPLETA (contrato da função preservado).
+  if (filters?.onBatch && totalRemainingPages > 0) {
+    const onBatch = filters.onBatch
+    ;(async () => {
+      try {
+        for (let page = 2; page <= totalRemainingPages + 1; page++) {
+          const next = await pb
+            .collection('service_proposals')
+            .getList<ServiceProposalModel>(page, pageSize, options)
+          const batchRecords = next.items as any[]
+          if (batchRecords.length === 0) break
+          const batchClients = await rehydrateClients(batchRecords)
+          const parsedBatch = parseBatch(batchRecords, batchClients)
+          result = result.concat(parsedBatch)
+          onBatch(parsedBatch)
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar lote posterior de propostas:', err)
+      }
+    })()
+  }
 
   // Filtro por Data e Período (data de emissão / criação)
   // Suporta: período completo (startDate e endDate), apenas startDate (a partir de) ou apenas endDate (até).

@@ -209,10 +209,21 @@ export async function getFinanceEntries(
     parts.push(`category = '${filters.category}'`)
   }
 
+  // [0.0.1180] PERFORMANCE: a listagem diária do financeiro baixava TODA a coleção
+  // (getFullList) para só então paginar no front. Agora é consultada uma janela de
+  // 1 ano (12 meses a partir do vencimento inicial — os chips de mês cobrem 12
+  // meses), cortando milhares de títulos antigos de uma consulta que ninguém vê.
+  // Nada do financeiro deixa de ser automático: baixas/faturamento seguem em tempo real.
   if (filters?.startDate && filters.startDate !== '0000-01-01') {
     // [0.0.854] '0000-01-01' (sentinela do padrão "tudo até o mês corrente")
     // não gera limite inferior — títulos vencidos de meses anteriores entram.
     parts.push(`due_date >= '${filters.startDate}'`)
+  }
+
+  if (filters?.startDate && filters.startDate !== '0000-01-01' && !filters.endDate) {
+    // Janela de 1 ano a partir do vencimento inicial (os chips de mês cobrem 12 meses)
+    const yearLater = `${Number(filters.startDate.slice(0, 4)) + 1}${filters.startDate.slice(4)}`
+    parts.push(`due_date < '${yearLater}'`)
   }
 
   if (filters?.endDate) {

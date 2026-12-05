@@ -495,6 +495,16 @@ export default function Financeiro() {
         search,
         startDate: startDateFilter || undefined,
         endDate: endDateFilter || undefined,
+        // [0.0.1180] Carregamento progressivo: 1º lote desenha a tabela, os próximos
+        // entram em segundo plano (o mesmo padrão das listagens de PS e OS).
+        onBatch: (batch) => {
+          if (batch.length === 0) return
+          setEntries((prev) => {
+            const seen = new Set(prev.map((e) => e.id))
+            const fresh = batch.filter((e) => !seen.has(e.id))
+            return fresh.length > 0 ? [...prev, ...fresh] : prev
+          })
+        },
       })
       if (!supportLoadedRef.current) {
         const [
