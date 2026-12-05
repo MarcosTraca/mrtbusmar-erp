@@ -104,18 +104,23 @@ cronAdd('agent_mensagens_diarias', '07:15', () => {
         0,
       )
       if (orders.length > 0) {
-        const comRetorno = {}
+        const comRetorno = Object.create(null)
         try {
-          const contatos = $app.findRecordsByFilter(
-            'crm_pos_venda',
-            'status != "CANCELADO"',
-            '',
-            2000,
-            0,
-          )
-          contatos.forEach((c) => {
-            comRetorno[c.getString('service_order')] = true
-          })
+          // Carrega crm_pos_venda em lotes de 100, processando cada lote antes de buscar o próximo
+          const LOTE = 100
+          for (let offset = 0; ; offset += LOTE) {
+            const contatos = $app.findRecordsByFilter(
+              'crm_pos_venda',
+              'status != "CANCELADO"',
+              '',
+              LOTE,
+              offset,
+            )
+            contatos.forEach((c) => {
+              comRetorno[c.getString('service_order')] = true
+            })
+            if (contatos.length < LOTE) break
+          }
         } catch (_) {}
         const pendentes = orders.filter((o) => !comRetorno[o.id])
         if (pendentes.length > 0) {
@@ -143,6 +148,7 @@ cronAdd('agent_mensagens_diarias', '07:15', () => {
     const cfgAVencer = loadConfig('financeiro_a_vencer')
     if (cfgAVencer) {
       const alvo = addDaysISO(HOJE, cfgAVencer.days)
+      // Filtro de data: apenas o dia-alvo exato (janela lógica já existente, agora restrita via filtro)
       const titulos = $app.findRecordsByFilter(
         'finance_entries',
         "type = 'receivable' && status != 'pago' && due_date >= '" +
@@ -171,9 +177,15 @@ cronAdd('agent_mensagens_diarias', '07:15', () => {
     const cfgVencido = loadConfig('financeiro_vencido')
     if (cfgVencido) {
       const limite = addDaysISO(HOJE, -cfgVencido.days)
+      // Filtro de data: varre apenas o último ano (janela lógica de vencidos já existente, agora com limite superior)
+      const inicioJanela = addDaysISO(HOJE, -365)
       const titulos = $app.findRecordsByFilter(
         'finance_entries',
-        "type = 'receivable' && status != 'pago' && due_date < '" + limite + " 23:59:59.999Z'",
+        "type = 'receivable' && status != 'pago' && due_date < '" +
+          limite +
+          " 23:59:59.999Z' && due_date >= '" +
+          inicioJanela +
+          " 00:00:00.000Z'",
         '',
         500,
         0,
