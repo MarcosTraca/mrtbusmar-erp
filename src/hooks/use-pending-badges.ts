@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import pb from '@/lib/pocketbase/client'
 import { useAuth, type UserUnidade } from '@/hooks/use-auth'
 import { isUserAdmin } from '@/services/menuPermissions'
 import { useRealtime } from '@/hooks/use-realtime'
+import {
+  createNotificationQueryGate,
+  type NotificationQueryGateHandle,
+} from '@/lib/notificationQueryGate'
 
 export interface PendingBadgesState {
   compras: number
@@ -163,38 +167,45 @@ export function usePendingBadges(permissions?: {
     }
   }, [user, isAdmin, userUnidade, canViewCompras, canViewManutencao, canViewSugestoes])
 
+  // [0.0.1177] Gate de consultas de notificações compartilhado por TODAS as rotas
+  // de disparo (intervalo, foco, visibilidade e realtime): intervalo mínimo de 5s
+  // entre consultas, pausa com a aba oculta e limpeza completa no unmount — elimina
+  // as rajadas que faziam o servidor responder 429 Too Many Requests.
+  const badgeGateRef = useRef<NotificationQueryGateHandle | null>(null)
+  if (!badgeGateRef.current) {
+    badgeGateRef.current = createNotificationQueryGate()
+  }
+  const badgeGate = badgeGateRef.current
+
+  const requestBadgesFetch = useCallback(() => {
+    badgeGate.request(() => void fetchBadges())
+  }, [badgeGate, fetchBadges])
+
   // Busca inicial e ciclo a cada 5 minutos ([0.0.1122] antes 60s — o polling por minuto
   // desperdiçava conexões no backend; os badges seguem instantâneos pelo realtime).
   useEffect(() => {
-    fetchBadges()
+    requestBadgesFetch()
 
-    const interval = setInterval(fetchBadges, 5 * 60 * 1000)
+    const interval = setInterval(requestBadgesFetch, 5 * 60 * 1000)
 
-    // Atualiza imediatamente ao voltar para a aba do navegador
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        fetchBadges()
-      }
-    }
+    // Volta o foco à janela → consulta pedida pelo gate (respeita o espaçamento
+    // mínimo de 5s; a consulta de retorno de visibilidade também é pedida pelo
+    // gate, então não é duplicada).
+    const handleWindowFocus = () => requestBadgesFetch()
 
-    const handleWindowFocus = () => {
-      fetchBadges()
-    }
-
-    window.addEventListener('visibilitychange', handleVisibilityChange)
     window.addEventListener('focus', handleWindowFocus)
 
     return () => {
       clearInterval(interval)
-      window.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('focus', handleWindowFocus)
+      badgeGate.cancel()
     }
-  }, [fetchBadges])
+  }, [requestBadgesFetch, badgeGate])
 
   // Assinaturas realtime para atualizar os badges instantaneamente
-  useRealtime('compras', () => fetchBadges(), Boolean(user && canViewCompras))
-  useRealtime('maintenance_records', () => fetchBadges(), Boolean(user && canViewManutencao))
-  useRealtime('notifications', () => fetchBadges(), Boolean(user && canViewSugestoes))
+  useRealtime('compras', requestBadgesFetch, Boolean(user && canViewCompras))
+  useRealtime('maintenance_records', requestBadgesFetch, Boolean(user && canViewManutencao))
+  useRealtime('notifications', requestBadgesFetch, Boolean(user && canViewSugestoes))
 
   return {
     compras: counts.compras,

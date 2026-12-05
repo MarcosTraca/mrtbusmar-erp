@@ -89,10 +89,19 @@ export function shouldRestoreStoredSession(pb: PocketBase): boolean {
 /**
  * Instala os listeners de fechamento da aba. Chamar uma única vez no bootstrap (main.tsx),
  * antes da renderização do app.
+ *
+ * [0.0.1177] Retorna uma função de cancelamento: remove os listeners instalados
+ * (pagehide/beforeunload), para que nenhum callback órfão sobreviva caso o
+ * bootstrap precise ser reiniciado (ex. recarrega do módulo em HMR/teste).
+ * Fora de um componente React, é a forma de limpeza equivalente ao unmount.
  */
-export function initSessionGrace(pb: PocketBase): void {
-  if (typeof window === 'undefined') return
+export function initSessionGrace(pb: PocketBase): () => void {
+  if (typeof window === 'undefined') return () => {}
   const onHide = () => markTabClosedIfAuthenticated(pb)
   window.addEventListener('pagehide', onHide)
   window.addEventListener('beforeunload', onHide)
+  return () => {
+    window.removeEventListener('pagehide', onHide)
+    window.removeEventListener('beforeunload', onHide)
+  }
 }

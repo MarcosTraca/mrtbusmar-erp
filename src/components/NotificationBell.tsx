@@ -1,5 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
+  createNotificationQueryGate,
+  type NotificationQueryGateHandle,
+} from '@/lib/notificationQueryGate'
+import {
   Bell,
   Check,
   ExternalLink,
@@ -601,12 +605,31 @@ export function NotificationBell() {
     [user],
   )
 
+  // [0.0.1177] Gate de consultas de notificações: intervalo mínimo de 5s entre
+  // consultas, pausa quando a aba do navegador está oculta (visibilitychange) e
+  // limpeza (timers + listener) no unmount — elimina as rajadas que faziam o
+  // servidor responder 429 Too Many Requests (GET /api/collections/notifications
+  // respondendo 429 em sequência).
+  const notifGateRef = useRef<NotificationQueryGateHandle | null>(null)
   useEffect(() => {
-    fetchNotifs()
+    const gate = createNotificationQueryGate()
+    notifGateRef.current = gate
+    return () => {
+      gate.cancel()
+      notifGateRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    notifGateRef.current?.request(() => void fetchNotifs())
   }, [fetchNotifs])
 
   // PocketBase realtime na coleção de notificações
-  useRealtime('notifications', () => fetchNotifs(true), Boolean(user))
+  useRealtime(
+    'notifications',
+    () => notifGateRef.current?.request(() => void fetchNotifs(true)),
+    Boolean(user),
+  )
 
   const unreadCount = useMemo(() => {
     return notifications.filter((n) => !n.read).length
