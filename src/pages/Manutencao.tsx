@@ -635,9 +635,16 @@ export default function Manutencao() {
       await loadData()
     } catch (err) {
       console.error('Erro ao salvar manutenção:', err)
+      // Recusa do servidor: solicitante que não é colaborador cadastrado
+      const serverMessage = String(
+        (err as { response?: { message?: string } })?.response?.message || '',
+      )
+      const recusadoPorSolicitante = serverMessage.includes('colaboradores cadastrados')
       toast({
-        title: 'ERRO AO SALVAR',
-        description: 'OCORREU UMA FALHA AO GRAVAR O REGISTRO DE MANUTENÇÃO.',
+        title: recusadoPorSolicitante ? 'SOLICITAÇÃO NÃO PERMITIDA' : 'ERRO AO SALVAR',
+        description: recusadoPorSolicitante
+          ? 'SOMENTE COLABORADORES CADASTRADOS PODEM SOLICITAR MANUTENÇÃO.'
+          : 'OCORREU UMA FALHA AO GRAVAR O REGISTRO DE MANUTENÇÃO.',
         variant: 'destructive',
       })
     } finally {
