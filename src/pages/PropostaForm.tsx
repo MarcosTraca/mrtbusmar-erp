@@ -3972,9 +3972,22 @@ export default function PropostaForm() {
       } else {
         saved = await createServiceProposal(payload)
 
-        // [0.0.1172] No CREATE o anexo já subiu ANTES (upload do próprio registro criado
-        // pelo uploadAttachmentDataUrls — a proposta nasce com o campo 'files' populado,
-        // o attachments_data do payload já carrega a URL pública) — nada a fazer aqui.
+        // [0.0.1186] CREATE: o anexo pendente (data-URL) NÃO entra no create (payload
+        // sanitizado) — o conteúdo real sobe AGORA, pelo módulo de upload real
+        // (uploadAttachmentDataUrls), como arquivo no campo 'files' do registro
+        // recém-criado, e o registro é atualizado com as URLs públicas no
+        // attachments_data. Sem isto, o anexo grande nasce só com metadados e perde
+        // o conteúdo silenciosamente (mesmo padrão upload → save da duplicação).
+        try {
+          saved = await uploadProposalAttachmentsToFiles(saved.id, uploadableAttachments, saved)
+        } catch (upErr) {
+          console.error('Falha no upload real dos anexos da PS criada:', upErr)
+          toast({
+            title: 'Falha no upload dos anexos',
+            description: 'A PS foi criada, mas os anexos novos não foram gravados no arquivo.',
+            variant: 'destructive',
+          })
+        }
 
         // Se criada já como Aprovada, gera notificação inicial de aprovação
         const initialComm = (commercialStatus || '').trim().toUpperCase()
