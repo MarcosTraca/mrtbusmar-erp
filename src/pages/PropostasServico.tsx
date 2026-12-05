@@ -391,6 +391,33 @@ export default function PropostasServico() {
     }
   }, [])
 
+  // [0.0.1183] PERFORMANCE: dados de apoio (clientes, itens, status, vendedores, OS) NÃO
+  // bloqueiam a tabela — carregam em segundo plano depois da 1ª lista desenhada.
+  const supportInFlightRef = useRef(false)
+  const loadSupportData = async () => {
+    supportInFlightRef.current = true
+    try {
+      const [clientsData, itemsData, csData, sellersData, ordersData] = await Promise.all([
+        getClients(),
+        getItems(),
+        getCommercialStatuses(),
+        getCommercialSellers(),
+        getServiceOrders().catch(() => [] as ServiceOrderModel[]),
+      ])
+      if (!mountedRef.current) return
+      supportLoadedRef.current = true
+      setClients(clientsData)
+      setCatalogItems(itemsData)
+      setCommercialStatuses(csData)
+      setSellers(sellersData)
+      setServiceOrdersList(ordersData)
+    } catch (err) {
+      console.error('Erro ao carregar dados de apoio das propostas:', err)
+    } finally {
+      supportInFlightRef.current = false
+    }
+  }
+
   const loadData = async (attempt = 0) => {
     const requestId = ++fetchRequestRef.current
     const isStale = () => !mountedRef.current || requestId !== fetchRequestRef.current
@@ -413,29 +440,11 @@ export default function PropostasServico() {
           })
         },
       })
-      if (!supportLoadedRef.current) {
-        const [proposalsData, clientsData, itemsData, csData, sellersData, ordersData] =
-          await Promise.all([
-            proposalsPromise,
-            getClients(),
-            getItems(),
-            getCommercialStatuses(),
-            getCommercialSellers(),
-            getServiceOrders().catch(() => [] as ServiceOrderModel[]),
-          ])
-        if (isStale()) return
-        supportLoadedRef.current = true
-        setProposals(proposalsData)
-        setClients(clientsData)
-        setCatalogItems(itemsData)
-        setCommercialStatuses(csData)
-        setSellers(sellersData)
-        setServiceOrdersList(ordersData)
-      } else {
-        const proposalsData = await proposalsPromise
-        if (isStale()) return
-        setProposals(proposalsData)
-      }
+      // [0.0.1183] A tabela desenha assim que a lista chega; o apoio vem depois, em segundo plano
+      const proposalsData = await proposalsPromise
+      if (isStale()) return
+      setProposals(proposalsData)
+      if (!supportLoadedRef.current && !supportInFlightRef.current) void loadSupportData()
     } catch (err) {
       if (isStale()) return
       console.error('Erro ao carregar propostas:', err)

@@ -579,6 +579,7 @@ export default function OrdensServico() {
   // UMA vez; a cada filtro/tecla/realtime só a lista de OS recarrega (antes: 5 coleções
   // inteiras rebaixadas a cada busca — causa da lentidão ao abrir/filtrar).
   const supportLoadedRef = useRef(false)
+  const supportInFlightRef = useRef(false)
   // [0.0.1116] Guard de corrida + dados stale: só a carga MAIS RECENTE pode alterar o
   // estado (resposta velha de realtime/filtro não sobrescreve dado novo); falha pontual
   // tem 1 retry com backoff curto e, persistindo, NUNCA limpa a lista já exibida.
@@ -590,6 +591,28 @@ export default function OrdensServico() {
       mountedRef.current = false
     }
   }, [])
+
+  const loadSupportData = async () => {
+    supportInFlightRef.current = true
+    try {
+      const [clientsData, sellersData, proposalsData, allocsData] = await Promise.all([
+        getClients(),
+        getCommercialSellers(),
+        getServiceProposals().catch(() => [] as ServiceProposalModel[]),
+        getAllocations().catch(() => [] as ProductionAllocationModel[]),
+      ])
+      if (!mountedRef.current) return
+      supportLoadedRef.current = true
+      setClients(clientsData)
+      setSellers(sellersData)
+      setProposalsList(proposalsData)
+      setAllocations(allocsData)
+    } catch (err) {
+      console.error('Erro ao carregar dados de suporte das Ordens de Serviço:', err)
+    } finally {
+      supportInFlightRef.current = false
+    }
+  }
 
   const loadData = async (attempt = 0) => {
     const requestId = ++fetchRequestRef.current
@@ -612,27 +635,14 @@ export default function OrdensServico() {
           })
         },
       })
-      if (!supportLoadedRef.current) {
-        const [ordersData, clientsData, sellersData, proposalsData, allocsData] = await Promise.all(
-          [
-            ordersPromise,
-            getClients(),
-            getCommercialSellers(),
-            getServiceProposals().catch(() => [] as ServiceProposalModel[]),
-            getAllocations().catch(() => [] as ProductionAllocationModel[]),
-          ],
-        )
-        if (isStale()) return
-        supportLoadedRef.current = true
-        setOrders(ordersData)
-        setClients(clientsData)
-        setSellers(sellersData)
-        setProposalsList(proposalsData)
-        setAllocations(allocsData)
-      } else {
-        const ordersData = await ordersPromise
-        if (isStale()) return
-        setOrders(ordersData)
+      // [0.0.1182] PERFORMANCE: a tabela NÃO espera os dados de suporte (clientes, vendedores,
+      // PS e alocações). Na 1ª carga, a lista de OS é desenhada assim que chega e o suporte
+      // carrega em segundo plano (ver loadSupportData).
+      const ordersData = await ordersPromise
+      if (isStale()) return
+      setOrders(ordersData)
+      if (!supportLoadedRef.current && !supportInFlightRef.current) {
+        void loadSupportData()
       }
     } catch (err) {
       if (isStale()) return

@@ -170,7 +170,13 @@ export type ClientInput = Omit<
   attachments?: File[] | string[]
 }
 
-export async function getClients(search?: string): Promise<ClientModel[]> {
+// [0.0.1182] Lote da listagem de clientes (mesmo padrão onBatch de PS/OS/Financeiro).
+const CLIENT_LIST_BATCH_SIZE = 400
+
+export async function getClients(
+  search?: string,
+  onBatch?: (batch: ClientModel[]) => void,
+): Promise<ClientModel[]> {
   // [0.0.1121] SEM expand=seller: o expand sobre a coleção sellers explodiu o tempo
   // da listagem (109.5s medidos nos logs de produção). Os clientes vêm SEM expand
   // e o vendedor é resolvido em uma consulta separada de sellers (coleção pequena,
@@ -194,20 +200,52 @@ export async function getClients(search?: string): Promise<ClientModel[]> {
     options.filter = `name ~ '${q}' || trade_name ~ '${q}' || cnpj ~ '${q}' || cpf ~ '${q}' || email ~ '${q}' || phone ~ '${q}' || whatsapp ~ '${q}' || city ~ '${q}' || responsible_name ~ '${q}'`
   }
 
-  const [clients, sellers] = await Promise.all([
-    pb.collection('clients').getFullList<ClientModel>(options),
-    pb
-      .collection('sellers')
-      .getFullList<SellerModel>({ fields: 'id,name,email,role,department' })
-      .catch(() => [] as SellerModel[]),
-  ])
+  const sellersPromise = pb
+    .collection('sellers')
+    .getFullList<SellerModel>({ fields: 'id,name,email,role,department' })
+    .catch(() => [] as SellerModel[])
 
-  const sellerById = new Map(sellers.map((s) => [s.id, s]))
-  return clients.map((c) => {
-    const sellerRec = c.seller ? sellerById.get(c.seller) : undefined
-    if (!sellerRec) return c
-    return { ...c, expand: { ...c.expand, seller: sellerRec } }
-  })
+  const withSeller = (list: ClientModel[], sellers: SellerModel[]): ClientModel[] => {
+    const sellerById = new Map(sellers.map((s) => [s.id, s]))
+    return list.map((c) => {
+      const sellerRec = c.seller ? sellerById.get(c.seller) : undefined
+      if (!sellerRec) return c
+      return { ...c, expand: { ...c.expand, seller: sellerRec } }
+    })
+  }
+
+  // SEM onBatch: contrato preservado (lista completa)
+  if (!onBatch) {
+    const [clients, sellers] = await Promise.all([
+      pb.collection('clients').getFullList<ClientModel>(options),
+      sellersPromise,
+    ])
+    return withSeller(clients, sellers)
+  }
+
+  // COM onBatch: 1º lote devolvido já; os demais chegam em segundo plano via onBatch
+  const first = await pb
+    .collection('clients')
+    .getList<ClientModel>(1, CLIENT_LIST_BATCH_SIZE, options)
+  const sellers = await sellersPromise
+  const firstBatch = withSeller(first.items, sellers)
+  const totalPages = Math.ceil(first.totalItems / CLIENT_LIST_BATCH_SIZE)
+  if (totalPages > 1) {
+    void (async () => {
+      try {
+        for (let page = 2; page <= totalPages; page++) {
+          const next = await pb
+            .collection('clients')
+            .getList<ClientModel>(page, CLIENT_LIST_BATCH_SIZE, options)
+          if (next.items.length === 0) break
+          onBatch(withSeller(next.items, sellers))
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar lote posterior de clientes:', err)
+      }
+    })()
+  }
+  return firstBatch
 }
 
 export async function getClientById(id: string): Promise<ClientModel> {

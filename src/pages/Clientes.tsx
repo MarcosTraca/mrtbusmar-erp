@@ -268,25 +268,35 @@ export default function Clientes() {
     const requestId = ++fetchRequestRef.current
     const isStale = () => !mountedRef.current || requestId !== fetchRequestRef.current
     try {
-      // Busca clientes (com tolerância local a acentos e maiúsculas além do filtro da API)
-      const [data, financeData, sellers] = await Promise.all([
-        getClients(),
-        getFinanceEntries({ type: 'receivable', status: 'vencido' }).catch(() => []),
-        getSellers().catch(() => []),
-      ])
+      // [0.0.1182] PERFORMANCE: a tabela desenha com o 1º lote de clientes; os demais
+      // lotes entram em segundo plano. Vendedores e vencidos NÃO bloqueiam a tela.
+      const data = await getClients(undefined, (batch) => {
+        if (isStale()) return
+        allClientsRef.current = [...allClientsRef.current, ...batch]
+        applyClientFilter()
+      })
       if (isStale()) return
       supportLoadedRef.current = true
       allClientsRef.current = data
-      setSellersList(sellers)
-
-      const map: { [clientId: string]: boolean } = {}
-      financeData.forEach((fe) => {
-        if (fe.client) map[fe.client] = true
-      })
-      setOverdueClientsMap(map)
       setLoadError(null)
       applyClientFilter(data)
       setLoading(false)
+
+      getSellers()
+        .catch(() => [] as SellerModel[])
+        .then((sellers) => {
+          if (!isStale()) setSellersList(sellers)
+        })
+      getFinanceEntries({ type: 'receivable', status: 'vencido' })
+        .catch(() => [] as FinanceEntryModel[])
+        .then((financeData) => {
+          if (isStale()) return
+          const map: { [clientId: string]: boolean } = {}
+          financeData.forEach((fe) => {
+            if (fe.client) map[fe.client] = true
+          })
+          setOverdueClientsMap(map)
+        })
     } catch (err) {
       if (isStale()) return
       console.error('Erro ao buscar clientes:', err)

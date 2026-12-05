@@ -493,6 +493,39 @@ export default function Financeiro() {
     }
   }, [])
 
+  // [0.0.1183] PERFORMANCE: métricas, clientes, fornecedores, formas de pagamento, OS e
+  // categorias NÃO bloqueiam a lista de lançamentos — carregam em segundo plano.
+  const supportInFlightRef = useRef(false)
+  const loadSupportData = async () => {
+    supportInFlightRef.current = true
+    try {
+      const [metricsData, clientsData, suppliersData, methodsData, ordersData, costCategoriesData] =
+        await Promise.all([
+          getFinanceMetrics(),
+          getClients(),
+          getSuppliers().catch(() => []),
+          getPaymentMethods().catch(() => []),
+          getServiceOrders().catch(() => []),
+          getActiveCostCategories().catch(() => []),
+        ])
+      if (!mountedRef.current) return
+      supportLoadedRef.current = true
+      setMetrics(metricsData)
+      setClients(clientsData)
+      setSuppliers(suppliersData)
+      setPaymentMethods(methodsData)
+      setServiceOrders(ordersData)
+      // Fonte do seletor de categoria = coleção cost_categories; fallback seguro se vazia/erro
+      if (costCategoriesData.length > 0) {
+        setCostCategoryOptions(costCategoriesData.map((c) => c.name.trim()))
+      }
+    } catch (err) {
+      console.error('Erro ao carregar dados de apoio do financeiro:', err)
+    } finally {
+      supportInFlightRef.current = false
+    }
+  }
+
   const loadData = async (refreshMetrics = false) => {
     const requestId = ++fetchRequestRef.current
     const isStale = () => !mountedRef.current || requestId !== fetchRequestRef.current
@@ -521,41 +554,11 @@ export default function Financeiro() {
           })
         },
       })
-      if (!supportLoadedRef.current) {
-        const [
-          entriesData,
-          metricsData,
-          clientsData,
-          suppliersData,
-          methodsData,
-          ordersData,
-          costCategoriesData,
-        ] = await Promise.all([
-          entriesPromise,
-          getFinanceMetrics(),
-          getClients(),
-          getSuppliers().catch(() => []),
-          getPaymentMethods().catch(() => []),
-          getServiceOrders().catch(() => []),
-          getActiveCostCategories().catch(() => []),
-        ])
-        if (isStale()) return
-        supportLoadedRef.current = true
-        setEntries(entriesData)
-        setMetrics(metricsData)
-        setClients(clientsData)
-        setSuppliers(suppliersData)
-        setPaymentMethods(methodsData)
-        setServiceOrders(ordersData)
-        // Fonte do seletor de categoria = coleção cost_categories; fallback seguro se vazia/erro
-        if (costCategoriesData.length > 0) {
-          setCostCategoryOptions(costCategoriesData.map((c) => c.name.trim()))
-        }
-      } else {
-        const entriesData = await entriesPromise
-        if (isStale()) return
-        setEntries(entriesData)
-      }
+      // [0.0.1183] A lista de lançamentos desenha assim que chega; o apoio vem depois
+      const entriesData = await entriesPromise
+      if (isStale()) return
+      setEntries(entriesData)
+      if (!supportLoadedRef.current && !supportInFlightRef.current) void loadSupportData()
 
       // [0.0.884] métricas (cards) seguem os DADOS: atualizadas no realtime/pós-operação
       if (refreshMetrics && !isStale()) {
