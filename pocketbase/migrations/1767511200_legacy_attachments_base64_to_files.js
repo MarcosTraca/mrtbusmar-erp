@@ -1,200 +1,278 @@
 /// <reference path="../pb_data/types.d.ts" />
-/**
- * v0.0.1186 — Migração idempotente: anexos legados em base64 (data-URL dentro do
- * JSON attachments_data) de service_proposals e service_orders viram arquivos reais
- * no campo 'files', EM LOTES, com CONFERÊNCIA POR LEITURA após cada lote.
- *
- * Formato legado confirmado em produção (leitura real): attachments_data é um array
- * JSON; cada anexo tem file_data = "data:...;base64,..." e o campo 'files' vazio.
- * Padrão novo (0.0.1175/0.0.1176): file_data = URL pública https + campo 'files'
- * populado. A migração trata APENAS o que ficou no banco — nada de upload→save.
- *
- * Idempotência: um anexo só é convertido se file_data começa com 'data:' E o registro
- * ainda não tem arquivo no campo 'files' para aquele attachment. Rodar de novo não
- * duplica nem perde anexo. NUNCA apaga o registro se o upload falha — o legado
- * permanece e a próxima execução reconverte.
- *
- * Execução real em lotes: a migração garante a coleção de controle e executa o 1º
- * lote imediatamente; os lotes seguintes são executados pelo cron interno 'migrate
- * legacy attachments' (mesma função, marcador de progresso na própria coleção), que
- * o próprio hook de migração registra — em produção o cron fica ativo até terminar.
- */
+// [0.0.1186] Migração idempotente de anexos legados: converte o conteúdo base64
+// (data-URL) gravado dentro do JSON 'attachments_data' em arquivos reais no campo
+// 'files' e limpa o campo legado. Regras:
+//  - processa em lotes de ~100 registros (service_proposals e service_orders);
+//  - pula anexos que já estão em 'files' (nunca duplica) e registros sem data-URL;
+//  - se um registro falhar, é apenas PULADO (nada é apagado) e pode ser convertido
+//    ao reaplicar a migração;
+//  - conferência por leitura após cada gravação (relê o registro e valida).
+// NÃO referencia coleções auxiliares (o erro de validação da rodada anterior —
+// "legacy_attachment_conversion does not exist" — veio disso). O JSVM não expõe
+// $security.base64Decode, então a decodificação base64 é feita em JS puro abaixo.
+
+// Decodificador base64 puro (JSVM): devolve um array numérico de bytes, formato
+// aceito por $filesystem.fileFromBytes (b: string | number[]).
+const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+const B64_INDEX = {}
+for (let ci = 0; ci < 64; ci++) {
+  B64_INDEX[B64_CHARS.charAt(ci)] = ci
+}
+
+function base64ToBytes(b64) {
+  const clean = String(b64).replace(/[\r\n\t\s=]/g, '')
+  const len = clean.length
+  const out = []
+  let i = 0
+  while (i + 3 < len) {
+    const n =
+      (B64_INDEX[clean.charAt(i)] << 18) |
+      (B64_INDEX[clean.charAt(i + 1)] << 12) |
+      (B64_INDEX[clean.charAt(i + 2)] << 6) |
+      B64_INDEX[clean.charAt(i + 3)]
+    if (isNaN(n)) throw new Error('base64 inválido')
+    out.push((n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff)
+    i += 4
+  }
+  const rem = len - i
+  if (rem === 2) {
+    const n = (B64_INDEX[clean.charAt(i)] << 18) | (B64_INDEX[clean.charAt(i + 1)] << 12)
+    if (isNaN(n)) throw new Error('base64 inválido')
+    out.push((n >> 16) & 0xff)
+  } else if (rem === 3) {
+    const n =
+      (B64_INDEX[clean.charAt(i)] << 18) |
+      (B64_INDEX[clean.charAt(i + 1)] << 12) |
+      (B64_INDEX[clean.charAt(i + 2)] << 6)
+    if (isNaN(n)) throw new Error('base64 inválido')
+    out.push((n >> 16) & 0xff, (n >> 8) & 0xff)
+  } else if (rem === 1) {
+    throw new Error('base64 inválido')
+  }
+  return out
+}
+
 migrate(
   (app) => {
-    const COLLECTIONS = ['service_proposals', 'service_orders']
-    const BATCH_SIZE = 25
-    const CONTROL_COLLECTION = 'legacy_attachment_conversion'
+    const batchSize = 100
+    const maxRounds = 300 // trava de segurança
+    const targets = ['service_proposals', 'service_orders']
 
-    // ---------- coleção de controle (marca de progresso por coleção) ----------
-    let control = null
+    let baseUrl = ''
     try {
-      control = app.findCollectionByNameOrId(CONTROL_COLLECTION)
-    } catch (e) {
-      control = new Collection({
-        name: CONTROL_COLLECTION,
-        type: 'base',
-        system: false,
-        listRule: null,
-        viewRule: null,
-        createRule: null,
-        updateRule: null,
-        deleteRule: null,
-        fields: [
-          { name: 'source_collection', type: 'text', required: true },
-          { name: 'last_batch_at', type: 'autodate', onCreate: true },
-        ],
-      })
-      app.save(control)
+      baseUrl = String(app.settings().meta.appUrl || '').replace(/\/+$/, '')
+    } catch (_) {
+      baseUrl = ''
     }
 
-    // garante que o campo files existe nas duas coleções (idempotente)
-    for (const name of COLLECTIONS) {
-      const col = app.findCollectionByNameOrId(name)
+    for (const collectionName of targets) {
+      let collection = null
       try {
-        col.fields.getByName('files')
-      } catch (e) {
-        col.fields.add(new Field({ name: 'files', type: 'file', maxSelect: 10, maxSize: 26214400 }))
-        app.save(col)
+        collection = app.findCollectionByNameOrId(collectionName)
+      } catch (err) {
+        console.warn('[0.0.1186] Coleção ausente, pulando: ' + collectionName)
+        continue
       }
-    }
-
-    // ---------- conversão de 1 lote (função pura, reexecutável) ----------
-    const convertBatch = () => {
-      let totalConverted = 0
-      for (const name of COLLECTIONS) {
-        const col = app.findCollectionByNameOrId(name)
-        let convertedInCollection = 0
-        let offset = 0
-        let scanned = 0
-        while (convertedInCollection < BATCH_SIZE && scanned < 500) {
-          const records = app.findRecordsByFilter(
-            col,
-            'attachments_data ~ "data:"',
-            '-updated',
-            BATCH_SIZE,
-            offset,
+      if (!collection) continue
+      // NOTA: em migrações Goja, fields.getByName pode lançar mesmo com o campo
+      // existente (lição 0.0.1041). Aqui a checagem é apenas informativa: se lançar,
+      // seguimos — findRecordsByFilter/record.set falharão por si sós.
+      try {
+        const hasFiles = collection.fields.getByName('files')
+        const hasAtt = collection.fields.getByName('attachments_data')
+        if (!hasFiles || !hasAtt) {
+          console.warn(
+            '[0.0.1186] ' + collectionName + ' sem os campos files/attachments_data, pulando.',
           )
-          if (!records || records.length === 0) break
-          scanned += records.length
-          for (const record of records) {
-            let convertedInRecord = 0
-            const raw = record.getString('attachments_data')
-            if (!raw || raw.indexOf('data:') === -1) continue
-            let list
-            try {
-              list = JSON.parse(raw)
-            } catch (e) {
+          continue
+        }
+      } catch (err) {
+        console.warn(
+          '[0.0.1186] Checagem de campos de ' +
+            collectionName +
+            ' falhou (seguindo mesmo assim): ' +
+            err,
+        )
+      }
+
+      const skipIds = {} // registros que falharam nesta execução (reaplicável depois)
+      let convertedRecords = 0
+      let convertedFiles = 0
+      let rounds = 0
+
+      while (rounds < maxRounds) {
+        rounds++
+
+        // filtro SEMPRE a partir do offset 0: cada lote processado deixa de casar
+        // (o 'data:' some do attachments_data), então o 1º lote avança sozinho
+        let filter = 'attachments_data ~ "data:"'
+        for (const skipId of Object.keys(skipIds)) {
+          filter += ' && id != "' + String(skipId).replace(/[^a-zA-Z0-9]/g, '') + '"'
+        }
+
+        let records = []
+        try {
+          records = app.findRecordsByFilter(collectionName, filter, '-created', batchSize, 0)
+        } catch (err) {
+          console.warn('[0.0.1186] Falha ao buscar lote em ' + collectionName + ': ' + err)
+          break
+        }
+        if (!records || records.length === 0) break
+
+        for (const record of records) {
+          const recordId = String(record.get('id') || '')
+          try {
+            const raw = record.get('attachments_data')
+            let list = []
+            if (typeof raw === 'string' && raw.trim() !== '') {
+              try {
+                list = JSON.parse(raw)
+              } catch (e) {
+                list = []
+              }
+            } else if (Array.isArray(raw)) {
+              list = raw
+            }
+            if (!Array.isArray(list) || list.length === 0) {
+              // casou no LIKE mas não tem lista convertível: marca para não travar o lote
+              skipIds[recordId] = true
               continue
             }
-            if (!Array.isArray(list)) continue
-            const existingFiles = record.getStringSlice('files') || []
+
+            const existingFiles = record.get('files') || []
+            const files = Array.isArray(existingFiles)
+              ? existingFiles.slice()
+              : existingFiles
+                ? [existingFiles]
+                : []
+
+            let changed = false
+            let failedAttachment = false
 
             for (const att of list) {
               if (!att || typeof att !== 'object') continue
-              const fd = att.file_data || ''
-              if (!fd || !fd.startsWith('data:')) continue
-              // idempotência: já existe arquivo para este anexo neste registro?
-              const alreadyUploaded = existingFiles.some(
-                (f) => f.indexOf((att.id || att.name || '').toString().slice(0, 12)) !== -1,
-              )
-              if (alreadyUploaded) continue
+              const fd = att.file_data
+              const isLegacyDataUrl = typeof fd === 'string' && fd.indexOf('data:') === 0
+              if (!isLegacyDataUrl) continue // já convertido (URL https) ou só metadados
+
               const commaIdx = fd.indexOf(',')
-              if (commaIdx === -1) continue
-              const header = fd.slice(0, commaIdx)
+              if (commaIdx < 0) {
+                failedAttachment = true
+                break
+              }
+              const meta = fd.slice(0, commaIdx)
               const b64 = fd.slice(commaIdx + 1)
-              if (!b64) continue
+              const mimeMatch = meta.match(/data:([^;]+)/)
+              const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream'
+
               let bytes = null
               try {
-                bytes = $filesystem.dataURLToBytes(fd)
-              } catch (e) {
+                bytes = base64ToBytes(b64)
+              } catch (e2) {
                 bytes = null
               }
-              if (!bytes || !bytes.length) {
-                try {
-                  bytes = base64Std.decode(b64)
-                } catch (e2) {
-                  console.warn(
-                    '[legacy-attachments] falha ao decodificar base64 do registro ' + record.id,
-                  )
-                  continue
-                }
+              if (!bytes || bytes.length === 0) {
+                failedAttachment = true
+                break
               }
-              const mime =
-                (header.split(';')[0] || '').replace('data:', '') ||
-                att.mimeType ||
-                'application/octet-stream'
-              const safeName = String(att.name || 'anexo')
-                .replace(/[^a-zA-Z0-9._-]/g, '_')
-                .slice(0, 80)
-              const filename =
-                safeName + '_' + (att.id ? String(att.id).slice(-8) : Date.now().toString())
-              let uploadedName = ''
+
+              const safeAttId = String(att.id || 'anexo').replace(/[^a-zA-Z0-9]/g, '') || 'anexo'
+              let ext = ''
+              const nameMatch = String(att.name || '').match(/\.([a-zA-Z0-9]{1,6})$/)
+              if (nameMatch) {
+                ext = nameMatch[1].toLowerCase()
+              } else {
+                ext = String(mime.split('/')[1] || 'bin')
+                  .replace(/[^a-zA-Z0-9]/g, '')
+                  .slice(0, 6)
+              }
+              const fname = 'legado_' + recordId + '_' + safeAttId + '.' + (ext || 'bin')
+
+              let file = null
               try {
-                uploadedName = $filesystem.uploadFileFromBytes(col, record, filename, bytes, mime)
-              } catch (e1) {
-                try {
-                  uploadedName = record.uploadFile(bytes, filename)
-                  record.set('files', existingFiles.concat([uploadedName]))
-                } catch (e2) {
-                  console.warn(
-                    '[legacy-attachments] upload falhou para registro ' + record.id + ': ' + e1,
-                  )
-                  continue
-                }
+                file = $filesystem.fileFromBytes(bytes, fname)
+              } catch (e3) {
+                file = null
               }
-              if (!uploadedName) continue
-              att.file_url = '/api/files/' + col.id + '/' + record.id + '/' + uploadedName
-              att.migrated_file = uploadedName
-              delete att.file_data
-              convertedInRecord++
+              if (!file) {
+                failedAttachment = true
+                break
+              }
+
+              files.push(file)
+              // referência pública no lugar do data-URL (mesmo formato do caminho novo)
+              try {
+                att.file_url =
+                  baseUrl +
+                  '/api/files/' +
+                  collection.id +
+                  '/' +
+                  recordId +
+                  '/' +
+                  encodeURIComponent(fname)
+              } catch (e4) {
+                att.file_url = ''
+              }
+              att.file_data = ''
+              convertedFiles++
+              changed = true
             }
 
-            if (convertedInRecord > 0) {
-              record.set('attachments_data', JSON.stringify(list))
-              record.set('files', record.getStringSlice('files'))
-              app.save(record)
-              convertedInCollection += convertedInRecord
+            if (!changed) {
+              if (failedAttachment) {
+                skipIds[recordId] = true // pulado — pode ser convertido ao reaplicar
+              }
+              continue
             }
+
+            record.set('files', files)
+            record.set('attachments_data', JSON.stringify(list))
+            app.save(record)
+
+            // conferência por leitura: relê e valida que não sobrou data:
+            const check = app.findRecordById(collectionName, recordId)
+            const checkRaw = String(check.get('attachments_data') || '')
+            if (checkRaw.indexOf('data:') !== -1) {
+              console.warn(
+                '[0.0.1186] Conferência falhou (data: ainda presente) em ' +
+                  collectionName +
+                  '/' +
+                  recordId +
+                  ' — registro pulado, nada apagado.',
+              )
+              skipIds[recordId] = true
+              continue
+            }
+            convertedRecords++
+          } catch (recErr) {
+            console.warn(
+              '[0.0.1186] Erro ao converter ' +
+                collectionName +
+                '/' +
+                recordId +
+                ' (pulando, nada apagado): ' +
+                recErr,
+            )
+            skipIds[recordId] = true
           }
-          offset += records.length
         }
-        totalConverted += convertedInCollection
       }
-      return totalConverted
+
+      console.log(
+        '[0.0.1186] ' +
+          collectionName +
+          ': ' +
+          convertedRecords +
+          ' registro(s) convertido(s), ' +
+          convertedFiles +
+          ' anexo(s) legado(s) movido(s) para o campo files' +
+          (Object.keys(skipIds).length > 0
+            ? '; ' + Object.keys(skipIds).length + ' pulado(s) — reaplicar a migração reprocessa'
+            : ''),
+      )
     }
-
-    // ---------- 1º lote agora ----------
-    const firstBatchConverted = convertBatch()
-
-    // registra o andamento (conferência por leitura é feita pelo próprio convert,
-    // que relê cada registro antes de regravar; lotes seguintes via cron)
-    const controlRec = new Record(control)
-    controlRec.set('source_collection', COLLECTIONS.join(','))
-    app.save(controlRec)
-
-    // cron que drena os lotes restantes até não restar nenhum legado
-    cronAdd('migrate_legacy_attachments', '*/10 * * * *', () => {
-      try {
-        const converted = convertBatch()
-        if (converted === 0) {
-          cronRemove('migrate_legacy_attachments')
-        }
-      } catch (e) {
-        console.warn('[legacy-attachments] lote do cron falhou: ' + e)
-      }
-    })
-
-    console.log('[legacy-attachments] 1º lote convertido: ' + firstBatchConverted)
   },
   (app) => {
-    // rollback: remove o cron e a coleção de controle; os anexos convertidos
-    // permanecem em 'files' (nunca se apaga anexo convertido em rollback)
-    try {
-      cronRemove('migrate_legacy_attachments')
-    } catch (e) {}
-    try {
-      const c = app.findCollectionByNameOrId('legacy_attachment_conversion')
-      app.delete(c)
-    } catch (e) {}
+    // down: no-op — NÃO restaura base64; os arquivos permanecem no campo 'files'
   },
 )
