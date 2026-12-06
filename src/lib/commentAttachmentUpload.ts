@@ -111,8 +111,10 @@ export async function uploadCommentPendingAttachments(
       const ext = /^[a-z0-9]{1,6}$/i.test(extRaw) ? extRaw.toLowerCase() : 'bin'
       const safeId = String(item.attId || `i${i}`).replace(/[^a-z0-9]/gi, '')
       const fname = `coment_${Date.now()}_${i}_${safeId}.${ext}`
+      // [0.0.1201] 'files+' ANEXA à lista existente (PocketBase, record_crud.go);
+      // sem o modificador o multipart SUBSTITUI a lista e apaga os arquivos que saíram.
       formData.append(
-        'files',
+        'files+',
         new File([blob], fname, { type: blob.type || 'application/octet-stream' }),
       )
     })

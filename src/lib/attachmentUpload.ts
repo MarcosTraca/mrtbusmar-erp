@@ -145,8 +145,13 @@ export async function uploadAttachmentDataUrls(
     const ext = /^[a-z0-9]{1,6}$/i.test(extRaw) ? extRaw.toLowerCase() : 'bin'
     const safeId = String(a.id || `i${i}`).replace(/[^a-z0-9]/gi, '')
     const fname = `anexo_${Date.now()}_${i}_${safeId}.${ext}`
+    // [0.0.1201] 'files+' ANEXA à lista existente do registro (PocketBase,
+    // apis/record_crud.go): sem o modificador, o upload multipart SUBSTITUI a
+    // lista inteira e o PB apaga do storage os arquivos que saíram — foi isso
+    // que derrubou os legados_* da PS 2476/26. Com '+', arquivos antigos e
+    // novos coexistem no campo 'files'.
     formData.append(
-      'files',
+      'files+',
       new File([blob], fname, { type: blob.type || 'application/octet-stream' }),
     )
   })

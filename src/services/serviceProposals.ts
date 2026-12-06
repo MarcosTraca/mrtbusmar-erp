@@ -1379,8 +1379,11 @@ async function uploadCommentAttachmentsToFiles(
       const base = (att.name.replace(/\.[^.]+$/, '') || 'arquivo')
         .replace(/[^a-zA-Z0-9_-]/g, '_')
         .slice(-60)
+      // [0.0.1201] 'files+' ANEXA à lista existente (PocketBase, record_crud.go);
+      // sem o modificador o multipart SUBSTITUI a lista e o PB apaga do storage
+      // os arquivos que saíram (derrubou os legados_* da PS 2476/26).
       formData.append(
-        'files',
+        'files+',
         commentDataUrlToBlob(att.file_data as string),
         `comment_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${base}${ext}`,
       )
@@ -2967,7 +2970,10 @@ export async function uploadProposalAttachment(
   // 1. Upload no campo de arquivos do PocketBase 'files'
   const formData = new FormData()
   for (const file of files) {
-    formData.append('files', file)
+    // [0.0.1201] 'files+' ANEXA à lista existente (PocketBase, record_crud.go);
+    // sem o modificador o multipart SUBSTITUI a lista e o PB apaga do storage
+    // os arquivos que saíram (derrubou os legados_* da PS 2476/26).
+    formData.append('files+', file)
   }
 
   let updatedRecord: any
