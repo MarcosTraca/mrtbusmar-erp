@@ -417,7 +417,9 @@ export function Fornecedores() {
 
         {/* Filtro Dedicado de Material */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide shrink-0">
+          {/* [0.0.1206] sobre o gradiente azul #2070A0: text-slate-500 ficava ilegível;
+              branco explícito (a regra global .text-white do main.css vence e sustenta) */}
+          <span className="text-[10px] font-bold text-white uppercase tracking-wide shrink-0">
             FILTRAR POR TIPO DE MATERIAL:
           </span>
           <div className="relative flex-1">
@@ -442,7 +444,7 @@ export function Fornecedores() {
                 setClassificationFilter('TODAS')
                 setMaterialFilter('')
               }}
-              className="h-8 text-[11px] font-bold uppercase text-slate-500 hover:text-slate-800"
+              className="h-8 text-[11px] font-bold uppercase text-white hover:text-blue-100"
             >
               LIMPAR FILTROS
             </Button>

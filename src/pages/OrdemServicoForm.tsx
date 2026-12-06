@@ -4958,73 +4958,86 @@ export function OrdemServicoForm() {
             return { ok: false as const }
           })
 
-        // [0.0.1205] espera o PARALELO terminar (histórico/notificação/sync rodaram
-        // juntos); só o sync tem mensagem na tela — dele sai syncedPropInfo.
-        const [syncResult] = await Promise.all([syncPromise, historyPromise, notifyPromise])
-        syncedPropInfo = syncResult.ok ? syncResult.res : null
-
-        // Sincronização idempotente de Contas a Receber no Financeiro para a OS atualizada
+        // [0.0.1206] Finance-sync de Contas a Receber roda em PARALELO com o resto
+        // (o save JÁ aconteceu): nunca atrasa o toast nem falha o fluxo.
         const officialNum = formatOrderOfficialNumber(
           saved.number,
           saved.order_seq,
           saved.order_year,
         )
-        try {
-          if (status === 'cancelada' || commercialStatus === 'Cancelada') {
-            await cancelReceivablesFromServiceOrder(saved.id, officialNum)
-          } else {
-            await syncReceivablesFromServiceOrder({
-              orderId: saved.id,
-              orderNumber: officialNum,
-              client: clientId,
-              total: totalAmount,
-              paymentTerm: paymentTerm.trim(),
-              installmentsData: installments,
-              refProposalNumber: refProposalNumber.trim() || undefined,
-              // [0.0.936] vencimento do contas a receber conta a partir da PRIMEIRA retirada
-              issueDate:
-                getFirstWithdrawalDate(items as OsItemWithStatus[]) ||
-                issueDate ||
-                new Date().toISOString(),
-              responsibleName: user?.name || user?.email || 'Comercial',
-            })
+        const financePromise = (async () => {
+          try {
+            if (status === 'cancelada' || commercialStatus === 'Cancelada') {
+              await cancelReceivablesFromServiceOrder(saved.id, officialNum)
+            } else {
+              await syncReceivablesFromServiceOrder({
+                orderId: saved.id,
+                orderNumber: officialNum,
+                client: clientId,
+                total: totalAmount,
+                paymentTerm: paymentTerm.trim(),
+                installmentsData: installments,
+                refProposalNumber: refProposalNumber.trim() || undefined,
+                // [0.0.936] vencimento do contas a receber conta a partir da PRIMEIRA retirada
+                issueDate:
+                  getFirstWithdrawalDate(items as OsItemWithStatus[]) ||
+                  issueDate ||
+                  new Date().toISOString(),
+                responsibleName: user?.name || user?.email || 'Comercial',
+              })
+            }
+            loadReceivablesSummary(saved.id, officialNum)
+          } catch (finSyncErr) {
+            console.warn('Erro ao sincronizar Contas a Receber da OS:', finSyncErr)
           }
-          loadReceivablesSummary(saved.id, officialNum)
-        } catch (finSyncErr) {
-          console.warn('Erro ao sincronizar Contas a Receber da OS:', finSyncErr)
-        }
+        })()
 
-        // Salva alocações de produção associadas aos itens desta OS
-        try {
-          if (orderAllocations.length > 0) {
-            await saveAllocationsForOrder(
-              saved.id,
-              orderAllocations.map((a: any) => {
-                // [0.0.1015] realinha destino MATRIZ-padrão ao LOCAL do cadastro
-                const rl = realignAllocationScopes(a)
-                return {
-                  id: a.id,
-                  service_order_item_id: a.service_order_item_id,
-                  service_type: a.service_type,
-                  exec_scope: rl.exec_scope,
-                  exec_unit: rl.exec_unit,
-                  delivery_unit: a.delivery_unit,
-                  status: a.status,
-                  observacoes: a.observacoes,
-                  responsavel: a.responsavel,
-                  // [0.0.796] touched SEMPRE definido: alocação que o form já tinha com
-                  // id (registro real) preserva touched:true; linha nova do form = false
-                  touched: Boolean(a.touched) || Boolean(a.id),
-                  tag_scopes: rl.tag_scopes,
-                  tag_statuses: a.tag_statuses,
-                  tag_deliveries: a.tag_deliveries,
-                }
-              }),
-            )
+        // [0.0.1206] Alocações de produção também em PARALELO: erro é só warn.
+        const allocationsPromise = (async () => {
+          try {
+            if (orderAllocations.length > 0) {
+              await saveAllocationsForOrder(
+                saved.id,
+                orderAllocations.map((a: any) => {
+                  // [0.0.1015] realinha destino MATRIZ-padrão ao LOCAL do cadastro
+                  const rl = realignAllocationScopes(a)
+                  return {
+                    id: a.id,
+                    service_order_item_id: a.service_order_item_id,
+                    service_type: a.service_type,
+                    exec_scope: rl.exec_scope,
+                    exec_unit: rl.exec_unit,
+                    delivery_unit: a.delivery_unit,
+                    status: a.status,
+                    observacoes: a.observacoes,
+                    responsavel: a.responsavel,
+                    // [0.0.796] touched SEMPRE definido: alocação que o form já tinha com
+                    // id (registro real) preserva touched:true; linha nova do form = false
+                    touched: Boolean(a.touched) || Boolean(a.id),
+                    tag_scopes: rl.tag_scopes,
+                    tag_statuses: a.tag_statuses,
+                    tag_deliveries: a.tag_deliveries,
+                  }
+                }),
+              )
+            }
+          } catch (allocErr) {
+            console.warn('Erro ao salvar alocações da OS:', allocErr)
           }
-        } catch (allocErr) {
-          console.warn('Erro ao salvar alocações da OS:', allocErr)
-        }
+        })()
+
+        // [0.0.1206] espera TODO o pós-save (histórico/notificação/sync/finance/
+        // alocações rodaram juntos); só o sync tem mensagem na tela — dele sai
+        // syncedPropInfo. Nada disso pode falhar o fluxo: cada promessa já engole
+        // o próprio erro.
+        const [syncResult] = await Promise.all([
+          syncPromise,
+          historyPromise,
+          notifyPromise,
+          financePromise,
+          allocationsPromise,
+        ])
+        syncedPropInfo = syncResult.ok ? syncResult.res : null
 
         // [0.0.1068] impressão = só imprimir: no fluxo de imprimir (silentSaveRef)
         // o toast de sucesso e o modal de envio pós-salvar não aparecem.
