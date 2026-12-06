@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import {
@@ -34,6 +34,7 @@ import { checkEmailIsBlocked } from '@/services/collaboratorLock'
 import { checkCollaboratorSchedule } from '@/services/accessControl'
 import { registrarPontoLogin } from '@/services/timeTracking'
 import { getUserCanonicalRole } from '@/services/rolePermissions'
+import { clearLoginAutofill } from '@/lib/loginAutofill'
 import pb from '@/lib/pocketbase/client'
 
 export default function Login() {
@@ -63,6 +64,9 @@ export default function Login() {
   const [collaboratorName, setCollaboratorName] = useState<string | null>(null)
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
   const [logoFailed, setLogoFailed] = useState(false)
+
+  const emailFieldRef = useRef<HTMLInputElement | null>(null)
+  const passwordFieldRef = useRef<HTMLInputElement | null>(null)
 
   // Checa parâmetros de URL para mensagens de expiração/logout forçado
   useEffect(() => {
@@ -100,6 +104,16 @@ export default function Login() {
       })
     }
   }, [location.search])
+
+  // [0.0.1226] Campos de login SEMPRE em branco: a tela inicia os estados React
+  // com '', mas o AUTOFILL do navegador escreve a credencial salva da máquina
+  // direto no DOM por trás do React (o estado segue vazio, o campo exibe o
+  // e-mail/nome do colaborador). A limpeza roda nas primeiras passadas após a
+  // montagem e para na primeira interação — quem aceitar uma sugestão do
+  // gerenciador depois disso mantém o valor digitado/escolhido.
+  useEffect(() => {
+    return clearLoginAutofill([emailFieldRef.current, passwordFieldRef.current])
+  }, [mode])
 
   // Carrega dados da empresa (logo)
   useEffect(() => {
@@ -641,9 +655,11 @@ export default function Login() {
               )}
             </div>
             <Input
+              ref={emailFieldRef}
               id="email"
+              name="email"
               type="email"
-              autoComplete="email"
+              autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
               data-allow-lowercase="true"
@@ -673,7 +689,9 @@ export default function Login() {
             </div>
             <div className="relative">
               <Input
+                ref={passwordFieldRef}
                 id="password"
+                name="password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 autoCapitalize="none"
