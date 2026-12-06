@@ -3167,22 +3167,6 @@ export function OrdemServicoForm() {
           setOtherAttachments(ord.attachments_data.filter((a) => a.category === 'others'))
         }
 
-        // [0.0.1211] Anexos de NOTA FISCAL (XML/PDF) e PEDIDO DE COMPRA (OC) anexados
-        // pelo FINANCEIRO (finance_entries): aparecem no bloco 2 da OS ("Anexar Pedido
-        // de Compra e Nota") como itens somente-leitura — download pelo mesmo
-        // resolvedor 0.0.1199 sobre o campo 'files' do finance_entry. Falha de rede
-        // devolve [] e nunca derruba a carga da OS.
-        try {
-          loadFinanceLinkedAttachments({
-            serviceOrderId: id,
-            orderNumber: officialNumOnLoad,
-          }).then((finAtts) => {
-            setFinanceLinkedAttachments(finAtts)
-          })
-        } catch (finAttErr) {
-          console.warn('Erro ao carregar anexos do Financeiro para a OS:', finAttErr)
-        }
-
         // Armazena cópia fiel do estado inicial para diff de alterações no histórico
         setInitialOrderState({
           client: ord.client || '',
@@ -3238,6 +3222,28 @@ export function OrdemServicoForm() {
           }
         } catch (finSyncOnLoadErr) {
           console.warn('Reconcile de contas a receber ao abrir a OS falhou:', finSyncOnLoadErr)
+        }
+
+        // [0.0.1211] Anexos de NOTA FISCAL (XML/PDF) e PEDIDO DE COMPRA (OC) anexados
+        // pelo FINANCEIRO (finance_entries): aparecem no bloco 2 da OS ("Anexar Pedido
+        // de Compra e Nota") como itens somente-leitura — download pelo mesmo
+        // resolvedor 0.0.1199 sobre o campo 'files' do finance_entry. Falha de rede
+        // devolve [] e nunca derruba a carga da OS. Fire-and-forget: fora do caminho
+        // crítico da abertura. (0.0.1212: movido para depois da declaração de
+        // officialNumOnLoad — TS2448 da rodada 0.0.1211.)
+        try {
+          loadFinanceLinkedAttachments({
+            serviceOrderId: id,
+            orderNumber: officialNumOnLoad,
+          })
+            .then((finAtts) => {
+              setFinanceLinkedAttachments(finAtts)
+            })
+            .catch((finAttErr) => {
+              console.warn('Erro ao carregar anexos do Financeiro para a OS:', finAttErr)
+            })
+        } catch (finAttErr) {
+          console.warn('Erro ao carregar anexos do Financeiro para a OS:', finAttErr)
         }
 
         // Carrega histórico da OS
