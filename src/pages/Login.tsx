@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import {
@@ -67,6 +67,36 @@ export default function Login() {
 
   const emailFieldRef = useRef<HTMLInputElement | null>(null)
   const passwordFieldRef = useRef<HTMLInputElement | null>(null)
+
+  // [0.0.1227] TRUQUE DO READONLY contra o autofill do Chrome: os campos de
+  // e-mail e senha iniciam com readOnly — o Chrome/gerenciador de senhas NÃO
+  // escreve em campos readonly, então a credencial salva da máquina não entra
+  // nem no DOM. O readOnly é removido na PRIMEIRA interação (focus/pointerdown/
+  // keydown/change — eventos discretos, o React re-renderiza antes do próximo
+  // evento, então o clique/tecla que destrava é o mesmo que permite digitar) —
+  // sem campo "morto": readonly não impede o foco. Depois de destravado, aceitar
+  // uma sugestão do gerenciador funciona normalmente e NADA digitado é apagado.
+  const [fieldsUnlocked, setFieldsUnlocked] = useState(false)
+  const unlockFields = useCallback(() => {
+    setFieldsUnlocked((unlocked) => (unlocked ? unlocked : true))
+  }, [])
+
+  // Destrava também em QUALQUER interação com a página (mesmos eventos da
+  // limpeza do loginAutofill): cobre o caso de o usuário navegar por Tab ou
+  // clicar em outro lugar antes de ir ao campo. O autofill do Chrome acontece
+  // no carregamento, SEM interação — quando há interação, ele não repete.
+  useEffect(() => {
+    if (fieldsUnlocked) return
+    const opts = { capture: true, passive: true } as AddEventListenerOptions
+    window.addEventListener('keydown', unlockFields, opts)
+    window.addEventListener('pointerdown', unlockFields, opts)
+    window.addEventListener('touchstart', unlockFields, opts)
+    return () => {
+      window.removeEventListener('keydown', unlockFields, opts)
+      window.removeEventListener('pointerdown', unlockFields, opts)
+      window.removeEventListener('touchstart', unlockFields, opts)
+    }
+  }, [fieldsUnlocked, unlockFields])
 
   // Checa parâmetros de URL para mensagens de expiração/logout forçado
   useEffect(() => {
@@ -665,7 +695,15 @@ export default function Login() {
               data-allow-lowercase="true"
               placeholder="colaborador@mrtbusmar.com.br"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              readOnly={!fieldsUnlocked}
+              aria-readonly={!fieldsUnlocked}
+              onFocus={unlockFields}
+              onMouseDown={unlockFields}
+              onKeyDown={unlockFields}
+              onChange={(e) => {
+                unlockFields()
+                setEmail(e.target.value)
+              }}
               className="h-11 rounded-xl border-[#D6E3EE] normal-case focus-visible:ring-[#2070A0]/40 focus-visible:border-[#2070A0]"
             />
             {errors.email && (
@@ -693,14 +731,22 @@ export default function Login() {
                 id="password"
                 name="password"
                 type={showPassword ? 'text' : 'password'}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                autoComplete="new-password"
                 autoCapitalize="none"
                 spellCheck={false}
                 data-allow-lowercase="true"
                 placeholder="••••••••"
                 value={password}
                 disabled={attemptsState.isLocked && mode === 'login'}
-                onChange={(e) => setPassword(e.target.value)}
+                readOnly={!fieldsUnlocked}
+                aria-readonly={!fieldsUnlocked}
+                onFocus={unlockFields}
+                onMouseDown={unlockFields}
+                onKeyDown={unlockFields}
+                onChange={(e) => {
+                  unlockFields()
+                  setPassword(e.target.value)
+                }}
                 className={`h-11 rounded-xl border-[#D6E3EE] pr-10 normal-case focus-visible:ring-[#2070A0]/40 focus-visible:border-[#2070A0] ${
                   attemptsState.isLocked && mode === 'login'
                     ? 'bg-neutral-100 opacity-60 cursor-not-allowed'
