@@ -3527,12 +3527,7 @@ export default function ProducaoDistribuicao() {
                                 )}
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    downloadOrderAttachment(
-                                      att,
-                                      selectedOrder as unknown as Record<string, unknown>,
-                                    )
-                                  }
+                                  onClick={() => downloadOrderAttachment(att, selectedOrder)}
                                   className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors inline-flex items-center justify-center"
                                   title="BAIXAR ARQUIVO"
                                 >
@@ -3616,10 +3611,7 @@ export default function ProducaoDistribuicao() {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation()
-                  downloadOrderAttachment(
-                    previewAttachment,
-                    selectedOrder as unknown as Record<string, unknown>,
-                  )
+                  downloadOrderAttachment(previewAttachment, selectedOrder)
                 }}
                 className="text-white text-xs font-bold uppercase border border-white/40 hover:bg-white/10 rounded-lg px-3 py-1.5 transition-colors"
               >

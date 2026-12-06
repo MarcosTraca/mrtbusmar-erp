@@ -155,8 +155,8 @@ export interface ServiceOrderModel extends RecordModel {
 
   /** [0.0.1199] Arquivos reais do PocketBase (conversão 0.0.1194) — usado pelo resolver de file_url. */
   files?: string[] | string | null
-  collectionId?: string
-  collectionName?: string
+  // collectionId/collectionName vêm OBRIGATÓRIOS do RecordModel base — redeclará-los
+  // opcionais aqui quebra o extends (TS2430).
 
   expand?: {
     client?: ClientModel
