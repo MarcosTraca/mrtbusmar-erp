@@ -383,7 +383,11 @@ export function parseOrderAttachments(
 }
 
 export async function downloadOrderAttachment(
-  att: ProposalAttachmentItem,
+  // [0.0.1214] aceita também FinanceLinkedAttachment (anexos de NF/OC vindos do
+  // Financeiro, somente leitura): o consumido embaixo é downloadAttachmentSafely,
+  // que recebe a forma estrutural { name, file_data, file_url, category, uploadedAt }
+  // — a cadeia de download real fica byte-a-byte igual.
+  att: ProposalAttachmentItem | import('@/lib/financeLinkedAttachments').FinanceLinkedAttachment,
   record?: {
     id: string
     collectionId?: string
