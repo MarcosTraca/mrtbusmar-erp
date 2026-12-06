@@ -26,6 +26,7 @@ import {
   MessageSquare,
   Sparkles,
   Mic,
+  ListChecks,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -47,6 +48,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -75,6 +77,7 @@ import {
   markTicketRepliesAsRead,
   getWebdeskStats,
   deleteAllWebdeskConversations,
+  deleteSelectedWebdeskReplies,
   type WebdeskTicketModel,
   type WebdeskReplyModel,
   type TicketStatus,
@@ -286,6 +289,14 @@ export default function Webdesk() {
     repliesCount: 0,
   })
 
+  // [0.0.1225] Seleção de mensagens para exclusão em lote (Apenas Administrador)
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [selectedReplyIds, setSelectedReplyIds] = useState<string[]>([])
+  const [isDeleteSelectedModalOpen, setIsDeleteSelectedModalOpen] = useState(false)
+  const [deleteSelectedStep, setDeleteSelectedStep] = useState<1 | 2>(1)
+  const [deleteSelectedConfirmText, setDeleteSelectedConfirmText] = useState('')
+  const [deletingSelectedLoading, setDeletingSelectedLoading] = useState(false)
+
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -456,6 +467,8 @@ export default function Webdesk() {
   const handleSelectTicket = (ticket: WebdeskTicketModel) => {
     setSelectedTicketId(ticket.id)
     setActiveTicket(ticket)
+    setSelectionMode(false)
+    setSelectedReplyIds([])
     setMobileShowChat(true)
     setShowTicketInfoPanel(false)
     setReplyingTo(null)
@@ -806,6 +819,80 @@ export default function Webdesk() {
     }
   }
 
+  // [0.0.1225] Seleção de mensagens para exclusão em lote (Apenas Administrador)
+  const handleEnterSelectionMode = () => {
+    setSelectionMode(true)
+    setSelectedReplyIds([])
+  }
+
+  const handleExitSelectionMode = () => {
+    setSelectionMode(false)
+    setSelectedReplyIds([])
+  }
+
+  const handleToggleSelectReply = (reply: WebdeskReplyModel) => {
+    setSelectedReplyIds((prev) =>
+      prev.includes(reply.id) ? prev.filter((id) => id !== reply.id) : [...prev, reply.id],
+    )
+  }
+
+  const allMessagesSelected =
+    chatReplies.length > 0 && selectedReplyIds.length >= chatReplies.length
+
+  const handleToggleSelectAllMessages = () => {
+    setSelectedReplyIds(allMessagesSelected ? [] : chatReplies.map((r) => r.id))
+  }
+
+  const handleOpenDeleteSelectedModal = () => {
+    if (selectedReplyIds.length === 0) return
+    setDeleteSelectedStep(1)
+    setDeleteSelectedConfirmText('')
+    setIsDeleteSelectedModalOpen(true)
+  }
+
+  // Executa exclusão somente das mensagens selecionadas na conversa aberta
+  const handleConfirmDeleteSelected = async () => {
+    if (selectedReplyIds.length === 0) return
+    if (deleteSelectedConfirmText.trim().toUpperCase() !== 'APAGAR') {
+      toast({
+        title: 'Palavra de confirmação incorreta',
+        description: 'Digite exatamente APAGAR para confirmar.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const idsToDelete = [...selectedReplyIds]
+    try {
+      setDeletingSelectedLoading(true)
+      const result = await deleteSelectedWebdeskReplies(idsToDelete)
+
+      // Remove da lista apenas as mensagens apagadas; conversa e demais mensagens permanecem
+      setChatReplies((prev) => prev.filter((r) => !idsToDelete.includes(r.id)))
+      handleExitSelectionMode()
+      setIsDeleteSelectedModalOpen(false)
+      setDeleteSelectedConfirmText('')
+      setDeleteSelectedStep(1)
+      loadTicketsAndLatestReplies(true)
+
+      toast({
+        title: 'Mensagens apagadas!',
+        description:
+          result.failed > 0
+            ? `${result.deleted} mensagem(ns) excluída(s). ${result.failed} não puderam ser excluídas.`
+            : `${result.deleted} mensagem(ns) excluída(s) com anexos. As demais mensagens da conversa foram preservadas.`,
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao apagar mensagens selecionadas',
+        description: err.message || 'Falha ao excluir as mensagens marcadas.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDeletingSelectedLoading(false)
+    }
+  }
+
   // Mudança rápida de status do chamado
   const handleQuickStatusChange = async (newStatus: TicketStatus) => {
     if (!activeTicket || activeTicket.status === newStatus) return
@@ -1095,18 +1182,42 @@ export default function Webdesk() {
             </div>
 
             <div className="flex items-center gap-1">
-              {/* Botão Apagar Todas as Conversas (Apenas Administrador) */}
+              {/* Botão de Exclusão: Selecionadas / Tudo (Apenas Administrador) */}
               {isAdmin && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleOpenDeleteAllModal}
-                  className="h-8 px-2 rounded-lg border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-semibold flex items-center gap-1 shadow-xs"
-                  title="Apagar todas as conversas do chat (Ação de Administrador)"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span className="hidden lg:inline text-[11px]">Apagar Tudo</span>
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-2 rounded-lg border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-semibold flex items-center gap-1 shadow-xs"
+                      title="Opções de exclusão do chat: mensagens selecionadas ou tudo (Ação de Administrador)"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span className="hidden lg:inline text-[11px]">Apagar</span>
+                      <ChevronLeft className="h-3 w-3 -rotate-90 opacity-60" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="text-xs w-60">
+                    <DropdownMenuLabel className="text-[10px] uppercase font-bold text-slate-500">
+                      Exclusão de Mensagens
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={handleEnterSelectionMode}
+                      className="flex items-center gap-2.5 text-xs cursor-pointer"
+                    >
+                      <ListChecks className="h-4 w-4 text-[#2070A0]" />
+                      <span>Selecionar mensagens para apagar</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={handleOpenDeleteAllModal}
+                      className="flex items-center gap-2.5 text-xs cursor-pointer text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400 focus:bg-red-50 dark:focus:bg-red-950/30"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span>Apagar tudo</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
 
               {/* Botão Nova Conversa */}
@@ -1431,6 +1542,47 @@ export default function Webdesk() {
                 </div>
               </div>
 
+              {/* [0.0.1225] Barra de seleção de mensagens (Apenas Administrador) */}
+              {selectionMode && (
+                <div className="p-2 bg-[#2070A0]/10 dark:bg-[#2070A0]/20 border-b border-[#2070A0]/30 flex flex-wrap items-center justify-between gap-2 z-10 animate-in fade-in">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      checked={allMessagesSelected}
+                      onCheckedChange={handleToggleSelectAllMessages}
+                      aria-label="Selecionar todas as mensagens da conversa"
+                      className="bg-white dark:bg-slate-900 border-slate-400 dark:border-slate-600"
+                    />
+                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                      {allMessagesSelected ? 'Desmarcar todas' : 'Selecionar todas'} (
+                      {selectedReplyIds.length} selecionada
+                      {selectedReplyIds.length === 1 ? '' : 's'})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      onClick={handleOpenDeleteSelectedModal}
+                      disabled={selectedReplyIds.length === 0}
+                      className="h-7 px-2.5 text-[11px] font-semibold"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 mr-1" />
+                      Apagar selecionadas
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={handleExitSelectionMode}
+                      className="h-7 px-2.5 text-[11px] text-slate-600 dark:text-slate-300"
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               {/* Barra de Busca dentro da Conversa */}
               {chatSearchOpen && (
                 <div className="p-2.5 bg-white dark:bg-[#161D22] border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 z-10 animate-in fade-in">
@@ -1561,6 +1713,9 @@ export default function Webdesk() {
                         isAdmin={isAdmin}
                         searchQuery={chatSearchQuery}
                         formatTime={formatChatTime}
+                        selectionMode={selectionMode}
+                        isSelected={selectedReplyIds.includes(item.reply.id)}
+                        onToggleSelect={handleToggleSelectReply}
                         onReplyQuote={(rep) => {
                           setReplyingTo(rep)
                           if (textareaRef.current) textareaRef.current.focus()
@@ -2210,6 +2365,152 @@ export default function Webdesk() {
                     </>
                   ) : (
                     'CONFIRMAR E APAGAR TUDO'
+                  )}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 8: Apagar Mensagens Selecionadas (Dupla Confirmação - Administrador) */}
+      <Dialog
+        open={isDeleteSelectedModalOpen}
+        onOpenChange={(open) => {
+          if (!deletingSelectedLoading) {
+            setIsDeleteSelectedModalOpen(open)
+            if (!open) {
+              setDeleteSelectedStep(1)
+              setDeleteSelectedConfirmText('')
+            }
+          }
+        }}
+      >
+        <DialogContent className="max-w-md rounded-2xl p-6">
+          {deleteSelectedStep === 1 ? (
+            <>
+              <DialogHeader>
+                <div className="flex items-center gap-2.5 mb-1 text-red-600">
+                  <div className="p-2 rounded-xl bg-red-100 dark:bg-red-950/50">
+                    <Trash2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <DialogTitle className="font-bold text-base text-red-600">
+                      Apagar Mensagens Selecionadas?
+                    </DialogTitle>
+                    <span className="text-[11px] font-semibold tracking-wider text-red-500 uppercase">
+                      Passo 1 de 2 • Confirmação de Administrador
+                    </span>
+                  </div>
+                </div>
+                <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 pt-1 leading-relaxed">
+                  Esta ação é{' '}
+                  <strong className="text-red-600 dark:text-red-400">IRREVERSÍVEL</strong> e
+                  excluirá definitivamente do banco de dados apenas as mensagens marcadas:
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="my-3 p-3.5 bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 rounded-xl space-y-2 text-xs text-red-900 dark:text-red-200">
+                <div className="flex items-center justify-between font-semibold border-b border-red-200/60 dark:border-red-900/40 pb-2">
+                  <span>Mensagens selecionadas nesta conversa:</span>
+                  <span className="font-bold text-sm">{selectedReplyIds.length}</span>
+                </div>
+                <p className="text-[11px] text-red-700 dark:text-red-300 pt-1">
+                  • Somente as mensagens marcadas serão apagadas — as demais mensagens e a conversa
+                  serão preservadas.
+                  <br />• Os anexos das mensagens apagadas (áudios, imagens, PDFs, DXF/DWG) serão
+                  excluídos fisicamente.
+                  <br />• Nenhuma outra conversa do chat será afetada.
+                </p>
+              </div>
+
+              <DialogFooter className="pt-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsDeleteSelectedModalOpen(false)}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setDeleteSelectedStep(2)}
+                  className="bg-red-600 hover:bg-red-700 text-white font-semibold"
+                >
+                  Continuar para Confirmação
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <div className="flex items-center gap-2.5 mb-1 text-red-600">
+                  <div className="p-2 rounded-xl bg-red-100 dark:bg-red-950/50">
+                    <Trash2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <DialogTitle className="font-bold text-base text-red-600">
+                      Confirmação Final de Exclusão
+                    </DialogTitle>
+                    <span className="text-[11px] font-semibold tracking-wider text-red-500 uppercase">
+                      Passo 2 de 2 • Digite para Confirmar
+                    </span>
+                  </div>
+                </div>
+                <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 pt-1 leading-relaxed">
+                  Para autorizar a exclusão permanente das {selectedReplyIds.length} mensagem(ns)
+                  selecionada(s), digite{' '}
+                  <strong className="text-red-600 dark:text-red-400 font-bold select-all">
+                    APAGAR
+                  </strong>{' '}
+                  no campo abaixo:
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-2 py-3">
+                <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Palavra de confirmação:
+                </Label>
+                <Input
+                  value={deleteSelectedConfirmText}
+                  onChange={(e) => setDeleteSelectedConfirmText(e.target.value)}
+                  placeholder="Digite APAGAR"
+                  className="text-center font-bold tracking-widest text-sm uppercase border-red-300 dark:border-red-900 focus-visible:ring-red-500"
+                  autoFocus
+                  disabled={deletingSelectedLoading}
+                />
+              </div>
+
+              <DialogFooter className="pt-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDeleteSelectedStep(1)}
+                  disabled={deletingSelectedLoading}
+                >
+                  Voltar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleConfirmDeleteSelected}
+                  disabled={
+                    deletingSelectedLoading ||
+                    selectedReplyIds.length === 0 ||
+                    deleteSelectedConfirmText.trim().toUpperCase() !== 'APAGAR'
+                  }
+                  className="bg-red-600 hover:bg-red-700 text-white font-semibold"
+                >
+                  {deletingSelectedLoading ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                      Apagando Mensagens...
+                    </>
+                  ) : (
+                    `CONFIRMAR E APAGAR (${selectedReplyIds.length})`
                   )}
                 </Button>
               </DialogFooter>

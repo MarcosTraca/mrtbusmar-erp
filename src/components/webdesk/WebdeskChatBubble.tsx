@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Sparkles,
 } from 'lucide-react'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -87,6 +88,9 @@ interface WebdeskChatBubbleProps {
   onCopy: (reply: WebdeskReplyModel) => void
   onStartEdit: (reply: WebdeskReplyModel) => void
   onRequestDelete: (reply: WebdeskReplyModel) => void
+  selectionMode: boolean
+  isSelected: boolean
+  onToggleSelect: (reply: WebdeskReplyModel) => void
 }
 
 export const WebdeskChatBubble: React.FC<WebdeskChatBubbleProps> = ({
@@ -100,6 +104,9 @@ export const WebdeskChatBubble: React.FC<WebdeskChatBubbleProps> = ({
   onCopy,
   onStartEdit,
   onRequestDelete,
+  selectionMode,
+  isSelected,
+  onToggleSelect,
 }) => {
   const canEdit = isMe || isAdmin
   const canDelete = isMe || isAdmin
@@ -144,7 +151,20 @@ export const WebdeskChatBubble: React.FC<WebdeskChatBubbleProps> = ({
   }
 
   return (
-    <div className={`flex w-full ${isMe ? 'justify-end' : 'justify-start'}`}>
+    <div
+      className={`flex w-full items-center gap-2 ${
+        isSelected ? 'bg-[#2070A0]/10 rounded-xl transition-colors' : ''
+      } ${isMe ? 'justify-end' : 'justify-start'}`}
+    >
+      {/* [0.0.1225] Checkbox de seleção para exclusão em lote (apenas Administrador) */}
+      {selectionMode && (
+        <Checkbox
+          checked={isSelected}
+          onCheckedChange={() => onToggleSelect(reply)}
+          aria-label={`Selecionar mensagem de ${reply.author_name} para exclusão`}
+          className="bg-white dark:bg-slate-900 border-slate-400 dark:border-slate-600"
+        />
+      )}
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <div

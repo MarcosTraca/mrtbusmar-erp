@@ -436,6 +436,43 @@ export async function deleteTicketReply(id: string): Promise<boolean> {
   return await pb.collection('webdesk_replies').delete(id)
 }
 
+export interface DeleteSelectedRepliesResult {
+  deleted: number
+  failed: number
+}
+
+/**
+ * [0.0.1225] Apaga SOMENTE as mensagens selecionadas (webdesk_replies),
+ * preservando as conversas (webdesk_tickets) e as demais mensagens.
+ * Mesmo endpoint e mesmo padrão em blocos (chunks) do "apagar tudo":
+ * o PocketBase remove fisicamente os anexos gravados em campos de arquivo.
+ */
+export async function deleteSelectedWebdeskReplies(
+  ids: string[],
+): Promise<DeleteSelectedRepliesResult> {
+  let deleted = 0
+  let failed = 0
+
+  const uniqueIds = Array.from(new Set(ids.filter(Boolean)))
+  const chunkSize = 20
+  for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+    const chunk = uniqueIds.slice(i, i + chunkSize)
+    await Promise.all(
+      chunk.map(async (id) => {
+        try {
+          await pb.collection('webdesk_replies').delete(id)
+          deleted++
+        } catch (e) {
+          console.warn(`Erro ao excluir mensagem selecionada ${id}:`, e)
+          failed++
+        }
+      }),
+    )
+  }
+
+  return { deleted, failed }
+}
+
 export interface WebdeskStats {
   ticketsCount: number
   repliesCount: number
