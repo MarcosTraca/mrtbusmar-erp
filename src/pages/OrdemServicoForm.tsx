@@ -247,6 +247,8 @@ import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/or
 import { calcOverdueFees, getFinanceFeesSettings } from '@/services/financeFees'
 // [0.0.1071] fonte única da lista de status de produção (OS = Produção – Distribuição)
 import { ORDER_PRODUCTION_STATUS_OPTIONS, toUnifiedOrderStatus } from '@/lib/executionUnitStatus'
+// [0.0.1211] anexos de NF (XML/PDF) e pedido de compra (OC) vindos do FINANCEIRO
+import { loadFinanceLinkedAttachments } from '@/lib/financeLinkedAttachments'
 
 // [0.0.1071] Lista UNIFICADA de status de produção (mesma fonte da Distribuição):
 // enunciado, normalização de legados e rótulos vêm de src/lib/executionUnitStatus.ts —
@@ -1897,6 +1899,10 @@ export function OrdemServicoForm() {
   const [drawingsAttachments, setDrawingsAttachments] = useState<OrderAttachmentItem[]>([])
   const [fiscalAttachments, setFiscalAttachments] = useState<OrderAttachmentItem[]>([])
   const [otherAttachments, setOtherAttachments] = useState<OrderAttachmentItem[]>([])
+  // [0.0.1211] Anexos de NF (XML/PDF) e pedido de compra (OC) vindos do Financeiro
+  const [financeLinkedAttachments, setFinanceLinkedAttachments] = useState<OrderAttachmentItem[]>(
+    [],
+  )
 
   // Refs de arquivos
   const drawingsInputRef = useRef<HTMLInputElement>(null)
@@ -3159,6 +3165,22 @@ export function OrdemServicoForm() {
           setDrawingsAttachments(ord.attachments_data.filter((a) => a.category === 'drawings'))
           setFiscalAttachments(ord.attachments_data.filter((a) => a.category === 'fiscal_orders'))
           setOtherAttachments(ord.attachments_data.filter((a) => a.category === 'others'))
+        }
+
+        // [0.0.1211] Anexos de NOTA FISCAL (XML/PDF) e PEDIDO DE COMPRA (OC) anexados
+        // pelo FINANCEIRO (finance_entries): aparecem no bloco 2 da OS ("Anexar Pedido
+        // de Compra e Nota") como itens somente-leitura — download pelo mesmo
+        // resolvedor 0.0.1199 sobre o campo 'files' do finance_entry. Falha de rede
+        // devolve [] e nunca derruba a carga da OS.
+        try {
+          loadFinanceLinkedAttachments({
+            serviceOrderId: id,
+            orderNumber: officialNumOnLoad,
+          }).then((finAtts) => {
+            setFinanceLinkedAttachments(finAtts)
+          })
+        } catch (finAttErr) {
+          console.warn('Erro ao carregar anexos do Financeiro para a OS:', finAttErr)
         }
 
         // Armazena cópia fiel do estado inicial para diff de alterações no histórico
@@ -9506,46 +9528,77 @@ export function OrdemServicoForm() {
                           </div>
 
                           <div className="space-y-1.5 pt-3 min-h-[90px]">
-                            {fiscalAttachments.length === 0 ? (
+                            {fiscalAttachments.length === 0 &&
+                            financeLinkedAttachments.length === 0 ? (
                               <p className="text-[11px] text-[#6E7A68] italic py-2">
                                 Nenhum pedido de compra ou NF anexada.
                               </p>
                             ) : (
-                              fiscalAttachments.map((att) => (
-                                <div
-                                  key={att.id}
-                                  className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
-                                >
-                                  <div className="flex items-center gap-1.5 truncate min-w-0">
-                                    <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
-                                    <span className="truncate font-mono text-[11px]">
-                                      {att.name}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <button
-                                      type="button"
-                                      onClick={() => downloadOrderAttachment(att, orderRecord)}
-                                      className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
-                                      title="Baixar anexo"
-                                    >
-                                      <Download className="h-3.5 w-3.5" />
-                                    </button>
-                                    {canDeleteFiles && (
+                              <>
+                                {fiscalAttachments.map((att) => (
+                                  <div
+                                    key={att.id}
+                                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                                  >
+                                    <div className="flex items-center gap-1.5 truncate min-w-0">
+                                      <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
+                                      <span className="truncate font-mono text-[11px]">
+                                        {att.name}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-1 shrink-0">
                                       <button
                                         type="button"
-                                        onClick={() =>
-                                          handleRemoveAttachment('fiscal_orders', att.id)
-                                        }
-                                        className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
-                                        title="Remover anexo"
+                                        onClick={() => downloadOrderAttachment(att, orderRecord)}
+                                        className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
+                                        title="Baixar anexo"
                                       >
-                                        <X className="h-3.5 w-3.5" />
+                                        <Download className="h-3.5 w-3.5" />
                                       </button>
-                                    )}
+                                      {canDeleteFiles && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleRemoveAttachment('fiscal_orders', att.id)
+                                          }
+                                          className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
+                                          title="Remover anexo"
+                                        >
+                                          <X className="h-3.5 w-3.5" />
+                                        </button>
+                                      )}
+                                    </div>
                                   </div>
-                                </div>
-                              ))
+                                ))}
+                                {/* [0.0.1211] anexos vindos do FINANCEIRO (NF XML/PDF + pedido
+                                    de compra OC) — somente leitura, geridos no Financeiro */}
+                                {financeLinkedAttachments.map((att) => (
+                                  <div
+                                    key={att.id}
+                                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#EFF6FA] border border-[#A5CBE3] text-xs"
+                                  >
+                                    <div className="flex items-center gap-1.5 truncate min-w-0">
+                                      <FileText className="h-3.5 w-3.5 text-[#2070A0] shrink-0" />
+                                      <span className="truncate font-mono text-[11px]">
+                                        {att.name}
+                                      </span>
+                                      <span className="shrink-0 text-[9px] font-bold uppercase bg-[#2070A0] text-white px-1.5 py-0.5 rounded">
+                                        Financeiro
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => downloadOrderAttachment(att, null)}
+                                        className="text-[#2070A0] hover:text-[#185880] hover:bg-white p-1 rounded-md transition-colors"
+                                        title="Baixar anexo (Financeiro)"
+                                      >
+                                        <Download className="h-3.5 w-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </>
                             )}
                           </div>
                         </div>

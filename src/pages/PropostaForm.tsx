@@ -1525,6 +1525,13 @@ export default function PropostaForm() {
             const rawAtts = Array.isArray(prop.attachments_data) ? prop.attachments_data : []
             setDrawingsAttachments(rawAtts.filter((a) => a.category === 'drawings'))
             setFiscalAttachments(rawAtts.filter((a) => a.category === 'fiscal_orders'))
+            // [0.0.1211] Anexos de NOTA FISCAL (XML/PDF) anexados pelo FINANCEIRO
+            // (finance_entries vinculados a esta PS): bloco 2, somente-leitura.
+            loadFinanceLinkedAttachments({ proposalNumber: officialNumberRef.current })
+              .then((finAtts) => setFinanceLinkedAttachments(finAtts))
+              .catch((finAttErr) =>
+                console.warn('Erro ao carregar anexos do Financeiro para a PS:', finAttErr),
+              )
             setReceiptAttachments(
               rawAtts.filter(
                 (a) =>
