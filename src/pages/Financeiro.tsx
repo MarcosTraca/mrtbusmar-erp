@@ -160,10 +160,10 @@ import {
 // [0.0.1222] Forma de quitação: opções vêm das formas JÁ CADASTRADAS (payment_methods),
 // pré-preenchimento via getFinanceQuitacao e sync fire-and-forget Financeiro → OS.
 import {
-  FINANCE_QUITACAO_FIELD,
   extractQuitacaoOptionsFromPaymentMethods,
   getFinanceQuitacao,
   mergeQuitacaoOptions,
+  normalizeQuitacaoValue,
   syncQuitacaoToServiceOrder,
 } from '@/lib/financeQuitacao'
 
@@ -1120,11 +1120,12 @@ export default function Financeiro() {
     } else {
       setOrderLinkedAttachments([])
     }
-    // [0.0.1222] Hint da forma vinda da OS (payment_modalities) para o quitação
+    // [0.0.1223] Hint da forma vinda da OS (payment_modalities) para o quitação —
+    // normalizeQuitacaoValue exibe múltiplos valores corretamente (array/JSON)
     setOrderQuitacaoHint(() => {
       if (!orderId) return ''
       const order = serviceOrders.find((o) => o.id === orderId)
-      return order?.payment_modalities ? String(order.payment_modalities) : ''
+      return normalizeQuitacaoValue(order?.payment_modalities)
     })
     if (!orderId) {
       setFormOrderNumber('')

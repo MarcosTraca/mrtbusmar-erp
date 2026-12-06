@@ -22,6 +22,7 @@ import { ServiceOrderModel } from '@/services/serviceOrders'
 import { ClientModel } from '@/services/clients'
 import { FinanceFiscalBalloon } from '@/components/FinanceFiscalBalloon'
 import { formatDateTime2Digits } from '@/lib/formatters'
+import { getFinanceQuitacao, normalizeQuitacaoValue } from '@/lib/financeQuitacao'
 
 // [0.0.847] Percentuais legais (TAXA E JUROS) — defaults enquanto os reais de
 // finance_fees_settings não chegam; [0.0.848] a tela Financeiro passa os reais
@@ -86,6 +87,12 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
   const attachments = entry.attachments || []
   const attachmentsMeta = (entry.attachments_meta as FinanceAttachmentMeta[]) || []
   const canSettle = isReceivable ? canSettleReceivable : canSettlePayable
+
+  // [0.0.1223] Badge da forma de quitação: prioriza o valor PRÓPRIO do lançamento
+  // (quitacao_forma) e, quando vazio, a forma vinda da OS vinculada
+  // (payment_modalities via getFinanceQuitacao). Só aparece quando houver valor.
+  const ownQuitacao = normalizeQuitacaoValue(entry.quitacao_forma)
+  const quitacaoBadge = ownQuitacao || getFinanceQuitacao(entry)
 
   return (
     <tr
@@ -467,6 +474,14 @@ export const FinanceEntryRow: React.FC<FinanceEntryRowProps> = ({
             >
               <ThumbsDown className="h-3.5 w-3.5 fill-current" />
             </button>
+          )}
+          {quitacaoBadge && (
+            <span
+              className="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold border w-fit uppercase bg-[#E5EFF6] dark:bg-[#1B2838] text-[#2070A0] dark:text-[#64B5F6] border-[#2070A0]/40"
+              title={`FORMA DE QUITAÇÃO: ${quitacaoBadge.toUpperCase()}`}
+            >
+              {quitacaoBadge}
+            </span>
           )}
         </div>
       </td>
