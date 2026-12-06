@@ -3935,34 +3935,36 @@ export default function PropostaForm() {
           loadHistory(id)
         })
 
-        const syncResult = await syncPromise
-        // [0.0.1206] syncProposalToLinkedOrder devolve NULL quando a PS não tem OS
-        // vinculada (caso da PS 2472/26) — o 'in' sobre null derrubava o SAVE
-        // INTEIRO com "Cannot use 'in' operator to search for 'syncError' in null".
-        // Null-check antes do 'in' e falha de sync NUNCA falha o save (só avisa).
-        const syncResultObj =
-          syncResult && typeof syncResult === 'object'
-            ? (syncResult as Record<string, unknown>)
-            : null
-        const hadSyncError = syncResultObj !== null && 'syncError' in syncResultObj
-        const syncedOsInfo = hadSyncError
-          ? null
-          : (syncResult as { orderId: string; orderNumber: string } | null)
-        if (hadSyncError) {
-          toast({
-            title: 'Aviso de sincronização',
-            description: 'Proposta salva, mas houve falha ao atualizar a OS vinculada.',
-            variant: 'destructive',
+        // [0.0.1209] pós-save em BACKGROUND (fire-and-forget, mesmo padrão da OS em
+        // 0.0.1208): o toast de sucesso sai AGORA, assim que o registro e o upload dos
+        // anexos gravaram — o sync PS↔OS não pode atrasá-lo nem falhá-lo.
+        void syncPromise
+          .then((syncResult) => {
+            // [0.0.1206] syncProposalToLinkedOrder devolve NULL quando a PS não tem OS
+            // vinculada — null-check antes do 'in' e falha de sync nunca falha o save.
+            const syncResultObj =
+              syncResult && typeof syncResult === 'object'
+                ? (syncResult as Record<string, unknown>)
+                : null
+            const hadSyncError = syncResultObj !== null && 'syncError' in syncResultObj
+            const syncedOsInfo = hadSyncError
+              ? null
+              : (syncResult as { orderId: string; orderNumber: string } | null)
+            if (hadSyncError) {
+              toast({
+                title: 'Aviso de sincronização',
+                description: 'Proposta salva, mas houve falha ao atualizar a OS vinculada.',
+                variant: 'destructive',
+              })
+            }
           })
-        }
-
-        const successDesc = syncedOsInfo
-          ? `Proposta salva — OS nº ${syncedOsInfo.orderNumber} atualizada automaticamente.`
-          : `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva com sucesso.`
+          .catch((postErr) => {
+            console.warn('Falha no pós-save da PS (sync):', postErr)
+          })
 
         toast({
           title: 'Proposta atualizada',
-          description: successDesc,
+          description: `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva com sucesso.`,
         })
       } else {
         saved = await createServiceProposal(payload)
