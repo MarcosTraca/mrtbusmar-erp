@@ -100,6 +100,7 @@ import {
   deleteProposalInternalComment,
   parseProposalInternalComments,
   checkProposalLinkedServiceOrder,
+  resolveProposalLinkedOrderForSave,
   INVOICE_TYPES,
   type ServiceProposalModel,
   type ServiceProposalStatus,
@@ -3641,6 +3642,9 @@ export default function PropostaForm() {
         internal_comments: internalComments,
         proposal_seq: proposalSeq,
         proposal_year: proposalYear,
+        // [0.0.1204] manda o share_token do registro carregado — evita o getOne
+        // interno de share_token em updateServiceProposal a cada edição
+        ...(proposalRecord?.share_token ? { share_token: proposalRecord.share_token } : {}),
         client: clientId,
         status: isApprovedStatus ? 'aceita' : status,
         commercial_status: commercialStatus,
@@ -3918,27 +3922,17 @@ export default function PropostaForm() {
         }
 
         // Log automático de alteração no histórico (try/catch silencioso, não bloqueia o fluxo)
-        try {
-          const detailStr =
-            diffChanges.length > 0
-              ? diffChanges.join('; ').toUpperCase()
-              : 'DADOS DA PROPOSTA ATUALIZADOS'
-          await recordProposalHistory({
-            proposal_id: id,
-            usuario: currentUserName,
-            acao: 'ALTERAÇÃO',
-            detalhe: detailStr,
-          })
-          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
-          loadHistory(id)
-        } catch (histErr) {
-          console.warn('Erro ao registrar histórico de alteração:', histErr)
-        }
-
-        // Sincronização automática Proposta -> OS vinculada (se houver)
-        let syncedOsInfo: { orderId: string; orderNumber: string } | null = null
-        try {
-          syncedOsInfo = await syncProposalToLinkedOrder(id, {
+        // [0.0.1204] histórico, notificações e sincronismo com a OS rodam em PARALELO
+        // (antes eram sequenciais: até 4 chamadas de rede encadeadas depois do save).
+        // Todos dependem apenas do save que JÁ aconteceu — o resultado exibido no
+        // toast espera o sync, que é o único com mensagem na tela.
+        const detailStr =
+          diffChanges.length > 0
+            ? diffChanges.join('; ').toUpperCase()
+            : 'DADOS DA PROPOSTA ATUALIZADOS'
+        const syncPromise = syncProposalToLinkedOrder(
+          id,
+          {
             ...payload,
             client: clientId,
             items,
@@ -3951,9 +3945,86 @@ export default function PropostaForm() {
             card_brand: cardBrand,
             authorization_status: effectiveAuthStatus,
             installments_data: installments,
-          })
-        } catch (syncErr) {
+          },
+          // [0.0.1204] vínculo e OS pré-resolvidos pela tela — sem getOne/buscas de rede
+          preloadedLinkedOrder
+            ? { linked: preloadedLinkedOrder, orderRec: preloadedLinkedOrderRec }
+            : undefined,
+        ).catch((syncErr) => {
           console.warn('Falha na sincronização Proposta -> OS vinculada:', syncErr)
+          return { syncError: syncErr as unknown }
+        })
+
+        const historyPromise = recordProposalHistory({
+          proposal_id: id,
+          usuario: currentUserName,
+          acao: 'ALTERAÇÃO',
+          detalhe: detailStr,
+        }).catch((histErr) => {
+          console.warn('Erro ao registrar histórico de alteração:', histErr)
+        })
+
+        historyPromise.then(() => {
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        })
+
+        // Se o status comercial mudou para Aprovada ou Não Aprovada, dispara notificação específica sem duplicata
+        const prevComm = (prev?.commercial_status || '').trim().toUpperCase()
+        const nextComm = (commercialStatus || '').trim().toUpperCase()
+        if (prevComm !== nextComm) {
+          if (nextComm.startsWith('APROVAD')) {
+            try {
+              const { createProposalApprovalNotification } =
+                await import('@/services/notifications')
+              const clientObj = clients.find((c) => c.id === clientId)
+              const clientName = clientObj?.name || selectedClient?.name || 'Cliente'
+              await createProposalApprovalNotification({
+                proposalId: id,
+                proposalNumber: officialNumber,
+                clientName,
+                total: totalAmount,
+                approvedAt: new Date().toISOString(),
+                status: 'Aprovada',
+                responsibleName: user?.name || user?.email || orderResponsible || 'Comercial',
+                localExecucao:
+                  (prev?.local_execucao as string) ||
+                  (user?.unidade === 'FILIAL' ? 'Filial' : 'Matriz'),
+                orderNumber: currentRefOrder,
+              })
+            } catch (notifErr) {
+              console.warn('Erro ao disparar notificação de aprovação:', notifErr)
+            }
+          } else if (nextComm.startsWith('NÃO APROVAD') || nextComm.startsWith('NAO APROVAD')) {
+            try {
+              const { createProposalApprovalNotification } =
+                await import('@/services/notifications')
+              const clientObj = clients.find((c) => c.id === clientId)
+              const clientName = clientObj?.name || selectedClient?.name || 'Cliente'
+              await createProposalApprovalNotification({
+                proposalId: id,
+                proposalNumber: officialNumber,
+                clientName,
+                total: totalAmount,
+                approvedAt: new Date().toISOString(),
+                status: 'Não Aprovada',
+                responsibleName: user?.name || user?.email || orderResponsible || 'Comercial',
+                localExecucao:
+                  (prev?.local_execucao as string) ||
+                  (user?.unidade === 'FILIAL' ? 'Filial' : 'Matriz'),
+              })
+            } catch (notifErr) {
+              console.warn('Erro ao disparar notificação de não aprovação:', notifErr)
+            }
+          }
+        }
+
+        const syncResult = await syncPromise
+        const syncedOsInfo =
+          'syncError' in syncResult
+            ? null
+            : (syncResult as { orderId: string; orderNumber: string } | null)
+        if ('syncError' in syncResult) {
           toast({
             title: 'Aviso de sincronização',
             description: 'Proposta salva, mas houve falha ao atualizar a OS vinculada.',

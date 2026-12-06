@@ -974,6 +974,19 @@ export async function getServiceProposalById(id: string): Promise<ServiceProposa
   }
 }
 
+// [0.0.1204] Cache em memória do share_token por id: updateServiceProposal só
+// precisa buscar o token quando o chamador não o manda; evita um getOne extra
+// a cada gravação nas telas que gravam sem o registro completo.
+const shareTokenCache = new Map<string, string>()
+
+// [0.0.1204] Cache em memória da lista canônica de tipos de serviço: a chamada
+// de rede (getProductionTypes) acontecia a cada gravação da PS/OS; a lista só
+// muda quando o cadastro de tipos muda. Invalidável por invalidateCanonicalTypesCache().
+let cachedCanonicalTypes: string[] | null = null
+export function invalidateCanonicalTypesCache(): void {
+  cachedCanonicalTypes = null
+}
+
 export async function createServiceProposal(
   data: Partial<ServiceProposalModel>,
 ): Promise<ServiceProposalModel> {
@@ -1066,6 +1079,8 @@ export async function createServiceProposal(
   const created = await pb.collection('service_proposals').create<ServiceProposalModel>(payload, {
     expand: 'client',
   })
+  // [0.0.1204] registra o token criado no cache p/ updates futuros sem getOne
+  if (created.share_token) shareTokenCache.set(created.id, created.share_token)
   return {
     ...created,
     items: parseProposalItems(created.items),
@@ -1111,15 +1126,28 @@ export async function updateServiceProposal(
   }
   if (!payload.share_token) {
     // Garante que a proposta sempre tenha share_token persistido
-    try {
-      const existing = await pb
-        .collection('service_proposals')
-        .getOne<ServiceProposalModel>(id, { fields: 'share_token' })
-      if (!existing.share_token) {
+    // [0.0.1204] cache em memória: o form de edição já manda o share_token do
+    // registro carregado, então este getOne só roda quando o token não veio
+    // (telas que gravam sem o registro completo em mãos) — e mesmo ele agora
+    // é evitado para IDs já conhecidos nesta sessão.
+    const cached = shareTokenCache.get(id)
+    if (cached) {
+      payload.share_token = cached
+    } else {
+      try {
+        const existing = await pb
+          .collection('service_proposals')
+          .getOne<ServiceProposalModel>(id, { fields: 'share_token' })
+        if (existing.share_token) {
+          payload.share_token = existing.share_token
+          shareTokenCache.set(id, existing.share_token)
+        } else {
+          payload.share_token = await generateUniqueShareToken()
+          shareTokenCache.set(id, payload.share_token)
+        }
+      } catch (_) {
         payload.share_token = await generateUniqueShareToken()
       }
-    } catch (_) {
-      payload.share_token = await generateUniqueShareToken()
     }
   }
   if (payload.items !== undefined) {
@@ -1162,7 +1190,14 @@ export async function updateServiceProposal(
 
   // Mesma regra da carga: parseia com os tipos cadastrados no banco para não descartar
   // serviceTypes personalizados salvos (fallback DEFAULT faria os serviços sumirem ao recarregar).
-  const canonicalTypes = await getCanonicalProductionTypeNames()
+  // [0.0.1204] cache do getCanonicalProductionTypeNames — a chamada de rede
+  // (getProductionTypes) acontecia a CADA gravação; a lista canônica muda
+  // apenas quando o cadastro de tipos muda. Parse de item é só formatação.
+  let canonicalTypes = cachedCanonicalTypes
+  if (!canonicalTypes) {
+    canonicalTypes = await getCanonicalProductionTypeNames()
+    cachedCanonicalTypes = canonicalTypes
+  }
   return {
     ...updated,
     items: parseProposalItems(updated.items, canonicalTypes),
@@ -1330,6 +1365,10 @@ export async function rejectProposalByClient(
  * application/octet-stream, também aceito pelo campo).
  */
 function commentDataUrlToBlob(dataUrl: string): Blob {
+  // [0.0.1204] tolerante a não-data-URL (chamadores podem passar URL http legada)
+  if (!dataUrl || !dataUrl.startsWith('data:')) {
+    return new Blob([], { type: 'application/octet-stream' })
+  }
   const [meta, b64] = dataUrl.split(',')
   const mimeMatch = meta ? meta.match(/data:([^;]+)/) : null
   const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream'
@@ -1909,6 +1948,72 @@ export async function checkProposalLinkedServiceOrder(
   }
 }
 
+/**
+ * [0.0.1204] Resolve o vínculo PS → OS com o mínimo de chamadas de rede para uso
+ * no salvamento (a checagem completa com getOne do registro da PS acontecia a cada
+ * gravação). Ordem: registro da tela → ref_order_number confirmado no banco →
+ * busca por ref_proposal_number. O registro completo da OS é carregado para o sync;
+ * se a OS confirmada não existir mais, devolve null (vínculo órfão).
+ */
+export async function resolveProposalLinkedOrderForSave(
+  proposalId: string,
+  screenRecord?: {
+    refOrderNumber?: string
+    availableOrders?: Array<{ id: string; number?: string; ref_proposal_number?: string }>
+  },
+): Promise<{ linked: { id: string; number: string } | null; orderRec: ServiceOrderModel | null }> {
+  let candidate: { id: string; number: string } | null = null
+
+  // 1) Confirmação imediata pela tela: ordem carregada cujo ref_proposal_number
+  //    aponta para esta PS (mesma regra do sync) e número batendo com o estado.
+  const refNum = (screenRecord?.refOrderNumber || '').trim()
+  if (screenRecord?.availableOrders?.length) {
+    const match = screenRecord.availableOrders.find((o) => {
+      const rp = (o.ref_proposal_number || '').trim()
+      if (!rp) return false
+      return rp === proposalId || (refNum && (o.number || '').trim() === refNum)
+    })
+    if (match?.id && match.number) {
+      candidate = { id: match.id, number: match.number }
+    }
+  }
+
+  // 2) ref_order_number da tela: candidato, mas SÓ se a OS existir de fato
+  //    (0.0.756: o campo é denormalizado e pode ficar órfão).
+  if (!candidate && refNum) {
+    try {
+      const cleanRef = refNum.replace(/'/g, "''")
+      const exists = await pb.collection('service_orders').getFullList({
+        filter: `number = '${cleanRef}' || id = '${cleanRef}'`,
+        limit: 1,
+        fields: 'id,number',
+      })
+      if (exists.length > 0) {
+        candidate = { id: exists[0].id, number: exists[0].number || refNum }
+      }
+    } catch {
+      candidate = null
+    }
+  }
+
+  // 3) Último recurso: busca completa pelo vínculo (não deve acontecer no save —
+  //    a tela já traz availableOrders e refOrderNumber)
+  if (!candidate) {
+    candidate = await checkProposalLinkedServiceOrder(proposalId)
+  }
+
+  if (!candidate) return { linked: null, orderRec: null }
+
+  // Registro completo da OS — única leitura remanescente.
+  try {
+    const orderRec = await pb.collection('service_orders').getOne<ServiceOrderModel>(candidate.id)
+    return { linked: candidate, orderRec }
+  } catch {
+    // Órfã: não considera vínculo (mesma regra 0.0.756)
+    return { linked: null, orderRec: null }
+  }
+}
+
 // Flag em memória para evitar loops de sincronização entre Proposta e OS
 const syncLock = new Set<string>()
 
@@ -1931,19 +2036,31 @@ export interface SyncOrderToProposalOptions {
 export async function syncProposalToLinkedOrder(
   proposalId: string,
   sourceProposal: Partial<ServiceProposalModel>,
+  preloaded?: {
+    linked?: { id: string; number: string } | null
+    orderRec?: ServiceOrderModel | null
+  },
 ): Promise<{ orderId: string; orderNumber: string } | null> {
   const lockKey = `p2o_${proposalId}`
   if (syncLock.has(lockKey)) return null
   syncLock.add(lockKey)
 
   try {
-    const linked = await checkProposalLinkedServiceOrder(proposalId)
+    // [0.0.1204] Vínculo e OS podem vir pré-carregados pelo chamador (PropostaForm/
+    // OrdemServicoForm já têm o registro em mãos) — elimina 1 getOne + 1–3 buscas
+    // de rede a cada gravação. Sem preload, o comportamento é o de antes.
+    const linked =
+      preloaded && preloaded.linked !== undefined
+        ? preloaded.linked
+        : await checkProposalLinkedServiceOrder(proposalId)
     if (!linked || !linked.id) return null
 
     // Busca a OS para verificar status e dados atuais
     let orderRec: ServiceOrderModel
     try {
-      orderRec = await pb.collection('service_orders').getOne<ServiceOrderModel>(linked.id)
+      orderRec =
+        preloaded?.orderRec ||
+        (await pb.collection('service_orders').getOne<ServiceOrderModel>(linked.id))
     } catch {
       return null
     }
@@ -2845,6 +2962,10 @@ export async function syncOrderToLinkedProposal(
  * application/octet-stream, também aceito pelo campo 'files').
  */
 function attachmentDataUrlToBlob(dataUrl: string): Blob {
+  // [0.0.1204] tolerante a não-data-URL (chamadores podem passar URL http legada)
+  if (!dataUrl || !dataUrl.startsWith('data:')) {
+    return new Blob([], { type: 'application/octet-stream' })
+  }
   const [meta, b64] = dataUrl.split(',')
   const mimeMatch = meta ? meta.match(/data:([^;]+)/) : null
   const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream'
@@ -2900,8 +3021,11 @@ async function sanitizeProposalLegacyAttachments(
       const base = (att.name.replace(/\.[^.]+$/, '') || 'arquivo')
         .replace(/[^a-zA-Z0-9_-]/g, '_')
         .slice(-60)
+      // [0.0.1204] 'files+' ANEXA à lista existente (mesma proteção dos outros 4
+      // pontos, 0.0.1201): sem o modificador o multipart SUBSTITUI a lista e o PB
+      // apaga do storage os arquivos que saíram.
       formData.append(
-        'files',
+        'files+',
         attachmentDataUrlToBlob(att.file_data as string),
         `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${base}${ext}`,
       )
@@ -2963,7 +3087,11 @@ export async function uploadProposalAttachment(
 ): Promise<ProposalAttachmentItem[]> {
   if (!proposalId || files.length === 0) return []
 
-  const current = await pb.collection('service_proposals').getOne<any>(proposalId)
+  // [0.0.1204] leitura mínima: só o attachments_data importa aqui (getOne completo
+  // vinha com itens/expansões inteiras só para achar a lista de anexos)
+  const current = await pb
+    .collection('service_proposals')
+    .getOne<any>(proposalId, { fields: 'attachments_data' })
   // [0.0.1118] remove base64 legado do attachments_data antes de mesclar
   const existingAttachments = await sanitizeProposalLegacyAttachments(proposalId, current)
 
@@ -3008,7 +3136,9 @@ export async function uploadProposalAttachment(
       try {
         publicUrl = pb.files.getUrl(updatedRecord, serverFilename)
       } catch {
-        publicUrl = ''
+        // [0.0.1204] com fields='attachments_data' o PB não devolve o campo files —
+        // reconstrói a URL pelo caminho padrão do storage
+        publicUrl = `/api/files/service_proposals/${proposalId}/${serverFilename}`
       }
     }
 

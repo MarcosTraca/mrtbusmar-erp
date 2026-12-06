@@ -55,6 +55,13 @@ export async function createProductionType(
   data: ProductionTypeInput,
 ): Promise<ProductionTypeModel> {
   const cleanName = (data.name || '').trim().toUpperCase()
+  // [0.0.1204] invalida o cache de tipos canônicos (serviceProposals) ao alterar o cadastro
+  try {
+    const { invalidateCanonicalTypesCache } = await import('./serviceProposals')
+    invalidateCanonicalTypesCache()
+  } catch {
+    // import circular tolerado — cache volta a valer na próxima sessão
+  }
   if (!cleanName) {
     throw new Error('NOME DO TIPO DE SERVIÇO É OBRIGATÓRIO.')
   }
@@ -86,6 +93,13 @@ export async function updateProductionType(
   id: string,
   data: Partial<ProductionTypeInput>,
 ): Promise<ProductionTypeModel> {
+  // [0.0.1204] invalida o cache de tipos canônicos (serviceProposals) ao alterar o cadastro
+  try {
+    const { invalidateCanonicalTypesCache } = await import('./serviceProposals')
+    invalidateCanonicalTypesCache()
+  } catch {
+    // import circular tolerado — cache volta a valer na próxima sessão
+  }
   let cleanName: string | undefined = undefined
   if (data.name !== undefined) {
     cleanName = data.name.trim().toUpperCase()
@@ -121,6 +135,13 @@ export async function updateProductionType(
 }
 
 export async function deleteProductionType(id: string): Promise<boolean> {
+  // [0.0.1204] invalida o cache de tipos canônicos (serviceProposals) ao alterar o cadastro
+  try {
+    const { invalidateCanonicalTypesCache } = await import('./serviceProposals')
+    invalidateCanonicalTypesCache()
+  } catch {
+    // import circular tolerado — cache volta a valer na próxima sessão
+  }
   return await pb.collection('production_types').delete(id)
 }
 
