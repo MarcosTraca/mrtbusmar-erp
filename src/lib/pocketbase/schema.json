@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T13:44:43.221Z",
+  "generatedAt": "2026-12-06T14:12:14.623Z",
   "collections": [
     {
       "name": "users",
@@ -8550,6 +8550,12 @@
         {
           "name": "nf_send_history",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quitacao_forma",
+          "type": "text",
           "required": false,
           "system": false
         }
