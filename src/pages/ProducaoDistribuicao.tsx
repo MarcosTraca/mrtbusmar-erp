@@ -52,6 +52,8 @@ import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
 import { useRealtime } from '@/hooks/use-realtime'
 import {
   getServiceOrders,
+  getServiceOrderById,
+  getOrderAttachmentRecordRef,
   type ServiceOrderModel,
   type ServiceOrderItem,
   formatOrderOfficialNumber,
@@ -207,6 +209,15 @@ export default function ProducaoDistribuicao() {
 
   // Vendedor e anexos da OS selecionada
   const [orderSeller, setOrderSeller] = useState<string>('')
+  // [0.0.1210] Ref bruto (id+files) da OS selecionada — o registro da LISTAGEM vem sem
+  // 'files' (fields de perf da 0.0.1185) e sem ele o resolvedor de anexos não reconstrói
+  // file_url legado vazio/404. Carregado junto com a OS completa ao abrir o modal.
+  const [fullOrderAttachmentRef, setFullOrderAttachmentRef] = useState<{
+    id: string
+    collectionId?: string
+    collectionName?: string
+    files?: string[] | string | null
+  } | null>(null)
   const [orderDrawingsAttachments, setOrderDrawingsAttachments] = useState<
     ProposalAttachmentItem[]
   >([])
@@ -702,6 +713,35 @@ export default function ProducaoDistribuicao() {
     setOrderDrawingsAttachments(drawingsAndDocs)
     setOrderTechNotes(order.notes || '')
     setOrderHasNoServicesForUserUnit(false)
+    setFullOrderAttachmentRef(null)
+
+    // [0.0.1210] A listagem NÃO traz attachments_data/files (fields de perf da 0.0.1185):
+    // o registro da listagem chega SEM OS ANEXOS, e o card de desenhos ficava vazio.
+    // Recarrega a OS completa (getServiceOrderById) e repõe os anexos dela; o ref bruto
+    // (id+files) cobre o download dos anexos legados (file_url vazio/404).
+    if (order.id) {
+      try {
+        const [fullOrder, recordRef] = await Promise.all([
+          getServiceOrderById(order.id),
+          getOrderAttachmentRecordRef(order.id),
+        ])
+        const fullAttachments = parseOrderAttachments(
+          (fullOrder as any).attachments_data,
+          (recordRef as any) || (fullOrder as any),
+        )
+        const fullDrawingsAndDocs = fullAttachments.filter(
+          (att) =>
+            att.category === 'drawings' &&
+            (isDocumentOrDrawingAttachment(att) || isImageAttachment(att)),
+        )
+        if (fullDrawingsAndDocs.length > 0 || fullAttachments.length > 0) {
+          setOrderDrawingsAttachments(fullDrawingsAndDocs)
+        }
+        setFullOrderAttachmentRef((recordRef as any) || null)
+      } catch (err) {
+        console.warn('[0.0.1210] Recarga completa da OS para anexos falhou:', err)
+      }
+    }
 
     try {
       const parsedItems = parseOrderItems(order.items)
@@ -3527,7 +3567,12 @@ export default function ProducaoDistribuicao() {
                                 )}
                                 <button
                                   type="button"
-                                  onClick={() => downloadOrderAttachment(att, selectedOrder)}
+                                  onClick={() =>
+                                    downloadOrderAttachment(
+                                      att,
+                                      fullOrderAttachmentRef || (selectedOrder as any),
+                                    )
+                                  }
                                   className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors inline-flex items-center justify-center"
                                   title="BAIXAR ARQUIVO"
                                 >
@@ -3611,7 +3656,10 @@ export default function ProducaoDistribuicao() {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation()
-                  downloadOrderAttachment(previewAttachment, selectedOrder)
+                  downloadOrderAttachment(
+                    previewAttachment,
+                    fullOrderAttachmentRef || (selectedOrder as any),
+                  )
                 }}
                 className="text-white text-xs font-bold uppercase border border-white/40 hover:bg-white/10 rounded-lg px-3 py-1.5 transition-colors"
               >

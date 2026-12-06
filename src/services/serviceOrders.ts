@@ -785,6 +785,32 @@ export async function getServiceOrders(
   return result
 }
 
+/**
+ * [0.0.1210] Bruto do registro (id + campo 'files') SEM parse — é a referência que o
+ * resolvedor de anexos (resolveAttachmentFileUrl) usa para reconstruir/validar o
+ * file_url do anexo contra os arquivos reais do registro. Consumidores que carregam
+ * a OS pela LISTAGEM (sem attachments_data/files no payload, fields da 0.0.1185)
+ * passam este ref ao parseOrderAttachments/downloadOrderAttachment em vez do
+ * registro enxuto da listagem — sem ele, nenhum anexo resolve URL e a Distribuição
+ * fica sem os desenhos da OS.
+ */
+export async function getOrderAttachmentRecordRef(
+  orderId: string,
+): Promise<AttachmentRecordRef | null> {
+  try {
+    const r = await pb.collection('service_orders').getOne<any>(orderId, { fields: 'id,files' })
+    if (!r || !r.id) return null
+    return {
+      id: r.id,
+      collectionId: r.collectionId,
+      collectionName: r.collectionName,
+      files: r.files,
+    }
+  } catch {
+    return null
+  }
+}
+
 export async function getServiceOrderById(id: string): Promise<ServiceOrderModel> {
   const r = await pb.collection('service_orders').getOne<ServiceOrderModel>(id, {
     expand: 'client,responsible_user',
