@@ -691,7 +691,9 @@ export default function ProducaoDistribuicao() {
 
     // [0.0.797] Filtrar anexos DWG, DXF, PDF e IMAGENS (png/jpg/jpeg/webp/gif/svg/bmp)
     // [0.0.800] Somente os anexos do bloco 'drawings' (Anexar desenhos DWG/DXF/PDF + IMG)
-    const allAttachments = parseOrderAttachments(order.attachments_data)
+    // [0.0.1195] recordRef: reconstrói file_url vazio a partir do campo 'files' (legado
+    // 0.0.1194) — sem isso o anexo convertido não tinha URL e o download caía no fallback.
+    const allAttachments = parseOrderAttachments(order.attachments_data, order as any)
     const drawingsAndDocs = allAttachments.filter(
       (att) =>
         att.category === 'drawings' &&
