@@ -89,6 +89,11 @@ export interface FinanceEntryModel extends RecordModel {
   nf_send_history?: unknown
   nf_share_token?: string
 
+  // [0.0.1221/0.0.1222] Forma de quitação (texto livre, máx 120) — a partir da
+  // migração 1750100022_finance_quitacao_forma.js; leitura preferencial via
+  // getFinanceQuitacao (prioriza payment_modalities da OS expandida).
+  quitacao_forma?: string
+
   // Rastreabilidade Financeira (quem incluiu e quem alterou com data/hora)
   created_by_name?: string
   created_by_user?: string
@@ -256,7 +261,9 @@ export async function getFinanceEntries(
       'expand.client.number,expand.client.complement,expand.client.neighborhood,expand.client.city,expand.client.state,' +
       'expand.client.postal_code,' +
       'expand.payment_method.id,expand.payment_method.name,' +
+      // [0.0.1222] forma de quitação: o badge da listagem prioriza a forma vinda da OS
       'expand.service_order.id,expand.service_order.number,expand.service_order.ref_proposal_number,' +
+      'expand.service_order.payment_modalities,' +
       'expand.created_by_user.id,expand.created_by_user.name,expand.created_by_user.email,' +
       'expand.updated_by_user.id,expand.updated_by_user.name,expand.updated_by_user.email,' +
       'expand.supplier.id,expand.supplier.name,expand.supplier.trade_name,expand.supplier.cnpj,' +

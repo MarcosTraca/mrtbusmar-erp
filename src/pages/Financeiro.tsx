@@ -149,6 +149,7 @@ import { TablePagination } from '@/components/TablePagination'
 import { getActiveCostCategories, DEFAULT_COST_CATEGORIES } from '@/services/costCategories'
 import { groupFinanceEntriesByMonth } from '@/lib/financeGrouping'
 import { MonthSection } from '@/components/FinanceMonthSection'
+import { QuitacaoField } from '@/components/FinanceQuitacaoField'
 import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
 import {
   FinanceMonthChips,
@@ -156,6 +157,15 @@ import {
   monthKeyOfDate,
   type Last12MonthsChip,
 } from '@/components/FinanceMonthChips'
+// [0.0.1222] Forma de quitação: opções vêm das formas JÁ CADASTRADAS (payment_methods),
+// pré-preenchimento via getFinanceQuitacao e sync fire-and-forget Financeiro → OS.
+import {
+  FINANCE_QUITACAO_FIELD,
+  extractQuitacaoOptionsFromPaymentMethods,
+  getFinanceQuitacao,
+  mergeQuitacaoOptions,
+  syncQuitacaoToServiceOrder,
+} from '@/lib/financeQuitacao'
 
 const ATTACHMENT_CATEGORIES: FinanceAttachmentCategory[] = [
   'Nota Fiscal',
@@ -301,10 +311,27 @@ export default function Financeiro() {
   const [formPaidAt, setFormPaidAt] = useState<string>('')
   const [formPaymentMethodId, setFormPaymentMethodId] = useState<string>('')
   const [formNotes, setFormNotes] = useState<string>('')
+  // [0.0.1222] Forma de quitação do lançamento (texto livre — opções derivadas de payment_methods)
+  const [formQuitacao, setFormQuitacao] = useState<string>('')
 
   // Vínculo com Ordem de Serviço (no Contas a Receber)
   const [formServiceOrderId, setFormServiceOrderId] = useState<string>('')
   const [formOrderNumber, setFormOrderNumber] = useState<string>('')
+  // [0.0.1222] Forma vinda da OS vinculada (payment_modalities) — só para o HINT do
+  // select quando o campo próprio do lançamento está vazio (contas a receber).
+  const [orderQuitacaoHint, setOrderQuitacaoHint] = useState<string>('')
+
+  // [0.0.1222] Opções do select "FORMA DE QUITAÇÃO" = formas JÁ CADASTRADAS no
+  // sistema (payment_methods: formas_avista / formas_faturado) + valor avulso
+  // já gravado (mergeQuitacaoOptions evita perder valor antigo não listado).
+  const quitacaoOptions = useMemo(
+    () =>
+      mergeQuitacaoOptions(
+        extractQuitacaoOptionsFromPaymentMethods(paymentMethods),
+        formQuitacao || orderQuitacaoHint,
+      ),
+    [paymentMethods, formQuitacao, orderQuitacaoHint],
+  )
 
   // [0.0.1215] Anexos da OS vinculada exibidos no lançamento (caminho inverso)
   const [orderLinkedAttachments, setOrderLinkedAttachments] = useState<ProposalAttachmentItem[]>([])
@@ -946,6 +973,8 @@ export default function Financeiro() {
     setFormServiceOrderId('')
     setAplicarJuros(true)
     setFormOrderNumber('')
+    setFormQuitacao('')
+    setOrderQuitacaoHint('')
     setPendingFiles([])
     setExistingAttachments([])
     setExistingAttachmentsMeta([])
@@ -1054,6 +1083,12 @@ export default function Financeiro() {
     setFormNotes(entry.notes || '')
     setFormServiceOrderId(entry.service_order || '')
     setFormOrderNumber(entry.order_number || '')
+    // [0.0.1222] Forma de quitação: prefill do lançamento (prioriza payment_modalities
+    // da OS expandida) + hint separado para o select "a receber"
+    const quitacaoPrefill = getFinanceQuitacao(entry)
+    const ownQuitacao = (entry.quitacao_forma || '').trim()
+    setFormQuitacao(quitacaoPrefill)
+    setOrderQuitacaoHint(entry.type === 'receivable' && !ownQuitacao ? quitacaoPrefill : '')
     // [0.0.847] Restaura a escolha persistida do botão INCLUIR JUROS E MORA
     setAplicarJuros(entry.apply_fees !== false)
     setPendingFiles([])
@@ -1085,6 +1120,12 @@ export default function Financeiro() {
     } else {
       setOrderLinkedAttachments([])
     }
+    // [0.0.1222] Hint da forma vinda da OS (payment_modalities) para o quitação
+    setOrderQuitacaoHint(() => {
+      if (!orderId) return ''
+      const order = serviceOrders.find((o) => o.id === orderId)
+      return order?.payment_modalities ? String(order.payment_modalities) : ''
+    })
     if (!orderId) {
       setFormOrderNumber('')
       return
@@ -1494,6 +1535,8 @@ export default function Financeiro() {
         paid_at: formPaidAt ? new Date(formPaidAt).toISOString() : undefined,
         payment_method: formPaymentMethodId || undefined,
         notes: formNotes.trim() || undefined,
+        // [0.0.1222] Forma de quitação (texto livre, máx 120)
+        quitacao_forma: formQuitacao.trim().slice(0, 120) || undefined,
         service_order: formServiceOrderId || undefined,
         order_number: formOrderNumber.trim() || undefined,
         attachments_meta: finalMeta,
@@ -1552,6 +1595,14 @@ export default function Financeiro() {
           title: 'LANÇAMENTO REGISTRADO',
           description: 'NOVA ENTRADA FINANCEIRA CRIADA COM SUCESSO.',
         })
+      }
+
+      // [0.0.1222] SYNC FINANCEIRO → OS (só contas a receber com OS vinculada): grava a
+      // forma de quitação no campo payment_modalities da OS. Fire-and-forget com catch
+      // silencioso (o helper já loga) — NUNCA bloqueia o toast de salvo nem toca em
+      // files/attachments da OS (só payment_modalities, ver syncQuitacaoToServiceOrder).
+      if (formType === 'receivable' && formServiceOrderId) {
+        void syncQuitacaoToServiceOrder(formServiceOrderId, formQuitacao)
       }
 
       // [0.0.954] NF nova/alterada → abre a pergunta de envio (WhatsApp/E-mail/Não enviar)
@@ -3885,6 +3936,11 @@ export default function Financeiro() {
         open={modalOpen}
         onOpenChange={(open) => {
           setModalOpen(open)
+          // [0.0.1222] Reset da forma de quitação ao fechar o modal
+          if (!open) {
+            setFormQuitacao('')
+            setOrderQuitacaoHint('')
+          }
           if (!open) reloadOrderAttachmentsForEntry()
         }}
       >
@@ -4181,6 +4237,27 @@ export default function Financeiro() {
                       ))}
                     </SelectContent>
                   </Select>
+                  {/* [0.0.1222] FORMA DE QUITAÇÃO — contexto "a receber" (cliente) */}
+                  {formType === 'receivable' && (
+                    <QuitacaoField
+                      label="FORMA DE QUITAÇÃO DO CLIENTE"
+                      placeholder="Forma com que o cliente quitou"
+                      value={formQuitacao}
+                      options={quitacaoOptions}
+                      onChange={setFormQuitacao}
+                      hint={orderQuitacaoHint}
+                    />
+                  )}
+                  {/* [0.0.1222] FORMA DE PAGAMENTO AO FORNECEDOR — contexto "a pagar" */}
+                  {formType === 'payable' && (
+                    <QuitacaoField
+                      label="FORMA DE PAGAMENTO AO FORNECEDOR"
+                      placeholder="Como o fornecedor foi quitado"
+                      value={formQuitacao}
+                      options={quitacaoOptions}
+                      onChange={setFormQuitacao}
+                    />
+                  )}
                 </div>
 
                 <div className="space-y-1.5">

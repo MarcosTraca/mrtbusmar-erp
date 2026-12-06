@@ -38,6 +38,36 @@ export function mergeQuitacaoOptions(options: string[], selected: string): strin
   return [...options, clean]
 }
 
+/** Deriva a lista de formas cadastradas (payment_methods) para o select/autocompletar. */
+export function extractQuitacaoOptionsFromPaymentMethods(
+  methods: Array<{ formas_avista?: unknown; formas_faturado?: unknown }>,
+): string[] {
+  const set = new Set<string>()
+  const push = (raw: unknown) => {
+    let list: unknown[] = []
+    if (Array.isArray(raw)) {
+      list = raw
+    } else if (typeof raw === 'string' && raw.trim().startsWith('[')) {
+      try {
+        const parsed = JSON.parse(raw)
+        if (Array.isArray(parsed)) list = parsed
+      } catch {
+        list = []
+      }
+    } else if (typeof raw === 'string' && raw.trim()) {
+      list = [raw]
+    }
+    list.forEach((v) => {
+      if (typeof v === 'string' && v.trim()) set.add(v.trim())
+    })
+  }
+  methods.forEach((m) => {
+    push(m.formas_avista)
+    push(m.formas_faturado)
+  })
+  return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+}
+
 /**
  * [0.0.1221] Sync Financeiro → OS (contas a receber): grava a forma de quitação
  * de volta na OS vinculada. Direto no registro da OS (mesmo cuidado de
@@ -52,8 +82,11 @@ export async function syncQuitacaoToServiceOrder(
   if (!serviceOrderId || !clean) return
   try {
     const pb = (await import('@/lib/pocketbase/client')).default
+    // payment_modalities é lido pela OS como ARRAY (Array.isArray em OrdemServicoForm) —
+    // grava a forma como lista de 1 elemento (a forma em texto casa com o fallback
+    // `FORMA_BY_MODALITY[m] || m` da leitura).
     await pb.collection('service_orders').update(serviceOrderId, {
-      payment_modalities: clean,
+      payment_modalities: [clean],
     })
   } catch (err) {
     console.warn('[0.0.1221] Falha ao sincronizar forma de quitação com a OS:', err)
