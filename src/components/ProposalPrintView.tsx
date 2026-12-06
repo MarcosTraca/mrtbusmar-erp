@@ -544,7 +544,13 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           const totalCols = hasAnyCode ? baseCols + 1 : baseCols
 
           return (
-            <div className="mb-3 break-inside-avoid">
+            /* [0.0.1203] SEM break-inside-avoid no bloco INTEIRO: com a tabela
+               longa, o wrapper não cabia no restante da folha 1 e ia inteiro
+               para a folha 2, deixando quase uma página em branco após os dados
+               do cliente. A tabela agora flui e pagina LINHA a LINHA (o
+               break-inside:avoid global em tr/td — regra de impressão em
+               main.css — continua impedindo o corte de um item no meio). */
+            <div className="mb-3">
               <h3 className="font-bold text-[11px] text-[#2070A0] uppercase tracking-wider mb-1.5 pb-0.5">
                 PRODUTOS E SERVIÇOS
               </h3>

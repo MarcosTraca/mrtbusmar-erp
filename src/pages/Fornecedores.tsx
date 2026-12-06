@@ -343,7 +343,7 @@ export function Fornecedores() {
               value={search}
               onChange={(e) => setSearch(e.target.value.toUpperCase())}
               placeholder="BUSCA COMPLETA: NOME, RAZÃO SOCIAL, CNPJ, TIPO DE MATERIAL, CIDADE..."
-              className="pl-10 h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
+              className="pl-10 h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100 focus:ring-[#2070A0]"
             />
           </div>
 
@@ -358,7 +358,7 @@ export function Fornecedores() {
                 value={classificationFilter}
                 onValueChange={(val: any) => setClassificationFilter(val)}
               >
-                <SelectTrigger className="h-8 min-w-[150px] border-0 bg-transparent text-xs font-bold uppercase focus:ring-0 shadow-none">
+                <SelectTrigger className="h-8 min-w-[150px] border-0 bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 text-xs font-bold uppercase focus:ring-0 shadow-none">
                   <SelectValue placeholder="TODAS" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800">
@@ -425,7 +425,7 @@ export function Fornecedores() {
               value={materialFilter}
               onChange={(e) => setMaterialFilter(e.target.value.toUpperCase())}
               placeholder="EX.: CHAPAS, PERFIS, INSUMOS DE SOLDA, PARAFUSOS, CORRENTES..."
-              className="h-8 rounded-lg border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase bg-slate-50/50 dark:bg-slate-950 focus:ring-[#2070A0]"
+              className="h-8 rounded-lg border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100 focus:ring-[#2070A0]"
             />
           </div>
           {(materialFilter ||
@@ -477,11 +477,8 @@ export function Fornecedores() {
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 uppercase font-bold text-[11px]">
                     <th className="py-3 px-4">NOME / RAZÃO SOCIAL</th>
                     <th className="py-3 px-4">CLASSIFICAÇÃO</th>
-                    <th className="py-3 px-4">TIPO DE MATERIAL</th>
                     <th className="py-3 px-4">CNPJ / CPF</th>
-                    <th className="py-3 px-4">INSCR. EST. / CEP</th>
                     <th className="py-3 px-4">TELEFONE / CONTATO</th>
-                    <th className="py-3 px-4">CIDADE / UF</th>
                     <th className="py-3 px-4 text-center">STATUS</th>
                     <th className="py-3 px-6 text-right">AÇÕES</th>
                   </tr>
@@ -551,44 +548,11 @@ export function Fornecedores() {
                             )}
                           </td>
 
-                          {/* Tipo de Material que Fornece */}
-                          <td className="py-3.5 px-4 max-w-[240px]">
-                            {sup.material_types ? (
-                              <div
-                                className="text-xs font-semibold text-slate-700 dark:text-slate-200 uppercase line-clamp-2"
-                                title={sup.material_types}
-                              >
-                                {sup.material_types}
-                              </div>
-                            ) : (
-                              <span className="text-slate-400 text-[11px]">-</span>
-                            )}
-                          </td>
-
                           {/* CNPJ / CPF */}
                           <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300">
                             {sup.cnpj
                               ? `${sup.person_type === 'PF' ? 'CPF' : 'CNPJ'}: ${sup.cnpj}`
                               : '-'}
-                          </td>
-
-                          {/* Inscrição Estadual / CEP */}
-                          <td className="py-3.5 px-4">
-                            <div className="space-y-0.5 text-[11px]">
-                              {sup.state_registration && (
-                                <p className="font-mono font-semibold text-slate-700 dark:text-slate-300 uppercase">
-                                  INSCR. EST.: {sup.state_registration}
-                                </p>
-                              )}
-                              {sup.postal_code && (
-                                <p className="font-mono text-slate-600 dark:text-slate-400">
-                                  CEP: {sup.postal_code}
-                                </p>
-                              )}
-                              {!sup.state_registration && !sup.postal_code && (
-                                <span className="text-slate-400 text-[11px]">-</span>
-                              )}
-                            </div>
                           </td>
 
                           {/* Telefone / Contato */}
@@ -613,21 +577,6 @@ export function Fornecedores() {
                                 <span className="text-slate-400">-</span>
                               )}
                             </div>
-                          </td>
-
-                          {/* Cidade / UF */}
-                          <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300 uppercase">
-                            {sup.city || sup.state ? (
-                              <div className="flex items-center gap-1">
-                                <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
-                                <span>
-                                  {sup.city || ''}
-                                  {sup.state ? `/${sup.state}` : ''}
-                                </span>
-                              </div>
-                            ) : (
-                              <span className="text-slate-400">-</span>
-                            )}
                           </td>
 
                           {/* Status (Badge sólido) */}

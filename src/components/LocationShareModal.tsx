@@ -161,9 +161,9 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
   }
 
   const handleShareWhatsApp = (app: MapsAppOption) => {
-    // O link compartilhado respeita o APP ESCOLHIDO (Waze abre Waze, Maps abre Maps)
-    const mapsUrl = buildMapsUrl(app, fullAddress)
-    const text = sanitizeWhatsAppBody(`${buildShareMessage(false)}\n\nAbrir no app: ${mapsUrl}`)
+    // A mensagem padrão (buildLocationExtrasMessage) já traz os links Waze e
+    // Google Maps — não repetir o link do app escolhido no fim (0.0.1203)
+    const text = sanitizeWhatsAppBody(buildShareMessage(false))
     const digits = normalizeWaNumber(waPhone)
     openInNewTab(
       digits
@@ -176,12 +176,11 @@ export const LocationShareModal: React.FC<LocationShareModalProps> = ({
   const handleShareEmail = (app: MapsAppOption) => {
     const email = emailDest.trim()
     if (!isValidRecipientEmail(email)) return
-    const mapsUrl = buildMapsUrl(app, fullAddress)
     openEmailComposer(
       'desktop',
       email,
       `Localização MRT Busmar — ${unitName}`,
-      `${buildShareMessage(true)}\n\nAbrir no app: ${mapsUrl}`,
+      buildShareMessage(true),
     )
     onOpenChange(false)
   }
