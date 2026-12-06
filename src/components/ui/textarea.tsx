@@ -18,7 +18,21 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
   ({ className, onChange, autoUpperCase = true, ...props }, ref) => {
     const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       if (autoUpperCase && typeof e.target.value === 'string') {
-        e.target.value = e.target.value.toUpperCase()
+        // 0.0.1224: preserva a posição do cursor ao converter para maiúsculas
+        // (mesmo padrão do Input em 0.0.757). Antes: e.target.value = upper
+        // resetava o caret para o fim sempre que o usuário voltava e digitava
+        // uma letra minúscula no meio do texto (Webdesk, primeira mensagem).
+        const el = e.target
+        const { selectionStart, selectionEnd } = el
+        const upper = el.value.toUpperCase()
+        if (upper !== el.value) {
+          el.value = upper
+          try {
+            el.setSelectionRange(selectionStart, selectionEnd)
+          } catch {
+            /* textareas sem suporte a selection API */
+          }
+        }
       }
       if (onChange) {
         onChange(e)
