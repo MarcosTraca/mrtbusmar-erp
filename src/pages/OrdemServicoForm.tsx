@@ -4857,8 +4857,6 @@ export function OrdemServicoForm() {
           : Promise.resolve({ linked: null, propRec: null })
 
       let saved: ServiceOrderModel
-      // [0.0.1205] número da Proposta atualizada pelo sync (mensagem do toast)
-      let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
       if (isEditing && id) {
         // [0.0.1176] ORDEM CORRETA (upload → save, espelho da PS 0.0.1175): os anexos
         // pendentes (data-URL) do card 5 sobem como arquivos reais no campo 'files'
@@ -5026,29 +5024,36 @@ export function OrdemServicoForm() {
           }
         })()
 
-        // [0.0.1206] espera TODO o pós-save (histórico/notificação/sync/finance/
-        // alocações rodaram juntos); só o sync tem mensagem na tela — dele sai
-        // syncedPropInfo. Nada disso pode falhar o fluxo: cada promessa já engole
-        // o próprio erro.
-        const [syncResult] = await Promise.all([
+        // [0.0.1208] pós-save TODO em BACKGROUND (fire-and-forget): o toast de
+        // sucesso sai AGORA, assim que o registro e o upload dos anexos gravaram.
+        // Histórico, notificação, sync Financeiro, alocações e sync PS não podem
+        // atrasar nem falhar o save — cada promessa engole o próprio erro.
+        void Promise.all([
           syncPromise,
           historyPromise,
           notifyPromise,
           financePromise,
           allocationsPromise,
         ])
-        syncedPropInfo = syncResult.ok ? syncResult.res : null
+          .then(([syncResult]) => {
+            if (!syncResult || !syncResult.ok) {
+              toast({
+                title: 'Aviso de sincronização',
+                description: 'OS salva, mas houve falha ao atualizar a Proposta vinculada.',
+                variant: 'destructive',
+              })
+            }
+          })
+          .catch((postErr) => {
+            console.warn('Falha no pós-save da OS:', postErr)
+          })
 
         // [0.0.1068] impressão = só imprimir: no fluxo de imprimir (silentSaveRef)
         // o toast de sucesso e o modal de envio pós-salvar não aparecem.
         if (!silentSaveRef.current) {
-          const successDesc = syncedPropInfo
-            ? `OS salva — Proposta nº ${syncedPropInfo.proposalNumber} atualizada automaticamente.`
-            : `${officialNum} salva com sucesso.`
-
           toast({
             title: 'Ordem de Serviço atualizada',
-            description: successDesc,
+            description: `${officialNum} salva com sucesso.`,
           })
           setPostSaveSendModalOpen(true)
         }
