@@ -116,6 +116,12 @@ export async function downloadAttachmentSafely(att: {
   }
 
   // Caso 2: URL HTTP/HTTPS ou rota PocketBase (/api/files/...)
+  // Rota relativa (/api/...) precisa do host do PocketBase: sem isso o fetch vai para o
+  // próprio site do app, que devolve a página HTML (200) e ela é salva como .pdf/.dwg.
+  const absoluteSource =
+    /^\/?api\//.test(source) && pb.baseUrl
+      ? `${pb.baseUrl.replace(/\/$/, '')}/${source.replace(/^\//, '')}`
+      : source
   if (
     source.startsWith('http://') ||
     source.startsWith('https://') ||
@@ -128,7 +134,7 @@ export async function downloadAttachmentSafely(att: {
         headers['Authorization'] = pb.authStore.token
       }
 
-      const response = await fetch(source, {
+      const response = await fetch(absoluteSource, {
         method: 'GET',
         headers,
       })
@@ -150,7 +156,7 @@ export async function downloadAttachmentSafely(att: {
       console.warn('Falha ao baixar anexo com token via fetch, tentando link direto:', err)
       // Fallback em caso de erro de rede ou CORS
       const a = document.createElement('a')
-      a.href = source
+      a.href = absoluteSource
       a.download = filename
       a.target = '_blank'
       document.body.appendChild(a)
