@@ -337,20 +337,21 @@ export function Fornecedores() {
       {/* Barra de Filtros e Busca (Compacto) */}
       <div className="bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] p-3 sm:p-3.5 rounded-2xl text-white shadow-[0_4px_18px_rgba(32,112,160,0.18)] border border-[#2070A0]/40 space-y-2.5">
         <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          {/* [0.0.1213] padrão da barra de filtros de /propostas: fundo azul-escuro, texto branco */}
+          <div className="relative flex-1 flex items-center gap-2 bg-white/10 dark:bg-black/20 px-3 rounded-xl border border-white/20 backdrop-blur-xs">
+            <Search className="h-4 w-4 text-white/80 shrink-0" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value.toUpperCase())}
               placeholder="BUSCA COMPLETA: NOME, RAZÃO SOCIAL, CNPJ, TIPO DE MATERIAL, CIDADE..."
-              className="pl-10 h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100 focus:ring-[#2070A0]"
+              className="pl-0 pr-2 h-10 rounded-xl border-0 bg-transparent text-xs font-semibold uppercase text-white placeholder:text-white/60 focus-visible:ring-0 focus-visible:ring-offset-0 min-w-0"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Filtro de Classificação */}
-            <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 shrink-0">
-              <span className="text-[10px] font-bold text-slate-500 px-1.5 uppercase flex items-center gap-1">
+            {/* Filtro de Classificação — [0.0.1213] padrão /propostas: fundo azul, texto branco */}
+            <div className="flex items-center gap-1.5 bg-white/10 dark:bg-black/20 p-1 rounded-xl border border-white/20 shrink-0">
+              <span className="text-[10px] font-bold text-white px-1.5 uppercase flex items-center gap-1">
                 <Filter className="h-3 w-3" />
                 CLASSIFICAÇÃO:
               </span>
@@ -358,7 +359,7 @@ export function Fornecedores() {
                 value={classificationFilter}
                 onValueChange={(val: any) => setClassificationFilter(val)}
               >
-                <SelectTrigger className="h-8 min-w-[150px] border-0 bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 text-xs font-bold uppercase focus:ring-0 shadow-none">
+                <SelectTrigger className="h-8 min-w-[150px] border-0 bg-transparent text-white text-xs font-bold uppercase focus:ring-0 shadow-none [&>svg]:text-white">
                   <SelectValue placeholder="TODAS" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800">
@@ -388,8 +389,8 @@ export function Fornecedores() {
             </div>
 
             {/* Filtro de Status com Badges Sólidos */}
-            <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 shrink-0">
-              <span className="text-[10px] font-bold text-slate-500 px-1.5 uppercase">STATUS:</span>
+            <div className="flex items-center gap-1 bg-white/10 dark:bg-black/20 p-1 rounded-xl border border-white/20 shrink-0">
+              <span className="text-[10px] font-bold text-white px-1.5 uppercase">STATUS:</span>
               {(['TODOS', 'ATIVO', 'INATIVO'] as const).map((st) => {
                 const isSelected = statusFilter === st
                 return (
@@ -404,7 +405,7 @@ export function Fornecedores() {
                           : st === 'INATIVO'
                             ? 'bg-[#C62828] text-white shadow-xs'
                             : 'bg-[#2070A0] text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+                        : 'text-white/90 hover:bg-white/20'
                     }`}
                   >
                     {st}
@@ -416,9 +417,9 @@ export function Fornecedores() {
         </div>
 
         {/* Filtro Dedicado de Material */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-          {/* [0.0.1206] sobre o gradiente azul #2070A0: text-slate-500 ficava ilegível;
-              branco explícito (a regra global .text-white do main.css vence e sustenta) */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1 border-t border-white/20">
+          {/* [0.0.1206/0.0.1213] sobre o gradiente azul #2070A0: branco explícito
+            (a regra global .text-white do main.css vence e sustenta) */}
           <span className="text-[10px] font-bold text-white uppercase tracking-wide shrink-0">
             FILTRAR POR TIPO DE MATERIAL:
           </span>
@@ -427,7 +428,7 @@ export function Fornecedores() {
               value={materialFilter}
               onChange={(e) => setMaterialFilter(e.target.value.toUpperCase())}
               placeholder="EX.: CHAPAS, PERFIS, INSUMOS DE SOLDA, PARAFUSOS, CORRENTES..."
-              className="h-8 rounded-lg border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100 focus:ring-[#2070A0]"
+              className="h-8 rounded-lg border-white/20 bg-white/10 text-[11px] font-semibold uppercase text-white placeholder:text-white/60 focus-visible:ring-0 focus-visible:ring-offset-0"
             />
           </div>
           {(materialFilter ||

@@ -123,6 +123,11 @@ import {
   uploadAttachmentDataUrls,
   sanitizeSavedAttachments,
 } from '@/lib/attachmentUpload'
+// [0.0.1213] anexos de NF (XML/PDF) e pedido de compra (OC) vindos do FINANCEIRO
+import {
+  loadFinanceLinkedAttachments,
+  type FinanceLinkedAttachment,
+} from '@/lib/financeLinkedAttachments'
 import {
   uploadCommentPendingAttachments,
   sanitizeCommentAttachmentsForPayload,
@@ -1112,6 +1117,11 @@ export default function PropostaForm() {
   const [fiscalAttachments, setFiscalAttachments] = useState<ProposalAttachmentItem[]>([])
   const [receiptAttachments, setReceiptAttachments] = useState<ProposalAttachmentItem[]>([])
   const [clientDocsAttachments, setClientDocsAttachments] = useState<ProposalAttachmentItem[]>([])
+  // [0.0.1213] Anexos de NF (XML/PDF) e pedido de compra (OC) vindos do Financeiro —
+  // somente-leitura, bloco 2 ("Nota do cliente"), download pelo resolvedor 0.0.1199
+  const [financeLinkedAttachments, setFinanceLinkedAttachments] = useState<
+    FinanceLinkedAttachment[]
+  >([])
 
   // 6. Observações
   const [notes, setNotes] = useState('')
@@ -1525,9 +1535,19 @@ export default function PropostaForm() {
             const rawAtts = Array.isArray(prop.attachments_data) ? prop.attachments_data : []
             setDrawingsAttachments(rawAtts.filter((a) => a.category === 'drawings'))
             setFiscalAttachments(rawAtts.filter((a) => a.category === 'fiscal_orders'))
-            // [0.0.1211] Anexos de NOTA FISCAL (XML/PDF) anexados pelo FINANCEIRO
-            // (finance_entries vinculados a esta PS): bloco 2, somente-leitura.
-            loadFinanceLinkedAttachments({ proposalNumber: officialNumberRef.current })
+            // [0.0.1213] Anexos de NOTA FISCAL (XML/PDF) e PEDIDO DE COMPRA (OC) anexados
+            // pelo FINANCEIRO (finance_entries vinculados a esta PS): bloco 2, somente-
+            // leitura, badge "Financeiro". Número oficial capturado no escopo (não existe
+            // officialNumberRef neste arquivo). Fire-and-forget: nunca atrasa a abertura.
+            const finLinkedProposalNumber = formatProposalOfficialNumber(
+              prop.number,
+              prop.proposal_seq,
+              prop.proposal_year,
+            )
+            loadFinanceLinkedAttachments({
+              proposalNumber: finLinkedProposalNumber,
+              orderNumber: prop.ref_order_number || undefined,
+            })
               .then((finAtts) => setFinanceLinkedAttachments(finAtts))
               .catch((finAttErr) =>
                 console.warn('Erro ao carregar anexos do Financeiro para a PS:', finAttErr),
@@ -9124,51 +9144,85 @@ export default function PropostaForm() {
                           </div>
 
                           <div className="space-y-1.5 pt-3 min-h-[90px]">
-                            {fiscalAttachments.length === 0 ? (
+                            {fiscalAttachments.length === 0 &&
+                            financeLinkedAttachments.length === 0 ? (
                               <p className="text-[11px] text-[#6E7A68] italic py-2">
                                 Nenhuma nota fiscal anexada.
                               </p>
                             ) : (
-                              fiscalAttachments.map((att) => (
-                                <div
-                                  key={att.id}
-                                  className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
-                                >
-                                  <div className="flex items-center gap-1.5 truncate min-w-0">
-                                    <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
-                                    <span
-                                      className="truncate font-mono text-[11px]"
-                                      title={att.name}
-                                    >
-                                      {att.name}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        downloadProposalAttachment(att, proposalRecord)
-                                      }
-                                      className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
-                                      title="Baixar anexo"
-                                    >
-                                      <Download className="h-3.5 w-3.5" />
-                                    </button>
-                                    {canDeleteFiles && (
+                              <>
+                                {fiscalAttachments.map((att) => (
+                                  <div
+                                    key={att.id}
+                                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                                  >
+                                    <div className="flex items-center gap-1.5 truncate min-w-0">
+                                      <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
+                                      <span
+                                        className="truncate font-mono text-[11px]"
+                                        title={att.name}
+                                      >
+                                        {att.name}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-1 shrink-0">
                                       <button
                                         type="button"
                                         onClick={() =>
-                                          handleRemoveAttachment('fiscal_orders', att.id)
+                                          downloadProposalAttachment(att, proposalRecord)
                                         }
-                                        className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
-                                        title="Remover anexo"
+                                        className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
+                                        title="Baixar anexo"
                                       >
-                                        <X className="h-3.5 w-3.5" />
+                                        <Download className="h-3.5 w-3.5" />
                                       </button>
-                                    )}
+                                      {canDeleteFiles && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleRemoveAttachment('fiscal_orders', att.id)
+                                          }
+                                          className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
+                                          title="Remover anexo"
+                                        >
+                                          <X className="h-3.5 w-3.5" />
+                                        </button>
+                                      )}
+                                    </div>
                                   </div>
-                                </div>
-                              ))
+                                ))}
+                                {/* [0.0.1213] anexos vindos do FINANCEIRO (NF XML/PDF + pedido
+                                    de compra OC) — somente leitura, geridos no Financeiro */}
+                                {financeLinkedAttachments.map((att) => (
+                                  <div
+                                    key={att.id}
+                                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#EFF6FA] border border-[#A5CBE3] text-xs"
+                                  >
+                                    <div className="flex items-center gap-1.5 truncate min-w-0">
+                                      <FileText className="h-3.5 w-3.5 text-[#2070A0] shrink-0" />
+                                      <span
+                                        className="truncate font-mono text-[11px]"
+                                        title={att.name}
+                                      >
+                                        {att.name}
+                                      </span>
+                                      <span className="shrink-0 text-[9px] font-bold uppercase bg-[#2070A0] text-white px-1.5 py-0.5 rounded">
+                                        Financeiro
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => downloadProposalAttachment(att, null)}
+                                        className="text-[#2070A0] hover:text-[#185880] hover:bg-white p-1 rounded-md transition-colors"
+                                        title="Baixar anexo (Financeiro)"
+                                      >
+                                        <Download className="h-3.5 w-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </>
                             )}
                           </div>
                         </div>

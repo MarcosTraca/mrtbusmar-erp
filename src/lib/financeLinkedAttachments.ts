@@ -7,9 +7,13 @@ import { enrichAttachmentsWithResolvedFiles } from '@/lib/attachmentFileResolve'
  * expostos para visualização/download dentro da OS e da PS.
  *
  * O vínculo financeiro ↔ OS é gravado em finance_entries.service_order (id) e/ou
- * finance_entries.order_number (texto). A leitura NUNCA altera o registro financeiro:
- * os anexos são projetados em memória com a URL real resolvida pelo resolvedor
- * (0.0.1199) a partir do campo 'files' de cada finance_entry.
+ * finance_entries.order_number (texto). Para a PS NÃO existe campo de vínculo no
+ * schema (conferido no schema.json 0.0.1213): o lançamento gerado da OS traz a PS
+ * na description ("Recebimento OS nº X/YY · Ref. PS nº ZZZZ/AA"), então o vínculo
+ * da PS é feito por description ~ "PS nº ZZZZ/AA" e/ou pelo número da OS vinculada
+ * (ref_order_number). A leitura NUNCA altera o registro financeiro: os anexos são
+ * projetados em memória com a URL real resolvida pelo resolvedor (0.0.1199) a
+ * partir do campo 'files' de cada finance_entry.
  */
 
 export interface FinanceLinkedAttachment {
@@ -83,16 +87,25 @@ function resolveDisplayCategory(fileName: string, metaCategory: string): string 
   return 'Anexo Financeiro'
 }
 
-/** Busca os registros financeiros vinculados (por service_order id e/ou número da OS). */
+/**
+ * Busca os registros financeiros vinculados:
+ *  - OS: por service_order (id) e/ou order_number (texto "OS nº X/YY");
+ *  - PS: por description ~ "PS nº ZZZZ/AA" (o vínculo da PS vive na description
+ *    do lançamento gerado da OS — finance_entries NÃO tem campo de PS) e/ou
+ *    pelo número da OS vinculada (ref_order_number da PS).
+ */
 export async function fetchFinanceLinkedEntries(opts: {
   serviceOrderId?: string
   orderNumber?: string
+  proposalNumber?: string
 }): Promise<FinanceEntryRecord[]> {
   const filters: string[] = []
   const soId = (opts.serviceOrderId || '').trim()
   const onum = (opts.orderNumber || '').trim()
+  const pnum = (opts.proposalNumber || '').trim()
   if (soId) filters.push(`service_order = "${soId}"`)
   if (onum) filters.push(`order_number ~ "${onum}"`)
+  if (pnum) filters.push(`description ~ "${pnum}"`)
   if (!filters.length) return []
   const results = await Promise.all(
     filters.map((f) =>
@@ -118,6 +131,7 @@ export async function fetchFinanceLinkedEntries(opts: {
 export async function loadFinanceLinkedAttachments(opts: {
   serviceOrderId?: string
   orderNumber?: string
+  proposalNumber?: string
 }): Promise<FinanceLinkedAttachment[]> {
   const entries = await fetchFinanceLinkedEntries(opts)
   const out: FinanceLinkedAttachment[] = []

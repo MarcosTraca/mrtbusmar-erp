@@ -248,7 +248,10 @@ import { calcOverdueFees, getFinanceFeesSettings } from '@/services/financeFees'
 // [0.0.1071] fonte única da lista de status de produção (OS = Produção – Distribuição)
 import { ORDER_PRODUCTION_STATUS_OPTIONS, toUnifiedOrderStatus } from '@/lib/executionUnitStatus'
 // [0.0.1211] anexos de NF (XML/PDF) e pedido de compra (OC) vindos do FINANCEIRO
-import { loadFinanceLinkedAttachments } from '@/lib/financeLinkedAttachments'
+import {
+  loadFinanceLinkedAttachments,
+  type FinanceLinkedAttachment,
+} from '@/lib/financeLinkedAttachments'
 
 // [0.0.1071] Lista UNIFICADA de status de produção (mesma fonte da Distribuição):
 // enunciado, normalização de legados e rótulos vêm de src/lib/executionUnitStatus.ts —
@@ -1900,9 +1903,10 @@ export function OrdemServicoForm() {
   const [fiscalAttachments, setFiscalAttachments] = useState<OrderAttachmentItem[]>([])
   const [otherAttachments, setOtherAttachments] = useState<OrderAttachmentItem[]>([])
   // [0.0.1211] Anexos de NF (XML/PDF) e pedido de compra (OC) vindos do Financeiro
-  const [financeLinkedAttachments, setFinanceLinkedAttachments] = useState<OrderAttachmentItem[]>(
-    [],
-  )
+  // [0.0.1213] tipo alinhado ao retorno do resolvedor (TS2345 da rodada 0.0.1212)
+  const [financeLinkedAttachments, setFinanceLinkedAttachments] = useState<
+    FinanceLinkedAttachment[]
+  >([])
 
   // Refs de arquivos
   const drawingsInputRef = useRef<HTMLInputElement>(null)
