@@ -477,13 +477,16 @@ export function Fornecedores() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 uppercase font-bold text-[11px]">
-                    <th className="py-3 px-4">NOME / RAZÃO SOCIAL</th>
-                    <th className="py-3 px-4">CLASSIFICAÇÃO</th>
-                    <th className="py-3 px-4">CNPJ / CPF</th>
-                    <th className="py-3 px-4">TELEFONE / CONTATO</th>
-                    <th className="py-3 px-4 text-center">STATUS</th>
-                    <th className="py-3 px-6 text-right">AÇÕES</th>
+                  {/* [0.0.1215] Cabeçalho da tabela sobre o gradiente azul institucional:
+                      texto branco explícito (text-white com dark:text-white para não
+                      regredir no dark mode), no padrão das demais telas (Propostas) */}
+                  <tr className="border-b border-white/20 bg-gradient-to-r from-[#2070A0] via-[#1B5E86] to-[#154C6D] text-white dark:text-white uppercase font-bold text-[11px]">
+                    <th className="py-3 px-4 text-white">NOME / RAZÃO SOCIAL</th>
+                    <th className="py-3 px-4 text-white">CLASSIFICAÇÃO</th>
+                    <th className="py-3 px-4 text-white">CNPJ / CPF</th>
+                    <th className="py-3 px-4 text-white">TELEFONE / CONTATO</th>
+                    <th className="py-3 px-4 text-center text-white">STATUS</th>
+                    <th className="py-3 px-6 text-right text-white">AÇÕES</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0F5EE] dark:divide-[#242E20]">

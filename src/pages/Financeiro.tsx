@@ -20,6 +20,7 @@ import {
   ExternalLink,
   FileText,
   Paperclip,
+  Download,
   Upload,
   User,
   Layers,
@@ -92,13 +93,22 @@ import {
 } from '@/services/paymentMethods'
 import {
   getServiceOrders,
+  getOrderAttachmentRecordRef,
+  parseOrderAttachments,
+  downloadOrderAttachment,
   type ServiceOrderModel,
   isOrderAuthorized,
   parseOrderItems,
   parseOrderInstallments,
   formatOrderOfficialNumber,
 } from '@/services/serviceOrders'
-import { formatProposalOfficialNumber } from '@/services/serviceProposals'
+import {
+  formatProposalOfficialNumber,
+  type ProposalAttachmentItem,
+} from '@/services/serviceProposals'
+import { useCallback } from 'react'
+// [0.0.1215] Correção de formato do bloco de imports acima (quebra de linha
+// perdida pelo patch anterior — conteúdo idêntico)
 import { normalizeFinanceDescription } from '@/lib/financeDescription'
 import { calcOverdueFees, getFinanceFeesSettings } from '@/services/financeFees'
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
@@ -294,6 +304,10 @@ export default function Financeiro() {
   // Vínculo com Ordem de Serviço (no Contas a Receber)
   const [formServiceOrderId, setFormServiceOrderId] = useState<string>('')
   const [formOrderNumber, setFormOrderNumber] = useState<string>('')
+
+  // [0.0.1215] Anexos da OS vinculada exibidos no lançamento (caminho inverso)
+  const [orderLinkedAttachments, setOrderLinkedAttachments] = useState<ProposalAttachmentItem[]>([])
+  const [orderAttachmentsLoading, setOrderAttachmentsLoading] = useState(false)
 
   // Anexos do formulário
   const [pendingFiles, setPendingFiles] = useState<
@@ -934,8 +948,63 @@ export default function Financeiro() {
     setPendingFiles([])
     setExistingAttachments([])
     setExistingAttachmentsMeta([])
+    // [0.0.1215] Lançamento novo nunca herda anexos de OS
+    setOrderLinkedAttachments([])
     setModalOpen(true)
   }
+
+  // [0.0.1215] CAMINHO INVERSO OS→FINANCEIRO: anexos colocados DIRETAMENTE NA OS
+  // (attachments_data/files da service_order, geridos pelo bloco de anexos da OS)
+  // aparecem DENTRO do lançamento do Financeiro vinculado a ela, somente leitura,
+  // com badge "OS" e download pelo mesmo caminho seguro (downloadOrderAttachment →
+  // downloadAttachmentSafely, resolvedor 0.0.1199 sobre o campo 'files'). Espelho do
+  // caminho Financeiro→OS da 0.0.1214 (src/lib/financeLinkedAttachments.ts). A
+  // leitura NUNCA altera o lançamento: os anexos são projetados em memória.
+  const loadOrderAttachmentsForEntry = useCallback(async (serviceOrderId: string) => {
+    const soId = (serviceOrderId || '').trim()
+    if (!soId) {
+      setOrderLinkedAttachments([])
+      return
+    }
+    setOrderAttachmentsLoading(true)
+    try {
+      // Mesma via da OS: ref bruto (id + campo 'files') alimenta o resolvedor —
+      // a listagem do Financeiro chega sem attachments_data/files (fields 0.0.1185).
+      const ref = await getOrderAttachmentRecordRef(soId)
+      if (!ref) {
+        setOrderLinkedAttachments([])
+        return
+      }
+      const parsed = parseOrderAttachments(null, ref)
+      // O ref carrega o campo 'files' bruto, não o attachments_data — anexos cujos
+      // metadados vieram vazios na carga precisam do JSON completo do registro.
+      if (parsed.length === 0) {
+        const full = await pb
+          .collection('service_orders')
+          .getOne<any>(soId, { fields: 'id,files,attachments_data' })
+        const fullRef = {
+          id: full.id,
+          collectionId: full.collectionId,
+          collectionName: full.collectionName || 'service_orders',
+          files: full.files,
+        }
+        setOrderLinkedAttachments(parseOrderAttachments(full.attachments_data, fullRef))
+      } else {
+        setOrderLinkedAttachments(parsed)
+      }
+    } catch (err) {
+      console.warn('Erro ao carregar anexos da OS para o Financeiro:', err)
+      setOrderLinkedAttachments([])
+    } finally {
+      setOrderAttachmentsLoading(false)
+    }
+  }, [])
+
+  // Recarga após salvar na OS (modal fecha) e ao trocar o vínculo com a OS no form
+  const reloadOrderAttachmentsForEntry = useCallback(() => {
+    const soId = editingEntry?.service_order || formServiceOrderId || ''
+    loadOrderAttachmentsForEntry(soId)
+  }, [editingEntry, formServiceOrderId, loadOrderAttachmentsForEntry])
 
   const loadClientReceivables = async (clientId: string) => {
     if (!clientId) {
@@ -991,6 +1060,12 @@ export default function Financeiro() {
     setExistingAttachmentsMeta((entry.attachments_meta as FinanceAttachmentMeta[]) || [])
     loadEntryHistory(entry.id)
     loadRelatedInstallments(entry)
+    // [0.0.1215] Caminho inverso: anexos colocados na OS aparecem no lançamento
+    if (entry.service_order) {
+      loadOrderAttachmentsForEntry(entry.service_order)
+    } else {
+      setOrderLinkedAttachments([])
+    }
     if (entry.type === 'receivable' && entry.client) {
       loadClientReceivables(entry.client)
     } else {
@@ -1003,6 +1078,12 @@ export default function Financeiro() {
   // "no contas a receber vai trazer os dados da ordem de serviço quando autorizado trazer todos os dados como forma de pagamento"
   const handleSelectServiceOrder = (orderId: string) => {
     setFormServiceOrderId(orderId)
+    // [0.0.1215] Trocar o vínculo com a OS troca também os anexos exibidos no lançamento
+    if (orderId) {
+      loadOrderAttachmentsForEntry(orderId)
+    } else {
+      setOrderLinkedAttachments([])
+    }
     if (!orderId) {
       setFormOrderNumber('')
       return
@@ -3779,7 +3860,16 @@ export default function Financeiro() {
       </div>
 
       {/* Modal Criar / Editar Lançamento */}
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+      {/* [0.0.1215] Anexos da OS vinculada aparecem DENTRO do lançamento do
+          Financeiro (caminho inverso OS→Financeiro): recarrega a lista quando o
+          modal fecha — e também quando o usuário troca o vínculo com a OS. */}
+      <Dialog
+        open={modalOpen}
+        onOpenChange={(open) => {
+          setModalOpen(open)
+          if (!open) reloadOrderAttachmentsForEntry()
+        }}
+      >
         <DialogContent className="w-[96vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-7">
           <form onSubmit={handleSaveEntry} className="space-y-4">
             <DialogHeader>
@@ -4454,11 +4544,50 @@ export default function Financeiro() {
                       </div>
                     ))}
 
-                    {existingAttachments.length === 0 && pendingFiles.length === 0 && (
-                      <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic text-center py-2">
-                        NENHUM ANEXO INSERIDO NESTE LANÇAMENTO.
-                      </p>
+                    {/* [0.0.1215] CAMINHO INVERSO: anexos colocados DIRETAMENTE NA OS
+                        (bloco de anexos da OS) aparecem no lançamento vinculado,
+                        somente leitura, com badge "OS" — download pelo caminho seguro
+                        (downloadOrderAttachment → downloadAttachmentSafely,
+                        resolvedor 0.0.1199 sobre o campo 'files' da service_order). */}
+                    {orderAttachmentsLoading && (
+                      <div className="flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-[#20271E] border border-[#DCE8D6] dark:border-[#2C3629] text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2070A0]" />
+                        CARREGANDO ANEXOS DA OS VINCULADA...
+                      </div>
                     )}
+                    {orderLinkedAttachments.map((att) => (
+                      <div
+                        key={`os-${att.id}`}
+                        className="flex items-center justify-between p-2 rounded-xl bg-[#EFF6FA] border border-[#A5CBE3] text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="shrink-0 px-2 py-0.5 rounded text-[10px] font-bold bg-[#2070A0] text-white uppercase">
+                            OS
+                          </span>
+                          <span className="truncate max-w-xs font-mono">{att.name}</span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => downloadOrderAttachment(att, null)}
+                            className="p-1 text-[#2070A0] hover:bg-white rounded"
+                            title="Baixar anexo da OS"
+                            aria-label={`Baixar anexo da OS: ${att.name}`}
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+
+                    {existingAttachments.length === 0 &&
+                      pendingFiles.length === 0 &&
+                      orderLinkedAttachments.length === 0 &&
+                      !orderAttachmentsLoading && (
+                        <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic text-center py-2">
+                          NENHUM ANEXO INSERIDO NESTE LANÇAMENTO.
+                        </p>
+                      )}
                   </div>
                 </div>
               )}
