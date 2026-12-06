@@ -9,6 +9,7 @@ import {
   parseProposalItems,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
+import { formatOrderOfficialNumber } from '@/services/serviceOrders'
 import {
   formatCurrencyBRL as formatCurrency,
   formatDate2Digits as formatDate,
@@ -45,6 +46,23 @@ const getProposalTotal = (p: ServiceProposalModel): number => {
 
 const getProposalCode = (p: ServiceProposalModel): string =>
   formatProposalOfficialNumber(p.number, p.proposal_seq, p.proposal_year)
+
+// [0.0.1218] Nº da OS gerada a partir da proposta — vínculo denormalizado ref_order_number
+// da PS (limpo quando a OS é excluída, ver serviceProposals.deleteServiceOrder). Sem carga
+// extra: getServiceProposals já traz ref_order_number nos fields.
+const getProposalRefOrder = (p: ServiceProposalModel): string => (p.ref_order_number || '').trim()
+
+const getProposalOrderCode = (p: ServiceProposalModel): string => {
+  const refOrd = getProposalRefOrder(p)
+  return refOrd ? formatOrderOfficialNumber(refOrd) : ''
+}
+
+// Mesma célula do CÓDIGO PS para impressão/PDF (inclusive variantes SEM VALORES):
+// ex. "PS nº 2476/26 · OS nº 1180/26". Coluna de identificação, não de valor.
+const getProposalCodeWithOrder = (p: ServiceProposalModel): string => {
+  const osCode = getProposalOrderCode(p)
+  return osCode ? `${getProposalCode(p)} · ${osCode}` : getProposalCode(p)
+}
 
 const getProposalClientName = (p: ServiceProposalModel): string => {
   const c = p.expand?.client
@@ -124,7 +142,7 @@ export const RelatorioPropostas: React.FC = () => {
 
   const printColumns: ReportPrintColumn<ServiceProposalModel>[] = useMemo(() => {
     const cols: ReportPrintColumn<ServiceProposalModel>[] = [
-      { header: 'CÓDIGO PS', value: getProposalCode },
+      { header: 'CÓDIGO PS', value: getProposalCodeWithOrder },
       { header: 'DATA', value: (p) => formatDate(p.issue_date || p.created) },
       { header: 'CLIENTE', value: getProposalClientName },
       { header: 'VENDEDOR', value: getProposalSellerName },
@@ -286,9 +304,20 @@ export const RelatorioPropostas: React.FC = () => {
                     className="hover:bg-[#F1F6FA] dark:hover:bg-[#0F172A] transition-colors font-medium text-[#1B2A38] dark:text-[#E2E8F0]"
                   >
                     <td className="p-3 font-bold text-[#2070A0]">
-                      <Link to={`/propostas-servico/${p.id}`} className="hover:underline">
-                        {getProposalCode(p)}
-                      </Link>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Link to={`/propostas-servico/${p.id}`} className="hover:underline">
+                          {getProposalCode(p)}
+                        </Link>
+                        {getProposalRefOrder(p) && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-mono font-bold uppercase bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30"
+                            title={`OS gerada a partir desta proposta: ${getProposalOrderCode(p)}`}
+                          >
+                            {getProposalOrderCode(p)}
+                          </Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
                       {formatDate(p.issue_date || p.created)}
