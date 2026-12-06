@@ -15,6 +15,8 @@ import {
   getProductionTypes,
 } from './productionTypes'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+import type { AttachmentRecordRef } from '@/lib/attachmentFileResolve'
+import { enrichAttachmentsWithResolvedFiles } from '@/lib/attachmentFileResolve'
 
 // [0.0.771] Normaliza a lista de formas de quitação (payment_modalities):
 // aceita string JSON, array ou valor único legado e devolve sempre string[] limpa.
@@ -373,7 +375,10 @@ export function parseProposalInstallments(data: any): ProposalInstallment[] {
   })
 }
 
-export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
+export function parseProposalAttachments(
+  data: any,
+  recordRef?: AttachmentRecordRef | null,
+): ProposalAttachmentItem[] {
   if (!data) return []
   const normalizeCat = (cat: any): ProposalAttachmentCategory => {
     if (cat === 'fiscal' || cat === 'fiscal_orders') return 'fiscal_orders'
@@ -388,22 +393,26 @@ export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
     return 'drawings'
   }
 
+  // [0.0.1195] recordRef opcional: quando passado, anexos com file_url/file_data vazios
+  // (legado da conversão 0.0.1194) recebem a URL reconstruída do campo 'files'.
+  const enrich = (list: any[]) =>
+    enrichAttachmentsWithResolvedFiles(
+      list.map((att: any) => ({
+        ...att,
+        category: normalizeCat(att.category),
+        file_data: att.file_data || att.dataUrl || att.url || undefined,
+      })),
+      recordRef,
+    )
+
   if (Array.isArray(data)) {
-    return data.map((att: any) => ({
-      ...att,
-      category: normalizeCat(att.category),
-      file_data: att.file_data || att.dataUrl || att.url || undefined,
-    }))
+    return enrich(data)
   }
   if (typeof data === 'string') {
     try {
       const parsed = JSON.parse(data)
       if (Array.isArray(parsed)) {
-        return parsed.map((att: any) => ({
-          ...att,
-          category: normalizeCat(att.category),
-          file_data: att.file_data || att.dataUrl || att.url || undefined,
-        }))
+        return enrich(parsed)
       }
       return []
     } catch {
@@ -727,7 +736,8 @@ export async function getServiceProposals(
         ...(clientRec ? { expand: { ...(r.expand || {}), client: clientRec } } : {}),
         items: parseProposalItems(r.items),
         installments_data: parseProposalInstallments(r.installments_data),
-        attachments_data: parseProposalAttachments(r.attachments_data),
+        // [0.0.1195] recordRef: reconstrói file_url vazio a partir do campo 'files' (legado 0.0.1194)
+        attachments_data: parseProposalAttachments(r.attachments_data, r as any),
         internal_comments: parseProposalInternalComments(r.internal_comments),
       }
     })
@@ -946,7 +956,8 @@ export async function getServiceProposalById(id: string): Promise<ServiceProposa
     ...r,
     items: parseProposalItems(r.items, canonicalTypes),
     installments_data: parseProposalInstallments(r.installments_data),
-    attachments_data: parseProposalAttachments(r.attachments_data),
+    // [0.0.1195] recordRef: reconstrói file_url vazio a partir do campo 'files' (legado 0.0.1194)
+    attachments_data: parseProposalAttachments(r.attachments_data, r as any),
     internal_comments: parseProposalInternalComments(r.internal_comments),
   }
 }
@@ -1047,7 +1058,7 @@ export async function createServiceProposal(
     ...created,
     items: parseProposalItems(created.items),
     installments_data: parseProposalInstallments(created.installments_data),
-    attachments_data: parseProposalAttachments(created.attachments_data),
+    attachments_data: parseProposalAttachments(created.attachments_data, created as any),
     internal_comments: parseProposalInternalComments(created.internal_comments),
   }
 }
@@ -1144,7 +1155,7 @@ export async function updateServiceProposal(
     ...updated,
     items: parseProposalItems(updated.items, canonicalTypes),
     installments_data: parseProposalInstallments(updated.installments_data),
-    attachments_data: parseProposalAttachments(updated.attachments_data),
+    attachments_data: parseProposalAttachments(updated.attachments_data, updated as any),
     internal_comments: parseProposalInternalComments(updated.internal_comments),
   }
 }
@@ -3046,7 +3057,7 @@ export async function cancelServiceProposal(
     ...updated,
     items: parseProposalItems(updated.items),
     installments_data: parseProposalInstallments(updated.installments_data),
-    attachments_data: parseProposalAttachments(updated.attachments_data),
+    attachments_data: parseProposalAttachments(updated.attachments_data, updated as any),
     internal_comments: parseProposalInternalComments(updated.internal_comments),
   }
 }
@@ -3176,7 +3187,8 @@ export async function getPublicServiceProposalByToken(
     ...record,
     items: parseProposalItems(record.items),
     installments_data: parseProposalInstallments(record.installments_data),
-    attachments_data: parseProposalAttachments(record.attachments_data),
+    // [0.0.1195] recordRef: reconstrói file_url vazio a partir do campo 'files' (legado 0.0.1194)
+    attachments_data: parseProposalAttachments(record.attachments_data, record as any),
     // Comentários internos NUNCA expostos no link público
     internal_comments: [],
   }

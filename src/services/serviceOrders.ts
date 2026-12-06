@@ -10,6 +10,8 @@ import {
   parseProposalInstallments,
 } from './serviceProposals'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+import type { AttachmentRecordRef } from '@/lib/attachmentFileResolve'
+import { enrichAttachmentsWithResolvedFiles } from '@/lib/attachmentFileResolve'
 import type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
 
 export type ServiceOrderStatus =
@@ -340,34 +342,32 @@ export function parseOrderInternalComments(data: any): any[] {
   return []
 }
 
-export function parseOrderAttachments(data: any): ProposalAttachmentItem[] {
+export function parseOrderAttachments(
+  data: any,
+  recordRef?: AttachmentRecordRef | null,
+): ProposalAttachmentItem[] {
   if (!data) return []
+  // [0.0.1195] recordRef opcional: quando passado, anexos com file_url/file_data vazios
+  // (legado da conversão 0.0.1194) recebem a URL reconstruída do campo 'files'.
+  const normalize = (att: any) => ({
+    ...att,
+    category:
+      att.category === 'fiscal' || att.category === 'fiscal_orders'
+        ? 'fiscal_orders'
+        : att.category === 'others'
+          ? 'others'
+          : 'drawings',
+    file_data: att.file_data || att.dataUrl || att.url || undefined,
+  })
+
   if (Array.isArray(data)) {
-    return data.map((att: any) => ({
-      ...att,
-      category:
-        att.category === 'fiscal' || att.category === 'fiscal_orders'
-          ? 'fiscal_orders'
-          : att.category === 'others'
-            ? 'others'
-            : 'drawings',
-      file_data: att.file_data || att.dataUrl || att.url || undefined,
-    }))
+    return enrichAttachmentsWithResolvedFiles(data.map(normalize), recordRef)
   }
   if (typeof data === 'string') {
     try {
       const parsed = JSON.parse(data)
       if (Array.isArray(parsed)) {
-        return parsed.map((att: any) => ({
-          ...att,
-          category:
-            att.category === 'fiscal' || att.category === 'fiscal_orders'
-              ? 'fiscal_orders'
-              : att.category === 'others'
-                ? 'others'
-                : 'drawings',
-          file_data: att.file_data || att.dataUrl || att.url || undefined,
-        }))
+        return enrichAttachmentsWithResolvedFiles(parsed.map(normalize), recordRef)
       }
       return []
     } catch {
@@ -779,7 +779,8 @@ export async function getServiceOrderById(id: string): Promise<ServiceOrderModel
     ...r,
     items: parseOrderItems(r.items),
     installments_data: parseOrderInstallments(r.installments_data),
-    attachments_data: parseOrderAttachments(r.attachments_data),
+    // [0.0.1195] recordRef: reconstrói file_url vazio a partir do campo 'files' (legado 0.0.1194)
+    attachments_data: parseOrderAttachments(r.attachments_data, r as any),
     internal_comments: parseOrderInternalComments((r as any).internal_comments),
     item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals),
   } as any
@@ -885,7 +886,7 @@ export async function createServiceOrder(
     ...created,
     items: parseOrderItems(created.items),
     installments_data: parseOrderInstallments(created.installments_data),
-    attachments_data: parseOrderAttachments(created.attachments_data),
+    attachments_data: parseOrderAttachments(created.attachments_data, created as any),
   }
 }
 
@@ -936,7 +937,7 @@ export async function updateServiceOrder(
     ...updated,
     items: parseOrderItems(updated.items),
     installments_data: parseOrderInstallments(updated.installments_data),
-    attachments_data: parseOrderAttachments(updated.attachments_data),
+    attachments_data: parseOrderAttachments(updated.attachments_data, updated as any),
     item_withdrawals: parseOrderWithdrawals((updated as any).item_withdrawals),
   } as any
 }
@@ -1584,7 +1585,8 @@ export async function getPublicServiceOrderByToken(token: string): Promise<Servi
     ...record,
     items: parseOrderItems(record.items),
     installments_data: parseOrderInstallments(record.installments_data),
-    attachments_data: parseOrderAttachments(record.attachments_data),
+    // [0.0.1195] recordRef: reconstrói file_url vazio a partir do campo 'files' (legado 0.0.1194)
+    attachments_data: parseOrderAttachments(record.attachments_data, record as any),
     internal_comments: [],
     item_withdrawals: parseOrderWithdrawals((record as any).item_withdrawals),
   } as ServiceOrderModel
