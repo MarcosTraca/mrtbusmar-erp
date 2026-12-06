@@ -31,6 +31,7 @@ import {
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { ZerarSistemaCard } from '@/components/ZerarSistemaCard'
+import { LegacyAttachmentsRepairCard } from '@/components/LegacyAttachmentsRepairCard'
 import { isUserAdmin } from '@/services/menuPermissions'
 import {
   executeResetData,
@@ -471,6 +472,9 @@ export default function ZerarDados() {
           </div>
         </CardContent>
       </Card>
+
+      {/* REPARO DOS ANEXOS LEGADOS (restauração a partir dos backups do servidor) */}
+      <LegacyAttachmentsRepairCard />
 
       {/* ZERAR SISTEMA (PRIMEIRO USO) — zeragem completa da movimentação */}
       <ZerarSistemaCard />
