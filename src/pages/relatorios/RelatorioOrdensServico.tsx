@@ -212,6 +212,20 @@ export const RelatorioOrdensServico: React.FC = () => {
   const handlePrint = () => void printReport(printOptions)
   const handleExportPdf = () => void exportReportToPdf(printOptions)
 
+  // [0.0.1217] Variantes "sem valores": mesma cadeia de impressão/PDF, mas com as
+  // colunas monetárias omitidas (mesmo padrão hidePrices da PS/OS — coluna some, não fica vazia)
+  const printOptionsNoValues = useMemo(
+    () => ({
+      ...printOptions,
+      filename: `RELATORIO_ORDENS_SERVICO_SEM_VALORES_${new Date().toISOString().slice(0, 10)}`,
+      columns: printColumns.filter((c) => !c.header.includes('R$')),
+    }),
+    [printOptions, printColumns],
+  )
+
+  const handlePrintNoValues = () => void printReport(printOptionsNoValues)
+  const handleExportPdfNoValues = () => void exportReportToPdf(printOptionsNoValues)
+
   const handleReset = () => {
     period.resetPeriod()
     setStatusFilter('TODOS')
@@ -281,6 +295,26 @@ export const RelatorioOrdensServico: React.FC = () => {
             >
               <FileDown className="h-3.5 w-3.5" /> GERAR PDF
             </button>
+            {shouldShowValues && (
+              <>
+                <button
+                  type="button"
+                  onClick={handlePrintNoValues}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+                  aria-label="Imprimir relatório sem valores monetários"
+                >
+                  <Printer className="h-3.5 w-3.5" /> IMPRIMIR SEM VALORES
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportPdfNoValues}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+                  aria-label="Gerar PDF do relatório sem valores monetários"
+                >
+                  <FileDown className="h-3.5 w-3.5" /> GERAR PDF SEM VALORES
+                </button>
+              </>
+            )}
           </div>
         }
       />
