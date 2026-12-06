@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 import type { ClientModel } from './clients'
+import { downloadAttachmentSafely } from '@/lib/attachmentDownload'
 import {
   getPaymentMethods,
   type PaymentMethodModel,
@@ -1396,37 +1397,19 @@ export async function downloadFinanceAttachment(
   fileName: string,
   _meta?: FinanceAttachmentMeta,
 ) {
-  const fileUrl = getFinanceAttachmentUrl(entry, fileName)
-  try {
-    const res = await fetch(fileUrl)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const blob = await res.blob()
-    const blobUrl = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = blobUrl
-    a.download = fileName
-    document.body.appendChild(a)
-    a.click()
-    try {
-      document.body.removeChild(a)
-    } catch {
-      /* nó já removido fora do controle deste código */
-    }
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
-  } catch (err) {
-    console.warn('Fallback download direto:', err)
-    const a = document.createElement('a')
-    a.href = fileUrl
-    a.download = fileName
-    a.target = '_blank'
-    document.body.appendChild(a)
-    a.click()
-    try {
-      document.body.removeChild(a)
-    } catch {
-      /* nó já removido fora do controle deste código */
-    }
-  }
+  // [0.0.1216] Caminho seguro único: downloadAttachmentSafely (0.0.1199) resolve a
+  // URL (fetch com token, blob com MIME correto, integridade byte-a-byte) e cai no
+  // mesmo fallback de link direto que havia aqui — antes, o fetch era feito SEM o
+  // header Authorization (coleção privada) e o download falhava com HTML/erro.
+  await downloadAttachmentSafely(
+    {
+      name: fileName,
+      file_url: getFinanceAttachmentUrl(entry, fileName),
+      category: _meta?.category,
+      uploadedAt: _meta?.uploadedAt,
+    },
+    entry,
+  )
 }
 
 export interface GenerateReceivablesFromOrderOptions {

@@ -80,6 +80,7 @@ import {
   type PayableCategory,
   type FinanceAttachmentCategory,
   type FinanceAttachmentMeta,
+  downloadFinanceAttachment,
 } from '@/services/finance'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getSuppliers, type SupplierModel } from '@/services/suppliers'
@@ -1165,6 +1166,23 @@ export default function Financeiro() {
   const handleRemoveExistingAttachment = (fileName: string) => {
     setExistingAttachments((prev) => prev.filter((f) => f !== fileName))
     setExistingAttachmentsMeta((prev) => prev.filter((m) => m.fileName !== fileName))
+  }
+
+  // ===== [0.0.1216] DOWNLOAD/VISUALIZAÇÃO DOS ANEXOS DO FINANCEIRO =====
+  // Anexo já gravado no lançamento: downloadAttachmentSafely (via downloadFinanceAttachment)
+  // busca o arquivo do campo 'attachments' de finance_entries com o token de auth e
+  // preserva nome/extensão (mesmo caminho seguro dos anexos da OS/PS).
+  const handleDownloadExistingAttachment = (fileName: string, meta?: FinanceAttachmentMeta) => {
+    if (!editingEntry) return
+    downloadFinanceAttachment(editingEntry, fileName, meta)
+  }
+
+  // Anexo recém-escolhido (ainda não salvo): visualiza direto do File local,
+  // sem tocar no servidor — o registro nem existe ainda.
+  const handlePreviewPendingFile = (file: File) => {
+    const blobUrl = URL.createObjectURL(file)
+    window.open(blobUrl, '_blank', 'noopener,noreferrer')
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000)
   }
 
   // ===== [0.0.954] Etapa 3 — pergunta de envio da NF ao salvar no contas a receber =====
@@ -4507,15 +4525,29 @@ export default function Financeiro() {
                             </span>
                             <span className="truncate max-w-xs">{attName}</span>
                           </div>
-                          {canDeleteFiles && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            {/* [0.0.1216] Download pelo caminho seguro (downloadFinanceAttachment →
+                                downloadAttachmentSafely, resolvedor 0.0.1199) — mesmo padrão
+                                visual do item com badge "OS" (0.0.1215). */}
                             <button
                               type="button"
-                              onClick={() => handleRemoveExistingAttachment(attName)}
-                              className="p-1 text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C] rounded"
+                              onClick={() => handleDownloadExistingAttachment(attName, meta)}
+                              className="p-1 text-[#2070A0] hover:bg-[#EFF6FA] dark:hover:bg-[#1C2933] rounded"
+                              title={`Baixar anexo: ${attName}`}
+                              aria-label={`Baixar anexo: ${attName}`}
                             >
-                              <X className="h-3.5 w-3.5" />
+                              <Download className="h-3.5 w-3.5" />
                             </button>
-                          )}
+                            {canDeleteFiles && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveExistingAttachment(attName)}
+                                className="p-1 text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C] rounded"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       )
                     })}
@@ -4534,13 +4566,25 @@ export default function Financeiro() {
                             ({Math.round(item.file.size / 1024)} KB)
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemovePendingFile(idx)}
-                          className="p-1 text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C] rounded"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {/* [0.0.1216] Anexo ainda não salvo: visualiza direto do File local. */}
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewPendingFile(item.file)}
+                            className="p-1 text-[#2070A0] hover:bg-white rounded"
+                            title={`Visualizar anexo: ${item.file.name}`}
+                            aria-label={`Visualizar anexo pendente: ${item.file.name}`}
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePendingFile(idx)}
+                            className="p-1 text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C] rounded"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
 
