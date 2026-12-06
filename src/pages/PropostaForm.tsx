@@ -3750,6 +3750,24 @@ export default function PropostaForm() {
       let saved: ServiceProposalModel
       const currentUserName = (user?.name || user?.email || 'SISTEMA').toUpperCase().trim()
 
+      // [0.0.1205] Vínculo PS→OS resolvido em PARALELO com o upload/save — o resolver
+      // usa apenas dados que a tela já tem (refOrderNumber/availableOrders) e no
+      // máximo 1 getOne. O sync pós-save recebe o resultado pronto, sem buscas.
+      const linkedOrderPromise: Promise<{
+        linked: { id: string; number: string } | null
+        orderRec: ServiceOrderModel | null
+      }> =
+        isEditing && id
+          ? resolveProposalLinkedOrderForSave(id, {
+              refOrderNumber: refOrderNumber.trim(),
+              availableOrders: availableOrders.map((o) => ({
+                id: o.id,
+                number: o.number,
+                ref_proposal_number: o.ref_proposal_number,
+              })),
+            }).catch(() => ({ linked: null, orderRec: null }))
+          : Promise.resolve({ linked: null, orderRec: null })
+
       if (isEditing && id) {
         // Monta o diff com a versão anterior (proposalRecord)
         const diffChanges: string[] = []
@@ -3871,56 +3889,6 @@ export default function PropostaForm() {
 
         setInternalComments(preparedComments)
 
-        // Se o status comercial mudou para Aprovada ou Não Aprovada, dispara notificação específica sem duplicata
-        const prevComm = (prev?.commercial_status || '').trim().toUpperCase()
-        const nextComm = (commercialStatus || '').trim().toUpperCase()
-        if (prevComm !== nextComm) {
-          if (nextComm.startsWith('APROVAD')) {
-            try {
-              const { createProposalApprovalNotification } =
-                await import('@/services/notifications')
-              const clientObj = clients.find((c) => c.id === clientId)
-              const clientName = clientObj?.name || selectedClient?.name || 'Cliente'
-              await createProposalApprovalNotification({
-                proposalId: id,
-                proposalNumber: officialNumber,
-                clientName,
-                total: totalAmount,
-                approvedAt: new Date().toISOString(),
-                status: 'Aprovada',
-                responsibleName: user?.name || user?.email || orderResponsible || 'Comercial',
-                localExecucao:
-                  (prev?.local_execucao as string) ||
-                  (user?.unidade === 'FILIAL' ? 'Filial' : 'Matriz'),
-                orderNumber: currentRefOrder,
-              })
-            } catch (notifErr) {
-              console.warn('Erro ao disparar notificação de aprovação:', notifErr)
-            }
-          } else if (nextComm.startsWith('NÃO APROVAD') || nextComm.startsWith('NAO APROVAD')) {
-            try {
-              const { createProposalApprovalNotification } =
-                await import('@/services/notifications')
-              const clientObj = clients.find((c) => c.id === clientId)
-              const clientName = clientObj?.name || selectedClient?.name || 'Cliente'
-              await createProposalApprovalNotification({
-                proposalId: id,
-                proposalNumber: officialNumber,
-                clientName,
-                total: totalAmount,
-                approvedAt: new Date().toISOString(),
-                status: 'Não Aprovada',
-                responsibleName: user?.name || user?.email || orderResponsible || 'Comercial',
-                localExecucao:
-                  (prev?.local_execucao as string) ||
-                  (user?.unidade === 'FILIAL' ? 'Filial' : 'Matriz'),
-              })
-            } catch (notifErr) {
-              console.warn('Erro ao disparar notificação de não aprovação:', notifErr)
-            }
-          }
-        }
-
         // Log automático de alteração no histórico (try/catch silencioso, não bloqueia o fluxo)
         // [0.0.1204] histórico, notificações e sincronismo com a OS rodam em PARALELO
         // (antes eram sequenciais: até 4 chamadas de rede encadeadas depois do save).
@@ -3946,10 +3914,8 @@ export default function PropostaForm() {
             authorization_status: effectiveAuthStatus,
             installments_data: installments,
           },
-          // [0.0.1204] vínculo e OS pré-resolvidos pela tela — sem getOne/buscas de rede
-          preloadedLinkedOrder
-            ? { linked: preloadedLinkedOrder, orderRec: preloadedLinkedOrderRec }
-            : undefined,
+          // [0.0.1205] vínculo e OS pré-resolvidos em paralelo com o save
+          linkedOrderPromise,
         ).catch((syncErr) => {
           console.warn('Falha na sincronização Proposta -> OS vinculada:', syncErr)
           return { syncError: syncErr as unknown }
@@ -3968,56 +3934,6 @@ export default function PropostaForm() {
           // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
           loadHistory(id)
         })
-
-        // Se o status comercial mudou para Aprovada ou Não Aprovada, dispara notificação específica sem duplicata
-        const prevComm = (prev?.commercial_status || '').trim().toUpperCase()
-        const nextComm = (commercialStatus || '').trim().toUpperCase()
-        if (prevComm !== nextComm) {
-          if (nextComm.startsWith('APROVAD')) {
-            try {
-              const { createProposalApprovalNotification } =
-                await import('@/services/notifications')
-              const clientObj = clients.find((c) => c.id === clientId)
-              const clientName = clientObj?.name || selectedClient?.name || 'Cliente'
-              await createProposalApprovalNotification({
-                proposalId: id,
-                proposalNumber: officialNumber,
-                clientName,
-                total: totalAmount,
-                approvedAt: new Date().toISOString(),
-                status: 'Aprovada',
-                responsibleName: user?.name || user?.email || orderResponsible || 'Comercial',
-                localExecucao:
-                  (prev?.local_execucao as string) ||
-                  (user?.unidade === 'FILIAL' ? 'Filial' : 'Matriz'),
-                orderNumber: currentRefOrder,
-              })
-            } catch (notifErr) {
-              console.warn('Erro ao disparar notificação de aprovação:', notifErr)
-            }
-          } else if (nextComm.startsWith('NÃO APROVAD') || nextComm.startsWith('NAO APROVAD')) {
-            try {
-              const { createProposalApprovalNotification } =
-                await import('@/services/notifications')
-              const clientObj = clients.find((c) => c.id === clientId)
-              const clientName = clientObj?.name || selectedClient?.name || 'Cliente'
-              await createProposalApprovalNotification({
-                proposalId: id,
-                proposalNumber: officialNumber,
-                clientName,
-                total: totalAmount,
-                approvedAt: new Date().toISOString(),
-                status: 'Não Aprovada',
-                responsibleName: user?.name || user?.email || orderResponsible || 'Comercial',
-                localExecucao:
-                  (prev?.local_execucao as string) ||
-                  (user?.unidade === 'FILIAL' ? 'Filial' : 'Matriz'),
-              })
-            } catch (notifErr) {
-              console.warn('Erro ao disparar notificação de não aprovação:', notifErr)
-            }
-          }
-        }
 
         const syncResult = await syncPromise
         const syncedOsInfo =

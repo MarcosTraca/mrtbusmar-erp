@@ -2036,10 +2036,17 @@ export interface SyncOrderToProposalOptions {
 export async function syncProposalToLinkedOrder(
   proposalId: string,
   sourceProposal: Partial<ServiceProposalModel>,
-  preloaded?: {
-    linked?: { id: string; number: string } | null
-    orderRec?: ServiceOrderModel | null
-  },
+  // [0.0.1205] preload pode vir pronto ou como a Promise do pré-resolve disparado
+  // em paralelo com o upload/save pelo form
+  preloaded?:
+    | {
+        linked?: { id: string; number: string } | null
+        orderRec?: ServiceOrderModel | null
+      }
+    | Promise<{
+        linked?: { id: string; number: string } | null
+        orderRec?: ServiceOrderModel | null
+      }>,
 ): Promise<{ orderId: string; orderNumber: string } | null> {
   const lockKey = `p2o_${proposalId}`
   if (syncLock.has(lockKey)) return null
@@ -2049,9 +2056,10 @@ export async function syncProposalToLinkedOrder(
     // [0.0.1204] Vínculo e OS podem vir pré-carregados pelo chamador (PropostaForm/
     // OrdemServicoForm já têm o registro em mãos) — elimina 1 getOne + 1–3 buscas
     // de rede a cada gravação. Sem preload, o comportamento é o de antes.
+    const pre = preloaded instanceof Promise ? await preloaded : preloaded
     const linked =
-      preloaded && preloaded.linked !== undefined
-        ? preloaded.linked
+      pre && pre.linked !== undefined
+        ? pre.linked
         : await checkProposalLinkedServiceOrder(proposalId)
     if (!linked || !linked.id) return null
 
@@ -2059,7 +2067,7 @@ export async function syncProposalToLinkedOrder(
     let orderRec: ServiceOrderModel
     try {
       orderRec =
-        preloaded?.orderRec ||
+        pre?.orderRec ||
         (await pb.collection('service_orders').getOne<ServiceOrderModel>(linked.id))
     } catch {
       return null
@@ -2518,21 +2526,61 @@ export async function findOrderLinkedProposal(
  * Sincroniza campos compartilhados da OS para a Proposta vinculada.
  * Retorna o número da proposta atualizada ou null se não houver vínculo ou nada a atualizar.
  */
+/**
+ * [0.0.1205] Resolve a Proposta vinculada a uma OS ANTES do save (em paralelo com o
+ * upload/save no form) — espelho do resolveProposalLinkedOrderForSave. Usa o
+ * ref_proposal_number que a tela já tem; no máximo 1 busca de vínculo + 1 getOne.
+ */
+export async function resolveOrderLinkedProposalForSave(
+  orderId: string,
+  screenRecord?: { refProposalNumber?: string },
+): Promise<{
+  linked: { id: string; number: string } | null
+  propRec: ServiceProposalModel | null
+}> {
+  const linked = await findOrderLinkedProposal(orderId, screenRecord?.refProposalNumber)
+  if (!linked || !linked.id) return { linked: null, propRec: null }
+  try {
+    const propRec = await pb.collection('service_proposals').getOne<ServiceProposalModel>(linked.id)
+    return { linked, propRec }
+  } catch {
+    // Órfã: não considera vínculo
+    return { linked: null, propRec: null }
+  }
+}
+
 export async function syncOrderToLinkedProposal(
   orderId: string,
   sourceOrder: Partial<ServiceOrderModel>,
+  // [0.0.1205] vínculo e proposta pré-resolvidos pelo chamador (ou a Promise do
+  // pré-resolve, disparada em paralelo com o upload/save) — sem buscas de rede
+  preloaded?:
+    | {
+        linked?: { id: string; number: string } | null
+        propRec?: ServiceProposalModel | null
+      }
+    | Promise<{
+        linked?: { id: string; number: string } | null
+        propRec?: ServiceProposalModel | null
+      }>,
 ): Promise<{ proposalId: string; proposalNumber: string } | null> {
   const lockKey = `o2p_${orderId}`
   if (syncLock.has(lockKey)) return null
   syncLock.add(lockKey)
 
   try {
-    const linked = await findOrderLinkedProposal(orderId, sourceOrder.ref_proposal_number)
+    const pre = preloaded instanceof Promise ? await preloaded : preloaded
+    const linked =
+      pre && pre.linked !== undefined
+        ? pre.linked
+        : await findOrderLinkedProposal(orderId, sourceOrder.ref_proposal_number)
     if (!linked || !linked.id) return null
 
     let propRec: ServiceProposalModel
     try {
-      propRec = await pb.collection('service_proposals').getOne<ServiceProposalModel>(linked.id)
+      propRec =
+        pre?.propRec ||
+        (await pb.collection('service_proposals').getOne<ServiceProposalModel>(linked.id))
     } catch {
       return null
     }

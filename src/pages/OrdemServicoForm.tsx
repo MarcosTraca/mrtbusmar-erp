@@ -146,9 +146,11 @@ import {
 import { getSellers, SellerModel } from '@/services/sellers'
 import {
   syncOrderToLinkedProposal,
+  resolveOrderLinkedProposalForSave,
   ProposalAttachmentCategory as OrderAttachmentCategory,
   ProposalAttachmentItem as OrderAttachmentItem,
   ProposalInternalComment,
+  ServiceProposalModel,
   getServiceProposalById,
   parseValueComposition,
   findOrderLinkedProposal,
@@ -4841,7 +4843,22 @@ export function OrdemServicoForm() {
 
       const currentUserName = user?.name || user?.email || 'Comercial'
 
+      // [0.0.1205] Vínculo OS→Proposta resolvido em PARALELO com o upload/save —
+      // espelho da PS: usa o refProposalNumber que a tela já tem e no máximo
+      // 1 busca de vínculo + 1 getOne. O sync pós-save recebe o resultado pronto.
+      const linkedProposalPromise: Promise<{
+        linked: { id: string; number: string } | null
+        propRec: ServiceProposalModel | null
+      }> =
+        isEditing && id
+          ? resolveOrderLinkedProposalForSave(id, {
+              refProposalNumber: refProposalNumber.trim(),
+            }).catch(() => ({ linked: null, propRec: null }))
+          : Promise.resolve({ linked: null, propRec: null })
+
       let saved: ServiceOrderModel
+      // [0.0.1205] número da Proposta atualizada pelo sync (mensagem do toast)
+      let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
       if (isEditing && id) {
         // [0.0.1176] ORDEM CORRETA (upload → save, espelho da PS 0.0.1175): os anexos
         // pendentes (data-URL) do card 5 sobem como arquivos reais no campo 'files'
@@ -4872,68 +4889,79 @@ export function OrdemServicoForm() {
         })
         setInternalComments(preparedComments as unknown as OrderInternalComment[])
 
-        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
-        try {
-          const detailStr =
-            diffChanges.length > 0
-              ? diffChanges.join('; ').toUpperCase()
-              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
-          await recordOrderHistory({
-            order_id: id,
-            usuario: currentUserName,
-            acao: 'ALTERAÇÃO',
-            detalhe: detailStr,
+        // [0.0.1205] pós-save em PARALELO (espelho da PS 0.0.1204): histórico,
+        // notificação do criador e sincronismo com a Proposta dependem apenas do
+        // save que JÁ aconteceu — o toast espera o sync, único com mensagem na tela.
+        const detailStr =
+          diffChanges.length > 0
+            ? diffChanges.join('; ').toUpperCase()
+            : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+
+        const historyPromise = recordOrderHistory({
+          order_id: id,
+          usuario: currentUserName,
+          acao: 'ALTERAÇÃO',
+          detalhe: detailStr,
+        })
+          .then(() => {
+            // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+            loadHistory(id)
           })
-          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
-          loadHistory(id)
-        } catch (histErr) {
-          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
-        }
+          .catch((histErr) => {
+            console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+          })
 
         // [0.0.1152] Notificação "OS alterada": vai SÓ ao criador da OS (resolvido via
         // sellers), com o diff dos campos alterados (ex. quantidade, prazo de pagamento).
         // O ator da edição (quem alterou) não recebe notificação da própria ação.
-        if (!silentSaveRef.current && diffChanges.length > 0) {
-          try {
-            const creatorUserId = await resolveOrderCreatorUserId()
-            if (creatorUserId && creatorUserId !== user?.id) {
-              await createNotification({
-                title: `OS ${officialNumber} alterada`,
-                message: `A OS ${officialNumber} foi alterada por ${currentUserName}: ${diffChanges.join('; ')}.`,
-                type: 'system',
-                service_order: id,
-                link: `/ordens-servico/${id}`,
-                target_user: creatorUserId,
-                metadata: {
-                  orderNumber: officialNumber,
-                  clientName: selectedClient?.name,
-                  changedBy: currentUserName,
-                  diffChanges,
-                },
-              })
-            }
-          } catch (notifErr) {
-            console.warn('Erro ao notificar criador da OS sobre a alteração:', notifErr)
-          }
-        }
+        const notifyPromise =
+          !silentSaveRef.current && diffChanges.length > 0
+            ? resolveOrderCreatorUserId()
+                .then(async (creatorUserId) => {
+                  if (creatorUserId && creatorUserId !== user?.id) {
+                    await createNotification({
+                      title: `OS ${officialNumber} alterada`,
+                      message: `A OS ${officialNumber} foi alterada por ${currentUserName}: ${diffChanges.join('; ')}.`,
+                      type: 'system',
+                      service_order: id,
+                      link: `/ordens-servico/${id}`,
+                      target_user: creatorUserId,
+                      metadata: {
+                        orderNumber: officialNumber,
+                        clientName: selectedClient?.name,
+                        changedBy: currentUserName,
+                        diffChanges,
+                      },
+                    })
+                  }
+                })
+                .catch((notifErr) => {
+                  console.warn('Erro ao notificar criador da OS sobre a alteração:', notifErr)
+                })
+            : Promise.resolve()
 
         // Sincronização automática OS -> Proposta vinculada (se houver)
-        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
-        try {
-          syncedPropInfo = await syncOrderToLinkedProposal(id, {
+        const syncPromise = syncOrderToLinkedProposal(
+          id,
+          {
             ...payload,
             frete_incluso_mercadoria: freteInclusoMercadoria,
             valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
             ref_proposal_number: refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
+          },
+          // [0.0.1205] vínculo e Proposta pré-resolvidos em paralelo com o save
+          linkedProposalPromise,
+        )
+          .then((res) => ({ ok: true as const, res }))
+          .catch((syncErr) => {
+            console.warn('Falha na sincronização OS -> Proposta vinculada:', syncErr)
+            return { ok: false as const }
           })
-        } catch (syncErr) {
-          console.warn('Falha na sincronização OS -> Proposta vinculada:', syncErr)
-          toast({
-            title: 'Aviso de sincronização',
-            description: 'OS salva, mas houve falha ao atualizar a proposta vinculada.',
-            variant: 'destructive',
-          })
-        }
+
+        // [0.0.1205] espera o PARALELO terminar (histórico/notificação/sync rodaram
+        // juntos); só o sync tem mensagem na tela — dele sai syncedPropInfo.
+        const [syncResult] = await Promise.all([syncPromise, historyPromise, notifyPromise])
+        syncedPropInfo = syncResult.ok ? syncResult.res : null
 
         // Sincronização idempotente de Contas a Receber no Financeiro para a OS atualizada
         const officialNum = formatOrderOfficialNumber(
