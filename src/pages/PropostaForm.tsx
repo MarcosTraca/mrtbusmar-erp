@@ -3936,11 +3936,19 @@ export default function PropostaForm() {
         })
 
         const syncResult = await syncPromise
-        const syncedOsInfo =
-          'syncError' in syncResult
-            ? null
-            : (syncResult as { orderId: string; orderNumber: string } | null)
-        if ('syncError' in syncResult) {
+        // [0.0.1206] syncProposalToLinkedOrder devolve NULL quando a PS não tem OS
+        // vinculada (caso da PS 2472/26) — o 'in' sobre null derrubava o SAVE
+        // INTEIRO com "Cannot use 'in' operator to search for 'syncError' in null".
+        // Null-check antes do 'in' e falha de sync NUNCA falha o save (só avisa).
+        const syncResultObj =
+          syncResult && typeof syncResult === 'object'
+            ? (syncResult as Record<string, unknown>)
+            : null
+        const hadSyncError = syncResultObj !== null && 'syncError' in syncResultObj
+        const syncedOsInfo = hadSyncError
+          ? null
+          : (syncResult as { orderId: string; orderNumber: string } | null)
+        if (hadSyncError) {
           toast({
             title: 'Aviso de sincronização',
             description: 'Proposta salva, mas houve falha ao atualizar a OS vinculada.',
