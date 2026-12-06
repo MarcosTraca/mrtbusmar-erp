@@ -93,16 +93,35 @@ function dataUrlToBinaryBlob(dataUrl: string, filename: string): Blob {
  * - Para DataURL: decodifica base64 pura para Uint8Array antes de criar o Blob.
  * - Para URL do PocketBase: executa fetch com header Authorization (pb.authStore.token) e extrai como blob().
  * - Preserva rigorosamente o nome e a extensão originais do arquivo.
+ * - [0.0.1199] file_url legado inválido (404): resolve em tempo de download via
+ *   resolveAttachmentFileUrl() usando o campo 'files' do registro (ver PS 2476/26).
  */
-export async function downloadAttachmentSafely(att: {
-  name: string
-  file_data?: string
-  file_url?: string
-  category?: string
-  uploadedAt?: string
-}): Promise<void> {
-  const filename = att.name?.trim() || 'anexo'
-  const source = (att.file_data || att.file_url || '').trim()
+export async function downloadAttachmentSafely(
+  att: {
+    name: string
+    file_data?: string
+    file_url?: string
+    category?: string
+    uploadedAt?: string
+  },
+  record?: {
+    id: string
+    collectionId?: string
+    collectionName?: string
+    files?: string[] | string | null
+  } | null,
+): Promise<void> {
+  // [0.0.1199] Última linha de defesa contra o file_url legado (404): revalida o link
+  // contra o campo 'files' do registro — cobre consumidores que chegam sem passar
+  // pelo enrichment do parse (ex.: anexos de comentários internos).
+  let effectiveAtt = att
+  if (record) {
+    const { resolveAttachmentFileUrl } = await import('@/lib/attachmentFileResolve')
+    const url = resolveAttachmentFileUrl(att, record as any)
+    if (url) effectiveAtt = { ...att, file_url: url, file_data: url }
+  }
+  const filename = effectiveAtt.name?.trim() || 'anexo'
+  const source = (effectiveAtt.file_data || effectiveAtt.file_url || '').trim()
 
   // Caso 1: DataURL (base64)
   if (source.startsWith('data:')) {

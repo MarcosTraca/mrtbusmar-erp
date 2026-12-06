@@ -1,7 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 
 /**
- * [0.0.1195] Resolução em tempo de render da URL real de um anexo de PS/OS.
+ * [0.0.1195/0.0.1199] Resolução em tempo de render da URL real de um anexo de PS/OS.
  *
  * Contexto: o hook legacy_attachments_convert (0.0.1194) gravou o conteúdo base64
  * legado como arquivos reais no campo 'files', mas em vários registros o anexo em
@@ -69,10 +69,43 @@ function filenameMatchesAttachment(filename: string, attId: string, recordId: st
   return false
 }
 
+function getStoredFilenameFromUrl(url: string): string {
+  try {
+    const noQuery = url.split('?')[0]
+    const segments = noQuery.split('/').filter(Boolean)
+    if (segments.length < 3) return ''
+    const last = decodeURIComponent(segments[segments.length - 1])
+    return /\.[a-z0-9]{1,8}$/i.test(last) ? last : ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * [0.0.1199] file_url do anexo aponta para o arquivo CORRETO? Um file_url legado
+ * (gravado antes do sufixo aleatório do servidor existir no nome) quebra com 404.
+ * Valida pela extensão (a extensão do file_url tem que existir entre os arquivos
+ * reais do registro) e pelo formato /api/files/{coleção}/{registro}/{nome}.
+ */
+function storedFileUrlLooksValid(url: string, record?: AttachmentRecordRef | null): boolean {
+  if (!/^https?:\/\//.test(url) && !url.startsWith('/api/')) return false
+  const parts = url.split('?')[0].split('/').filter(Boolean)
+  const filesIdx = parts.indexOf('files')
+  // /api/files/{coleção}/{registro}/{nome} — precisa de coleção+registro+nome
+  if (filesIdx === -1 || parts.length - filesIdx < 4) return false
+  const filename = getStoredFilenameFromUrl(url)
+  if (!filename) return false
+  const list = record ? toFileList(record.files) : []
+  if (list.length === 0) return true // sem lista p/ validar: aceita o formato correto
+  const ext = (filename.split('.').pop() || '').toLowerCase()
+  return list.some((f) => (f.split('.').pop() || '').toLowerCase() === ext)
+}
+
 /**
  * Devolve a URL pública/autenticável do anexo, reconstruindo-a a partir do campo
- * 'files' quando os campos de referência (file_url/file_data) vieram vazios.
- * Retorna '' quando não há como resolver.
+ * 'files' quando os campos de referência (file_url/file_data) vieram vazios — ou
+ * quando o file_url gravado NÃO corresponde a nenhum arquivo real do registro
+ * (legado sem sufixo: 404 do PocketBase). Retorna '' quando não há como resolver.
  */
 export function resolveAttachmentFileUrl(
   att: { file_data?: string; file_url?: string; name?: string; id?: string },
@@ -81,7 +114,10 @@ export function resolveAttachmentFileUrl(
   const fd = (att.file_data || '').trim()
   const fu = (att.file_url || '').trim()
   if (fd.startsWith('data:') || fd.startsWith('http') || fd.startsWith('/api/')) return fd
-  if (fu.startsWith('http') || fu.startsWith('/api/') || fu.startsWith('blob:')) return fu
+  if (fu.startsWith('http') || fu.startsWith('/api/') || fu.startsWith('blob:')) {
+    if (storedFileUrlLooksValid(fu, record)) return fu
+    // file_url legado inválido (404) — cai na reconstrução via campo 'files' abaixo
+  }
   if (!record || !record.id) return ''
 
   const list = toFileList(record.files)
@@ -102,6 +138,7 @@ export function resolveAttachmentFileUrl(
 /**
  * Enrichment da lista de anexos parseada: preenche file_url (e file_data, quando
  * vazio) com a URL resolvida do campo 'files' — sem tocar nos dados do banco.
+ * [0.0.1199] SUBSTITUI também file_url legado inválido (404) pela URL reconstruída.
  */
 export function enrichAttachmentsWithResolvedFiles<
   T extends { file_data?: string; file_url?: string; name?: string; id?: string },
@@ -111,8 +148,8 @@ export function enrichAttachmentsWithResolvedFiles<
     const url = resolveAttachmentFileUrl(a, record)
     if (!url) return a
     const next: any = { ...a }
-    if (!next.file_url) next.file_url = url
-    if (!next.file_data) next.file_data = url
+    if (!next.file_url || next.file_url !== url) next.file_url = url
+    if (!next.file_data || next.file_data !== url) next.file_data = url
     return next as T
   })
 }

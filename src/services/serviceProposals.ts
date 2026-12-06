@@ -252,6 +252,10 @@ export interface ServiceProposalModel extends RecordModel {
   notes?: string
   responsible?: string
   share_token?: string
+  /** [0.0.1199] Arquivos reais do PocketBase (conversão 0.0.1194) — usado pelo resolver de file_url. */
+  files?: string[] | string | null
+  collectionId?: string
+  collectionName?: string
   expand?: {
     client?: ClientModel
     seller?: any
@@ -422,9 +426,17 @@ export function parseProposalAttachments(
   return []
 }
 
-export async function downloadProposalAttachment(att: ProposalAttachmentItem): Promise<void> {
+export async function downloadProposalAttachment(
+  att: ProposalAttachmentItem,
+  record?: {
+    id: string
+    collectionId?: string
+    collectionName?: string
+    files?: string[] | string | null
+  } | null,
+): Promise<void> {
   const { downloadAttachmentSafely } = await import('@/lib/attachmentDownload')
-  await downloadAttachmentSafely(att)
+  await downloadAttachmentSafely(att, record)
 }
 
 export function parseProposalInternalComments(data: any): ProposalInternalComment[] {

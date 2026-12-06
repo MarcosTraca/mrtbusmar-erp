@@ -9405,7 +9405,7 @@ export function OrdemServicoForm() {
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
                                       type="button"
-                                      onClick={() => downloadOrderAttachment(att)}
+                                      onClick={() => downloadOrderAttachment(att, orderRecord)}
                                       className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                       title="Baixar anexo"
                                     >
@@ -9479,7 +9479,7 @@ export function OrdemServicoForm() {
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
                                       type="button"
-                                      onClick={() => downloadOrderAttachment(att)}
+                                      onClick={() => downloadOrderAttachment(att, orderRecord)}
                                       className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                       title="Baixar anexo"
                                     >
@@ -9553,7 +9553,7 @@ export function OrdemServicoForm() {
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
                                       type="button"
-                                      onClick={() => downloadOrderAttachment(att)}
+                                      onClick={() => downloadOrderAttachment(att, orderRecord)}
                                       className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
                                       title="Baixar anexo"
                                     >
@@ -9872,7 +9872,9 @@ export function OrdemServicoForm() {
                                           {att.name}
                                           <button
                                             type="button"
-                                            onClick={() => downloadOrderAttachment(att)}
+                                            onClick={() =>
+                                              downloadOrderAttachment(att, orderRecord)
+                                            }
                                             className="text-[#3F6B37] hover:text-[#2E5028]"
                                             title="Baixar anexo"
                                           >

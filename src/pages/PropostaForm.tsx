@@ -9060,7 +9060,9 @@ export default function PropostaForm() {
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
                                       type="button"
-                                      onClick={() => downloadProposalAttachment(att)}
+                                      onClick={() =>
+                                        downloadProposalAttachment(att, proposalRecord)
+                                      }
                                       className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                       title="Baixar anexo"
                                     >
@@ -9140,7 +9142,9 @@ export default function PropostaForm() {
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
                                       type="button"
-                                      onClick={() => downloadProposalAttachment(att)}
+                                      onClick={() =>
+                                        downloadProposalAttachment(att, proposalRecord)
+                                      }
                                       className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                       title="Baixar anexo"
                                     >
@@ -9222,7 +9226,9 @@ export default function PropostaForm() {
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
                                       type="button"
-                                      onClick={() => downloadProposalAttachment(att)}
+                                      onClick={() =>
+                                        downloadProposalAttachment(att, proposalRecord)
+                                      }
                                       className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                       title="Baixar comprovante"
                                     >
@@ -9304,7 +9310,9 @@ export default function PropostaForm() {
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
                                       type="button"
-                                      onClick={() => downloadProposalAttachment(att)}
+                                      onClick={() =>
+                                        downloadProposalAttachment(att, proposalRecord)
+                                      }
                                       className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                       title="Baixar anexo"
                                     >
@@ -9684,11 +9692,14 @@ export default function PropostaForm() {
                                                 <button
                                                   type="button"
                                                   onClick={() =>
-                                                    downloadProposalAttachment({
-                                                      ...att,
-                                                      file_data:
-                                                        att.file_data || (att as any).file_url,
-                                                    } as any)
+                                                    downloadProposalAttachment(
+                                                      {
+                                                        ...att,
+                                                        file_data:
+                                                          att.file_data || (att as any).file_url,
+                                                      } as any,
+                                                      proposalRecord,
+                                                    )
                                                   }
                                                   className="text-[#3F6B37] hover:text-[#2E5028] p-0.5 rounded ml-0.5"
                                                   title="Baixar anexo"

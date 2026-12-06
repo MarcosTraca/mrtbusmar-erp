@@ -153,6 +153,11 @@ export interface ServiceOrderModel extends RecordModel {
   // [0.0.904] Retirada parcial de itens: histórico permanente (JSON)
   item_withdrawals?: OsItemWithdrawal[] | string
 
+  /** [0.0.1199] Arquivos reais do PocketBase (conversão 0.0.1194) — usado pelo resolver de file_url. */
+  files?: string[] | string | null
+  collectionId?: string
+  collectionName?: string
+
   expand?: {
     client?: ClientModel
     responsible_user?: {
@@ -377,9 +382,17 @@ export function parseOrderAttachments(
   return []
 }
 
-export async function downloadOrderAttachment(att: ProposalAttachmentItem): Promise<void> {
+export async function downloadOrderAttachment(
+  att: ProposalAttachmentItem,
+  record?: {
+    id: string
+    collectionId?: string
+    collectionName?: string
+    files?: string[] | string | null
+  } | null,
+): Promise<void> {
   const { downloadAttachmentSafely } = await import('@/lib/attachmentDownload')
-  await downloadAttachmentSafely(att)
+  await downloadAttachmentSafely(att, record)
 }
 
 /**
@@ -616,7 +629,8 @@ export async function getServiceOrders(
         installments_data: parseOrderInstallments(r.installments_data),
         // [0.0.1185] listagem enxuta: attachments_data/internal_comments podem NÃO vir
         // no payload (fields) — parse tolerante devolve [] sem erro no console.
-        attachments_data: parseOrderAttachments(r.attachments_data),
+        // [0.0.1199] recordRef: revalida file_url legado inválido (404) contra o campo 'files'
+        attachments_data: parseOrderAttachments(r.attachments_data, r as any),
         internal_comments: parseOrderInternalComments(r.internal_comments),
         // [0.0.904] retiradas parciais: campo JSON próprio da OS (histórico permanente)
         item_withdrawals: parseOrderWithdrawals((r as any).item_withdrawals),
@@ -1262,7 +1276,8 @@ export async function cancelServiceOrder(id: string, reason?: string): Promise<S
     ...updated,
     items: parseOrderItems(updated.items),
     installments_data: parseOrderInstallments(updated.installments_data),
-    attachments_data: parseOrderAttachments(updated.attachments_data),
+    // [0.0.1199] recordRef: revalida file_url legado inválido (404) contra o campo 'files'
+    attachments_data: parseOrderAttachments(updated.attachments_data, updated as any),
     item_withdrawals: parseOrderWithdrawals((updated as any).item_withdrawals),
   } as any
 }
