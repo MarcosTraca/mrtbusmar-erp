@@ -9,12 +9,18 @@ import {
   ToastViewport,
 } from '@/components/ui/toast'
 
+import { isPrintSuppressingToasts } from '@/components/ui/guardedSonner'
+
 export function Toaster() {
   const { toasts } = useToast()
+  // [0.0.1229] Guard anti-impressão: durante a sessão de impressão
+  // (setPrintSuppressingToasts(true) — PS/OS) o Toaster shadcn não renderiza
+  // nenhum toast, cobrindo o que o guard do sonner não alcançava.
+  const visibleToasts = isPrintSuppressingToasts() ? [] : toasts
 
   return (
     <ToastProvider>
-      {toasts.map(function ({ id, title, description, action, ...props }) {
+      {visibleToasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
             <div className="grid gap-1">

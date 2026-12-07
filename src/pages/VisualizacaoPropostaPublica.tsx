@@ -858,7 +858,11 @@ export default function VisualizacaoPropostaPublica() {
           ref={printAreaRef}
           proposal={proposal}
           hidePrices={hidePricesPublic}
-          hidePaymentTerms={true}
+          // [0.0.1229] Bloco CONDIÇÕES COMERCIAIS & PAGAMENTO visível no link
+          // público (igual à impressão): o gate era hard-coded true, que escondia
+          // o balão do visualizador anônimo. O que continua escondido no link é
+          // apenas o preço das tags (?valores=0 — hidePrices).
+          hidePaymentTerms={false}
           isPublicView={true}
         />
       </div>

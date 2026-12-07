@@ -200,6 +200,10 @@ import {
 import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
+// [0.0.1229] Guard anti-toast durante a impressão (mesmo padrão da OS 0.0.879):
+// os toasts "WHATSAPP ABERTO" disparados logo antes do window.print() vazavam
+// para o papel e empurravam a folha para baixo (espaço gigante).
+import { setPrintSuppressingToasts } from '@/components/ui/guardedSonner'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
 import { useSendItemPermission } from '@/hooks/useSendItemPermission'
@@ -4767,6 +4771,11 @@ export default function PropostaForm() {
 
     document.body.classList.add('printing-proposal')
 
+    // [0.0.1229] GUARD ANTI-TOAST (mesmo padrão da OS 0.0.879): durante a sessão
+    // de impressão nenhum toast renderiza — nem o shadcn, nem o sonner — e os
+    // disparos que caem nessa janela são enfileirados e mostrados depois.
+    setPrintSuppressingToasts(true)
+
     let cleanedUp = false
     const cleanup = () => {
       if (cleanedUp) return
@@ -4774,6 +4783,11 @@ export default function PropostaForm() {
       document.body.classList.remove('printing-proposal')
       document.title = originalTitle
       window.removeEventListener('afterprint', cleanup)
+      // Reexibe (depois de um respiro) a tela: o guard desliga e o afterprint
+      // do próprio guard (guardedSonner) solta a fila de toasts pendentes.
+      setTimeout(() => {
+        setPrintSuppressingToasts(false)
+      }, 500)
     }
 
     window.addEventListener('afterprint', cleanup)

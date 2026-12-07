@@ -2222,6 +2222,24 @@ select optgroup {
   [role='alert'] {
     display: none !important;
   }
+
+  /* [0.0.1229] Cinto de segurança: o WHATSAPP ABERTO (toast shadcn disparado
+     pelo envio que antecede o window.print()) continuou saindo no papel.
+     Nenhum portal de toast pode renderizar na folha — o guard (guardedSonner +
+     Toaster) já impede a montagem; aqui garantimos que, se MONTADO, é removido
+     do layout (height 0), sem deixar o espaço gigante em branco. */
+  [data-sonner-toaster],
+  ol[data-radix-toast-viewport],
+  section[aria-label*='otification'],
+  section[aria-label*='otificação'] {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
 }
 
 /* ==========================================================================
