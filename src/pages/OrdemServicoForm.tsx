@@ -6174,14 +6174,14 @@ export function OrdemServicoForm() {
           >
             <TabsTrigger
               value="dados"
-              className="rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs flex items-center gap-2"
+              className="proposal-tab-trigger rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs flex items-center gap-2"
             >
               <Layers className="h-4 w-4" />
               DADOS
             </TabsTrigger>
             <TabsTrigger
               value="historico"
-              className="rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs flex items-center gap-2"
+              className="proposal-tab-trigger rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs flex items-center gap-2"
             >
               <HistoryIcon className="h-4 w-4" />
               HISTÓRICO
