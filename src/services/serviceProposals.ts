@@ -1709,6 +1709,23 @@ export async function createMirrorServiceOrder(
 
   const generatedOrderNumber = newOrder.number || formattedOsNum
 
+  // [0.0.1237] Desenhos e Projetos da PS → OS: a Distribuição (Produção) vê/baixa
+  // pelo mesmo caminho de anexos da OS (0.0.1210, categoria 'drawings'). A PS NÃO
+  // alimenta a produção — só a OS GERADA libera os arquivos. Conteúdo real sobe
+  // como arquivo no campo 'files' da OS (nunca base64 no JSON); falha em um
+  // anexo não derruba a geração. Sem desenhos: no-op, gera normalmente.
+  try {
+    const { copyProposalDrawingsToOrder } = await import('./orderDrawingsCopy')
+    const copiedDrawings = await copyProposalDrawingsToOrder(proposal, newOrder.id)
+    if (copiedDrawings > 0) {
+      console.info(
+        `[0.0.1237] ${copiedDrawings} anexo(s) de Desenhos e Projetos copiado(s) da PS para a OS ${generatedOrderNumber}.`,
+      )
+    }
+  } catch (copyErr) {
+    console.warn('[0.0.1237] Falha ao copiar Desenhos e Projetos PS→OS:', copyErr)
+  }
+
   // Atualiza ref_order_number na proposta de serviço vinculada
   if (proposal.id) {
     try {
