@@ -2055,6 +2055,23 @@ select optgroup {
   color: #ffffff !important;
 }
 
+/* [0.0.1243] HOVER SUTIL NAS ABAS DA PS: o tema dinâmico (themeColors.ts) pinta
+   [data-radix-collection-item]:hover com fundo quase branco e texto escuro — as
+   abas do Radix trazem esse atributo e o hover tapava o rótulo. Aqui, só no
+   tablist azul da proposta, o hover vira véu translúcido branco (o mesmo padrão
+   sutil bg-white/10 do sistema) e o texto continua branco. */
+[role='tablist'].proposal-tablist
+  [role='tab'][data-radix-collection-item]:not([data-state='active']):hover,
+.dark
+  [role='tablist'].proposal-tablist
+  [role='tab'][data-radix-collection-item]:not([data-state='active']):hover {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+[role='tablist'].proposal-tablist [role='tab'][data-state='active'] {
+  color: #ffffff !important;
+}
+
 /* 8. Aba ATIVA (data-state=active): texto branco SEMPRE, sem depender de hover.
    O fundo NÃO é mais forçado aqui — cada tela define o próprio (regra 8b). */
 [role='tablist'] [role='tab'][data-state='active'],
