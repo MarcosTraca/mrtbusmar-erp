@@ -1,6 +1,9 @@
 import pb from '@/lib/pocketbase/client'
 import { enrichAttachmentsWithResolvedFiles } from '@/lib/attachmentFileResolve'
-import { resolveOrderAttachmentBlock } from '@/lib/orderAttachmentBlocks'
+import {
+  FINANCE_DEFAULT_ORDER_BLOCK,
+  resolveOrderAttachmentBlock,
+} from '@/lib/orderAttachmentBlocks'
 
 /**
  * [0.0.1211] Anexos de NOTA FISCAL (XML/PDF) e PEDIDO DE COMPRA (OC) gravados no
@@ -157,7 +160,9 @@ export async function loadFinanceLinkedAttachments(opts: {
         source: 'financeiro' as const,
         finance_entry_id: entry.id,
         uploadedAt: meta.uploadedAt,
-        order_block: resolveOrderAttachmentBlock(meta.order_block),
+        order_block: meta.order_block
+          ? resolveOrderAttachmentBlock(meta.order_block)
+          : FINANCE_DEFAULT_ORDER_BLOCK,
       }
     })
     const enriched = enrichAttachmentsWithResolvedFiles(items as any, {

@@ -159,7 +159,11 @@ import { OrderPrintView } from '@/components/OrderPrintView'
 import { WithdrawalHistoryPrintModal } from '@/components/WithdrawalHistoryPrintModal'
 import { exportOrderToPdf } from '@/lib/pdfExport'
 import { AttachmentBlock } from '@/components/AttachmentBlock'
-import { ORDER_ATTACHMENT_BLOCKS, mapOrderAttachmentsToBlocks } from '@/lib/orderAttachmentBlocks'
+import {
+  FINANCE_DEFAULT_ORDER_BLOCK,
+  ORDER_ATTACHMENT_BLOCKS,
+  mapOrderAttachmentsToBlocks,
+} from '@/lib/orderAttachmentBlocks'
 import {
   isPrintSuppressingToasts,
   setPrintSuppressingToasts,
@@ -9488,7 +9492,9 @@ export function OrdemServicoForm() {
                   pagamento / Doc. Cliente e Img.). Retrocompatível: anexos antigos
                   'fiscal_orders' → "Nota do cliente"; 'others' → "Doc. Cliente e Img."
                   (ver mapOrderAttachmentsToBlocks em orderAttachmentBlocks.ts).
-                  Os anexos do FINANCEIRO continuam aparecendo em "Nota do cliente". */}
+                  [0.0.1235] Anexos do FINANCEIRO caem no bloco escolhido no modal do
+                  Financeiro (fa.order_block); sem marcação → FINANCE_DEFAULT_ORDER_BLOCK
+                  ("Nota do cliente", comportamento legado). */}
               {canViewFiles && (
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
                   <div
@@ -9526,18 +9532,20 @@ export function OrdemServicoForm() {
                             title={block.title}
                             addButtonLabel={block.addButtonLabel}
                             emptyText={block.emptyText}
-                            items={
-                              block.category === 'fiscal_orders'
-                                ? [
-                                    ...blockList,
-                                    ...financeLinkedAttachments.map((fa) => ({
-                                      id: fa.id,
-                                      name: fa.name,
-                                      externalBadge: 'Financeiro' as const,
-                                    })),
-                                  ]
-                                : blockList
-                            }
+                            items={[
+                              ...blockList,
+                              ...financeLinkedAttachments
+                                .filter(
+                                  (fa) =>
+                                    (fa.order_block || FINANCE_DEFAULT_ORDER_BLOCK) ===
+                                    block.category,
+                                )
+                                .map((fa) => ({
+                                  id: fa.id,
+                                  name: fa.name,
+                                  externalBadge: 'Financeiro' as const,
+                                })),
+                            ]}
                             onAttach={(files) =>
                               handleUploadGroup(block.category, {
                                 target: { files },
