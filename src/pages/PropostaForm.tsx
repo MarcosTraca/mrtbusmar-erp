@@ -4681,6 +4681,8 @@ export default function PropostaForm() {
   const handleExportPdf = async (hidePrices: boolean = false) => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
+      // [0.0.1230] condição de faturamento REAL do formulário (estado vivo)
+      authorization_status: authorizationStatus,
       number: officialNumber,
       proposal_seq: proposalSeq,
       proposal_year: proposalYear,
@@ -4812,6 +4814,8 @@ export default function PropostaForm() {
   ) => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
+      // [0.0.1230] condição de faturamento REAL do formulário (estado vivo)
+      authorization_status: authorizationStatus,
       number: officialNumber,
       proposal_seq: proposalSeq,
       proposal_year: proposalYear,
@@ -5007,6 +5011,8 @@ export default function PropostaForm() {
 
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
+      // [0.0.1230] condição de faturamento REAL do formulário (estado vivo)
+      authorization_status: authorizationStatus,
       number: officialNumber,
       proposal_seq: proposalSeq,
       proposal_year: proposalYear,
@@ -5221,6 +5227,8 @@ export default function PropostaForm() {
   ) => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
+      // [0.0.1230] condição de faturamento REAL do formulário (estado vivo)
+      authorization_status: authorizationStatus,
       number: officialNumber,
       proposal_seq: proposalSeq,
       proposal_year: proposalYear,
@@ -5489,6 +5497,9 @@ export default function PropostaForm() {
           ref={printAreaRef}
           proposal={{
             ...(proposalRecord || ({} as any)),
+            // [0.0.1230] condição de faturamento REAL do formulário (estado vivo),
+            // não o registro do banco (que pode estar defasado até o save)
+            authorization_status: authorizationStatus,
             number: officialNumber,
             proposal_seq: proposalSeq,
             proposal_year: proposalYear,

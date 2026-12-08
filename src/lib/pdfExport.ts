@@ -987,6 +987,21 @@ export async function exportProposalToPdf(
     color: COLOR_DARK,
   })
 
+  // [0.0.1230] CONDIÇÃO DE FATURAMENTO no mesmo balão do impresso
+  // (ProposalPrintView): mostra EXATAMENTE o valor gravado na PS; campo vazio
+  // sai como traço — nunca um valor inventado por omissão.
+  const authStatusPdf = (proposal.authorization_status || '').trim().toUpperCase()
+  if (authStatusPdf) {
+    doc.drawText({
+      text: `CONDIÇÃO DE FATURAMENTO: ${authStatusPdf}`.slice(0, 95),
+      x: marginX + contentWidth - 200,
+      y: currentY + 23,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+  }
+
   if (installments.length > 0) {
     let instY = currentY + 34
     for (let idx = 0; idx < installments.length; idx++) {

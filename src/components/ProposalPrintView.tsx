@@ -668,7 +668,17 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               </p>
               {/* Semáforo da Condição de Faturamento visível no documento impresso */}
               {(() => {
-                const authSt = proposal.authorization_status || 'Autorizado à Vista'
+                // [0.0.1230] Sem fallback inventado: mostra EXATAMENTE o valor
+                // gravado no campo condição de faturamento da PS; campo vazio
+                // sai como traço (nunca "Autorizado à Vista" por omissão).
+                const authSt = (proposal.authorization_status || '').trim()
+                if (!authSt) {
+                  return (
+                    <p>
+                      <strong>Condição de Faturamento:</strong> <span>—</span>
+                    </p>
+                  )
+                }
                 const isGreen = authSt === 'Autorizado à Vista' || authSt === 'Faturamento Liberado'
                 const isAmber =
                   authSt === 'Enviado para Análise de Crédito' || authSt === 'Aguardando Financeiro'
