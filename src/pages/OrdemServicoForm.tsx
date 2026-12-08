@@ -3204,13 +3204,34 @@ export function OrdemServicoForm() {
         // 'drawings' → Desenhos e Projetos; 'fiscal_orders' → Nota do cliente;
         // 'payment_receipts' → Comprovantes; 'others'/legado/sem categoria → Doc. Cliente e Img.
         // Nada é descartado (mapOrderAttachmentsToBlocks resolve cada categoria).
-        if (Array.isArray(ord.attachments_data) && ord.attachments_data.length > 0) {
-          const blocks = mapOrderAttachmentsToBlocks(ord.attachments_data)
-          setDrawingsAttachments(blocks.drawings)
-          setFiscalAttachments(blocks.fiscal)
-          setReceiptAttachments(blocks.receipts)
-          setClientDocsAttachments(blocks.clientDocs)
-          setOtherAttachments([])
+        // [0.0.1236] FIX do crash "cannot read properties of undefined (reading 'push')":
+        // anexo anômalo (null, não-array, JSON quebrado) na PS/OS NUNCA derruba a
+        // carga da OS — parse tolerante + try/catch; lista vazia é estado válido.
+        try {
+          let rawAtts: any[] = []
+          if (Array.isArray(ord.attachments_data)) {
+            rawAtts = ord.attachments_data
+          } else if (typeof ord.attachments_data === 'string' && ord.attachments_data.trim()) {
+            try {
+              const parsedAtt = JSON.parse(ord.attachments_data)
+              if (Array.isArray(parsedAtt)) rawAtts = parsedAtt
+            } catch {
+              rawAtts = []
+            }
+          }
+          rawAtts = (Array.isArray(rawAtts) ? rawAtts : []).filter(
+            (a) => a && typeof a === 'object',
+          )
+          if (rawAtts.length > 0) {
+            const blocks = mapOrderAttachmentsToBlocks(rawAtts)
+            setDrawingsAttachments(Array.isArray(blocks.drawings) ? blocks.drawings : [])
+            setFiscalAttachments(Array.isArray(blocks.fiscal) ? blocks.fiscal : [])
+            setReceiptAttachments(Array.isArray(blocks.receipts) ? blocks.receipts : [])
+            setClientDocsAttachments(Array.isArray(blocks.clientDocs) ? blocks.clientDocs : [])
+            setOtherAttachments([])
+          }
+        } catch (attLoadErr) {
+          console.warn('Anexo anômalo ao carregar a OS — bloco aberto sem anexos:', attLoadErr)
         }
 
         // Armazena cópia fiel do estado inicial para diff de alterações no histórico
