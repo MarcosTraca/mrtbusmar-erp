@@ -71,6 +71,7 @@ import {
   HeartPulse,
   ShieldAlert,
   Star,
+  FolderInput,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { isWebdeskAdminUser, isWebdeskTicketVisibleToUser } from '@/services/webdesk'
@@ -465,6 +466,15 @@ export default function Layout() {
       path: '/relatorios/avaliacao-atendimento',
       icon: Star,
       visible: isMenuVisible('relatorios'),
+    },
+    {
+      // 0.0.1244: Relatório de Produção/Distribuição — visível para quem acessa a
+      // tela de Distribuição (permissão da própria Distribuição OU do módulo Produção)
+      key: 'relatorios_producao_distribuicao',
+      name: 'Produção/Distribuição',
+      path: '/relatorios/producao-distribuicao',
+      icon: FolderInput,
+      visible: isMenuVisible('producao_distribuicao') || isMenuVisible('producao'),
     },
   ].filter((item) => item.visible)
 
@@ -962,6 +972,8 @@ export default function Layout() {
     if (path.startsWith('/relatorios/patrimonio')) return 'Relatório de Patrimônio'
     if (path.startsWith('/relatorios/avaliacao-atendimento'))
       return 'Relatório de Avaliação por Atendimento'
+    if (path.startsWith('/relatorios/producao-distribuicao'))
+      return 'Relatório de Produção/Distribuição'
     if (path.startsWith('/relatorios')) return 'Relatórios'
     if (path.startsWith('/painel')) return 'Painel Geral'
     if (path.startsWith('/crm/leads/novo')) return 'Novo Lead — Crm'

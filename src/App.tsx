@@ -96,6 +96,7 @@ import RelatorioCompras from '@/pages/relatorios/RelatorioCompras'
 import RelatorioManutencao from '@/pages/relatorios/RelatorioManutencao'
 import RelatorioPatrimonio from '@/pages/relatorios/RelatorioPatrimonio'
 import RelatorioAvaliacaoAtendimento from '@/pages/relatorios/RelatorioAvaliacaoAtendimento'
+import RelatorioProducaoDistribuicao from '@/pages/relatorios/RelatorioProducaoDistribuicao'
 import { useLocation } from 'react-router-dom'
 import { RoleRouteGuard } from '@/components/RoleRouteGuard'
 import { AdminOnlyRouteGuard } from '@/components/AdminOnlyRouteGuard'
@@ -787,6 +788,17 @@ function AppRoutes() {
                   moduleName="RELATÓRIO DE AVALIAÇÃO POR ATENDIMENTO"
                 >
                   <RelatorioAvaliacaoAtendimento />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/relatorios/producao-distribuicao"
+              element={
+                <RoleRouteGuard
+                  moduleKey="producao_distribuicao"
+                  moduleName="RELATÓRIO DE PRODUÇÃO/DISTRIBUIÇÃO"
+                >
+                  <RelatorioProducaoDistribuicao />
                 </RoleRouteGuard>
               }
             />
