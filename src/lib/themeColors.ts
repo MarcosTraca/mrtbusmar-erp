@@ -439,11 +439,16 @@ export function applyThemePrimaryColor(hex: string) {
       --sidebar-accent-foreground: hsl(${hsl.h} ${hsl.s}% 85%) !important;
     }
 
-    /* Estados interativos em Menus, Dropdowns, Selects, Popovers e Commands */
-    [data-radix-collection-item]:hover,
-    [data-radix-collection-item]:focus,
-    [data-radix-collection-item][data-highlighted],
-    [data-radix-collection-item][data-state=open],
+    /* Estados interativos em Menus, Dropdowns, Selects, Popovers e Commands.
+       EXCEÇÃO [0.0.1247]: as abas DADOS/HISTÓRICO do cadastro da PS/OS
+       (.proposal-tab-trigger) ficam FORA desta regra — o fundo quase branco
+       com texto escuro tampava o rótulo branco delas (tablist azul). O hover
+       sutil dessas abas é definido no main.css, escopado em .proposal-blue-
+       theme / [role=tab].proposal-tab-trigger, e nada aqui as pinta. */
+    [data-radix-collection-item]:not(.proposal-tab-trigger):hover,
+    [data-radix-collection-item]:not(.proposal-tab-trigger):focus,
+    [data-radix-collection-item]:not(.proposal-tab-trigger)[data-highlighted],
+    [data-radix-collection-item]:not(.proposal-tab-trigger)[data-state=open],
     [role="option"]:hover,
     [role="option"]:focus,
     [role="option"][data-highlighted],

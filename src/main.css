@@ -2084,20 +2084,14 @@ select optgroup {
    o tema dinâmico por especificidade, não só por ordem. Vale p/ claro e escuro. */
 .proposal-blue-theme
   [role='tablist']
-  [role='tab'].proposal-tab-trigger:not([data-state='active']):hover,
-.proposal-blue-theme
-  [role='tablist']
-  [role='tab'].proposal-tab-trigger:not([data-state='active']):hover
-  *,
+  [role='tab'].proposal-tab-trigger:not([data-state='active']):hover {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
 .dark
   .proposal-blue-theme
   [role='tablist']
-  [role='tab'].proposal-tab-trigger:not([data-state='active']):hover,
-.dark
-  .proposal-blue-theme
-  [role='tablist']
-  [role='tab'].proposal-tab-trigger:not([data-state='active']):hover
-  * {
+  [role='tab'].proposal-tab-trigger:not([data-state='active']):hover {
   background-color: rgba(255, 255, 255, 0.12) !important;
   color: #ffffff !important;
 }
