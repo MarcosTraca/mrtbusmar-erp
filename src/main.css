@@ -665,12 +665,29 @@
     flex-direction: column !important;
   }
 
-  /* [0.0.895] O bloco final (forma de pagamento/parcelas/observações/
-     assinatura) NUNCA pode ser cortado nem ficar órfão: se não couber
-     inteiro no fim da folha, vai INTEIRO para a folha seguinte. */
+  /* [0.0.1232] O bloco final volta a FLUIR entre folhas: antes o .os-print-tail
+     inteiro tinha break-inside:avoid e, quando não cabia no fim da folha 1,
+     saltava INTEIRO para a folha 2 deixando um vão em branco enorme após o
+     "VALOR TOTAL DA OS". Agora o conjunto pode quebrar ENTRE sub-blocos e cada
+     sub-bloco (proposta aprovada, programação de pagamento, observações,
+     assinatura) evita quebra DENTRO de si — a página 1 é preenchida até onde
+     couber e o restante sobe para a folha 2 sem vão. */
   #os-print-area .os-print-tail {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  /* Quebras ENTRE sub-blocos liberadas; cada sub-bloco evita quebra interna.
+     Exceção: a lista de PARCELAS pode ser longa — a tabela flui entre folhas
+     (linhas individuais permanecem íntegras pela regra global de tr/td). */
+  #os-print-area .os-print-tail > * {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+  }
+
+  #os-print-area .os-print-tail table {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
   }
 
   #os-print-area[data-os-print-fill='true'] > .os-print-body {

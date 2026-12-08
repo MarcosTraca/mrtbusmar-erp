@@ -158,6 +158,8 @@ import {
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { WithdrawalHistoryPrintModal } from '@/components/WithdrawalHistoryPrintModal'
 import { exportOrderToPdf } from '@/lib/pdfExport'
+import { AttachmentBlock } from '@/components/AttachmentBlock'
+import { ORDER_ATTACHMENT_BLOCKS, mapOrderAttachmentsToBlocks } from '@/lib/orderAttachmentBlocks'
 import {
   isPrintSuppressingToasts,
   setPrintSuppressingToasts,
@@ -1898,9 +1900,11 @@ export function OrdemServicoForm() {
     Object.entries(FORMA_BY_MODALITY).map(([k, v]) => [v, k]),
   )
 
-  // Três blocos de anexos independentes
+  // [0.0.1232] Quatro blocos de anexos independentes (padrão do card 6 da PS)
   const [drawingsAttachments, setDrawingsAttachments] = useState<OrderAttachmentItem[]>([])
   const [fiscalAttachments, setFiscalAttachments] = useState<OrderAttachmentItem[]>([])
+  const [receiptAttachments, setReceiptAttachments] = useState<OrderAttachmentItem[]>([])
+  const [clientDocsAttachments, setClientDocsAttachments] = useState<OrderAttachmentItem[]>([])
   const [otherAttachments, setOtherAttachments] = useState<OrderAttachmentItem[]>([])
   // [0.0.1211] Anexos de NF (XML/PDF) e pedido de compra (OC) vindos do Financeiro
   // [0.0.1213] tipo alinhado ao retorno do resolvedor (TS2345 da rodada 0.0.1212)
@@ -1908,10 +1912,18 @@ export function OrdemServicoForm() {
     FinanceLinkedAttachment[]
   >([])
 
+  // Listas dos 4 blocos do card 5 (mapOrderAttachmentsToBlocks também reclassifica
+  // anexos legados: 'others' → "Doc. Cliente e Img.", sem categoria conhecida → idem)
+  const orderAttachmentBlockLists = useMemo(
+    () => mapOrderAttachmentsToBlocks(allOrderAttachments),
+    [],
+  )
+
   // Refs de arquivos
   const drawingsInputRef = useRef<HTMLInputElement>(null)
   const fiscalInputRef = useRef<HTMLInputElement>(null)
-  const othersInputRef = useRef<HTMLInputElement>(null)
+  const receiptsInputRef = useRef<HTMLInputElement>(null)
+  const clientDocsInputRef = useRef<HTMLInputElement>(null)
   const printAreaRef = useRef<HTMLDivElement>(null)
   // [0.0.1068] marca o salvamento disparado no fluxo de IMPRIMIR — o toast de
   // sucesso ("Ordem de Serviço atualizada / salva com sucesso") e o modal de
@@ -3164,11 +3176,17 @@ export function OrdemServicoForm() {
           )
         }
 
-        // Anexos
+        // Anexos — [0.0.1232] mapeamento retrocompatível nos 4 blocos (padrão PS):
+        // 'drawings' → Desenhos e Projetos; 'fiscal_orders' → Nota do cliente;
+        // 'payment_receipts' → Comprovantes; 'others'/legado/sem categoria → Doc. Cliente e Img.
+        // Nada é descartado (mapOrderAttachmentsToBlocks resolve cada categoria).
         if (Array.isArray(ord.attachments_data) && ord.attachments_data.length > 0) {
-          setDrawingsAttachments(ord.attachments_data.filter((a) => a.category === 'drawings'))
-          setFiscalAttachments(ord.attachments_data.filter((a) => a.category === 'fiscal_orders'))
-          setOtherAttachments(ord.attachments_data.filter((a) => a.category === 'others'))
+          const blocks = mapOrderAttachmentsToBlocks(ord.attachments_data)
+          setDrawingsAttachments(blocks.drawings)
+          setFiscalAttachments(blocks.fiscal)
+          setReceiptAttachments(blocks.receipts)
+          setClientDocsAttachments(blocks.clientDocs)
+          setOtherAttachments([])
         }
 
         // Armazena cópia fiel do estado inicial para diff de alterações no histórico
@@ -3979,6 +3997,12 @@ export function OrdemServicoForm() {
     ).then((newAttachments) => {
       if (category === 'drawings') {
         setDrawingsAttachments((prev) => [...prev, ...newAttachments])
+      } else if (category === 'payment_receipts') {
+        // [0.0.1232] novo bloco (padrão PS): comprovantes de pagamento
+        setReceiptAttachments((prev) => [...prev, ...newAttachments])
+      } else if (category === 'client_docs') {
+        // [0.0.1232] novo bloco (padrão PS): docs do cliente e imagens
+        setClientDocsAttachments((prev) => [...prev, ...newAttachments])
       } else if (category === 'fiscal_orders') {
         setFiscalAttachments((prev) => [...prev, ...newAttachments])
       } else {
@@ -3996,6 +4020,10 @@ export function OrdemServicoForm() {
   const handleRemoveAttachment = (category: OrderAttachmentCategory, attId: string) => {
     if (category === 'drawings') {
       setDrawingsAttachments((prev) => prev.filter((a) => a.id !== attId))
+    } else if (category === 'payment_receipts') {
+      setReceiptAttachments((prev) => prev.filter((a) => a.id !== attId))
+    } else if (category === 'client_docs') {
+      setClientDocsAttachments((prev) => prev.filter((a) => a.id !== attId))
     } else if (category === 'fiscal_orders') {
       setFiscalAttachments((prev) => prev.filter((a) => a.id !== attId))
     } else {
@@ -4754,9 +4782,12 @@ export function OrdemServicoForm() {
     try {
       // [0.0.1172] allAttachments EM MEMÓRIA (com os data-URLs) — é esta lista que
       // alimenta o upload real. O payload recebe a cópia sanitizada (sem conteúdo).
+      // [0.0.1232] os 4 blocos (padrão PS) + legado 'others' — nada é descartado
       const allAttachments: OrderAttachmentItem[] = [
         ...drawingsAttachments,
         ...fiscalAttachments,
+        ...receiptAttachments,
+        ...clientDocsAttachments,
         ...otherAttachments,
       ]
       const sanitizedAttachments = sanitizeSavedAttachments(allAttachments)
@@ -5379,6 +5410,8 @@ export function OrdemServicoForm() {
         attachments_data: sanitizeSavedAttachments([
           ...drawingsAttachments,
           ...fiscalAttachments,
+          ...receiptAttachments,
+          ...clientDocsAttachments,
           ...otherAttachments,
         ]),
         // [0.0.1176] comentários também entram sanitizados (sem data-URL no JSON)
@@ -5428,6 +5461,8 @@ export function OrdemServicoForm() {
         const duplicatedAll = [
           ...drawingsAttachments,
           ...fiscalAttachments,
+          ...receiptAttachments,
+          ...clientDocsAttachments,
           ...otherAttachments,
         ] as any
         if (hasPendingAttachmentData(duplicatedAll)) {
@@ -9428,7 +9463,12 @@ export function OrdemServicoForm() {
                 </>
               )}
 
-              {/* CARD 5: ANEXOS EM 3 BLOCOS COM BOTÃO (+) (Respeita canViewFiles / canDeleteFiles) */}
+              {/* [0.0.1232] CARD 5: ANEXOS EM 4 BLOCOS — mesmo padrão visual do card 6
+                  da PS (Desenhos e Projetos / Nota do cliente / Comprovantes de
+                  pagamento / Doc. Cliente e Img.). Retrocompatível: anexos antigos
+                  'fiscal_orders' → "Nota do cliente"; 'others' → "Doc. Cliente e Img."
+                  (ver mapOrderAttachmentsToBlocks em orderAttachmentBlocks.ts).
+                  Os anexos do FINANCEIRO continuam aparecendo em "Nota do cliente". */}
               {canViewFiles && (
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
                   <div
@@ -9438,11 +9478,11 @@ export function OrdemServicoForm() {
                     <div className="flex items-start gap-2">
                       <div>
                         <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                          5. Documentos e Arquivos Anexados
+                          5. Anexos e Documentações
                         </h2>
                         <p className="text-xs text-[#6E7A68]">
-                          Três blocos independentes para desenhos industriais, pedidos e outros
-                          arquivos
+                          Quatro blocos independentes: Desenhos e Projetos, Nota do cliente,
+                          Comprovantes e Docs
                         </p>
                       </div>
                     </div>
@@ -9450,259 +9490,63 @@ export function OrdemServicoForm() {
                   </div>
 
                   {!isSectionCollapsed(5) && (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                      {/* Bloco 1: Desenhos */}
-                      <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
-                        <div>
-                          <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                            <h3 className="font-bold text-xs text-[#22301E]">
-                              Anexar desenhos (DWG/DXF/PDF)
-                            </h3>
-                            <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
-                              {drawingsAttachments.length}
-                            </span>
-                          </div>
-
-                          <div className="space-y-1.5 pt-3 min-h-[90px]">
-                            {drawingsAttachments.length === 0 ? (
-                              <p className="text-[11px] text-[#6E7A68] italic py-2">
-                                Nenhum projeto ou desenho técnico anexado.
-                              </p>
-                            ) : (
-                              drawingsAttachments.map((att) => (
-                                <div
-                                  key={att.id}
-                                  className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
-                                >
-                                  <div className="flex items-center gap-1.5 truncate min-w-0">
-                                    <FileText className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                                    <span className="truncate font-mono text-[11px]">
-                                      {att.name}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <button
-                                      type="button"
-                                      onClick={() => downloadOrderAttachment(att, orderRecord)}
-                                      className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
-                                      title="Baixar anexo"
-                                    >
-                                      <Download className="h-3.5 w-3.5" />
-                                    </button>
-                                    {canDeleteFiles && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleRemoveAttachment('drawings', att.id)}
-                                        className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
-                                        title="Remover anexo"
-                                      >
-                                        <X className="h-3.5 w-3.5" />
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              ))
-                            )}
-                          </div>
-                        </div>
-
-                        <div>
-                          <input
-                            ref={drawingsInputRef}
-                            type="file"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => handleUploadGroup('drawings', e)}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+                      {ORDER_ATTACHMENT_BLOCKS.map((block) => {
+                        const blockList =
+                          block.category === 'drawings'
+                            ? orderAttachmentBlockLists.drawings
+                            : block.category === 'fiscal_orders'
+                              ? orderAttachmentBlockLists.fiscal
+                              : block.category === 'payment_receipts'
+                                ? orderAttachmentBlockLists.receipts
+                                : orderAttachmentBlockLists.clientDocs
+                        return (
+                          <AttachmentBlock
+                            key={block.category}
+                            title={block.title}
+                            addButtonLabel={block.addButtonLabel}
+                            emptyText={block.emptyText}
+                            items={
+                              block.category === 'fiscal_orders'
+                                ? [
+                                    ...blockList,
+                                    ...financeLinkedAttachments.map((fa) => ({
+                                      id: fa.id,
+                                      name: fa.name,
+                                      externalBadge: 'Financeiro' as const,
+                                    })),
+                                  ]
+                                : blockList
+                            }
+                            onAttach={(files) =>
+                              handleUploadGroup(block.category, {
+                                target: { files },
+                              } as unknown as React.ChangeEvent<HTMLInputElement>)
+                            }
+                            onDownload={(attId) => {
+                              const finAtt = financeLinkedAttachments.find((fa) => fa.id === attId)
+                              const att = blockList.find((a) => a.id === attId)
+                              if (finAtt) downloadOrderAttachment(finAtt, null)
+                              else if (att) downloadOrderAttachment(att, orderRecord)
+                            }}
+                            onRemove={
+                              canDeleteFiles
+                                ? (attId) => handleRemoveAttachment(block.category, attId)
+                                : undefined
+                            }
+                            inputRef={
+                              block.category === 'drawings'
+                                ? drawingsInputRef
+                                : block.category === 'fiscal_orders'
+                                  ? fiscalInputRef
+                                  : block.category === 'payment_receipts'
+                                    ? receiptsInputRef
+                                    : clientDocsInputRef
+                            }
+                            fileInputId={`os-card5-input-${block.category}`}
                           />
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => drawingsInputRef.current?.click()}
-                            className="w-full h-9 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
-                          >
-                            <Plus className="h-4 w-4" />+ Anexar Desenhos
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* Bloco 2: Pedido de compra e nota */}
-                      <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
-                        <div>
-                          <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                            <h3 className="font-bold text-xs text-[#22301E]">
-                              Anexar Pedido de Compra e Nota
-                            </h3>
-                            <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
-                              {fiscalAttachments.length}
-                            </span>
-                          </div>
-
-                          <div className="space-y-1.5 pt-3 min-h-[90px]">
-                            {fiscalAttachments.length === 0 &&
-                            financeLinkedAttachments.length === 0 ? (
-                              <p className="text-[11px] text-[#6E7A68] italic py-2">
-                                Nenhum pedido de compra ou NF anexada.
-                              </p>
-                            ) : (
-                              <>
-                                {fiscalAttachments.map((att) => (
-                                  <div
-                                    key={att.id}
-                                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
-                                  >
-                                    <div className="flex items-center gap-1.5 truncate min-w-0">
-                                      <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
-                                      <span className="truncate font-mono text-[11px]">
-                                        {att.name}
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => downloadOrderAttachment(att, orderRecord)}
-                                        className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
-                                        title="Baixar anexo"
-                                      >
-                                        <Download className="h-3.5 w-3.5" />
-                                      </button>
-                                      {canDeleteFiles && (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleRemoveAttachment('fiscal_orders', att.id)
-                                          }
-                                          className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
-                                          title="Remover anexo"
-                                        >
-                                          <X className="h-3.5 w-3.5" />
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                ))}
-                                {/* [0.0.1211] anexos vindos do FINANCEIRO (NF XML/PDF + pedido
-                                    de compra OC) — somente leitura, geridos no Financeiro */}
-                                {financeLinkedAttachments.map((att) => (
-                                  <div
-                                    key={att.id}
-                                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#EFF6FA] border border-[#A5CBE3] text-xs"
-                                  >
-                                    <div className="flex items-center gap-1.5 truncate min-w-0">
-                                      <FileText className="h-3.5 w-3.5 text-[#2070A0] shrink-0" />
-                                      <span className="truncate font-mono text-[11px]">
-                                        {att.name}
-                                      </span>
-                                      <span className="shrink-0 text-[9px] font-bold uppercase bg-[#2070A0] text-white px-1.5 py-0.5 rounded">
-                                        Financeiro
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => downloadOrderAttachment(att, null)}
-                                        className="text-[#2070A0] hover:text-[#185880] hover:bg-white p-1 rounded-md transition-colors"
-                                        title="Baixar anexo (Financeiro)"
-                                      >
-                                        <Download className="h-3.5 w-3.5" />
-                                      </button>
-                                    </div>
-                                  </div>
-                                ))}
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        <div>
-                          <input
-                            ref={fiscalInputRef}
-                            type="file"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => handleUploadGroup('fiscal_orders', e)}
-                          />
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => fiscalInputRef.current?.click()}
-                            className="w-full h-9 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
-                          >
-                            <Plus className="h-4 w-4" />+ Anexar Pedido e Nota
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* Bloco 3: Outros */}
-                      <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
-                        <div>
-                          <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                            <h3 className="font-bold text-xs text-[#22301E]">Anexar Outros</h3>
-                            <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
-                              {otherAttachments.length}
-                            </span>
-                          </div>
-
-                          <div className="space-y-1.5 pt-3 min-h-[90px]">
-                            {otherAttachments.length === 0 ? (
-                              <p className="text-[11px] text-[#6E7A68] italic py-2">
-                                Nenhum outro documento inserido.
-                              </p>
-                            ) : (
-                              otherAttachments.map((att) => (
-                                <div
-                                  key={att.id}
-                                  className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
-                                >
-                                  <div className="flex items-center gap-1.5 truncate min-w-0">
-                                    <FileText className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
-                                    <span className="truncate font-mono text-[11px]">
-                                      {att.name}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <button
-                                      type="button"
-                                      onClick={() => downloadOrderAttachment(att, orderRecord)}
-                                      className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
-                                      title="Baixar anexo"
-                                    >
-                                      <Download className="h-3.5 w-3.5" />
-                                    </button>
-                                    {canDeleteFiles && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleRemoveAttachment('others', att.id)}
-                                        className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
-                                        title="Remover anexo"
-                                      >
-                                        <X className="h-3.5 w-3.5" />
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              ))
-                            )}
-                          </div>
-                        </div>
-
-                        <div>
-                          <input
-                            ref={othersInputRef}
-                            type="file"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => handleUploadGroup('others', e)}
-                          />
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => othersInputRef.current?.click()}
-                            className="w-full h-9 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
-                          >
-                            <Plus className="h-4 w-4" />+ Anexar Outros
-                          </Button>
-                        </div>
-                      </div>
+                        )
+                      })}
                     </div>
                   )}
                 </div>
