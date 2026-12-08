@@ -105,8 +105,10 @@ import {
 } from '@/services/serviceOrders'
 import {
   formatProposalOfficialNumber,
+  downloadProposalAttachment,
   type ProposalAttachmentItem,
 } from '@/services/serviceProposals'
+import { enrichAttachmentsWithResolvedFiles } from '@/lib/attachmentFileResolve'
 import { useCallback } from 'react'
 // [0.0.1215] Correção de formato do bloco de imports acima (quebra de linha
 // perdida pelo patch anterior — conteúdo idêntico)
@@ -161,6 +163,8 @@ import {
 import {
   FINANCE_DEFAULT_ORDER_BLOCK,
   FINANCE_ORDER_BLOCK_OPTIONS,
+  ORDER_ATTACHMENT_BLOCKS,
+  resolveOrderAttachmentBlock,
 } from '@/lib/orderAttachmentBlocks'
 // [0.0.1222] Forma de quitação: opções vêm das formas JÁ CADASTRADAS (payment_methods),
 // pré-preenchimento via getFinanceQuitacao e sync fire-and-forget Financeiro → OS.
@@ -341,6 +345,10 @@ export default function Financeiro() {
   // [0.0.1215] Anexos da OS vinculada exibidos no lançamento (caminho inverso)
   const [orderLinkedAttachments, setOrderLinkedAttachments] = useState<ProposalAttachmentItem[]>([])
   const [orderAttachmentsLoading, setOrderAttachmentsLoading] = useState(false)
+  // [0.0.1239] Anexos da PS vinculada à OS do lançamento (card 6 da PS) — badge "PS"
+  const [proposalLinkedAttachments, setProposalLinkedAttachments] = useState<
+    ProposalAttachmentItem[]
+  >([])
 
   // Anexos do formulário
   const [pendingFiles, setPendingFiles] = useState<
@@ -990,6 +998,8 @@ export default function Financeiro() {
     setExistingAttachmentsMeta([])
     // [0.0.1215] Lançamento novo nunca herda anexos de OS
     setOrderLinkedAttachments([])
+    // [0.0.1239] nem anexos da PS vinculada
+    setProposalLinkedAttachments([])
     setModalOpen(true)
   }
 
@@ -1004,6 +1014,7 @@ export default function Financeiro() {
     const soId = (serviceOrderId || '').trim()
     if (!soId) {
       setOrderLinkedAttachments([])
+      setProposalLinkedAttachments([])
       return
     }
     setOrderAttachmentsLoading(true)
@@ -1013,6 +1024,7 @@ export default function Financeiro() {
       const ref = await getOrderAttachmentRecordRef(soId)
       if (!ref) {
         setOrderLinkedAttachments([])
+        setProposalLinkedAttachments([])
         return
       }
       const parsed = parseOrderAttachments(null, ref)
@@ -1031,6 +1043,48 @@ export default function Financeiro() {
         setOrderLinkedAttachments(parseOrderAttachments(full.attachments_data, fullRef))
       } else {
         setOrderLinkedAttachments(parsed)
+      }
+
+      // [0.0.1239] SIMETRIA FINANCEIRO ↔ PS: a PS vinculada à OS também aparece no
+      // lançamento — anexos do card 6 da PS (Desenhos e Projetos, Nota do cliente,
+      // Comprovantes, Docs) com badge "PS" e download pelo mesmo caminho seguro.
+      // Parse tolerante + try/catch: anexo anômalo devolve [] e nunca derruba o
+      // modal (mesma blindagem da OS, 0.0.1236).
+      try {
+        setProposalLinkedAttachments([])
+        const fullOrder = await pb
+          .collection('service_orders')
+          .getOne<any>(soId, { fields: 'id,ref_proposal_id' })
+        const propId = String(fullOrder?.ref_proposal_id || '').trim()
+        if (!propId) return
+        const prop = await pb
+          .collection('service_proposals')
+          .getOne<any>(propId, { fields: 'id,collectionId,files,attachments_data' })
+        let raw: any[] = []
+        if (Array.isArray(prop.attachments_data)) raw = prop.attachments_data
+        else if (typeof prop.attachments_data === 'string' && prop.attachments_data.trim()) {
+          try {
+            const parsedProp = JSON.parse(prop.attachments_data)
+            if (Array.isArray(parsedProp)) raw = parsedProp
+          } catch {
+            raw = []
+          }
+        }
+        raw = raw.filter((a) => a && typeof a === 'object')
+        const normalized = raw.map((a: any) => ({
+          ...a,
+          file_data: a.file_data || a.dataUrl || a.url || undefined,
+        }))
+        const enriched = enrichAttachmentsWithResolvedFiles(normalized, {
+          id: prop.id,
+          collectionId: prop.collectionId || '',
+          collectionName: 'service_proposals',
+          files: Array.isArray(prop.files) ? prop.files : [],
+        }) as ProposalAttachmentItem[]
+        setProposalLinkedAttachments(Array.isArray(enriched) ? enriched : [])
+      } catch (psErr) {
+        console.warn('Erro ao carregar anexos da PS vinculada para o Financeiro:', psErr)
+        setProposalLinkedAttachments([])
       }
     } catch (err) {
       console.warn('Erro ao carregar anexos da OS para o Financeiro:', err)
@@ -1111,6 +1165,7 @@ export default function Financeiro() {
       loadOrderAttachmentsForEntry(entry.service_order)
     } else {
       setOrderLinkedAttachments([])
+      setProposalLinkedAttachments([])
     }
     if (entry.type === 'receivable' && entry.client) {
       loadClientReceivables(entry.client)
@@ -1129,6 +1184,7 @@ export default function Financeiro() {
       loadOrderAttachmentsForEntry(orderId)
     } else {
       setOrderLinkedAttachments([])
+      setProposalLinkedAttachments([])
     }
     // [0.0.1223] Hint da forma vinda da OS (payment_modalities) para o quitação —
     // normalizeQuitacaoValue exibe múltiplos valores corretamente (array/JSON)
@@ -4766,9 +4822,50 @@ export default function Financeiro() {
                       </div>
                     ))}
 
+                    {/* [0.0.1239] Anexos da PS VINCULADA (card 6 da PS) — badge "PS",
+                        somente leitura, com o bloco de origem indicado; download pelo
+                        mesmo caminho seguro (downloadProposalAttachment →
+                        downloadAttachmentSafely, padrão (att, null) igual ao da OS). */}
+                    {proposalLinkedAttachments.map((att) => {
+                      const blockTitle =
+                        ORDER_ATTACHMENT_BLOCKS.find(
+                          (b) => b.category === resolveOrderAttachmentBlock(att.category),
+                        )?.title || ''
+                      return (
+                        <div
+                          key={`ps-${att.id}`}
+                          className="flex items-center justify-between p-2 rounded-xl bg-[#FFF9EC] border border-[#E8D9B0] text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="shrink-0 px-2 py-0.5 rounded text-[10px] font-bold bg-[#B7791F] text-white uppercase">
+                              PS
+                            </span>
+                            {blockTitle && (
+                              <span className="shrink-0 text-[10px] font-bold text-[#8A6D1F] uppercase">
+                                {blockTitle}
+                              </span>
+                            )}
+                            <span className="truncate max-w-xs font-mono">{att.name}</span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => downloadProposalAttachment(att, null)}
+                              className="p-1 text-[#2070A0] hover:bg-white rounded"
+                              title="Baixar anexo da PS"
+                              aria-label={`Baixar anexo da PS: ${att.name}`}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })}
+
                     {existingAttachments.length === 0 &&
                       pendingFiles.length === 0 &&
                       orderLinkedAttachments.length === 0 &&
+                      proposalLinkedAttachments.length === 0 &&
                       !orderAttachmentsLoading && (
                         <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic text-center py-2">
                           NENHUM ANEXO INSERIDO NESTE LANÇAMENTO.
