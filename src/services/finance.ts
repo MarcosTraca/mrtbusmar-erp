@@ -52,6 +52,9 @@ export interface FinanceAttachmentMeta {
   category: FinanceAttachmentCategory
   uploadedAt?: string
   size?: number
+  // [0.0.1234] Bloco de destino na OS vinculada (orderAttachmentBlocks): 'fiscal_orders',
+  // 'payment_receipts' ou 'client_docs'. Ausente = comportamento legado (Nota do cliente).
+  order_block?: string
 }
 
 export interface FinanceEntryModel extends RecordModel {

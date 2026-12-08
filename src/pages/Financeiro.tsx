@@ -157,6 +157,11 @@ import {
   monthKeyOfDate,
   type Last12MonthsChip,
 } from '@/components/FinanceMonthChips'
+// [0.0.1234] Blocos de destino na OS vinculada (card 5 da OS) para os anexos do Financeiro
+import {
+  FINANCE_DEFAULT_ORDER_BLOCK,
+  FINANCE_ORDER_BLOCK_OPTIONS,
+} from '@/lib/orderAttachmentBlocks'
 // [0.0.1222] Forma de quitação: opções vêm das formas JÁ CADASTRADAS (payment_methods),
 // pré-preenchimento via getFinanceQuitacao e sync fire-and-forget Financeiro → OS.
 import {
@@ -339,10 +344,15 @@ export default function Financeiro() {
 
   // Anexos do formulário
   const [pendingFiles, setPendingFiles] = useState<
-    Array<{ file: File; category: FinanceAttachmentCategory }>
+    Array<{ file: File; category: FinanceAttachmentCategory; order_block?: string }>
   >([])
   const [selectedFileCategory, setSelectedFileCategory] =
     useState<FinanceAttachmentCategory>('Nota Fiscal')
+  // [0.0.1234] BLOCO DE DESTINO NA OS VINCULADA — aparece só quando o lançamento
+  // tem OS vinculada: o anexo vai para o bloco escolhido no card 5 da OS, com
+  // badge "Financeiro". Sem OS vinculada não há escolha (anexo fica só no Financeiro).
+  const [selectedOrderBlock, setSelectedOrderBlock] = useState<string>(FINANCE_DEFAULT_ORDER_BLOCK)
+  const showOrderBlockSelect = Boolean(formServiceOrderId || editingEntry?.service_order)
   const [existingAttachments, setExistingAttachments] = useState<string[]>([])
   const [existingAttachmentsMeta, setExistingAttachmentsMeta] = useState<FinanceAttachmentMeta[]>(
     [],
@@ -1195,6 +1205,8 @@ export default function Financeiro() {
     const newPending = Array.from(files).map((f) => ({
       file: f,
       category: selectedFileCategory,
+      // [0.0.1234] Marca o bloco de destino na OS vinculada (se houver)
+      order_block: showOrderBlockSelect ? selectedOrderBlock : undefined,
     }))
     setPendingFiles((prev) => [...prev, ...newPending])
 
@@ -1487,6 +1499,10 @@ export default function Financeiro() {
       const newMeta: FinanceAttachmentMeta[] = pendingFiles.map((p) => ({
         fileName: p.file.name,
         category: p.category,
+        // [0.0.1234] Bloco de destino na OS vinculada (orderAttachmentBlocks) —
+        // gravado junto ao anexo; a OS lê este campo para alocar o anexo no bloco
+        // certo com badge "Financeiro".
+        order_block: p.order_block,
         uploadedAt: new Date().toISOString(),
         size: p.file.size,
       }))
@@ -4587,6 +4603,41 @@ export default function Financeiro() {
                     </Button>
                   </div>
 
+                  {/* [0.0.1234] BLOCO DE DESTINO NA OS VINCULADA: só aparece quando o
+                      lançamento tem OS vinculada — o anexo entra no bloco escolhido
+                      do card 5 da OS com badge "Financeiro". Sem OS vinculada, o
+                      anexo vive apenas no lançamento do Financeiro. */}
+                  {showOrderBlockSelect && (
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1 border-t border-[#DCE8D6]/70 dark:border-[#2C3629]">
+                      <Label className="font-semibold text-[#22301E] dark:text-white uppercase text-[11px] sm:w-44 shrink-0">
+                        BLOCO NA OS VINCULADA
+                      </Label>
+                      <div className="w-full sm:w-64">
+                        <Select
+                          value={selectedOrderBlock}
+                          onValueChange={(val: string) => setSelectedOrderBlock(val)}
+                        >
+                          <SelectTrigger
+                            className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] text-xs uppercase"
+                            aria-label="Bloco de destino na OS vinculada"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                            {FINANCE_ORDER_BLOCK_OPTIONS.map((b) => (
+                              <SelectItem key={b.value} value={b.value} className="uppercase">
+                                {b.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                        O ANEXO APARECE NESTE BLOCO DA OS COM MARCAÇÃO "FINANCEIRO"
+                      </span>
+                    </div>
+                  )}
+
                   {/* Lista de anexos existentes e pendentes */}
                   <div className="space-y-1.5 pt-1">
                     {existingAttachments.map((attName, idx) => {
@@ -4601,6 +4652,13 @@ export default function Financeiro() {
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EDF4E9] dark:bg-[#293526] text-[#3F6B37] dark:text-[#8FC982]">
                               {cat}
                             </span>
+                            {meta?.order_block && (
+                              <span className="shrink-0 px-2 py-0.5 rounded text-[10px] font-bold bg-[#2070A0] text-white uppercase">
+                                {FINANCE_ORDER_BLOCK_OPTIONS.find(
+                                  (b) => b.value === meta.order_block,
+                                )?.label || meta.order_block}
+                              </span>
+                            )}
                             <span className="truncate max-w-xs">{attName}</span>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
@@ -4639,6 +4697,12 @@ export default function Financeiro() {
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#5B8C51] text-white">
                             {item.category}
                           </span>
+                          {item.order_block && (
+                            <span className="shrink-0 px-2 py-0.5 rounded text-[10px] font-bold bg-[#2070A0] text-white uppercase">
+                              {FINANCE_ORDER_BLOCK_OPTIONS.find((b) => b.value === item.order_block)
+                                ?.label || item.order_block}
+                            </span>
+                          )}
                           <span className="truncate max-w-xs">{item.file.name}</span>
                           <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
                             ({Math.round(item.file.size / 1024)} KB)

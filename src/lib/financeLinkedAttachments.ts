@@ -1,5 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 import { enrichAttachmentsWithResolvedFiles } from '@/lib/attachmentFileResolve'
+import { resolveOrderAttachmentBlock } from '@/lib/orderAttachmentBlocks'
 
 /**
  * [0.0.1211] Anexos de NOTA FISCAL (XML/PDF) e PEDIDO DE COMPRA (OC) gravados no
@@ -25,6 +26,10 @@ export interface FinanceLinkedAttachment {
   source: 'financeiro'
   finance_entry_id: string
   uploadedAt?: string
+  // [0.0.1234] Bloco de destino na OS (orderAttachmentBlocks): marcado pelo
+  // Financeiro ao anexar (attachments_meta[].order_block). Sem marcação →
+  // 'fiscal_orders' (comportamento legado: tudo caía em "Nota do cliente").
+  order_block?: string
 }
 
 interface FinanceEntryRecord {
@@ -39,6 +44,7 @@ interface AttachmentMetaEntry {
   fileName?: string
   category?: string
   uploadedAt?: string
+  order_block?: string
 }
 
 function parseStoredFileList(v: unknown): string[] {
@@ -151,6 +157,7 @@ export async function loadFinanceLinkedAttachments(opts: {
         source: 'financeiro' as const,
         finance_entry_id: entry.id,
         uploadedAt: meta.uploadedAt,
+        order_block: resolveOrderAttachmentBlock(meta.order_block),
       }
     })
     const enriched = enrichAttachmentsWithResolvedFiles(items as any, {

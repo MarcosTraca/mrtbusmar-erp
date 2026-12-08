@@ -42,6 +42,21 @@ export const ORDER_ATTACHMENT_BLOCKS: {
 const CLIENT_DOCS_ALIASES = new Set<string>(['others', 'client_docs'])
 
 /**
+ * [0.0.1234] Opções de BLOCO DE DESTINO NA OS para o modal do Financeiro (anexos
+ * direcionados): os 3 blocos que o Financeiro pode escolher — "Desenhos e Projetos"
+ * fica de fora (distribuição vê/baixa, 0.0.1210). Sem marcação → 'fiscal_orders'
+ * (comportamento legado: anexo genérico do Financeiro caía em "Nota do cliente").
+ */
+export const FINANCE_ORDER_BLOCK_OPTIONS: { value: string; label: string }[] = [
+  { value: 'fiscal_orders', label: 'Nota do cliente' },
+  { value: 'payment_receipts', label: 'Comprovantes de pagamento' },
+  { value: 'client_docs', label: 'Doc. Cliente e Img.' },
+]
+
+/** Bloco padrão (legado) de um anexo do Financeiro sem marcação. */
+export const FINANCE_DEFAULT_ORDER_BLOCK = 'fiscal_orders'
+
+/**
  * Mapeia um anexo (novo ou legado) para o bloco correto:
  *  - 'drawings' → Desenhos e Projetos
  *  - 'fiscal_orders' → Nota do cliente
