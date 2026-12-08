@@ -165,8 +165,14 @@ export function isDocumentOrDrawingAttachment(att: { name?: string }): boolean {
 function isDistributionVisibleAttachment(att: {
   name?: string
   category?: string | null
+  source?: string | null
+  file_url?: string | null
+  file_data?: string | null
+  uploadedAt?: string | null
+  created?: string | null
 }): boolean {
   if (!att || typeof att !== 'object') return false
+  if (isPsMirrorAttachment(att)) return false
   return resolveOrderAttachmentBlock(att.category) === 'drawings'
 }
 
@@ -181,6 +187,25 @@ function parseJsonMapSafe(val: unknown): Record<string, any> {
     }
   }
   return typeof val === 'object' ? (val as Record<string, any>) : {}
+}
+
+// [0.0.1241] Espelho de leitura da PS (0.0.1238) NÃO alimenta a Distribuição.
+// Anexos espelhados da proposta vinculada chegam no attachments_data da OS sem
+// URL própria gravada (file_url/file_data vazios) e com a marca do espelho
+// (campo 'created' com timestamp ISO — os gravadores legítimos do card 5 usam
+// 'uploadedAt'; as cópias da geração usam source 'ps_drawings' com URL própria).
+// Regra do usuário: a Distribuição lista SOMENTE o que está fisicamente gravado
+// no card 5 da OS — o espelho da PS (badge "PS") fica apenas na visualização.
+const isPsMirrorAttachment = (att: unknown): boolean => {
+  if (!att || typeof att !== 'object') return false
+  const a = att as Record<string, any>
+  if (a.source === 'ps_mirror') return true
+  if (a.source) return false // 'ps_drawings' (cópia da geração) e demais origens passam
+  const hasCreatedMark = typeof a.created === 'string' && a.created.includes('T')
+  const hasUploadedAt = typeof a.uploadedAt === 'string' && a.uploadedAt.trim() !== ''
+  const hasOwnUrl =
+    String(a.file_url || '').trim() !== '' || String(a.file_data || '').trim() !== ''
+  return hasCreatedMark && !hasUploadedAt && !hasOwnUrl
 }
 
 // Status aceitos na importação em lote da distribuição (mesmos da alocação de produção)
@@ -723,6 +748,8 @@ export default function ProducaoDistribuicao() {
     const allAttachments = parseOrderAttachments(order.attachments_data, order as any)
     // [0.0.1240] Tudo da categoria 'drawings' (incl. .zip e outros tipos que o card 5
     // aceita) — o filtro por extensão só muda a exibição, nunca esconde o anexo.
+    // [0.0.1241] O espelho de leitura da PS (0.0.1238) NÃO alimenta a Distribuição —
+    // só anexo fisicamente gravado no card 5 da OS (direto ou cópia 'ps_drawings').
     const drawingsAndDocs = allAttachments.filter(isDistributionVisibleAttachment)
     setOrderDrawingsAttachments(drawingsAndDocs)
     setOrderTechNotes(order.notes || '')
@@ -745,7 +772,7 @@ export default function ProducaoDistribuicao() {
         )
         // [0.0.1240] Tudo da categoria 'drawings' (incl. .zip e outros tipos que o
         // card 5 aceita); dedupe por id — o mesmo anexo pode chegar pela listagem
-        // E pela recarga completa.
+        // E pela recarga completa. [0.0.1241] espelho da PS (0.0.1238) excluído aqui.
         const fullDrawingsAndDocs = fullAttachments.filter(isDistributionVisibleAttachment)
         if (fullDrawingsAndDocs.length > 0 || fullAttachments.length > 0) {
           setOrderDrawingsAttachments((prev) => {
