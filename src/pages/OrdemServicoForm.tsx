@@ -1912,11 +1912,31 @@ export function OrdemServicoForm() {
     FinanceLinkedAttachment[]
   >([])
 
+  // [0.0.1233] União dos 4 blocos + legado 'others' — base das listas do card 5 e
+  // do payload sanitizado do save (nada é descartado: mapOrderAttachmentsToBlocks
+  // reclassifica 'others' → "Doc. Cliente e Img.")
+  const allOrderAttachments = useMemo(
+    () => [
+      ...drawingsAttachments,
+      ...fiscalAttachments,
+      ...receiptAttachments,
+      ...clientDocsAttachments,
+      ...otherAttachments,
+    ],
+    [
+      drawingsAttachments,
+      fiscalAttachments,
+      receiptAttachments,
+      clientDocsAttachments,
+      otherAttachments,
+    ],
+  )
+
   // Listas dos 4 blocos do card 5 (mapOrderAttachmentsToBlocks também reclassifica
   // anexos legados: 'others' → "Doc. Cliente e Img.", sem categoria conhecida → idem)
   const orderAttachmentBlockLists = useMemo(
     () => mapOrderAttachmentsToBlocks(allOrderAttachments),
-    [],
+    [allOrderAttachments],
   )
 
   // Refs de arquivos
