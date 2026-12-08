@@ -166,6 +166,8 @@ import {
   ORDER_ATTACHMENT_BLOCKS,
   resolveOrderAttachmentBlock,
 } from '@/lib/orderAttachmentBlocks'
+// [0.0.1240] Filtro dos anexos vinculados: Desenhos e Projetos nunca aparecem no Financeiro
+import { filterFinanceLinkedAttachments } from '@/lib/financeLinkedAttachments'
 // [0.0.1222] Forma de quitação: opções vêm das formas JÁ CADASTRADAS (payment_methods),
 // pré-preenchimento via getFinanceQuitacao e sync fire-and-forget Financeiro → OS.
 import {
@@ -1040,9 +1042,11 @@ export default function Financeiro() {
           collectionName: full.collectionName || 'service_orders',
           files: full.files,
         }
-        setOrderLinkedAttachments(parseOrderAttachments(full.attachments_data, fullRef))
+        setOrderLinkedAttachments(
+          filterFinanceLinkedAttachments(parseOrderAttachments(full.attachments_data, fullRef)),
+        )
       } else {
-        setOrderLinkedAttachments(parsed)
+        setOrderLinkedAttachments(filterFinanceLinkedAttachments(parsed))
       }
 
       // [0.0.1239] SIMETRIA FINANCEIRO ↔ PS: a PS vinculada à OS também aparece no
@@ -1081,7 +1085,11 @@ export default function Financeiro() {
           collectionName: 'service_proposals',
           files: Array.isArray(prop.files) ? prop.files : [],
         }) as ProposalAttachmentItem[]
-        setProposalLinkedAttachments(Array.isArray(enriched) ? enriched : [])
+        // [0.0.1240] Desenhos e Projetos NUNCA aparecem no Financeiro (nem da OS,
+        // nem da PS): são exclusivos da Produção/Distribuição.
+        setProposalLinkedAttachments(
+          Array.isArray(enriched) ? filterFinanceLinkedAttachments(enriched) : [],
+        )
       } catch (psErr) {
         console.warn('Erro ao carregar anexos da PS vinculada para o Financeiro:', psErr)
         setProposalLinkedAttachments([])

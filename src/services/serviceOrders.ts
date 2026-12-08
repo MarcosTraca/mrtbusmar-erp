@@ -354,16 +354,30 @@ export function parseOrderAttachments(
   if (!data) return []
   // [0.0.1195] recordRef opcional: quando passado, anexos com file_url/file_data vazios
   // (legado da conversão 0.0.1194) recebem a URL reconstruída do campo 'files'.
-  const normalize = (att: any) => ({
-    ...att,
-    category:
-      att.category === 'fiscal' || att.category === 'fiscal_orders'
-        ? 'fiscal_orders'
-        : att.category === 'others'
-          ? 'others'
-          : 'drawings',
-    file_data: att.file_data || att.dataUrl || att.url || undefined,
-  })
+  // [0.0.1240] Normalização tolerante, SEM colapsar categorias: os aliases conhecidos
+  // mantêm sua categoria e só o desconhecido/vazio cai em 'others' (nunca mais em
+  // 'drawings' — isso escondia comprovantes/docs do Financeiro e misturava blocos).
+  const KNOWN_ORDER_CATEGORIES = new Set([
+    'drawings',
+    'fiscal_orders',
+    'fiscal',
+    'payment_receipts',
+    'payment_proof',
+    'client_docs',
+    'others',
+  ])
+  const normalize = (att: any) => {
+    const raw = String(att?.category || '').trim()
+    return {
+      ...att,
+      category: KNOWN_ORDER_CATEGORIES.has(raw)
+        ? raw === 'fiscal'
+          ? 'fiscal_orders'
+          : raw
+        : 'others',
+      file_data: att.file_data || att.dataUrl || att.url || undefined,
+    }
+  }
 
   if (Array.isArray(data)) {
     return enrichAttachmentsWithResolvedFiles(data.map(normalize), recordRef)

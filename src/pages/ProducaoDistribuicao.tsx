@@ -62,6 +62,7 @@ import {
   downloadOrderAttachment,
 } from '@/services/serviceOrders'
 import type { ProposalAttachmentItem } from '@/services/serviceProposals'
+import { resolveOrderAttachmentBlock } from '@/lib/orderAttachmentBlocks'
 import {
   getProductionUnits,
   getAllocationsByOrder,
@@ -152,6 +153,21 @@ export function isImageAttachment(att: { name?: string }): boolean {
 
 export function isDocumentOrDrawingAttachment(att: { name?: string }): boolean {
   return ATTACHMENT_DOC_EXTS.includes(getAttachmentExt(att.name))
+}
+
+/**
+ * [0.0.1240] O bloco "Desenhos e Projetos" do card 5 aceita QUALQUER tipo de
+ * arquivo (ex.: .zip de projeto). Na Distribuição, TODO anexo da categoria
+ * 'drawings' aparece — o filtro por extensão (DWG/DXF/PDF/imagens) só restringe
+ * o modo de exibição (thumbnail de imagem vs. ícone de arquivo), nunca esconde
+ * o anexo. Padrão 0.0.1236: tolerante a anexo anômalo (nome vazio/ausente).
+ */
+function isDistributionVisibleAttachment(att: {
+  name?: string
+  category?: string | null
+}): boolean {
+  if (!att || typeof att !== 'object') return false
+  return resolveOrderAttachmentBlock(att.category) === 'drawings'
 }
 
 function parseJsonMapSafe(val: unknown): Record<string, any> {
@@ -705,11 +721,9 @@ export default function ProducaoDistribuicao() {
     // [0.0.1195] recordRef: reconstrói file_url vazio a partir do campo 'files' (legado
     // 0.0.1194) — sem isso o anexo convertido não tinha URL e o download caía no fallback.
     const allAttachments = parseOrderAttachments(order.attachments_data, order as any)
-    const drawingsAndDocs = allAttachments.filter(
-      (att) =>
-        att.category === 'drawings' &&
-        (isDocumentOrDrawingAttachment(att) || isImageAttachment(att)),
-    )
+    // [0.0.1240] Tudo da categoria 'drawings' (incl. .zip e outros tipos que o card 5
+    // aceita) — o filtro por extensão só muda a exibição, nunca esconde o anexo.
+    const drawingsAndDocs = allAttachments.filter(isDistributionVisibleAttachment)
     setOrderDrawingsAttachments(drawingsAndDocs)
     setOrderTechNotes(order.notes || '')
     setOrderHasNoServicesForUserUnit(false)
@@ -729,13 +743,23 @@ export default function ProducaoDistribuicao() {
           (fullOrder as any).attachments_data,
           (recordRef as any) || (fullOrder as any),
         )
-        const fullDrawingsAndDocs = fullAttachments.filter(
-          (att) =>
-            att.category === 'drawings' &&
-            (isDocumentOrDrawingAttachment(att) || isImageAttachment(att)),
-        )
+        // [0.0.1240] Tudo da categoria 'drawings' (incl. .zip e outros tipos que o
+        // card 5 aceita); dedupe por id — o mesmo anexo pode chegar pela listagem
+        // E pela recarga completa.
+        const fullDrawingsAndDocs = fullAttachments.filter(isDistributionVisibleAttachment)
         if (fullDrawingsAndDocs.length > 0 || fullAttachments.length > 0) {
-          setOrderDrawingsAttachments(fullDrawingsAndDocs)
+          setOrderDrawingsAttachments((prev) => {
+            const seen = new Set(fullDrawingsAndDocs.map((a) => String(a.id || a.name)))
+            const merged = [...fullDrawingsAndDocs]
+            for (const p of prev) {
+              const k = String(p.id || p.name)
+              if (!seen.has(k)) {
+                seen.add(k)
+                merged.push(p)
+              }
+            }
+            return merged
+          })
         }
         setFullOrderAttachmentRef((recordRef as any) || null)
       } catch (err) {

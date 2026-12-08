@@ -20,6 +20,20 @@ import {
  * partir do campo 'files' de cada finance_entry.
  */
 
+/**
+ * [0.0.1240] Categorias que o FINANCEIRO enxerga nos anexos vinculados (da OS e da
+ * PS): Nota do cliente, Comprovantes de pagamento e Doc. Cliente e Img. Desenhos e
+ * Projetos ('drawings') são EXCLUSIVOS da Produção/Distribuição (regra do usuário)
+ * e nunca aparecem no modal do Financeiro.
+ */
+export function filterFinanceLinkedAttachments<T extends { category?: string | null }>(
+  attachments: T[],
+): T[] {
+  return (Array.isArray(attachments) ? attachments : []).filter(
+    (a) => resolveOrderAttachmentBlock(a?.category) !== 'drawings',
+  )
+}
+
 export interface FinanceLinkedAttachment {
   id: string
   name: string
