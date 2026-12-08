@@ -522,6 +522,14 @@ export default function PropostaForm() {
   const [commercialStatus, setCommercialStatus] = useState('Em Digitação')
   const [authorizationStatus, setAuthorizationStatus] = useState('Autorizado à Vista')
 
+  // [0.0.1231] Gravação automática da condição de faturamento: refs de guarda.
+  // autoBillingPersistedRef: propostas cuja condição já foi gravada automaticamente
+  // nesta sessão (uma gravação por abertura — nunca em loop).
+  // manualAuthEditedRef: o usuário ALTEROU o campo na tela nesta sessão — a edição
+  // manual prevalece e o save normal do formulário cuida de gravá-la.
+  const autoBillingPersistedRef = useRef<Set<string>>(new Set())
+  const manualAuthEditedRef = useRef<boolean>(false)
+
   // Se a proposta estiver cancelada, ela é estritamente somente-leitura
   // Se estiver em modo somente-leitura (botão "Ver" da lista ou proposta cancelada), ou sem permissão de escrita/salvamento
   // Administrador NUNCA é bloqueado por permissões de cargo
@@ -1847,6 +1855,69 @@ export default function PropostaForm() {
     }
   }, [clientId, clients])
 
+  // [0.0.1231] GRAVAÇÃO AUTOMÁTICA da condição de faturamento ("OPÇÃO 1"):
+  // quando o cliente da PS tem faturamento liberado no cadastro (billing_released) e o
+  // valor gravado na PS é diferente (ex.: 'Autorizado à Vista'), grava automaticamente
+  // 'Faturamento Liberado' no registro — sem o usuário precisar clicar em SALVAR — para
+  // que a listagem de PS mostre a condição real sem clique. Regras:
+  // - UMA gravação por abertura (guard por proposta: já persistido → nunca de novo);
+  // - NÃO roda em tela somente-leitura, proposta cancelada ou sem permissão de salvar;
+  // - NÃO sobrescreve edição manual em andamento do campo na mesma sessão;
+  // - Cliente SEM liberação no cadastro: nenhuma gravação automática;
+  // - gravação fire-and-forget: não bloqueia o formulário; o toast é discreto.
+  // O caminho de update NÃO toca attachments_data (preservação 'files+' intacta) —
+  // o payload carrega só authorization_status.
+  useEffect(() => {
+    if (!isEditing || !id || id === 'nova' || id === 'novo') return
+    if (effectiveReadOnly || isCancelled) return
+    if (manualAuthEditedRef.current) return
+    if (autoBillingPersistedRef.current.has(id)) return
+
+    const clientRec = clients.find((c) => c.id === clientId)
+    if (!clientRec?.billing_released) return
+
+    // COMPARA SEMPRE com o valor GRAVADO no banco (proposalRecord) — nunca com o
+    // estado vivo: o efeito de débitos acima já muda authorizationStatus em memória
+    // para 'Faturamento Liberado' neste mesmo ciclo, e usar o estado aqui faria a
+    // gravação automática nunca acontecer (é exatamente o bug da 0.0.1230).
+    if (!proposalRecord) return
+    const persistedAuth = (proposalRecord.authorization_status || '').trim()
+    if (persistedAuth === 'Faturamento Liberado') return
+
+    autoBillingPersistedRef.current.add(id)
+
+    let cancelled = false
+    updateServiceProposal(id, {
+      authorization_status: 'Faturamento Liberado',
+    })
+      .then((updated) => {
+        if (cancelled) return
+        setProposalRecord((prev) =>
+          prev ? { ...prev, authorization_status: 'Faturamento Liberado' } : prev,
+        )
+        toast({
+          title: 'Condição atualizada automaticamente',
+          description: `O cliente ${clientRec.name || 'selecionado'} está com o faturamento liberado no cadastro — a condição desta PS foi gravada como "Faturamento Liberado".`,
+        })
+      })
+      .catch((err) => {
+        console.warn('Falha na gravação automática da condição de faturamento:', err)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    isEditing,
+    id,
+    clientId,
+    clients,
+    authorizationStatus,
+    proposalRecord,
+    effectiveReadOnly,
+    isCancelled,
+  ])
+
   // Ação para vendedor solicitar Análise de Crédito ao Financeiro
   const handleRequestCreditAnalysis = async () => {
     if (!clientId) {
@@ -1985,6 +2056,9 @@ export default function PropostaForm() {
 
     const oldStatus = authorizationStatus
     setAuthorizationStatus(newStatus)
+    // [0.0.1231] Edição manual em andamento: prevalece sobre a gravação automática
+    // (o handler de mudança é a edição do usuário — o caminho automático não passa por aqui)
+    manualAuthEditedRef.current = true
 
     // Se liberou faturamento para o cliente ("Faturamento Liberado")
     if (newStatus === 'Faturamento Liberado' && clientId) {
