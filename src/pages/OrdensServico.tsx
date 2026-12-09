@@ -99,6 +99,13 @@ import {
   parseFlexibleDateToISO,
 } from '@/lib/formatters'
 import { ensureClientWithContacts, getClients, type ClientModel } from '@/services/clients'
+import {
+  SendRecipientModal,
+  type SendChannel,
+  type SendExtrasPayload,
+} from '@/components/SendRecipientModal'
+import { collectClientRecipients, type ClientRecipientOption } from '@/lib/clientRecipients'
+import { normalizeWaNumber } from '@/lib/recipientUtils'
 import { getCommercialSellers, type SellerModel } from '@/services/sellers'
 import { getReceivablesByServiceOrder, type FinanceEntryModel } from '@/services/finance'
 import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
@@ -574,6 +581,21 @@ export default function OrdensServico() {
   const [pendingEmailAttachments, setPendingEmailAttachments] = useState<ProposalAttachmentItem[]>(
     [],
   )
+  const [pendingEmailRecipient, setPendingEmailRecipient] = useState('')
+  const [pendingEmailCcList, setPendingEmailCcList] = useState<string[]>([])
+
+  // [0.0.1252] REENVIO da OS pela LISTAGEM: quando há mais de um contato elegível
+  // no canal, o SendRecipientModal escolhe a pessoa antes do disparo (mesmo
+  // comportamento do ícone superior/balão inferior do cadastro)
+  const [resendDocModalOpen, setResendDocModalOpen] = useState(false)
+  const [resendDocTarget, setResendDocTarget] = useState<{
+    order: ServiceOrderModel
+    channel: 'whatsapp' | 'email'
+    attachments: ProposalAttachmentItem[]
+  } | null>(null)
+  const [resendDocOptions, setResendDocOptions] = useState<ClientRecipientOption[]>([])
+  const [resendDocDefaultPhone, setResendDocDefaultPhone] = useState('')
+  const [resendDocDefaultEmail, setResendDocDefaultEmail] = useState('')
 
   // [0.0.884] PERFORMANCE: dados de suporte (clientes/vendedores/PS/alocações) carregam
   // UMA vez; a cada filtro/tecla/realtime só a lista de OS recarrega (antes: 5 coleções
@@ -716,6 +738,9 @@ export default function OrdensServico() {
   const executeSendWhatsApp = async (
     order: ServiceOrderModel,
     attachedFiles?: ProposalAttachmentItem[],
+    // [0.0.1252] Destinatário confirmado no SendRecipientModal do reenvio (opcional)
+    recipientOverride?: string,
+    copyRecipients?: SendExtrasPayload['copyRecipients'],
   ) => {
     // [0.0.1250] GARANTIA: cliente da listagem sem campos de contato (fallback
     // expand?.client de projeção antiga) é recarregado completo antes da mensagem
@@ -732,17 +757,29 @@ export default function OrdensServico() {
       /* intentionally ignored */
     }
 
-    const waUrl = await buildOrderFinishedWhatsAppUrl(order, client, {
-      collaboratorName,
-      customTemplate,
-      attachedFiles,
-    })
+    const buildWa = (phone?: string) =>
+      buildOrderFinishedWhatsAppUrl(order, client, {
+        collaboratorName,
+        customTemplate,
+        attachedFiles,
+        overridePhone: phone,
+      })
+
+    const waUrl = buildWa(recipientOverride)
+
     if (waUrl) {
       window.open(waUrl, '_blank', 'noopener,noreferrer')
       toast({
         title: 'WHATSAPP ABERTO',
         description: 'MENSAGEM DA ORDEM DE SERVIÇO CARREGADA NO WHATSAPP.',
       })
+      // [0.0.1252] Cópias: um wa.me por pessoa marcada, com a MESMA mensagem
+      for (const c of copyRecipients || []) {
+        const copyNumber = normalizeWaNumber(c.whatsapp || '')
+        if (!copyNumber || copyNumber === normalizeWaNumber(recipientOverride || '')) continue
+        const copyUrl = buildWa(copyNumber)
+        if (copyUrl) window.open(copyUrl, '_blank', 'noopener,noreferrer')
+      }
     }
   }
 
@@ -797,6 +834,45 @@ export default function OrdensServico() {
         .catch(() => null)
     }
 
+    // [0.0.1252] Mesma regra do cadastro: havendo MAIS DE 1 contato elegível no
+    // canal (contato principal + cards 3/4/5), abre o SendRecipientModal para o
+    // usuário escolher a pessoa antes de disparar; com 1 ou nenhum, envia direto.
+    const client = await ensureClientWithContacts(
+      clients.find((c) => c.id === order.client) || order.expand?.client,
+      order.client,
+    )
+    const options = collectClientRecipients(client)
+    const channelOptions =
+      channel === 'whatsapp'
+        ? options.filter((o) => o.whatsapp || o.phone)
+        : options.filter((o) => o.email)
+
+    if (channelOptions.length > 1) {
+      setResendDocTarget({ order, channel, attachments: finalAttachments })
+      setResendDocOptions(options)
+      setResendDocDefaultPhone(
+        channel === 'whatsapp'
+          ? client?.purchase_whatsapp ||
+              client?.finance_whatsapp ||
+              client?.whatsapp ||
+              client?.purchase_phone ||
+              client?.phone ||
+              ''
+          : '',
+      )
+      setResendDocDefaultEmail(
+        channel === 'email'
+          ? client?.purchase_email ||
+              client?.finance_email ||
+              client?.invoice_email ||
+              client?.email ||
+              ''
+          : '',
+      )
+      setResendDocModalOpen(true)
+      return
+    }
+
     if (channel === 'whatsapp') {
       await executeSendWhatsApp(order, finalAttachments)
     } else {
@@ -811,6 +887,38 @@ export default function OrdensServico() {
       return
     }
     promptResendWithAttachments(order, 'whatsapp')
+  }
+
+  // [0.0.1252] onSend do SendRecipientModal do REENVIO pela LISTAGEM: dispara com
+  // o destinatário confirmado (e cópias marcadas).
+  const handleResendDocSend = async (
+    channel: SendChannel,
+    recipient: string,
+    extras?: SendExtrasPayload,
+  ) => {
+    const target = resendDocTarget
+    if (!target) return
+    const { order, attachments } = target
+
+    if (channel === 'whatsapp') {
+      await executeSendWhatsApp(order, attachments, recipient, extras?.copyRecipients)
+    } else {
+      const ccList = (extras?.copyRecipients || [])
+        .map((c) => (c.email || '').trim())
+        .filter(Boolean)
+        .filter((e) => e.toLowerCase() !== recipient.toLowerCase())
+      const preferred = getPreferredEmailClient()
+      if (preferred) {
+        await dispatchEmailWithClient(preferred, order, attachments, recipient, ccList)
+      } else {
+        setPendingEmailOrder(order)
+        setPendingEmailAttachments(attachments)
+        setPendingEmailRecipient(recipient)
+        setPendingEmailCcList(ccList)
+        setEmailChoiceModalOpen(true)
+      }
+    }
+    setResendDocTarget(null)
   }
 
   const confirmCancel = (order: ServiceOrderModel) => {
@@ -1049,6 +1157,9 @@ export default function OrdensServico() {
     clientOption: EmailClientOption,
     order: ServiceOrderModel,
     attachedFiles?: ProposalAttachmentItem[],
+    // [0.0.1252] Destinatário confirmado no SendRecipientModal do reenvio (opcional)
+    recipientOverride?: string,
+    ccList?: string[],
   ) => {
     // [0.0.1250] GARANTIA de contatos completos (ver executeSendWhatsApp)
     const client = await ensureClientWithContacts(
@@ -1074,16 +1185,26 @@ export default function OrdensServico() {
 
     if (!mailtoUrl) return
     const urlObj = new URL(mailtoUrl)
-    const targetEmail = urlObj.pathname
     const subject = urlObj.searchParams.get('subject') || ''
     const body = (urlObj.searchParams.get('body') || '').replace(/\*/g, '')
 
-    openEmailComposer(clientOption, targetEmail, subject, body)
+    // [0.0.1252] Destinatário confirmado no SendRecipientModal vence o e-mail padrão
+    // do mailto; cópias marcadas entram como CC (separadas por vírgula).
+    const targetEmail = (recipientOverride || '').trim() || urlObj.pathname
+    const ccSuffix =
+      ccList && ccList.length
+        ? `,${ccList.filter((e) => e.toLowerCase() !== targetEmail.toLowerCase()).join(',')}`
+        : ''
+
+    openEmailComposer(clientOption, `${targetEmail}${ccSuffix}`, subject, body)
   }
 
   const executeSendEmail = async (
     order: ServiceOrderModel,
     attachedFiles?: ProposalAttachmentItem[],
+    // [0.0.1252] Destinatário confirmado no SendRecipientModal do reenvio (opcional)
+    recipientOverride?: string,
+    ccList?: string[],
   ) => {
     // [0.0.1250] GARANTIA de contatos completos (ver executeSendWhatsApp)
     const client = await ensureClientWithContacts(
@@ -1117,10 +1238,12 @@ export default function OrdensServico() {
 
     const preferred = getPreferredEmailClient()
     if (preferred) {
-      await dispatchEmailWithClient(preferred, order, attachedFiles)
+      await dispatchEmailWithClient(preferred, order, attachedFiles, recipientOverride, ccList)
     } else {
       setPendingEmailOrder(order)
       setPendingEmailAttachments(attachedFiles || [])
+      setPendingEmailRecipient(recipientOverride || '')
+      setPendingEmailCcList(ccList || [])
       setEmailChoiceModalOpen(true)
     }
   }
@@ -2589,11 +2712,37 @@ export default function OrdensServico() {
             setPreferredEmailClient(clientOption)
           }
           if (pendingEmailOrder) {
-            void dispatchEmailWithClient(clientOption, pendingEmailOrder, pendingEmailAttachments)
+            void dispatchEmailWithClient(
+              clientOption,
+              pendingEmailOrder,
+              pendingEmailAttachments,
+              pendingEmailRecipient || undefined,
+              pendingEmailCcList.length ? pendingEmailCcList : undefined,
+            )
           }
           setPendingEmailOrder(null)
           setPendingEmailAttachments([])
+          setPendingEmailRecipient('')
+          setPendingEmailCcList([])
         }}
+      />
+
+      {/* [0.0.1252] Modal de destinatários do REENVIO da OS pela LISTAGEM — mesma
+          montagem do cadastro: usuário escolhe a pessoa (contato principal + cards
+          3/4/5) antes do disparo; com 1 contato só a listagem envia direto. */}
+      <SendRecipientModal
+        open={resendDocModalOpen}
+        onOpenChange={setResendDocModalOpen}
+        title={`Reenviar ordem de serviço ${resendDocTarget ? formatOrderOfficialNumber(resendDocTarget.order.number, resendDocTarget.order.order_seq, resendDocTarget.order.order_year) : ''}`}
+        clientRecipients={resendDocOptions}
+        copyRecipients={resendDocOptions}
+        docFormat="link"
+        enableExtras={false}
+        defaultPhone={resendDocDefaultPhone}
+        defaultEmail={resendDocDefaultEmail}
+        banks={[]}
+        units={[]}
+        onSend={handleResendDocSend}
       />
 
       {/* Modal Excluir Ordem de Serviço */}

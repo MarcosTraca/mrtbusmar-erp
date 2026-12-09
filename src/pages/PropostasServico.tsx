@@ -617,6 +617,9 @@ export default function PropostasServico() {
     proposal: ServiceProposalModel,
     attachedFiles?: ProposalAttachmentItem[],
     hidePrices: boolean = false,
+    // [0.0.1252] Destinatário confirmado no SendRecipientModal do reenvio (opcional)
+    recipientOverride?: string,
+    copyRecipients?: SendExtrasPayload['copyRecipients'],
   ) => {
     // [0.0.1250] GARANTIA: cliente da listagem sem campos de contato (fallback
     // expand?.client de projeção antiga) é recarregado completo antes da mensagem
@@ -635,13 +638,17 @@ export default function PropostasServico() {
       /* intentionally ignored */
     }
 
-    const waUrl = buildProposalWhatsAppUrl(proposal, client, {
-      customCollaborator: collaboratorSignature,
-      customTemplate,
-      attachedFiles,
-      hidePrices,
-      predeterminedNotes,
-    })
+    const buildWa = (phone?: string) =>
+      buildProposalWhatsAppUrl(proposal, client, {
+        customCollaborator: collaboratorSignature,
+        customTemplate,
+        attachedFiles,
+        hidePrices,
+        predeterminedNotes,
+        overridePhone: phone,
+      })
+
+    const waUrl = buildWa(recipientOverride)
 
     if (waUrl) {
       window.open(waUrl, '_blank', 'noopener,noreferrer')
@@ -649,6 +656,13 @@ export default function PropostasServico() {
         title: 'WHATSAPP ABERTO',
         description: 'MENSAGEM DA PROPOSTA CARREGADA NO WHATSAPP.',
       })
+      // [0.0.1252] Cópias: um wa.me por pessoa marcada, com a MESMA mensagem
+      for (const c of copyRecipients || []) {
+        const copyNumber = normalizeWaNumber(c.whatsapp || '')
+        if (!copyNumber || copyNumber === normalizeWaNumber(recipientOverride || '')) continue
+        const copyUrl = buildWa(copyNumber)
+        if (copyUrl) window.open(copyUrl, '_blank', 'noopener,noreferrer')
+      }
     }
   }
 
@@ -709,6 +723,45 @@ export default function PropostasServico() {
           loadData()
         })
         .catch(() => null)
+    }
+
+    // [0.0.1252] Mesma regra do cadastro: havendo MAIS DE 1 contato elegível no
+    // canal (contato principal + cards 3/4/5), abre o SendRecipientModal para o
+    // usuário escolher a pessoa antes de disparar; com 1 ou nenhum, envia direto.
+    const client = await ensureClientWithContacts(
+      clients.find((c) => c.id === proposal.client) || proposal.expand?.client,
+      proposal.client,
+    )
+    const options = collectClientRecipients(client)
+    const channelOptions =
+      channel === 'whatsapp'
+        ? options.filter((o) => o.whatsapp || o.phone)
+        : options.filter((o) => o.email)
+
+    if (channelOptions.length > 1) {
+      setResendDocTarget({ proposal, channel, hidePrices, attachments: finalAttachments })
+      setResendDocOptions(options)
+      setResendDocDefaultPhone(
+        channel === 'whatsapp'
+          ? client?.purchase_whatsapp ||
+              client?.finance_whatsapp ||
+              client?.whatsapp ||
+              client?.purchase_phone ||
+              client?.phone ||
+              ''
+          : '',
+      )
+      setResendDocDefaultEmail(
+        channel === 'email'
+          ? client?.purchase_email ||
+              client?.finance_email ||
+              client?.invoice_email ||
+              client?.email ||
+              ''
+          : '',
+      )
+      setResendDocModalOpen(true)
+      return
     }
 
     if (channel === 'whatsapp') {
@@ -963,12 +1016,19 @@ export default function PropostasServico() {
   }
 
   const [pendingEmailHidePrices, setPendingEmailHidePrices] = useState(false)
+  // [0.0.1252] Destinatário/cópias confirmados no SendRecipientModal do reenvio,
+  // aguardando a escolha do cliente de e-mail (quando não há preferência salva)
+  const [pendingEmailRecipient, setPendingEmailRecipient] = useState('')
+  const [pendingEmailCcList, setPendingEmailCcList] = useState<string[]>([])
 
   const dispatchEmailWithClient = async (
     clientOption: EmailClientOption,
     proposal: ServiceProposalModel,
     attachedFiles?: ProposalAttachmentItem[],
     hidePrices: boolean = false,
+    // [0.0.1252] Destinatário confirmado no SendRecipientModal do reenvio (opcional)
+    recipientOverride?: string,
+    ccList?: string[],
   ) => {
     // [0.0.1250] GARANTIA de contatos completos (ver executeSendWhatsApp)
     const client = await ensureClientWithContacts(
@@ -996,6 +1056,7 @@ export default function PropostasServico() {
     })
 
     const targetEmail =
+      recipientOverride ||
       client?.purchase_email ||
       client?.finance_email ||
       client?.invoice_email ||
@@ -1003,13 +1064,21 @@ export default function PropostasServico() {
       ''
 
     const emailBody = body.replace(/\*/g, '')
-    openEmailComposer(clientOption, targetEmail, subject, emailBody)
+    openEmailComposer(
+      clientOption,
+      ccList && ccList.length ? `${targetEmail},${ccList.join(',')}` : targetEmail,
+      subject,
+      emailBody,
+    )
   }
 
   const executeSendEmail = async (
     proposal: ServiceProposalModel,
     attachedFiles?: ProposalAttachmentItem[],
     hidePrices: boolean = false,
+    // [0.0.1252] Destinatário confirmado no SendRecipientModal do reenvio (opcional)
+    recipientOverride?: string,
+    ccList?: string[],
   ) => {
     // [0.0.1250] GARANTIA de contatos completos (ver executeSendWhatsApp)
     const client = await ensureClientWithContacts(
@@ -1043,11 +1112,20 @@ export default function PropostasServico() {
 
     const preferred = getPreferredEmailClient()
     if (preferred) {
-      await dispatchEmailWithClient(preferred, proposal, attachedFiles, hidePrices)
+      await dispatchEmailWithClient(
+        preferred,
+        proposal,
+        attachedFiles,
+        hidePrices,
+        recipientOverride,
+        ccList,
+      )
     } else {
       setPendingEmailProposal(proposal)
       setPendingEmailHidePrices(hidePrices)
       setPendingEmailAttachments(attachedFiles || [])
+      setPendingEmailRecipient(recipientOverride || '')
+      setPendingEmailCcList(ccList || [])
       setEmailChoiceModalOpen(true)
     }
   }
@@ -1088,6 +1166,20 @@ export default function PropostasServico() {
   const [resendDefaultPhone, setResendDefaultPhone] = useState('')
   const [resendDefaultEmail, setResendDefaultEmail] = useState('')
   const [resendWorkingProp, setResendWorkingProp] = useState<ServiceProposalModel | null>(null)
+
+  // [0.0.1252] REENVIO da proposta pela LISTAGEM: quando há mais de um contato
+  // elegível no canal, o SendRecipientModal escolhe a pessoa antes do disparo
+  // (mesmo comportamento do ícone superior/balão inferior do cadastro)
+  const [resendDocModalOpen, setResendDocModalOpen] = useState(false)
+  const [resendDocTarget, setResendDocTarget] = useState<{
+    proposal: ServiceProposalModel
+    channel: SendChannel
+    hidePrices: boolean
+    attachments: ProposalAttachmentItem[]
+  } | null>(null)
+  const [resendDocOptions, setResendDocOptions] = useState<ClientRecipientOption[]>([])
+  const [resendDocDefaultPhone, setResendDocDefaultPhone] = useState('')
+  const [resendDocDefaultEmail, setResendDocDefaultEmail] = useState('')
 
   // [0.0.1250] GARANTIA: cliente sem campos de contato é recarregado por id antes
   // do reenvio do link de aprovação (SendRecipientModal / collectClientRecipients)
@@ -1338,6 +1430,61 @@ export default function PropostasServico() {
       // [0.0.1066] SEM VALORES vem marcado por padrão no reenvio (extras.hidePrices)
       extras?.hidePrices,
     )
+  }
+
+  // [0.0.1252] onSend do SendRecipientModal do REENVIO pela LISTAGEM: dispara com
+  // o destinatário confirmado (e cópias marcadas). hidePrices vem da escolha
+  // COM/SEM VALORES feita na listagem — este modal não tem o toggle.
+  const handleResendDocSend = async (
+    channel: SendChannel,
+    recipient: string,
+    extras?: SendExtrasPayload,
+  ) => {
+    const target = resendDocTarget
+    if (!target) return
+    const { proposal, hidePrices = false, attachments } = target
+
+    if (channel === 'whatsapp') {
+      await executeSendWhatsApp(
+        proposal,
+        attachments,
+        hidePrices,
+        recipient,
+        extras?.copyRecipients,
+      )
+    } else {
+      const ccList = (extras?.copyRecipients || [])
+        .map((c) => (c.email || '').trim())
+        .filter(Boolean)
+        .filter((e) => e.toLowerCase() !== recipient.toLowerCase())
+      try {
+        const docText = await getDocumentTextByKey('envio_proposta')
+        if (docText?.content) {
+          ;(window as any).__mrt_list_doc_template = docText.content
+        }
+      } catch {
+        /* intentionally ignored */
+      }
+      const preferred = getPreferredEmailClient()
+      if (preferred) {
+        await dispatchEmailWithClient(
+          preferred,
+          proposal,
+          attachments,
+          hidePrices,
+          recipient,
+          ccList,
+        )
+      } else {
+        setPendingEmailProposal(proposal)
+        setPendingEmailHidePrices(hidePrices)
+        setPendingEmailAttachments(attachments)
+        setPendingEmailRecipient(recipient)
+        setPendingEmailCcList(ccList)
+        setEmailChoiceModalOpen(true)
+      }
+    }
+    setResendDocTarget(null)
   }
 
   const getProposalTotal = (prop: ServiceProposalModel): number => {
@@ -2517,10 +2664,14 @@ export default function PropostasServico() {
               pendingEmailProposal,
               pendingEmailAttachments,
               pendingEmailHidePrices,
+              pendingEmailRecipient || undefined,
+              pendingEmailCcList,
             )
             setPendingEmailProposal(null)
             setPendingEmailAttachments([])
             setPendingEmailHidePrices(false)
+            setPendingEmailRecipient('')
+            setPendingEmailCcList([])
           }
         }}
       />
@@ -2541,6 +2692,24 @@ export default function PropostasServico() {
         banks={[]}
         units={[]}
         onSend={handleResendRecipientSend}
+      />
+
+      {/* [0.0.1252] Modal de destinatários do REENVIO da proposta pela LISTAGEM —
+          mesma montagem do cadastro: usuário escolhe a pessoa (contato principal
+          + cards 3/4/5) antes do disparo; com 1 contato só a listagem envia direto. */}
+      <SendRecipientModal
+        open={resendDocModalOpen}
+        onOpenChange={setResendDocModalOpen}
+        title={`Reenviar proposta ${resendDocTarget ? formatProposalOfficialNumber(resendDocTarget.proposal.number, resendDocTarget.proposal.proposal_seq, resendDocTarget.proposal.proposal_year) : ''}`}
+        clientRecipients={resendDocOptions}
+        copyRecipients={resendDocOptions}
+        docFormat="link"
+        enableExtras={false}
+        defaultPhone={resendDocDefaultPhone}
+        defaultEmail={resendDocDefaultEmail}
+        banks={[]}
+        units={[]}
+        onSend={handleResendDocSend}
       />
 
       {/* Modal Excluir Proposta */}
