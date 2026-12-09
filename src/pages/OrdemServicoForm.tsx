@@ -118,7 +118,7 @@ import {
   type OsItemWithdrawal,
 } from '@/lib/osItemWithdrawal'
 import { collectOrderWithdrawals } from '@/lib/osItemWithdrawal'
-import { getClients, ClientModel } from '@/services/clients'
+import { ensureClientWithContacts, getClients, ClientModel } from '@/services/clients'
 import { getItems, ItemModel } from '@/services/items'
 import {
   getCommercialStatuses,
@@ -6029,6 +6029,12 @@ export function OrdemServicoForm() {
             )}
 
             {/* Reenviar (DropdownMenu com WhatsApp e E-mail — oculto para PRODUÇÃO) */}
+            {/* [0.0.1253] Mesma regra do reenvio pela LISTAGEM (0.0.1252): havendo
+                MAIS DE 1 contato elegível no canal (contato principal + cards 3/4/5),
+                abre o SendRecipientModal da ficha para escolher a pessoa; com 1 ou
+                nenhum, dispara direto. O campo escalar isolado (purchase_whatsapp
+                etc.) pode estar vazio no cliente com contatos só nos cards — antes,
+                o disparo direto saía sem URL e sem feedback ("ícone não funciona"). */}
             {!isProducaoUser && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -6047,7 +6053,12 @@ export function OrdemServicoForm() {
                 <DropdownMenuContent align="end" className="rounded-2xl border-[#DCE8D6] w-48">
                   <DropdownMenuItem
                     onClick={async () => {
-                      const client = selectedClient || orderRecord?.expand?.client
+                      // [0.0.1253] Cliente garantido com contatos (cards 3/4/5) antes
+                      // de contar destinatários elegíveis — mesmo padrão da listagem
+                      const client = await ensureClientWithContacts(
+                        selectedClient || orderRecord?.expand?.client,
+                        clientId,
+                      )
                       const currentOrder: ServiceOrderModel = {
                         ...(orderRecord || ({} as any)),
                         number: officialNumber,
@@ -6067,6 +6078,14 @@ export function OrdemServicoForm() {
                         expand: { client },
                       } as any
 
+                      // [0.0.1253] >1 contato elegível no canal → seleção de pessoa
+                      const options = collectClientRecipients(client)
+                      const waOptions = options.filter((o) => o.whatsapp || o.phone)
+                      if (waOptions.length > 1) {
+                        openQuickSend()
+                        return
+                      }
+
                       const url = await buildOrderFinishedWhatsAppUrl(
                         currentOrder,
                         client,
@@ -6079,6 +6098,12 @@ export function OrdemServicoForm() {
                           title: 'WHATSAPP ABERTO',
                           description: 'ABRINDO CONVERSA PARA REENVIO DA OS...',
                         })
+                      } else {
+                        toast({
+                          title: 'WhatsApp não encontrado',
+                          description: 'Cliente sem número de WhatsApp cadastrado na ficha.',
+                          variant: 'destructive',
+                        })
                       }
                     }}
                     className="text-xs flex items-center gap-2 cursor-pointer font-medium py-2"
@@ -6088,7 +6113,10 @@ export function OrdemServicoForm() {
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={async () => {
-                      const client = selectedClient || orderRecord?.expand?.client
+                      const client = await ensureClientWithContacts(
+                        selectedClient || orderRecord?.expand?.client,
+                        clientId,
+                      )
                       const currentOrder: ServiceOrderModel = {
                         ...(orderRecord || ({} as any)),
                         number: officialNumber,
@@ -6107,6 +6135,15 @@ export function OrdemServicoForm() {
                           refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
                         expand: { client },
                       } as any
+
+                      // [0.0.1253] >1 contato elegível no canal → seleção de pessoa
+                      const options = collectClientRecipients(client)
+                      const emailOptions = options.filter((o) => o.email)
+                      if (emailOptions.length > 1) {
+                        openQuickSend()
+                        return
+                      }
+
                       const url = await buildOrderFinishedMailtoUrl(
                         currentOrder,
                         client,
