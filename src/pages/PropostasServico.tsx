@@ -88,7 +88,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { Ban, X, Paperclip, Upload, RotateCcw } from 'lucide-react'
 import { formatCurrencyBRL, formatDate2Digits, parseCurrencyInput } from '@/lib/formatters'
-import { getClients, type ClientModel } from '@/services/clients'
+import { ensureClientWithContacts, getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
 import { getCommercialSellers, type SellerModel } from '@/services/sellers'
 import {
@@ -618,7 +618,12 @@ export default function PropostasServico() {
     attachedFiles?: ProposalAttachmentItem[],
     hidePrices: boolean = false,
   ) => {
-    const client = clients.find((c) => c.id === proposal.client) || proposal.expand?.client
+    // [0.0.1250] GARANTIA: cliente da listagem sem campos de contato (fallback
+    // expand?.client de projeção antiga) é recarregado completo antes da mensagem
+    const client = await ensureClientWithContacts(
+      clients.find((c) => c.id === proposal.client) || proposal.expand?.client,
+      proposal.client,
+    )
     const collaboratorSignature = await getLoggedCollaboratorSignature(user)
     const predeterminedNotes = await getProposalPredeterminedNotes()
 
@@ -965,7 +970,11 @@ export default function PropostasServico() {
     attachedFiles?: ProposalAttachmentItem[],
     hidePrices: boolean = false,
   ) => {
-    const client = clients.find((c) => c.id === proposal.client)
+    // [0.0.1250] GARANTIA de contatos completos (ver executeSendWhatsApp)
+    const client = await ensureClientWithContacts(
+      clients.find((c) => c.id === proposal.client) || proposal.expand?.client,
+      proposal.client,
+    )
     const collaboratorSignature = await getLoggedCollaboratorSignature(user)
     const predeterminedNotes = await getProposalPredeterminedNotes()
 
@@ -1002,7 +1011,11 @@ export default function PropostasServico() {
     attachedFiles?: ProposalAttachmentItem[],
     hidePrices: boolean = false,
   ) => {
-    const client = clients.find((c) => c.id === proposal.client)
+    // [0.0.1250] GARANTIA de contatos completos (ver executeSendWhatsApp)
+    const client = await ensureClientWithContacts(
+      clients.find((c) => c.id === proposal.client) || proposal.expand?.client,
+      proposal.client,
+    )
     const targetEmail =
       client?.purchase_email ||
       client?.finance_email ||
@@ -1076,8 +1089,13 @@ export default function PropostasServico() {
   const [resendDefaultEmail, setResendDefaultEmail] = useState('')
   const [resendWorkingProp, setResendWorkingProp] = useState<ServiceProposalModel | null>(null)
 
-  const getClientForProposal = (prop: ServiceProposalModel): ClientModel | null =>
-    clients.find((c) => c.id === prop.client) || (prop.expand?.client as any) || null
+  // [0.0.1250] GARANTIA: cliente sem campos de contato é recarregado por id antes
+  // do reenvio do link de aprovação (SendRecipientModal / collectClientRecipients)
+  const getClientForProposal = async (prop: ServiceProposalModel): Promise<ClientModel | null> =>
+    ensureClientWithContacts(
+      clients.find((c) => c.id === prop.client) || (prop.expand?.client as any) || null,
+      prop.client,
+    )
 
   const handleResendApprovalLink = async (
     proposal: ServiceProposalModel,
@@ -1104,7 +1122,7 @@ export default function PropostasServico() {
       }
       setResendWorkingProp(workingProp)
 
-      const client = getClientForProposal(workingProp)
+      const client = await getClientForProposal(workingProp)
       const officialNum = formatProposalOfficialNumber(
         workingProp.number,
         workingProp.proposal_seq,

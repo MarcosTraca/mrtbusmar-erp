@@ -722,9 +722,18 @@ export async function getServiceProposals(
     const byId = new Map<string, any>()
     const ids = Array.from(new Set(batch.map((r: any) => r.client).filter(Boolean))) as string[]
     if (ids.length === 0) return byId
+    // [0.0.1250] A projeção da reidratação passa a incluir os MESMOS campos de contato
+    // da CLIENT_LIST_FIELDS (0.0.1248): canais por setor (purchase_whatsapp,
+    // purchase_phone, finance_whatsapp, finance_phone) e contatos dos cards 3/4/5
+    // (company_contacts, purchase_contacts, finance_contacts). Sem eles, o REENVIAR
+    // pela listagem que caía no fallback expand?.client abria o modal de envio
+    // (SendRecipientModal) sem nenhum contato — "Nenhum contato encontrado" e
+    // "ENVIAR TAMBÉM PARA" vazio (caso Atlas Schindler, PS 2443/26).
     const CLIENT_FIELDS =
       'id,name,trade_name,cnpj,cpf,phone,whatsapp,email,person_type,purchase_email,finance_email,' +
-      'invoice_email,state_registration,municipal_registration,contact_person,city,state,address,number,neighborhood'
+      'invoice_email,purchase_whatsapp,purchase_phone,finance_whatsapp,finance_phone,' +
+      'state_registration,municipal_registration,contact_person,city,state,address,number,neighborhood,' +
+      'company_contacts,purchase_contacts,finance_contacts'
     const chunks: string[][] = []
     for (let i = 0; i < ids.length; i += 80) chunks.push(ids.slice(i, i + 80))
     const clientLists = await Promise.all(

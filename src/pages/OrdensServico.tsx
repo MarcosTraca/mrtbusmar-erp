@@ -98,7 +98,7 @@ import {
   parseCurrencyInput,
   parseFlexibleDateToISO,
 } from '@/lib/formatters'
-import { getClients, type ClientModel } from '@/services/clients'
+import { ensureClientWithContacts, getClients, type ClientModel } from '@/services/clients'
 import { getCommercialSellers, type SellerModel } from '@/services/sellers'
 import { getReceivablesByServiceOrder, type FinanceEntryModel } from '@/services/finance'
 import { FiscalDocsSendModal } from '@/components/FiscalDocsSendModal'
@@ -717,7 +717,12 @@ export default function OrdensServico() {
     order: ServiceOrderModel,
     attachedFiles?: ProposalAttachmentItem[],
   ) => {
-    const client = clients.find((c) => c.id === order.client) || order.expand?.client
+    // [0.0.1250] GARANTIA: cliente da listagem sem campos de contato (fallback
+    // expand?.client de projeção antiga) é recarregado completo antes da mensagem
+    const client = await ensureClientWithContacts(
+      clients.find((c) => c.id === order.client) || order.expand?.client,
+      order.client,
+    )
     const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
     let customTemplate: string | undefined
     try {
@@ -1045,7 +1050,11 @@ export default function OrdensServico() {
     order: ServiceOrderModel,
     attachedFiles?: ProposalAttachmentItem[],
   ) => {
-    const client = clients.find((c) => c.id === order.client) || order.expand?.client
+    // [0.0.1250] GARANTIA de contatos completos (ver executeSendWhatsApp)
+    const client = await ensureClientWithContacts(
+      clients.find((c) => c.id === order.client) || order.expand?.client,
+      order.client,
+    )
     const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
     let customTemplate: string | undefined
     try {
@@ -1076,7 +1085,11 @@ export default function OrdensServico() {
     order: ServiceOrderModel,
     attachedFiles?: ProposalAttachmentItem[],
   ) => {
-    const client = clients.find((c) => c.id === order.client) || order.expand?.client
+    // [0.0.1250] GARANTIA de contatos completos (ver executeSendWhatsApp)
+    const client = await ensureClientWithContacts(
+      clients.find((c) => c.id === order.client) || order.expand?.client,
+      order.client,
+    )
     const targetEmail =
       client?.purchase_email ||
       client?.finance_email ||

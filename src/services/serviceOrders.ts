@@ -596,8 +596,17 @@ export async function getServiceOrders(
 
   // [0.0.1122] Reidratação de expand.client e expand.responsible_user: consultas
   // separadas por id (chunks), fields projetado — sem expand pesado na listagem.
+  // [0.0.1250] A projeção passa a incluir os MESMOS campos de contato da
+  // CLIENT_LIST_FIELDS (0.0.1248): canais por setor (purchase_whatsapp,
+  // purchase_phone, finance_whatsapp, finance_phone) e contatos dos cards 3/4/5
+  // (company_contacts, purchase_contacts, finance_contacts). Sem eles, o REENVIAR
+  // pela listagem que caía no fallback expand?.client abria o modal de envio
+  // (SendRecipientModal) sem nenhum contato — "Nenhum contato encontrado" e
+  // "ENVIAR TAMBÉM PARA" vazio.
   const CLIENT_FIELDS =
-    'id,name,trade_name,cnpj,cpf,phone,whatsapp,email,address,number,neighborhood,city,state,person_type'
+    'id,name,trade_name,cnpj,cpf,phone,whatsapp,email,address,number,neighborhood,city,state,person_type,' +
+    'purchase_email,finance_email,invoice_email,purchase_whatsapp,purchase_phone,finance_whatsapp,finance_phone,' +
+    'company_contacts,purchase_contacts,finance_contacts'
 
   const fetchChunked = async (
     collection: string,

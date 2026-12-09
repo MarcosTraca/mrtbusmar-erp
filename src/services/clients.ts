@@ -262,6 +262,52 @@ export async function getClientById(id: string): Promise<ClientModel> {
   })
 }
 
+// [0.0.1250] GARANTIA DE CONTATOS: o cliente chega ao modal de envio da PS/OS por
+// caminhos diferentes (lista clients, fallback expand?.client reidratado). Se o
+// objeto resolvido não trouxe NENHUM dos campos de contato (projeção antiga em
+// cache, registro parcial), recarrega a ficha completa por id antes de abrir o
+// SendRecipientModal / montar a mensagem — "Nenhum contato encontrado" e
+// "ENVIAR TAMBÉM PARA" vazio (caso Atlas Schindler, PS 2443/26).
+const CONTACT_FIELDS_GUARD = [
+  'company_contacts',
+  'purchase_contacts',
+  'finance_contacts',
+  'purchase_phone',
+  'finance_whatsapp',
+  'finance_phone',
+  'invoice_email',
+] as const
+
+export function clientIsMissingContactFields(
+  client: ClientModel | null | undefined,
+): client is ClientModel {
+  if (!client) return false
+  return CONTACT_FIELDS_GUARD.every((key) => (client as any)[key] === undefined)
+}
+
+const fullClientContactsCache = new Map<string, ClientModel>()
+
+export async function ensureClientWithContacts(
+  client: ClientModel | null | undefined,
+  clientId?: string | null,
+): Promise<ClientModel | null> {
+  if (client && !clientIsMissingContactFields(client)) return client
+  const id = client?.id || clientId || null
+  if (!id) return client || null
+  const cached = fullClientContactsCache.get(id)
+  if (cached) return cached
+  try {
+    const full = await getClientById(id)
+    if (full) {
+      fullClientContactsCache.set(id, full)
+      return full
+    }
+  } catch (err) {
+    console.warn('Falha ao recarregar cliente com contatos completos:', err)
+  }
+  return client || null
+}
+
 export async function createClient(
   data: Partial<ClientModel>,
   files?: File[],
