@@ -185,10 +185,18 @@ export async function getClients(
   // [0.0.1122] Projeção server-side: fields só com os campos lidos na listagem
   // (Cliente.tsx: tabela, cartões, busca, export, badges e modal de exclusão).
   // A ficha completa continua carregada por getClientById ao abrir o cadastro.
+  // [0.0.1248] A projeção voltou a incluir os CONTATOS dos cards 3/4/5 (company_contacts,
+  // purchase_contacts, finance_contacts) e os canais diretos por setor (purchase_phone,
+  // finance_whatsapp, finance_phone, invoice_email): sem eles, o modal de envio da PS/OS
+  // (SendRecipientModal) recebia a lista de destinatários VAZIA — "ENVIAR TAMBÉM PARA"
+  // sem ninguém e busca por nome/departamento sem resultado. São campos texto/JSON por
+  // registro, sem join — impacto de payload desprezível perto do expand=seller removido.
   const CLIENT_LIST_FIELDS =
     'id,collectionName,name,trade_name,cnpj,cpf,person_type,email,purchase_email,finance_email,' +
-    'phone,whatsapp,purchase_whatsapp,city,state,seller,responsible_name,' +
-    'billing_released,billing_condition,has_overdue_debts,client_origin,original_seller_name'
+    'invoice_email,phone,whatsapp,purchase_whatsapp,purchase_phone,finance_whatsapp,finance_phone,' +
+    'city,state,seller,responsible_name,' +
+    'billing_released,billing_condition,has_overdue_debts,client_origin,original_seller_name,' +
+    'company_contacts,purchase_contacts,finance_contacts'
   const options: { sort: string; filter?: string; fields?: string } = {
     sort: 'name',
     fields: CLIENT_LIST_FIELDS,
