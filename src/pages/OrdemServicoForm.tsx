@@ -5234,7 +5234,8 @@ export function OrdemServicoForm() {
         print_comentarios: printComentarios,
         // [0.0.1284] Card OBSERVAÇÕES CLIENTE: texto + flag de impressão viajam no save
         client_observations: clientObservations,
-        print_client_observations: printClientObservations,
+        // [0.0.1287] default de impressão = true (undefined/null → true), padrão das linhas 5785/6003
+        print_client_observations: printClientObservations !== false,
         // [0.0.800] toggle SAIR NA DISTRIBUIÇÃO
         print_distribuicao: printDistribuicao,
         // [0.0.1172] anexos de comentário: mesmo tratamento do card — o JSON NUNCA
