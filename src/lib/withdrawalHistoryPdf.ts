@@ -12,6 +12,11 @@
  * para anexo manual) vive em withdrawalHistorySend.ts: aqui o gerador expõe
  * buildOrderWithdrawalHistoryPdf (bytes puros) e, por compatibilidade com os
  * consumidores atuais, mantém exportOrderWithdrawalHistoryPdf (baixa o arquivo).
+ *
+ * [0.0.1274] Correção de compilação: buildOrderWithdrawalHistoryPdf volta a
+ * DEVOLVER { bytes, filename } (o rodapé tinha ficado chamando o legacy
+ * deliverPdfBytes, que devolve string) e exportOrderWithdrawalHistoryPdf é
+ * reexportado daqui mesmo, como os consumidores importam.
  */
 import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
 import { formatDateTime2Digits, formatDate2Digits } from '@/lib/formatters'
@@ -694,5 +699,29 @@ export async function buildOrderWithdrawalHistoryPdf(
     color: COLOR_DARK,
   })
 
-  return deliverPdfBytes(doc.buildPdf(), filename, `HISTORICO DE RETIRADAS ${officialNumber}`)
+  return { bytes: doc.buildPdf(), filename }
+}
+
+/**
+ * [0.0.1274] Compatibilidade com os consumidores atuais (ficha da OS e reenvio
+ * da listagem): gera o PDF do histórico e BAIXA o arquivo (anexo prático do
+ * envio), devolvendo também os bytes + filename para quem quiser anexar/
+ * compartilhar por conta própria (withdrawalHistorySend.ts).
+ */
+export async function exportOrderWithdrawalHistoryPdf(
+  order: ServiceOrderModel | null | undefined,
+  rows: WithdrawalHistoryRow[],
+  client?: ClientModel | null,
+  companyProfile?: CompanyProfileModel | null,
+  officialNumberParam?: string,
+): Promise<{ bytes: Uint8Array; filename: string }> {
+  const built = await buildOrderWithdrawalHistoryPdf(
+    order,
+    rows,
+    client,
+    companyProfile,
+    officialNumberParam,
+  )
+  downloadPdfBytes(built.bytes, built.filename)
+  return built
 }
