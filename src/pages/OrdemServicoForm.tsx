@@ -234,7 +234,7 @@ import {
   fetchCurrentUserWorkShift,
 } from '@/lib/sendingSchedule'
 import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
-import { getLoggedCollaboratorSignature } from '@/services/documentTexts'
+import { getDocumentTextByKey, getLoggedCollaboratorSignature } from '@/services/documentTexts'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { QuitacaoMultiSelect } from '@/components/QuitacaoMultiSelect'
 import {
@@ -495,6 +495,23 @@ export function OrdemServicoForm() {
     null,
   )
   const [customNotificationTemplate, setCustomNotificationTemplate] = useState<string>('')
+
+  // [0.0.1291] FATIA 2: dizeres da notificação de OS finalizada vêm da página /dizeres
+  // (document_texts, key 'os_finalizada_notificacao'). Carregados uma vez e aplicados
+  // a TODOS os envios da ficha (WhatsApp, e-mail, ENVIAR, pós-salvar, reenvio).
+  useEffect(() => {
+    let cancelled = false
+    getDocumentTextByKey('os_finalizada_notificacao')
+      .then((doc) => {
+        if (!cancelled && doc?.content && doc.content.trim()) {
+          setCustomNotificationTemplate(doc.content)
+        }
+      })
+      .catch(() => null)
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // Listas de apoio
   const [clients, setClients] = useState<ClientModel[]>([])

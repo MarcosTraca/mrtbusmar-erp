@@ -66,6 +66,7 @@ import {
   buildOrderFinishedWhatsAppUrl,
   buildOrderFinishedMailtoUrl,
   buildOrderFinishedMessageBody,
+  getOrderPublicUrl,
   uploadOrderAttachment,
   recordOrderSentOrPrinted,
   createServiceOrder,
@@ -761,11 +762,19 @@ export default function OrdensServico() {
     )
     const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
     let customTemplate: string | undefined
+    // [0.0.1291] dizeres corretos: key 'os_finalizada_notificacao' em /dizeres
     try {
-      const docText = await getDocumentTextByKey('conclusao_os')
+      const docText = await getDocumentTextByKey('os_finalizada_notificacao')
       if (docText?.content) customTemplate = docText.content
     } catch {
       /* intentionally ignored */
+    }
+    // [0.0.1291] link público da OS no rodapé da mensagem da LISTAGEM
+    let publicLink = ''
+    try {
+      if (order.id) publicLink = await getOrderPublicUrl(order.id)
+    } catch {
+      publicLink = ''
     }
 
     const buildWa = (phone?: string) =>
@@ -775,6 +784,7 @@ export default function OrdensServico() {
         attachedFiles,
         overridePhone: phone,
         extraBodyLine: extraMessageLine,
+        publicLink,
       })
 
     const waUrl = buildWa(recipientOverride)
@@ -1292,6 +1302,7 @@ export default function OrdensServico() {
       customTemplate,
       attachedFiles,
       extraMessageLine,
+      (window as any).__mrt_list_os_public_link || '',
     )
 
     if (!mailtoUrl) return
@@ -1339,12 +1350,19 @@ export default function OrdensServico() {
     }
 
     try {
-      const docText = await getDocumentTextByKey('conclusao_os')
+      // [0.0.1291] dizeres corretos: key 'os_finalizada_notificacao' em /dizeres
+      const docText = await getDocumentTextByKey('os_finalizada_notificacao')
       if (docText?.content) {
         ;(window as any).__mrt_list_os_doc_template = docText.content
       }
     } catch {
       /* intentionally ignored */
+    }
+    // [0.0.1291] link público da OS injetado no rodapé do corpo do e-mail
+    try {
+      ;(window as any).__mrt_list_os_public_link = order.id ? await getOrderPublicUrl(order.id) : ''
+    } catch {
+      ;(window as any).__mrt_list_os_public_link = ''
     }
 
     const preferred = getPreferredEmailClient()

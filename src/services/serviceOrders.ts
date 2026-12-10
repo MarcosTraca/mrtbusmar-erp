@@ -1368,6 +1368,8 @@ export function buildOrderFinishedMessageBody(
   attachedFiles?: ProposalAttachmentItem[],
   // [0.0.1267] Linha extra do HISTÓRICO DE RETIRADA anexada ao fim do corpo
   extraBodyLine?: string,
+  // [0.0.1291] Link público (/os/<token>) injetado no rodapé quando presente
+  publicLink?: string,
 ): { subject: string; body: string } {
   const c = client || order.expand?.client
   const clientName = c?.trade_name || c?.name || 'Cliente'
@@ -1475,6 +1477,7 @@ export function buildOrderFinishedMessageBody(
       .replace(/{tipo_producao}/g, order.service_type || 'Corte e Dobra')
       .replace(/{observacoes}/g, order.notes ? `Observações: ${order.notes}` : '')
       .replace(/{colaborador}/g, collaboratorName)
+      .replace(/\{link\}/g, publicLink || '')
   } else {
     body =
       `Olá, *${clientName}*! Tudo bem?\n\n` +
@@ -1495,6 +1498,12 @@ export function buildOrderFinishedMessageBody(
 
   if (extraBodyLine && extraBodyLine.trim()) {
     body += `\n\n${extraBodyLine.trim()}`
+  }
+
+  // [0.0.1291] Link público da OS no rodapé da mensagem (a listagem resolve a URL
+  // com getOrderPublicUrl antes de montar o corpo — o template do banco não tem {link})
+  if (publicLink && publicLink.trim()) {
+    body += `\n\n🔗 Acompanhe sua OS: ${publicLink.trim()}`
   }
 
   if (attachedFiles && attachedFiles.length > 0) {
@@ -1526,6 +1535,8 @@ export interface BuildOrderFinishedWhatsAppOptions {
   overridePhone?: string
   // [0.0.1267] Linha extra do HISTÓRICO DE RETIRADA anexada ao fim do corpo
   extraBodyLine?: string
+  // [0.0.1291] Link público (/os/<token>) injetado no rodapé da mensagem
+  publicLink?: string
 }
 
 export function buildOrderFinishedWhatsAppUrl(
@@ -1537,6 +1548,8 @@ export function buildOrderFinishedWhatsAppUrl(
   // [0.0.1267] Linha extra do HISTÓRICO DE RETIRADA (options object já cobre;
   // parâmetro declarado para o destructuring abaixo compilar)
   extraBodyLine?: string,
+  // [0.0.1291] Link público (/os/<token>) injetado no rodapé da mensagem
+  publicLink?: string,
 ): string | null {
   const c = client || order.expand?.client
 
@@ -1549,6 +1562,7 @@ export function buildOrderFinishedWhatsAppUrl(
     attachedFiles = collaboratorNameOrOptions.attachedFiles ?? attachedFiles
     overridePhone = collaboratorNameOrOptions.overridePhone
     extraBodyLine = collaboratorNameOrOptions.extraBodyLine
+    publicLink = collaboratorNameOrOptions.publicLink ?? publicLink
   } else {
     collaboratorName = collaboratorNameOrOptions as string | undefined
   }
@@ -1575,6 +1589,7 @@ export function buildOrderFinishedWhatsAppUrl(
     customTemplate,
     attachedFiles,
     extraBodyLine,
+    publicLink,
   )
 
   // 0.0.714: nunca incluir a URL da logo como texto no corpo do WhatsApp
@@ -1596,6 +1611,8 @@ export function buildOrderFinishedMailtoUrl(
   attachedFiles?: ProposalAttachmentItem[],
   // [0.0.1267] Linha extra do HISTÓRICO DE RETIRADA anexada ao fim do corpo
   extraBodyLine?: string,
+  // [0.0.1291] Link público (/os/<token>) injetado no rodapé da mensagem
+  publicLink?: string,
 ): string | null {
   const c = client || order.expand?.client
   const targetEmail = c?.purchase_email || c?.finance_email || c?.invoice_email || c?.email || ''
@@ -1608,6 +1625,7 @@ export function buildOrderFinishedMailtoUrl(
     customTemplate,
     attachedFiles,
     extraBodyLine,
+    publicLink,
   )
   const emailBody = body.replace(/\*/g, '')
 
