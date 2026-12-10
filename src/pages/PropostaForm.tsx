@@ -5642,11 +5642,14 @@ export default function PropostaForm() {
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1" style={{ color: '#FFFFFF' }}>
             <div className="flex items-center gap-2">
+              {/* [0.0.1255] Ícone de voltar no topo (mesmo padrão do cabeçalho da OS) */}
               <Link
                 to="/propostas"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-white hover:text-white/80"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/40 bg-white/10 text-white hover:bg-white/20 shadow-none"
+                title="Voltar para a lista de propostas"
+                aria-label="Voltar para a lista de propostas"
               >
-                <ArrowLeft className="h-3.5 w-3.5 text-white" /> Voltar para Propostas
+                <ArrowLeft className="h-4 w-4 text-white" />
               </Link>
               <span className="text-xs text-white/70">/</span>
               <span className="text-xs font-bold text-white uppercase tracking-wider">
@@ -11540,6 +11543,17 @@ export default function PropostaForm() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* [0.0.1255] Rodapé da ficha: botão Voltar à lista (mesmo padrão do rodapé da OS) */}
+      <div className="mt-6 flex justify-end border-t border-[#DCE8D6] pt-4 pb-2">
+        <Link
+          to="/propostas"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#DCE8D6] bg-white px-4 text-xs font-semibold text-[#22301E] hover:bg-[#F4F7F2]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Voltar à lista
+        </Link>
+      </div>
     </div>
   )
 }
