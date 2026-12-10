@@ -498,6 +498,8 @@ export default function PropostaForm() {
     1: false,
     2: true,
     3: false,
+    // [0.0.1283] Card 3.5 OBSERVAÇÕES CLIENTE nasce ABERTO (entre 3 e 4)
+    35: false,
     4: true,
     5: false,
     6: true,
@@ -1136,6 +1138,10 @@ export default function PropostaForm() {
   // [0.0.789] Toggles de impressão: Observações Técnicas sai por padrão; Comentários Internos não
   const [printObservacoes, setPrintObservacoes] = useState<boolean>(true)
   const [printComentarios, setPrintComentarios] = useState<boolean>(false)
+  // [0.0.1282] Observações Cliente (PS): texto livre (máx 20000) + toggle de impressão
+  // (default: SAI na impressão). Card posicionado entre Itens (card 3) e Transporte (card 4).
+  const [clientObservations, setClientObservations] = useState('')
+  const [printClientObservations, setPrintClientObservations] = useState<boolean>(true)
   const [internalComments, setInternalComments] = useState<ProposalInternalComment[]>([])
   const [newCommentText, setNewCommentText] = useState('')
   const [newCommentAttachments, setNewCommentAttachments] = useState<CommentAttachmentItem[]>([])
@@ -1214,6 +1220,8 @@ export default function PropostaForm() {
       financeLinkedAttachments.length > 0,
     7: notes.trim() !== '',
     8: internalComments.length > 0 || newCommentText.trim() !== '',
+    // [0.0.1283] card 3.5 = Observações Cliente; conteúdo real = texto sem espaços
+    35: clientObservations.trim() !== '',
   }
 
   // Abas do formulário: 'dados' (padrão) e 'historico'
@@ -1494,6 +1502,9 @@ export default function PropostaForm() {
             setInternalComments(parseProposalInternalComments(prop.internal_comments))
             setPrintObservacoes(prop.print_observacoes !== false)
             setPrintComentarios(prop.print_comentarios === true)
+            // [0.0.1283] Observações Cliente da PS (default de impressão: sai)
+            setClientObservations(prop.client_observations || '')
+            setPrintClientObservations(prop.print_client_observations !== false)
 
             // 3.1 Composição de Valores (padronizado com parseValueComposition)
             try {
@@ -3456,6 +3467,9 @@ export default function PropostaForm() {
         internal_comments: internalComments,
         print_observacoes: printObservacoes,
         print_comentarios: printComentarios,
+        // [0.0.1283] Observações Cliente também vão na duplicação da PS
+        client_observations: clientObservations,
+        print_client_observations: printClientObservations,
         value_composition: {
           materialValue: totalMaterialSum,
           serviceValues: serviceCosts,
@@ -3891,6 +3905,9 @@ export default function PropostaForm() {
         // [0.0.790] toggles de impressão das seções 7 e 8 (persistem na proposta)
         print_observacoes: printObservacoes,
         print_comentarios: printComentarios,
+        // [0.0.1283] Observações Cliente da PS (texto máx 20000 + flag de impressão)
+        client_observations: clientObservations.trim(),
+        print_client_observations: printClientObservations,
         responsible: user?.name || user?.email || 'Comercial',
       }
 
@@ -4829,6 +4846,8 @@ export default function PropostaForm() {
       internal_comments: internalComments,
       print_observacoes: printObservacoes,
       print_comentarios: printComentarios,
+      client_observations: clientObservations,
+      print_client_observations: printClientObservations,
       id: id || 'nova',
       created: proposalRecord?.created || new Date().toISOString(),
       updated: new Date().toISOString(),
@@ -8038,6 +8057,78 @@ export default function PropostaForm() {
                         </tbody>
                       </table>
                     </div>
+                  </div>
+                )}
+              </div>
+
+              {/* [0.0.1283] CARD 3.5: OBSERVAÇÕES CLIENTE (entre Itens e Transporte/Frete) */}
+              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
+                <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+                  <div>
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                      3.5. OBSERVAÇÕES CLIENTE
+                    </h2>
+                    <p className="text-xs text-[#6E7A68] uppercase">
+                      OBSERVAÇÕES E INSTRUÇÕES INFORMADAS PELO CLIENTE
+                    </p>
+                  </div>
+                  <label className="flex items-center gap-1.5 cursor-pointer select-none shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={printClientObservations}
+                      onChange={(e) => setPrintClientObservations(e.target.checked)}
+                      disabled={effectiveReadOnly}
+                      className="h-4 w-4 accent-[#2070A0]"
+                    />
+                    <span className="text-[11px] font-bold text-[#2070A0] uppercase whitespace-nowrap">
+                      SAIR NA IMPRESSÃO
+                    </span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <CardNotesIndicator
+                      visible={collapsedSections[35] && proposalCardHasContent[35]}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => toggleSection(35)}
+                      className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                      title={collapsedSections[35] ? 'MAXIMIZAR SEÇÃO 3.5' : 'MINIMIZAR SEÇÃO 3.5'}
+                      aria-label={
+                        collapsedSections[35] ? 'MAXIMIZAR SEÇÃO 3.5' : 'MINIMIZAR SEÇÃO 3.5'
+                      }
+                    >
+                      {collapsedSections[35] ? (
+                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
+                      ) : (
+                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                {!collapsedSections[35] && (
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="prop_client_observations"
+                      className="text-xs font-semibold text-[#22301E] uppercase"
+                    >
+                      OBSERVAÇÕES DO CLIENTE
+                    </Label>
+                    <Textarea
+                      id="prop_client_observations"
+                      rows={3}
+                      maxLength={20000}
+                      placeholder="Observações e instruções informadas pelo cliente para esta proposta..."
+                      value={clientObservations}
+                      onChange={(e) => setClientObservations(e.target.value)}
+                      className="rounded-xl border-[#DCE8D6] text-xs"
+                      readOnly={effectiveReadOnly}
+                    />
+                    <p className="text-[10px] text-[#6E7A68] text-right">
+                      {clientObservations.length}/20000 CARACTERES
+                    </p>
                   </div>
                 )}
               </div>
