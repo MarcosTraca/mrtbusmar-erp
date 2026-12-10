@@ -126,9 +126,13 @@ import {
 import { parseOrderItems } from '@/services/serviceOrders'
 import { exportOrderToPdf } from '@/lib/pdfExport'
 import {
+  buildOrderWithdrawalHistoryPdf,
   collectOrderWithdrawalRows,
-  exportOrderWithdrawalHistoryPdf,
 } from '@/lib/withdrawalHistoryPdf'
+import {
+  deliverWithdrawalHistoryWhatsApp,
+  deliverWithdrawalHistoryEmail,
+} from '@/lib/withdrawalHistorySend'
 import { exportFilteredListToPdf, printFilteredList, osListColumns } from '@/lib/listPdfExport'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
@@ -918,6 +922,10 @@ export default function OrdensServico() {
         ? '*HISTÓRICO DE RETIRADA:* segue em anexo o histórico de retiradas de mercadorias desta OS (PDF).'
         : 'HISTÓRICO DE RETIRADA: segue em anexo o histórico de retiradas de mercadorias desta OS (PDF).'
       : ''
+    // [0.0.1276] WhatsApp já entregou mensagem+PDF juntos via Web Share? Não abre
+    // o wa.me duplicado depois. Declarado ANTES de qualquer uso (TDZ).
+    let whatsappShared = false
+
     if (includeWithdrawalHistory && withdrawalRows.length > 0) {
       try {
         const clientForPdf =
@@ -977,9 +985,6 @@ export default function OrdensServico() {
         return
       }
     }
-    // [0.0.1275] WhatsApp já entregou mensagem+PDF juntos via Web Share? Não abre
-    // o wa.me duplicado depois.
-    let whatsappShared = false
 
     // Mensagem base com a linha do histórico (reenvio: WhatsApp/e-mail por OS concluída)
     const messageOverride = withdrawalHistoryLine
