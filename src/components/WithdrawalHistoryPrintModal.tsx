@@ -225,7 +225,13 @@ export function WithdrawalHistoryPrintModal({
 
               {/* Tabela do histórico — [0.0.1254] larguras fixas por coluna (A4):
                   a soma fecha em 100% e o ITEM respira; células alinhadas ao topo
-                  para linhas de 2+ linhas de descrição não desalinharem o QTD. */}
+                  para linhas de 2+ linhas de descrição não desalinharem o QTD.
+                  [0.0.1259] Identidade visual da tabela de itens da OS impressa
+                  (referência do usuário): cabeçalho com FUNDO AZUL INSTITUCIONAL
+                  #2070A0, TEXTO BRANCO em MAIÚSCULAS (py-1.5/px-2.5, text-[9.5px]),
+                  linhas de dados com texto escuro sobre fundo branco e bordas finas
+                  #DCE8D6 (sem zebrado). Cores garantidas no PDF via
+                  print-color-adjust: exact (ver main.css). */}
               <table className="w-full table-fixed text-left text-[11px] border-collapse">
                 <colgroup>
                   <col className="w-[27%]" />
@@ -237,20 +243,26 @@ export function WithdrawalHistoryPrintModal({
                   <col className="w-[12%]" />
                 </colgroup>
                 <thead>
-                  <tr className="bg-gray-100 border-b-2 border-black">
-                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">ITEM</th>
-                    <th className="py-2.5 px-2.5 border border-black font-bold text-center align-top">
+                  <tr className="bg-[#2070A0] text-white font-semibold border-b border-[#2070A0] text-left">
+                    <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
+                      ITEM
+                    </th>
+                    <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] text-center align-top">
                       QTD
                     </th>
-                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">
+                    <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
                       RESPONSÁVEL PELA RETIRADA
                     </th>
-                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">CPF</th>
-                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">PLACA</th>
-                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">
+                    <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
+                      CPF
+                    </th>
+                    <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
+                      PLACA
+                    </th>
+                    <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
                       MARCADO POR
                     </th>
-                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">
+                    <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
                       DATA/HORA
                     </th>
                   </tr>
@@ -260,7 +272,7 @@ export function WithdrawalHistoryPrintModal({
                     <tr>
                       <td
                         colSpan={7}
-                        className="py-4 text-center border border-black text-gray-600 uppercase"
+                        className="py-4 text-center border border-[#DCE8D6] text-gray-600 uppercase"
                       >
                         NENHUMA RETIRADA REGISTRADA PARA ESTA ORDEM DE SERVIÇO.
                       </td>
@@ -268,25 +280,25 @@ export function WithdrawalHistoryPrintModal({
                   ) : (
                     rows.map((r, i) => (
                       <tr key={r.w.id || i} className="break-inside-avoid align-top">
-                        <td className="py-2 px-2.5 border border-black uppercase leading-snug">
+                        <td className="py-2 px-2.5 border border-[#DCE8D6] uppercase leading-snug text-gray-900">
                           {r.itemLabel}
                         </td>
-                        <td className="py-2 px-2.5 border border-black text-center font-mono font-bold">
+                        <td className="py-2 px-2.5 border border-[#DCE8D6] text-center font-mono font-bold text-gray-900">
                           {Number(r.w.quantity) || 0}
                         </td>
-                        <td className="py-2 px-2.5 border border-black uppercase leading-snug">
+                        <td className="py-2 px-2.5 border border-[#DCE8D6] uppercase leading-snug text-gray-900">
                           {r.w.picked_up_by || '—'}
                         </td>
-                        <td className="py-2 px-2.5 border border-black font-mono">
+                        <td className="py-2 px-2.5 border border-[#DCE8D6] font-mono text-gray-700">
                           {r.w.picked_up_cpf || '—'}
                         </td>
-                        <td className="py-2 px-2.5 border border-black font-mono">
+                        <td className="py-2 px-2.5 border border-[#DCE8D6] font-mono text-gray-700">
                           {r.w.picked_up_placa || '—'}
                         </td>
-                        <td className="py-2 px-2.5 border border-black uppercase leading-snug">
+                        <td className="py-2 px-2.5 border border-[#DCE8D6] uppercase leading-snug text-gray-900">
                           {r.w.marked_by_name || r.w.marked_by || '—'}
                         </td>
-                        <td className="py-2 px-2.5 border border-black font-mono">
+                        <td className="py-2 px-2.5 border border-[#DCE8D6] font-mono text-gray-700">
                           {formatDateTime2Digits(r.w.marked_at) || '—'}
                         </td>
                       </tr>
@@ -295,16 +307,16 @@ export function WithdrawalHistoryPrintModal({
                 </tbody>
                 {rows.length > 0 && (
                   <tfoot>
-                    <tr className="bg-gray-100">
+                    <tr className="bg-[#EBF3F8]">
                       <td
                         colSpan={2}
-                        className="py-2.5 px-2.5 border border-black font-bold uppercase text-right"
+                        className="py-2.5 px-2.5 border border-[#DCE8D6] font-bold uppercase text-gray-900 text-right"
                       >
                         TOTAL DE PEÇAS
                       </td>
                       <td
                         colSpan={5}
-                        className="py-2.5 px-2.5 border border-black font-mono font-bold"
+                        className="py-2.5 px-2.5 border border-[#DCE8D6] font-mono font-bold text-gray-900"
                       >
                         {totalPieces}
                       </td>

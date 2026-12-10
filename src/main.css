@@ -1574,6 +1574,27 @@ table thead tr.bg-\[\#2070A0\] {
   color: #ffffff !important;
 }
 
+/* [0.0.1259] IMPRESSO DO HISTÓRICO DE RETIRADAS (.withdrawal-print-portal):
+   o cabeçalho azul da tabela (#2070A0) e o rodapé TOTAL DE PEÇAS (#EBF3F8)
+   têm as próprias cores GARANTIDAS no PDF do navegador (print-color-adjust:
+   exact) — sem isso o Chromium descarrega backgrounds escuros ao imprimir.
+   Regra escopada ao portal da retirada: nada muda nos demais impressos. */
+.withdrawal-print-portal table thead tr[class*='bg-[#2070A0]'],
+.withdrawal-print-portal table thead tr.bg-\[\#2070A0\] {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.withdrawal-print-portal table tfoot tr[class*='bg-'] {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.withdrawal-print-portal table thead th {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
 table thead tr[class*='bg-[#2070A0]'] th,
 table thead tr.bg-\[\#2070A0\] th {
   color: #ffffff !important;
