@@ -31,6 +31,7 @@ import {
   Users,
   ChevronDown,
   History,
+  Link2,
 } from 'lucide-react'
 import {
   isValidRecipientEmail,
@@ -99,6 +100,12 @@ export interface SendExtrasPayload {
    * é gerado pelo consumidor (withdrawalHistoryPdf) e anexado ao envio.
    */
   includeWithdrawalHistory?: boolean
+  /**
+   * [0.0.1297] INCLUIR LINK PÚBLICO: a mensagem sai com o rodapé
+   * "🔗 Acompanhe sua OS: {link}". Consumidores resolvem getOrderPublicUrl
+   * apenas quando marcado (o gate de status PRONTO é server-side).
+   */
+  includePublicLink?: boolean
 }
 
 interface SendRecipientModalProps {
@@ -206,6 +213,8 @@ export function SendRecipientModal({
   const [includePickupWindows, setIncludePickupWindows] = useState(false)
   // [0.0.1266] Histórico de retirada da OS (bloco só exibido em contexto OS)
   const [includeWithdrawalHistory, setIncludeWithdrawalHistory] = useState(false)
+  // [0.0.1297] Link público da OS no rodapé da mensagem
+  const [includePublicLink, setIncludePublicLink] = useState(false)
   const [selectedBankId, setSelectedBankId] = useState(defaultBankId)
   const [selectedUnitId, setSelectedUnitId] = useState(defaultUnitId)
   const [bankTouched, setBankTouched] = useState(false)
@@ -347,6 +356,7 @@ export function SendRecipientModal({
       setIncludeOperatingHours(false)
       setIncludePickupWindows(false)
       setIncludeWithdrawalHistory(dedicatedWithdrawalHistory)
+      setIncludePublicLink(false)
       setSelectedBankId(defaultBankId)
       setSelectedUnitId(defaultUnitId)
       setBankTouched(false)
@@ -497,6 +507,7 @@ export function SendRecipientModal({
       includePickupWindows: !dedicatedWithdrawalHistory && includePickupWindows && hasPickupWindows,
       includeWithdrawalHistory:
         (dedicatedWithdrawalHistory || includeWithdrawalHistory) && hasWithdrawalHistory,
+      includePublicLink: !dedicatedWithdrawalHistory && includePublicLink,
       contact: selectedContact
         ? { name: selectedContact.name, role: selectedContact.role || '' }
         : null,
@@ -1022,6 +1033,29 @@ export function SendRecipientModal({
                   Incluir histórico de retirada
                 </label>
               </div>
+
+              {/* [0.0.1297] BLOCO: INCLUIR LINK PÚBLICO — logo abaixo do histórico */}
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="send-include-public-link"
+                  checked={includePublicLink}
+                  onCheckedChange={(v) => setIncludePublicLink(v === true)}
+                  className="mt-0.5"
+                />
+                <label
+                  htmlFor="send-include-public-link"
+                  className="flex cursor-pointer items-center gap-1.5 text-xs font-bold uppercase text-[#22301E]"
+                >
+                  <Link2 className="h-3.5 w-3.5 text-[#2070A0]" />
+                  Incluir link público
+                </label>
+              </div>
+              {includePublicLink && (
+                <p className="ml-6 text-[10px] text-[#64748B]">
+                  A mensagem sai com o rodapé "🔗 Acompanhe sua OS" + o link público da OS (ao
+                  abrir, o status vira CLIENTE AVISADO).
+                </p>
+              )}
               {includeWithdrawalHistory && hasWithdrawalHistory && (
                 <p className="ml-6 text-[10px] text-[#64748B]">
                   O PDF do histórico de retirada sai como anexo ({withdrawalHistoryCount}{' '}

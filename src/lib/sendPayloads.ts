@@ -45,6 +45,12 @@ export interface SendExtras {
    * Só oferecido quando a OS tem retiradas registradas.
    */
   includeWithdrawalHistory?: boolean
+  /**
+   * [0.0.1297] OS: incluir o LINK PÚBLICO da OS no rodapé da mensagem
+   * ("🔗 Acompanhe sua OS: {link}"). Consumidores resolvem getOrderPublicUrl
+   * só quando marcado (gate de status PRONTO é server-side na página pública).
+   */
+  includePublicLink?: boolean
 }
 
 export function getBankPixQrUrlSafe(bank: BankModel | null | undefined): string | null {
