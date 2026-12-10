@@ -159,6 +159,7 @@ import {
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { WithdrawalHistoryPrintModal } from '@/components/WithdrawalHistoryPrintModal'
 import { exportOrderToPdf } from '@/lib/pdfExport'
+import { exportOrderWithdrawalHistoryPdf } from '@/lib/withdrawalHistoryPdf'
 import { AttachmentBlock } from '@/components/AttachmentBlock'
 import {
   FINANCE_DEFAULT_ORDER_BLOCK,
@@ -4544,15 +4545,22 @@ export function OrdemServicoForm() {
     const selectedContactName = extras?.contact?.name?.trim() || ''
     const greeting = Boolean(selectedContactName)
     const withGreeting = (msg: string) => applyCanonicalGreeting(msg, client, selectedContactName)
+    const includeWithdrawalHistory = extras?.includeWithdrawalHistory === true
+    const withdrawalRows = includeWithdrawalHistory ? withdrawalPrintRows : []
     const sendExtras: SendExtras = {
       bank: extraBank,
       unit: extraUnit,
       operatingHoursText: extras?.includeOperatingHours ? sendOperatingHoursText : null,
       pickupWindows: extras?.includePickupWindows ? sendPickupWindows : null,
+      includeWithdrawalHistory,
       includeProposal,
     }
     const hasExtras = Boolean(
-      extraBank || extraUnit || sendExtras.operatingHoursText || sendExtras.pickupWindows?.length,
+      extraBank ||
+      extraUnit ||
+      sendExtras.operatingHoursText ||
+      sendExtras.pickupWindows?.length ||
+      includeWithdrawalHistory,
     )
 
     // [0.0.1044] Pessoas marcadas nos cards 3/4/5 do cadastro do cliente recebem
@@ -4578,6 +4586,28 @@ export function OrdemServicoForm() {
         toast({
           title: 'ERRO AO GERAR PDF',
           description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
+          variant: 'destructive',
+        })
+        return
+      }
+    }
+
+    // [0.0.1266] HISTÓRICO DE RETIRADA marcado: gera e baixa o PDF dedicado
+    // (anexo prático do envio — mesmo padrão do PDF da OS no formato "PDF anexado")
+    if (includeWithdrawalHistory && withdrawalRows.length > 0) {
+      try {
+        await exportOrderWithdrawalHistoryPdf(
+          currentOrder,
+          withdrawalRows,
+          client,
+          companyProfile,
+          officialNumber === 'OS-NOVA' ? undefined : officialNumber,
+        )
+      } catch (err: any) {
+        console.error('Erro ao gerar PDF do histórico de retirada:', err)
+        toast({
+          title: 'ERRO AO GERAR PDF DO HISTÓRICO',
+          description: err?.message || 'NÃO FOI POSSÍVEL GERAR O PDF DO HISTÓRICO DE RETIRADA.',
           variant: 'destructive',
         })
         return

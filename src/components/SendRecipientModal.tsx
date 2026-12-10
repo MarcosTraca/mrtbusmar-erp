@@ -30,6 +30,7 @@ import {
   PackageCheck,
   Users,
   ChevronDown,
+  History,
 } from 'lucide-react'
 import {
   isValidRecipientEmail,
@@ -92,6 +93,12 @@ export interface SendExtrasPayload {
    * abrir o modal (pedido do usuário); o usuário pode trocar para COM VALORES.
    */
   hidePrices?: boolean
+  /**
+   * [0.0.1266] HISTÓRICO DE RETIRADA da OS (só consumidores da OS): a mensagem
+   * leva a linha "*HISTÓRICO DE RETIRADA:* segue em anexo…" e o PDF do histórico
+   * é gerado pelo consumidor (withdrawalHistoryPdf) e anexado ao envio.
+   */
+  includeWithdrawalHistory?: boolean
 }
 
 interface SendRecipientModalProps {
@@ -121,6 +128,13 @@ interface SendRecipientModalProps {
   operatingHoursText?: string
   /** Janelas de entrega/retirada calculadas do turno do colaborador (["DAS 08:10 ÀS 11:30", ...]) */
   pickupWindowsText?: string[]
+  /**
+   * [0.0.1266] Contexto OS: habilita o bloco INCLUIR HISTÓRICO DE RETIRADA
+   * (PDF com as retiradas registradas da OS). Só os consumidores da OS passam true.
+   */
+  enableWithdrawalHistory?: boolean
+  /** Quantidade de retiradas registradas na OS — 0 desabilita o bloco. */
+  withdrawalHistoryCount?: number
   /** Contatos do cadastro do cliente (autopreenchimento + lista suspensa quando >1) */
   clientRecipients?: ClientRecipientOption[]
   /**
@@ -151,6 +165,8 @@ export function SendRecipientModal({
   docFormat: docFormatProp,
   operatingHoursText = '',
   pickupWindowsText = [],
+  enableWithdrawalHistory = false,
+  withdrawalHistoryCount = 0,
   clientRecipients = [],
   copyRecipients = [],
   onSend,
@@ -174,6 +190,8 @@ export function SendRecipientModal({
   const [includeLocation, setIncludeLocation] = useState(false)
   const [includeOperatingHours, setIncludeOperatingHours] = useState(false)
   const [includePickupWindows, setIncludePickupWindows] = useState(false)
+  // [0.0.1266] Histórico de retirada da OS (bloco só exibido em contexto OS)
+  const [includeWithdrawalHistory, setIncludeWithdrawalHistory] = useState(false)
   const [selectedBankId, setSelectedBankId] = useState(defaultBankId)
   const [selectedUnitId, setSelectedUnitId] = useState(defaultUnitId)
   const [bankTouched, setBankTouched] = useState(false)
@@ -314,6 +332,7 @@ export function SendRecipientModal({
       setIncludeLocation(false)
       setIncludeOperatingHours(false)
       setIncludePickupWindows(false)
+      setIncludeWithdrawalHistory(false)
       setSelectedBankId(defaultBankId)
       setSelectedUnitId(defaultUnitId)
       setBankTouched(false)
@@ -406,6 +425,8 @@ export function SendRecipientModal({
   const unitHasAddress = Boolean(selectedUnit)
   const hasOperatingHours = Boolean(operatingHoursText.trim())
   const hasPickupWindows = pickupWindowsText.length > 0
+  // [0.0.1266] Histórico de retirada: só existe em contexto OS e com retiradas registradas
+  const hasWithdrawalHistory = enableWithdrawalHistory && withdrawalHistoryCount > 0
 
   // Pelo menos um bloco deve estar marcado (quando a seção "O QUE ENVIAR" está ativa)
   const someBlockSelected = enableExtras
@@ -413,7 +434,8 @@ export function SendRecipientModal({
       includeBank ||
       includeLocation ||
       includeOperatingHours ||
-      includePickupWindows
+      includePickupWindows ||
+      (includeWithdrawalHistory && hasWithdrawalHistory)
     : true
 
   const canConfirm =
@@ -423,12 +445,14 @@ export function SendRecipientModal({
         (!includeBank || bankHasPix) &&
         (!includeLocation || unitHasAddress) &&
         (!includeOperatingHours || hasOperatingHours) &&
-        (!includePickupWindows || hasPickupWindows)
+        (!includePickupWindows || hasPickupWindows) &&
+        (!includeWithdrawalHistory || hasWithdrawalHistory)
       : isValidRecipientEmail(email.trim()) &&
         (!includeBank || bankHasPix) &&
         (!includeLocation || unitHasAddress) &&
         (!includeOperatingHours || hasOperatingHours) &&
-        (!includePickupWindows || hasPickupWindows))
+        (!includePickupWindows || hasPickupWindows) &&
+        (!includeWithdrawalHistory || hasWithdrawalHistory))
 
   const handleSubmit = async () => {
     setTouchedPhone(true)
@@ -442,6 +466,7 @@ export function SendRecipientModal({
       includeProposal: enableExtras ? includeProposal : true,
       includeOperatingHours: includeOperatingHours && hasOperatingHours,
       includePickupWindows: includePickupWindows && hasPickupWindows,
+      includeWithdrawalHistory: includeWithdrawalHistory && hasWithdrawalHistory,
       contact: selectedContact
         ? { name: selectedContact.name, role: selectedContact.role || '' }
         : null,
@@ -919,6 +944,41 @@ export function SendRecipientModal({
                 <p className="ml-6 text-[10px] text-[#64748B]">
                   Sem turno cadastrado para o colaborador (/vendedores).
                 </p>
+              )}
+
+              {/* BLOCO: HISTÓRICO DE RETIRADA (só OS — 0.0.1266) */}
+              {enableWithdrawalHistory && (
+                <>
+                  <div className="flex items-start gap-2">
+                    <Checkbox
+                      id="send-include-withdrawal-history"
+                      checked={includeWithdrawalHistory}
+                      disabled={!hasWithdrawalHistory}
+                      onCheckedChange={(v) => setIncludeWithdrawalHistory(v === true)}
+                      className="mt-0.5"
+                    />
+                    <label
+                      htmlFor="send-include-withdrawal-history"
+                      className={`flex items-center gap-1.5 text-xs font-bold uppercase ${
+                        hasWithdrawalHistory ? 'cursor-pointer text-[#22301E]' : 'text-[#94A3B8]'
+                      }`}
+                    >
+                      <History className="h-3.5 w-3.5 text-[#2070A0]" />
+                      Incluir histórico de retirada
+                    </label>
+                  </div>
+                  {includeWithdrawalHistory && hasWithdrawalHistory && (
+                    <p className="ml-6 text-[10px] text-[#64748B]">
+                      O PDF do histórico de retirada sai como anexo ({withdrawalHistoryCount}{' '}
+                      retirada(s) registrada(s)).
+                    </p>
+                  )}
+                  {!hasWithdrawalHistory && (
+                    <p className="ml-6 text-[10px] text-[#64748B]">
+                      Sem retiradas registradas nesta OS.
+                    </p>
+                  )}
+                </>
               )}
 
               <p className="text-[11px] text-[#64748B]">
