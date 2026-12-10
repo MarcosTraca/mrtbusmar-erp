@@ -783,7 +783,7 @@ export async function syncServiceOrderStatusFromAllocations(
   const currentNorm = String(order?.status || '')
     .trim()
     .toLowerCase()
-  // [0.0.1073] Status manual gravado pela OS (pausada/retrabalho/avisado cliente/cancelada)
+  // [0.0.1073] Status manual gravado pela OS (pausada/retrabalho/cliente avisado/cancelada)
   // vence: a sincronização automática das alocações NÃO sobrescreve um hold manual —
   // o usuário volta a evoluir automático apenas quando trocar o status na própria OS.
   if (isManualHoldOrderStatus(order?.status)) return null

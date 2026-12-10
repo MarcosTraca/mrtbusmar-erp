@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T15:49:09.196Z",
+  "generatedAt": "2026-12-10T16:06:58.748Z",
   "collections": [
     {
       "name": "users",
@@ -1788,7 +1788,7 @@
             "entregue",
             "cancelada",
             "retrabalho",
-            "avisado_cliente"
+            "cliente_avisado"
           ]
         },
         {

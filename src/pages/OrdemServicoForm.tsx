@@ -283,7 +283,7 @@ function toCanonicalOrderStatus(value?: string): string {
 
 // [0.0.1073] Estilos dos seletores de status na Seção 1 (cores sólidas no SelectTrigger).
 // Normalização via toUnifiedOrderStatus (fonte única) — corrige TS2304 (normalizeStatusKey
-// não existia). AVISADO CLIENTE entra com cor própria (roxo-claro de "aguardando cliente").
+// não existia). CLIENTE AVISADO entra com cor própria (roxo-claro de "aguardando cliente").
 function getProductionStatusSelectTriggerClass(status?: string): string {
   // toUnifiedOrderStatus devolve o valor canônico ('Enviado a Produção' capitalizado,
   // 'em_producao' etc.) — normaliza para minúsculas para casar com os cases abaixo.
@@ -296,6 +296,7 @@ function getProductionStatusSelectTriggerClass(status?: string): string {
     case 'enviado_a_producao':
     case 'aberta':
       return `${base} bg-[#1D4ED8] hover:bg-[#1E40AF]`
+    case 'cliente_avisado':
     case 'avisado_cliente':
       return `${base} bg-[#7C3AED] hover:bg-[#6D28D9]`
     case 'em_producao':

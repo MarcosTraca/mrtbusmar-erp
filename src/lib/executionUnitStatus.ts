@@ -3,7 +3,7 @@
 
 // [0.0.1071] LISTA UNIFICADA DE STATUS DE PRODUÇÃO DA OS — mesmos nomes/valores na OS
 // e na tela Produção – Distribuição. Os valores são os canônicos já gravados pelo
-// formulário da OS; inclui PAUSADA e o novo AVISADO CLIENTE.
+// formulário da OS; inclui PAUSADA e o novo CLIENTE AVISADO.
 export const ORDER_PRODUCTION_STATUS_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'Enviado a Produção', label: 'ENVIADO A PRODUÇÃO' },
   { value: 'em_producao', label: 'EM PRODUÇÃO' },
@@ -11,7 +11,7 @@ export const ORDER_PRODUCTION_STATUS_OPTIONS: Array<{ value: string; label: stri
   { value: 'pausada', label: 'PAUSADA' },
   { value: 'retrabalho', label: 'RETRABALHO' },
   { value: 'pronta', label: 'PRONTA / FINALIZADA' },
-  { value: 'avisado_cliente', label: 'AVISADO CLIENTE' },
+  { value: 'cliente_avisado', label: 'CLIENTE AVISADO' },
   { value: 'entregue', label: 'ENTREGUE' },
   { value: 'cancelada', label: 'CANCELADA' },
 ]
@@ -38,7 +38,9 @@ export function toUnifiedOrderStatus(value?: string): string {
   if (k === 'retrabalho') return 'retrabalho'
   if (k === 'pronta' || k === 'pronta finalizada' || k === 'finalizada' || k === 'finalizado')
     return 'pronta'
-  if (k === 'avisado cliente') return 'avisado_cliente'
+  // [0.0.1290] Renome para CLIENTE AVISADO — o legado 'avisado cliente'/'avisado_cliente'
+  // continua sendo normalizado para o valor novo (registros antigos e código antigo).
+  if (k === 'cliente avisado' || k === 'avisado cliente') return 'cliente_avisado'
   if (k === 'entregue' || k === 'retirado') return 'entregue'
   if (k === 'cancelada') return 'cancelada'
   return raw
@@ -52,16 +54,16 @@ export type UnifiedOrderStatus =
   | 'pausada'
   | 'retrabalho'
   | 'pronta'
-  | 'avisado_cliente'
+  | 'cliente_avisado'
   | 'entregue'
   | 'cancelada'
 
 // [0.0.1071] Status que NÃO entram nos pendentes da Produção – Distribuição:
-// "Avisado Cliente", "Entregue" (e retirado, sinônimo legado) ficam SOMENTE na OS.
+// "Cliente Avisado", "Entregue" (e retirado, sinônimo legado) ficam SOMENTE na OS.
 // Nome canônico usado pela Distribuição: isDistributionExcludedOrderStatus.
 export function isDistributionExcludedOrderStatus(value?: string): boolean {
   const k = normalizeOrderStatusKey(value)
-  return k === 'avisado cliente' || k === 'entregue' || k === 'retirado'
+  return k === 'cliente avisado' || k === 'avisado cliente' || k === 'entregue' || k === 'retirado'
 }
 
 // Rótulo unificado (SEMPRE em maiúsculas) para exibição na OS e na Distribuição
@@ -75,7 +77,13 @@ export function getUnifiedOrderStatusLabel(value?: string): string {
 // sobrescreve: pausar/retrabalhar/avisar cliente pela OS deve permanecer gravado.
 export function isManualHoldOrderStatus(value?: string): boolean {
   const k = normalizeOrderStatusKey(value)
-  return k === 'pausada' || k === 'retrabalho' || k === 'avisado cliente' || k === 'cancelada'
+  return (
+    k === 'pausada' ||
+    k === 'retrabalho' ||
+    k === 'cliente avisado' ||
+    k === 'avisado cliente' ||
+    k === 'cancelada'
+  )
 }
 
 export const FINALIZED_TAG_STATUSES: string[] = ['PRONTA', 'RETIRADO', 'ENTREGUE']

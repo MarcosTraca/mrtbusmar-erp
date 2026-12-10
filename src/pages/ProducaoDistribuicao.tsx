@@ -508,9 +508,9 @@ export default function ProducaoDistribuicao() {
       let ret = 0
 
       visibleOrdersForStats.forEach((o) => {
-        // [0.0.1073] Status canônico unificado (mesma fonte da OS): avisado_cliente,
+        // [0.0.1073] Status canônico unificado (mesma fonte da OS): cliente_avisado,
         // pausada, cancelada e entregue NÃO entram como pendentes na Distribuição —
-        // Avisado Cliente e Entregue vivem só na OS (comercial/financeiro).
+        // Cliente Avisado e Entregue vivem só na OS (comercial/financeiro).
         const orderStatus = toUnifiedOrderStatus(o.status)
         const isDistributionExcluded =
           isDistributionExcludedOrderStatus(orderStatus) || orderStatus === 'pausada'
@@ -2074,15 +2074,15 @@ export default function ProducaoDistribuicao() {
           })
         const orderRetirada = getOrderRetiradaDisplay(ord.id)
         // [0.0.1075] O status REAL da OS gravado no banco vence (mesma regra da tabela):
-        // PAUSADA/RETRABALHO/AVISADO CLIENTE manuais não são tapados pela unidade
-        // de execução finalizada. Avisado Cliente e Entregue seguem fora dos pendentes.
+        // PAUSADA/RETRABALHO/CLIENTE AVISADO manuais não são tapados pela unidade
+        // de execução finalizada. Cliente Avisado e Entregue seguem fora dos pendentes.
         const isPronta = isExecutionUnitReady(execSummary) || ordStatusPdf === 'pronta'
         const statusLabel =
           ordStatusPdf === 'pausada'
             ? 'PAUSADA'
             : ordStatusPdf === 'retrabalho' || (isRetrabalhoOrd && ordStatusPdf !== 'pronta')
               ? 'RETRABALHO'
-              : ordStatusPdf === 'avisado_cliente'
+              : ordStatusPdf === 'cliente_avisado' || ordStatusPdf === 'avisado_cliente'
                 ? getUnifiedOrderStatusLabel(ordStatusPdf) || 'ABERTA'
                 : ordStatusPdf === 'entregue'
                   ? 'ENTREGUE'
@@ -2711,8 +2711,8 @@ export default function ProducaoDistribuicao() {
 
                       {/* STATUS — [0.0.1075] reflete o status REAL da OS gravado no banco
                           (lista unificada, mesmos nomes da OS). O status manual da OS
-                          (PAUSADA/RETRABALHO/AVISADO CLIENTE) vence a unidade de execução
-                          finalizada — nunca mais "FINALIZADO" para uma OS PAUSADA. Avisado
+                          (PAUSADA/RETRABALHO/CLIENTE AVISADO) vence a unidade de execução
+                          finalizada — nunca mais "FINALIZADO" para uma OS PAUSADA. Cliente
                           Cliente e Entregue continuam fora dos pendentes da lista. */}
                       <td className="py-2.5 px-4 whitespace-nowrap">
                         <OrderStatusQuickChange
@@ -2734,7 +2734,7 @@ export default function ProducaoDistribuicao() {
                             <Badge className="font-bold text-[10px] uppercase bg-[#FFEDD5] text-[#C2410C] border-[#FDBA74] border px-2.5 py-0.5">
                               RETRABALHO
                             </Badge>
-                          ) : ordStatus === 'avisado_cliente' ? (
+                          ) : ordStatus === 'cliente_avisado' ? (
                             <Badge className="font-bold text-[10px] uppercase bg-[#F3E8FF] text-[#7C3AED] border-[#DDD6FE] border px-2.5 py-0.5">
                               {getUnifiedOrderStatusLabel(ordStatus)}
                             </Badge>
