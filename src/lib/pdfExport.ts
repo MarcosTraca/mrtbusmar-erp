@@ -1531,18 +1531,13 @@ export async function exportOrderToPdf(
   currentY += 8
 
   // 2. DADOS DO CLIENTE & CONDIÇÕES DA OS
-  // [0.0.1256] altura base MÍNIMA (a caixa final = max(clientBoxH, condExtraH,
-  // clientLeftNeeded) — proporcional ao texto: pouco texto = caixa compacta).
-  const clientBoxH = 55
-  doc.drawRect({
-    x: marginX,
-    y: currentY,
-    width: contentWidth,
-    height: clientBoxH,
-    fillColor: COLOR_BG_LIGHT,
-    strokeColor: COLOR_BORDER,
-    lineWidth: 0.5,
-  })
+  // [0.0.1256] a caixa real é desenhada DEPOIS de medir as duas colunas
+  // (condBoxH = max(55, coluna direita, coluna esquerda)) — proporcional ao
+  // texto: pouco texto = caixa compacta. AQUI SÓ MEDIMOS: os textos abaixo são
+  // gravados em listas (texts/rects do engine) e o rect preenchido NÃO é
+  // desenhado antes deles — o rect final da linha 1854 viria POR CIMA do
+  // conteúdo. Nenhum rect é emitido neste ponto.
+  const condBoxTopY = currentY
 
   const client = order.expand?.client
   const halfW = contentWidth / 2
@@ -1678,7 +1673,7 @@ export async function exportOrderToPdf(
 
   // Altura TOTAL necessária para a coluna direita (a partir do topo da caixa):
   // cada bloco atualiza com (condY - currentY + 4) e guardamos o maior valor.
-  // [0.0.1256] a caixa final passa a ser max(clientBoxH, condTotalNeeded) —
+  // [0.0.1256] a caixa final passa a ser max(55, condExtraH, clientLeftNeeded) —
   // ANTES era clientBoxH + condExtraH, o que somava a base 70 duas vezes e
   // deixava a caixa altíssima mesmo com pouco texto (relato do usuário).
   let condExtraH = 0
@@ -1806,7 +1801,8 @@ export async function exportOrderToPdf(
   let balBottom = -1
   if (clientInvoiceLines.length > 0) {
     // [0.0.1254] o balão começa após a última linha de texto da coluna direita
-    const balY = Math.max(currentY + clientBoxH, condY) + 6
+    // [0.0.1256] e nunca dentro da caixa (altura real = condBoxH)
+    const balY = Math.max(condBoxTopY + condBoxH, condY) + 6
     const balH = 18 + clientInvoiceLines.length * 11
     const colRightW = colRightMaxW
     balBottom = balY + balH
@@ -1848,17 +1844,17 @@ export async function exportOrderToPdf(
   // dizeres curtos fica compacta, com texto longo cresce até caber. O conteúdo
   // da coluna ESQUERDA (nome em 2 linhas + nome fantasia) também participa do
   // mínimo: nenhuma das duas colunas estoura a caixa.
-  const condBoxH = Math.max(clientBoxH, condExtraH, clientLeftNeeded)
+  const condBoxH = Math.max(55, condExtraH, clientLeftNeeded)
   doc.drawRect({
     x: marginX,
-    y: currentY,
+    y: condBoxTopY,
     width: contentWidth,
     height: condBoxH,
     fillColor: COLOR_BG_LIGHT,
     strokeColor: COLOR_BORDER,
     lineWidth: 0.5,
   })
-  currentY = Math.max(currentY + condBoxH, balBottom) + 10
+  currentY = Math.max(condBoxTopY + condBoxH, balBottom) + 10
 
   // 3. TABELA DE ITENS DA OS
   doc.drawText({
