@@ -1350,6 +1350,8 @@ export function buildOrderFinishedMessageBody(
   collaboratorName: string = 'Equipe MRT Busmar',
   customTemplate?: string,
   attachedFiles?: ProposalAttachmentItem[],
+  // [0.0.1267] Linha extra do HISTÓRICO DE RETIRADA anexada ao fim do corpo
+  extraBodyLine?: string,
 ): { subject: string; body: string } {
   const c = client || order.expand?.client
   const clientName = c?.trade_name || c?.name || 'Cliente'
@@ -1475,6 +1477,10 @@ export function buildOrderFinishedMessageBody(
       `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Vendas/Comercial: (21) 97993-0116`
   }
 
+  if (extraBodyLine && extraBodyLine.trim()) {
+    body += `\n\n${extraBodyLine.trim()}`
+  }
+
   if (attachedFiles && attachedFiles.length > 0) {
     body += `\n\n📎 *Arquivos e Desenhos Anexados (${attachedFiles.length}):*`
     attachedFiles.forEach((att, idx) => {
@@ -1502,6 +1508,8 @@ export interface BuildOrderFinishedWhatsAppOptions {
   customTemplate?: string
   attachedFiles?: ProposalAttachmentItem[]
   overridePhone?: string
+  // [0.0.1267] Linha extra do HISTÓRICO DE RETIRADA anexada ao fim do corpo
+  extraBodyLine?: string
 }
 
 export function buildOrderFinishedWhatsAppUrl(
@@ -1510,6 +1518,9 @@ export function buildOrderFinishedWhatsAppUrl(
   collaboratorNameOrOptions?: string | BuildOrderFinishedWhatsAppOptions,
   customTemplate?: string,
   attachedFiles?: ProposalAttachmentItem[],
+  // [0.0.1267] Linha extra do HISTÓRICO DE RETIRADA (options object já cobre;
+  // parâmetro declarado para o destructuring abaixo compilar)
+  extraBodyLine?: string,
 ): string | null {
   const c = client || order.expand?.client
 
@@ -1521,6 +1532,7 @@ export function buildOrderFinishedWhatsAppUrl(
     customTemplate = collaboratorNameOrOptions.customTemplate ?? customTemplate
     attachedFiles = collaboratorNameOrOptions.attachedFiles ?? attachedFiles
     overridePhone = collaboratorNameOrOptions.overridePhone
+    extraBodyLine = collaboratorNameOrOptions.extraBodyLine
   } else {
     collaboratorName = collaboratorNameOrOptions as string | undefined
   }
@@ -1546,6 +1558,7 @@ export function buildOrderFinishedWhatsAppUrl(
     collaboratorName,
     customTemplate,
     attachedFiles,
+    extraBodyLine,
   )
 
   // 0.0.714: nunca incluir a URL da logo como texto no corpo do WhatsApp
@@ -1565,6 +1578,8 @@ export function buildOrderFinishedMailtoUrl(
   collaboratorName?: string,
   customTemplate?: string,
   attachedFiles?: ProposalAttachmentItem[],
+  // [0.0.1267] Linha extra do HISTÓRICO DE RETIRADA anexada ao fim do corpo
+  extraBodyLine?: string,
 ): string | null {
   const c = client || order.expand?.client
   const targetEmail = c?.purchase_email || c?.finance_email || c?.invoice_email || c?.email || ''
@@ -1576,6 +1591,7 @@ export function buildOrderFinishedMailtoUrl(
     collaboratorName,
     customTemplate,
     attachedFiles,
+    extraBodyLine,
   )
   const emailBody = body.replace(/\*/g, '')
 

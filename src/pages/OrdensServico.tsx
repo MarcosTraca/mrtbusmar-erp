@@ -113,6 +113,7 @@ import { FileText } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 
 import { getDocumentTextByKey } from '@/services/documentTexts'
+import { getCompanyProfile } from '@/services/companyProfile'
 import { getAllocations, type ProductionAllocationModel } from '@/services/production'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { installOrderPrintPageRule, uninstallOrderPrintPageRule } from '@/lib/orderPrintPageRule'
@@ -124,6 +125,10 @@ import {
 } from '@/lib/executionUnitStatus'
 import { parseOrderItems } from '@/services/serviceOrders'
 import { exportOrderToPdf } from '@/lib/pdfExport'
+import {
+  collectOrderWithdrawalRows,
+  exportOrderWithdrawalHistoryPdf,
+} from '@/lib/withdrawalHistoryPdf'
 import { exportFilteredListToPdf, printFilteredList, osListColumns } from '@/lib/listPdfExport'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
@@ -741,6 +746,8 @@ export default function OrdensServico() {
     // [0.0.1252] Destinatário confirmado no SendRecipientModal do reenvio (opcional)
     recipientOverride?: string,
     copyRecipients?: SendExtrasPayload['copyRecipients'],
+    // [0.0.1267] Linha extra do HISTÓRICO DE RETIRADA anexada ao fim do corpo
+    extraMessageLine?: string,
   ) => {
     // [0.0.1250] GARANTIA: cliente da listagem sem campos de contato (fallback
     // expand?.client de projeção antiga) é recarregado completo antes da mensagem
@@ -763,6 +770,7 @@ export default function OrdensServico() {
         customTemplate,
         attachedFiles,
         overridePhone: phone,
+        extraBodyLine: extraMessageLine,
       })
 
     const waUrl = buildWa(recipientOverride)
@@ -900,8 +908,52 @@ export default function OrdensServico() {
     if (!target) return
     const { order, attachments } = target
 
+    // [0.0.1267] HISTÓRICO DE RETIRADA marcado no reenvio: gera e baixa o PDF
+    // dedicado (anexo prático — mesmo padrão do cadastro da OS) e injeta a linha
+    // do bloco na mensagem base (mesmo texto de composeFinalMessage/sendPayloads).
+    const includeWithdrawalHistory = extras?.includeWithdrawalHistory === true
+    const withdrawalRows = includeWithdrawalHistory ? collectOrderWithdrawalRows(order) : []
+    const withdrawalHistoryLine = includeWithdrawalHistory
+      ? channel === 'whatsapp'
+        ? '*HISTÓRICO DE RETIRADA:* segue em anexo o histórico de retiradas de mercadorias desta OS (PDF).'
+        : 'HISTÓRICO DE RETIRADA: segue em anexo o histórico de retiradas de mercadorias desta OS (PDF).'
+      : ''
+    if (includeWithdrawalHistory && withdrawalRows.length > 0) {
+      try {
+        const clientForPdf =
+          clients.find((c) => c.id === order.client) || order.expand?.client || null
+        const companyProfile = await getCompanyProfile().catch(() => null)
+        await exportOrderWithdrawalHistoryPdf(
+          order,
+          withdrawalRows,
+          clientForPdf,
+          companyProfile,
+          formatOrderOfficialNumber(order.number, order.order_seq, order.order_year),
+        )
+      } catch (err: any) {
+        console.error('Erro ao gerar PDF do histórico de retirada:', err)
+        toast({
+          title: 'ERRO AO GERAR PDF DO HISTÓRICO',
+          description: err?.message || 'NÃO FOI POSSÍVEL GERAR O PDF DO HISTÓRICO DE RETIRADA.',
+          variant: 'destructive',
+        })
+        setResendDocTarget(null)
+        return
+      }
+    }
+    // Mensagem base com a linha do histórico (reenvio: WhatsApp/e-mail por OS concluída)
+    const messageOverride = withdrawalHistoryLine
+      ? ({ [channel]: withdrawalHistoryLine } as const)
+      : null
+
     if (channel === 'whatsapp') {
-      await executeSendWhatsApp(order, attachments, recipient, extras?.copyRecipients)
+      await executeSendWhatsApp(
+        order,
+        attachments,
+        recipient,
+        extras?.copyRecipients,
+        messageOverride?.whatsapp,
+      )
     } else {
       const ccList = (extras?.copyRecipients || [])
         .map((c) => (c.email || '').trim())
@@ -909,8 +961,16 @@ export default function OrdensServico() {
         .filter((e) => e.toLowerCase() !== recipient.toLowerCase())
       const preferred = getPreferredEmailClient()
       if (preferred) {
-        await dispatchEmailWithClient(preferred, order, attachments, recipient, ccList)
+        await dispatchEmailWithClient(
+          preferred,
+          order,
+          attachments,
+          recipient,
+          ccList,
+          withdrawalHistoryLine || undefined,
+        )
       } else {
+        ;(window as any).__mrt_pending_extra_message_line = withdrawalHistoryLine || undefined
         setPendingEmailOrder(order)
         setPendingEmailAttachments(attachments)
         setPendingEmailRecipient(recipient)
@@ -1160,6 +1220,8 @@ export default function OrdensServico() {
     // [0.0.1252] Destinatário confirmado no SendRecipientModal do reenvio (opcional)
     recipientOverride?: string,
     ccList?: string[],
+    // [0.0.1267] Linha extra do HISTÓRICO DE RETIRADA anexada ao fim do corpo
+    extraMessageLine?: string,
   ) => {
     // [0.0.1250] GARANTIA de contatos completos (ver executeSendWhatsApp)
     const client = await ensureClientWithContacts(
@@ -1181,6 +1243,7 @@ export default function OrdensServico() {
       collaboratorName,
       customTemplate,
       attachedFiles,
+      extraMessageLine,
     )
 
     if (!mailtoUrl) return
@@ -2718,6 +2781,7 @@ export default function OrdensServico() {
               pendingEmailAttachments,
               pendingEmailRecipient || undefined,
               pendingEmailCcList.length ? pendingEmailCcList : undefined,
+              (window as any).__mrt_pending_extra_message_line,
             )
           }
           setPendingEmailOrder(null)
@@ -2738,6 +2802,12 @@ export default function OrdensServico() {
         copyRecipients={resendDocOptions}
         docFormat="link"
         enableExtras={false}
+        // [0.0.1267] HISTÓRICO DE RETIRADA no REENVIO da listagem: bloco exibido
+        // fora do gate enableExtras, gateado por enableWithdrawalHistory.
+        enableWithdrawalHistory
+        withdrawalHistoryCount={
+          resendDocTarget ? collectOrderWithdrawalRows(resendDocTarget.order).length : 0
+        }
         defaultPhone={resendDocDefaultPhone}
         defaultEmail={resendDocDefaultEmail}
         banks={[]}

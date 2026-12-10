@@ -946,46 +946,48 @@ export function SendRecipientModal({
                 </p>
               )}
 
-              {/* BLOCO: HISTÓRICO DE RETIRADA (só OS — 0.0.1266) */}
-              {enableWithdrawalHistory && (
-                <>
-                  <div className="flex items-start gap-2">
-                    <Checkbox
-                      id="send-include-withdrawal-history"
-                      checked={includeWithdrawalHistory}
-                      disabled={!hasWithdrawalHistory}
-                      onCheckedChange={(v) => setIncludeWithdrawalHistory(v === true)}
-                      className="mt-0.5"
-                    />
-                    <label
-                      htmlFor="send-include-withdrawal-history"
-                      className={`flex items-center gap-1.5 text-xs font-bold uppercase ${
-                        hasWithdrawalHistory ? 'cursor-pointer text-[#22301E]' : 'text-[#94A3B8]'
-                      }`}
-                    >
-                      <History className="h-3.5 w-3.5 text-[#2070A0]" />
-                      Incluir histórico de retirada
-                    </label>
-                  </div>
-                  {includeWithdrawalHistory && hasWithdrawalHistory && (
-                    <p className="ml-6 text-[10px] text-[#64748B]">
-                      O PDF do histórico de retirada sai como anexo ({withdrawalHistoryCount}{' '}
-                      retirada(s) registrada(s)).
-                    </p>
-                  )}
-                  {!hasWithdrawalHistory && (
-                    <p className="ml-6 text-[10px] text-[#64748B]">
-                      Sem retiradas registradas nesta OS.
-                    </p>
-                  )}
-                </>
-              )}
-
               <p className="text-[11px] text-[#64748B]">
                 {someBlockSelected
                   ? 'A mensagem sai apenas com os blocos marcados.'
                   : 'MARQUE PELO MENOS UM ITEM PARA ENVIAR.'}
               </p>
+            </div>
+          )}
+
+          {/* BLOCO: HISTÓRICO DE RETIRADA (só OS — 0.0.1267) — FORA do gate
+          enableExtras para o REENVIAR da listagem (enableExtras=false)
+          também exibir o checkbox. Gate próprio: enableWithdrawalHistory. */}
+          {enableWithdrawalHistory && (
+            <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="send-include-withdrawal-history"
+                  checked={includeWithdrawalHistory}
+                  disabled={!hasWithdrawalHistory}
+                  onCheckedChange={(v) => setIncludeWithdrawalHistory(v === true)}
+                  className="mt-0.5"
+                />
+                <label
+                  htmlFor="send-include-withdrawal-history"
+                  className={`flex items-center gap-1.5 text-xs font-bold uppercase ${
+                    hasWithdrawalHistory ? 'cursor-pointer text-[#22301E]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  <History className="h-3.5 w-3.5 text-[#2070A0]" />
+                  Incluir histórico de retirada
+                </label>
+              </div>
+              {includeWithdrawalHistory && hasWithdrawalHistory && (
+                <p className="ml-6 text-[10px] text-[#64748B]">
+                  O PDF do histórico de retirada sai como anexo ({withdrawalHistoryCount}{' '}
+                  retirada(s) registrada(s)).
+                </p>
+              )}
+              {!hasWithdrawalHistory && (
+                <p className="ml-6 text-[10px] text-[#64748B]">
+                  Sem retiradas registradas nesta OS.
+                </p>
+              )}
             </div>
           )}
         </div>

@@ -11251,6 +11251,9 @@ export function OrdemServicoForm() {
           defaultUnitId={sendDefaultUnitId}
           operatingHoursText={sendOperatingHoursText}
           pickupWindowsText={sendPickupWindows.map((w) => `${w.label}: das ${w.start} às ${w.end}`)}
+          // [0.0.1267] HISTÓRICO DE RETIRADA: bloco do modal com retiradas registradas da OS
+          enableWithdrawalHistory
+          withdrawalHistoryCount={withdrawalPrintRows.length}
           docFormat="link"
           clientRecipients={quickSendClientRecipients}
           copyRecipients={quickSendClientRecipients}
