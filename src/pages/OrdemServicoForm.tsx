@@ -1964,7 +1964,9 @@ export function OrdemServicoForm() {
   // 10 = comentários internos, 3 = transporte/frete, 9 = Financeiro/Contas a Receber
   // (parcelas), 5 = anexos, 6 = observações técnicas, 8 = terceirizado, 7 = pós-venda.
   // [0.0.1278] Regra do usuário: o ícone "i" SÓ aparece com informação REAL.
-  // Card 10: notes NÃO conta (a tag automática [Último Envio:...] entra aí).
+  // [0.0.1279] Card 10: comentário que contém APENAS a tag automática de envio
+  // ([Último Envio: ...] gravada a cada envio) não é conteúdo — só texto digitado
+  // pelo usuário (ou anexo) acende o ícone. Comentário com a tag E texto extra conta.
   // Card 3: linha de volume DEFAULT '1' x 'VOLUME' (parseVolumeItemsList devolve
   // essa linha quando não há dados) e quantVolumes default '1' NÃO são conteúdo.
   const isDefaultVolumeRow = (r: any) =>
@@ -1976,8 +1978,16 @@ export function OrdemServicoForm() {
         .trim()
         .toUpperCase(),
     )
+  // [0.0.1279] A tag automática de envio é gravada como comentário interno em
+  // recordOrderSentOrPrinted (serviceOrders.ts) — quando a OS NÃO tem notas, ela
+  // entra com essa tag como ÚNICO texto e o card 10 acendia sem anotação real.
+  // Só conta se houver texto além da tag (ou anexo); a tag continua gravada igual.
+  const isOnlySendTagComment = (c: OrderInternalComment) =>
+    !String(c?.content || '')
+      .replace(/\[Último Envio:[^\]]*\]/g, '')
+      .trim() && !(Array.isArray(c?.attachments) && c.attachments.length > 0)
   const orderCardHasContent: Record<number, boolean> = {
-    10: internalComments.length > 0,
+    10: internalComments.some((c) => !isOnlySendTagComment(c)),
     // Card TERCEIRIZADO só existe quando hasTerceirizado — badge segue a mesma condição.
     3:
       transporteNome.trim() !== '' ||
