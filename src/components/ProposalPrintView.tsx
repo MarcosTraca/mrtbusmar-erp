@@ -839,6 +839,24 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             </div>
           )}
 
+        {/* OBSERVAÇÕES DO CLIENTE — card "Observações Cliente": só sai na impressão
+            se print_client_observations !== false (mesmo mecanismo do toggle
+            print_observacoes acima). Texto puro — hidePrices não afeta. */}
+        {(proposal as any).print_client_observations !== false &&
+          (proposal as any).client_observations &&
+          String((proposal as any).client_observations).trim() && (
+            <div className="mb-3 text-[10.5px] text-gray-700 break-inside-avoid">
+              <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6]">
+                <strong className="block text-[#2070A0] uppercase text-[9.5px] font-bold tracking-wider mb-1">
+                  OBSERVAÇÕES DO CLIENTE
+                </strong>
+                <p className="whitespace-pre-line text-gray-800 text-[10px] uppercase leading-relaxed font-sans">
+                  {String((proposal as any).client_observations).trim()}
+                </p>
+              </div>
+            </div>
+          )}
+
         {/* COMENTÁRIOS INTERNOS — 0.0.1067: NÃO saem MAIS na impressão/PDF da PS
             (nem na OS), em nenhum modo: são internos. print_comentarios foi
             descontinuado — o bloco foi removido da folha. */}

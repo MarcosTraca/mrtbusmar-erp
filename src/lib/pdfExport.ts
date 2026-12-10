@@ -1085,6 +1085,66 @@ export async function exportProposalToPdf(
     currentY += boxH + 8
   }
 
+  // 5.0.x OBSERVAÇÕES DO CLIENTE — card "Observações Cliente": só sai no PDF se
+  // print_client_observations !== false (mesmo mecanismo do toggle
+  // print_observacoes do bloco acima). Texto puro — hidePrices não afeta.
+  const showClientObservacoes =
+    (proposal as any).print_client_observations !== false &&
+    String((proposal as any).client_observations || '').trim().length > 0
+  if (showClientObservacoes) {
+    const rawClient = String((proposal as any).client_observations)
+      .trim()
+      .toUpperCase()
+    const clientLines: string[] = []
+    const words = rawClient.split(/\s+/)
+    let curLine = ''
+    for (const w of words) {
+      if ((curLine + ' ' + w).trim().length <= 85) {
+        curLine = (curLine + ' ' + w).trim()
+      } else {
+        if (curLine) clientLines.push(curLine)
+        curLine = w
+      }
+    }
+    if (curLine) clientLines.push(curLine)
+
+    const clientBoxH = Math.max(38, 22 + clientLines.length * 11)
+
+    if (currentY + clientBoxH > doc.pageHeight - 60) {
+      drawContinuationHeader()
+    }
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: clientBoxH,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'OBSERVAÇÕES DO CLIENTE',
+      x: marginX + 8,
+      y: currentY + 12,
+      fontSize: 8,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    let lineY = currentY + 24
+    for (const cLine of clientLines) {
+      doc.drawText({
+        text: cLine,
+        x: marginX + 8,
+        y: lineY,
+        fontSize: 7,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      lineY += 11
+    }
+    currentY += clientBoxH + 8
+  }
+
   // 5.1. PADRÃO IMPRESSOS DA PROPOSTA (DESTINO IMPRESSÃO/PDF)
   let printDizeres = ''
   try {
@@ -2401,6 +2461,66 @@ export async function exportOrderToPdf(
       color: COLOR_DARK,
     })
     currentY += 46
+  }
+
+  // 5.0.x OBSERVAÇÕES DO CLIENTE — card "2.5. Observações do Cliente": só sai no
+  // PDF se print_client_observations !== false (mesmo mecanismo do toggle
+  // print_observacoes do bloco acima). Texto puro — hidePrices não afeta.
+  const showOrderClientObservacoes =
+    (order as any).print_client_observations !== false &&
+    String((order as any).client_observations || '').trim().length > 0
+  if (showOrderClientObservacoes) {
+    const rawOrderClient = String((order as any).client_observations)
+      .trim()
+      .toUpperCase()
+    const orderClientLines: string[] = []
+    const ocWords = rawOrderClient.split(/\s+/)
+    let ocCurLine = ''
+    for (const w of ocWords) {
+      if ((ocCurLine + ' ' + w).trim().length <= 85) {
+        ocCurLine = (ocCurLine + ' ' + w).trim()
+      } else {
+        if (ocCurLine) orderClientLines.push(ocCurLine)
+        ocCurLine = w
+      }
+    }
+    if (ocCurLine) orderClientLines.push(ocCurLine)
+
+    const ocBoxH = Math.max(38, 22 + orderClientLines.length * 11)
+
+    if (currentY + ocBoxH > doc.pageHeight - 60) {
+      drawContinuationHeader()
+    }
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: ocBoxH,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'OBSERVAÇÕES DO CLIENTE',
+      x: marginX + 8,
+      y: currentY + 12,
+      fontSize: 8,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    let ocLineY = currentY + 24
+    for (const ocLine of orderClientLines) {
+      doc.drawText({
+        text: ocLine,
+        x: marginX + 8,
+        y: ocLineY,
+        fontSize: 7,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      ocLineY += 11
+    }
+    currentY += ocBoxH + 8
   }
 
   // [0.0.873] ORDEM DOS BLOCOS FINAIS: NOTAS PRIMEIRO, COMENTÁRIOS DEPOIS

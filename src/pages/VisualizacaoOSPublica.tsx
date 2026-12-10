@@ -533,6 +533,22 @@ export default function VisualizacaoOSPublica() {
           </div>
         )}
 
+        {/* Observações do Cliente — só aparece quando print_client_observations !== false */}
+        {(order as any).print_client_observations !== false &&
+          order.client_observations?.trim() && (
+            <div className="px-6 py-5">
+              <p
+                className="text-[11px] font-bold uppercase tracking-wider mb-1"
+                style={{ color: AZUL }}
+              >
+                Observações do Cliente
+              </p>
+              <p className="text-xs text-[#22301E] whitespace-pre-line">
+                {order.client_observations.trim()}
+              </p>
+            </div>
+          )}
+
         {/* Rodapé */}
         <div className="px-6 py-4 bg-[#F0F6FA] text-center text-[11px] text-[#6E7A68] flex items-center justify-center gap-1.5">
           <Eye className="h-3.5 w-3.5" />
