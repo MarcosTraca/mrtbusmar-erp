@@ -212,6 +212,7 @@ import {
   applyCanonicalGreeting,
   composeFinalMessage,
   normalizeSendDocFormat,
+  buildWithdrawalHistoryMessage,
   type SendExtras,
 } from '@/lib/sendPayloads'
 import { collectClientRecipients } from '@/lib/clientRecipients'
@@ -959,6 +960,10 @@ export function OrdemServicoForm() {
   // (evita flash de sumir/aparecer); a matriz responde ou cai no fallback em 8s.
   const withdrawalGatesReady = Boolean(isAdmin) || !withdrawalPermsLoading
   const [withdrawalHistoryPrintOpen, setWithdrawalHistoryPrintOpen] = useState(false)
+  // [0.0.1270] ENVIO DEDICADO DO HISTÓRICO DE RETIRADA (botão no Card 10):
+  // abre o SendRecipientModal em modo dedicado — sai SOMENTE o histórico
+  // (PDF anexado + resumo), sem a OS completa.
+  const [withdrawalHistorySendOpen, setWithdrawalHistorySendOpen] = useState(false)
   // Edição de um registro de retirada existente (quem buscou, CPF, placa, data/hora, qtd)
   const [editingWithdrawal, setEditingWithdrawal] = useState<{
     itemIndex: number
@@ -4702,6 +4707,108 @@ export function OrdemServicoForm() {
     }
   }
 
+  // [0.0.1270] Confirma o envio DEDICADO do histórico de retirada: mensagem-resumo
+  // (nº da OS, cliente, quantidade de retiradas e peças) + PDF do histórico anexado
+  // (withdrawalHistoryPdf). SEM conteúdo completo da OS — sem itens, valores ou link.
+  // Mesmos parâmetros do envio existente: canal WhatsApp/E-mail, destinatário livre
+  // ou escolhido (cards 3/4/5 em cópia — wa.me por pessoa / CC no e-mail).
+  const handleWithdrawalHistorySend = async (
+    channel: SendChannel,
+    recipient: string,
+    extras: SendExtrasPayload,
+  ) => {
+    if (withdrawalPrintRows.length === 0) {
+      toast({
+        title: 'Aviso',
+        description: 'ESTA OS NÃO POSSUI RETIRADAS REGISTRADAS.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const currentOrder = buildCurrentOrderForSend()
+    const client = selectedClient || orderRecord?.expand?.client
+    const sellerName = user?.name || 'Equipe MRT Busmar'
+    const selectedContactName = extras?.contact?.name?.trim() || ''
+    const orderNumber = officialNumber === 'OS-NOVA' ? undefined : officialNumber
+    const totalPieces = withdrawalPrintRows.reduce((sum, r) => sum + (Number(r.w.quantity) || 0), 0)
+
+    // PDF do histórico de retirada (mesmo arquivo do envio completo marcado com o extra)
+    try {
+      await exportOrderWithdrawalHistoryPdf(
+        currentOrder,
+        withdrawalPrintRows,
+        client,
+        companyProfile,
+        orderNumber,
+      )
+    } catch (err: any) {
+      console.error('Erro ao gerar PDF do histórico de retirada:', err)
+      toast({
+        title: 'ERRO AO GERAR PDF DO HISTÓRICO',
+        description: err?.message || 'NÃO FOI POSSÍVEL GERAR O PDF DO HISTÓRICO DE RETIRADA.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const message = buildWithdrawalHistoryMessage(
+      orderNumber || '',
+      client,
+      channel,
+      sellerName,
+      selectedContactName || null,
+      withdrawalPrintRows.length,
+      totalPieces,
+    )
+
+    // [0.0.1044] Cópias dos cards 3/4/5 — mesmo padrão do envio completo
+    const copyTargets = (extras?.copyRecipients || [])
+      .map((c) => ({
+        name: String(c.name || '').trim(),
+        whatsapp: normalizeWaNumber(c.whatsapp || ''),
+        email: String(c.email || '').trim(),
+      }))
+      .filter((c) => (channel === 'whatsapp' ? c.whatsapp : isValidRecipientEmail(c.email)))
+
+    if (channel === 'whatsapp') {
+      const body = encodeURIComponent(sanitizeWhatsAppBody(message))
+      window.open(`https://wa.me/${recipient}?text=${body}`, '_blank', 'noopener,noreferrer')
+      toast({
+        title: 'WHATSAPP ABERTO',
+        description: `ENVIO DO HISTÓRICO DE RETIRADA PREPARADO PARA ${recipient}.`,
+      })
+      for (const c of copyTargets) {
+        if (c.whatsapp === recipient) continue
+        window.open(`https://wa.me/${c.whatsapp}?text=${body}`, '_blank', 'noopener,noreferrer')
+      }
+      return
+    }
+
+    const subject = `HISTÓRICO DE RETIRADA${orderNumber ? ` — OS ${orderNumber}` : ''}`
+    let mailto = `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`
+    const ccList = copyTargets.map((c) => c.email).join(',')
+    if (ccList) {
+      mailto = mailto.replace(/^mailto:([^?]*)/, (_m, addr) => `mailto:${addr},${ccList}`)
+    }
+    window.location.href = mailto
+    toast({
+      title: 'E-mail preparado',
+      description: `Abrindo cliente de e-mail para ${recipient}...`,
+    })
+  }
+
+  // Abre o modal de envio dedicado do histórico — trava: OS sem retiradas não envia
+  const openWithdrawalHistorySend = () => {
+    if (withdrawalPrintRows.length === 0) {
+      toast({
+        title: 'Aviso',
+        description: 'ESTA OS NÃO POSSUI RETIRADAS REGISTRADAS.',
+      })
+      return
+    }
+    setWithdrawalHistorySendOpen(true)
+  }
+
   // [0.0.1152] Regra do criador: resolve o usuário CRIADOR da OS — a OS não tem
   // campo de criador, então casa o VENDEDOR/RESPONSÁVEL com o cadastro de
   // vendedores (sellers) e, pelo vínculo user_account ou e-mail, com o registro
@@ -6807,6 +6914,32 @@ export function OrdemServicoForm() {
                       >
                         <Printer className="h-3.5 w-3.5 text-[#2070A0]" />
                         <span>IMPRIMIR</span>
+                      </Button>
+                    )}
+                    {/* [0.0.1270] ENVIAR HISTÓRICO: mesmo padrão visual dos botões IMPRIMIR/
+                        EDITAR — abre o SendRecipientModal em modo DEDICADO (sai SOMENTE o
+                        histórico: PDF + resumo, sem itens/valores/link da OS). Trava: OS
+                        sem retiradas registradas não envia (aviso, nunca PDF vazio).
+                        Permissão: mesma do envio da ficha (canSend). */}
+                    {withdrawalGatesReady && canSend && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={withdrawalPrintRows.length === 0}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          openWithdrawalHistorySend()
+                        }}
+                        className="h-8 px-2.5 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[11px] font-bold text-[#2070A0] inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
+                        title={
+                          withdrawalPrintRows.length === 0
+                            ? 'Esta OS não possui retiradas registradas'
+                            : 'Envia apenas o histórico de retirada ao cliente (WhatsApp/E-mail, com PDF anexado)'
+                        }
+                      >
+                        <Send className="h-3.5 w-3.5 text-[#2070A0]" />
+                        <span>ENVIAR</span>
                       </Button>
                     )}
                     {withdrawalGatesReady && canEditWithdrawalHistory && (
@@ -11232,6 +11365,29 @@ export function OrdemServicoForm() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* [0.0.1270] MODAL DE ENVIO DEDICADO DO HISTÓRICO DE RETIRADA (botão ENVIAR
+          do Card 10): sai SOMENTE o histórico — PDF anexado + mensagem-resumo,
+          sem o conteúdo completo da OS. Bloco próprio (fora do gate canSend
+          compartilhado com o quick-send para não depender do mesmo render). */}
+      <SendRecipientModal
+        open={withdrawalHistorySendOpen}
+        onOpenChange={setWithdrawalHistorySendOpen}
+        title="ENVIAR HISTÓRICO DE RETIRADA"
+        description="ESCOLHA O CANAL E O DESTINATÁRIO — CAMPOS EDITÁVEIS"
+        defaultPhone={quickSendPhone}
+        defaultEmail={quickSendEmail}
+        whatsappLabel="WHATSAPP"
+        emailLabel="E-MAIL"
+        enableExtras={false}
+        docFormat="link"
+        clientRecipients={quickSendClientRecipients}
+        copyRecipients={quickSendClientRecipients}
+        enableWithdrawalHistory
+        withdrawalHistoryCount={withdrawalPrintRows.length}
+        dedicatedWithdrawalHistory
+        onSend={handleWithdrawalHistorySend}
+      />
 
       {/* MODAL DE ENVIO RÁPIDO COM DESTINATÁRIO LIVRE (BOTÃO ENVIAR AO LADO DE HISTÓRICO) */}
       {canSend && (

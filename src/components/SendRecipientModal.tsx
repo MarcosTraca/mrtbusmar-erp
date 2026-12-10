@@ -135,6 +135,17 @@ interface SendRecipientModalProps {
   enableWithdrawalHistory?: boolean
   /** Quantidade de retiradas registradas na OS — 0 desabilita o bloco. */
   withdrawalHistoryCount?: number
+  /**
+   * [0.0.1270] Modo DEDICADO do histórico de retirada (botão de envio no Card 10):
+   * o envio é SOMENTE o histórico — sem proposta/OS, sem formato PDF/LINK, sem
+   * COM/SEM VALORES e sem os blocos de banco/localização/horários. A mensagem sai
+   * como resumo do histórico (nº da OS, retiradas, peças) e o consumidor anexa o
+   * PDF de withdrawalHistoryPdf.
+   */
+  dedicatedWithdrawalHistory?: boolean
+  /** [0.0.1270] Título/descrição próprios do modo dedicado (ex.: "HISTÓRICO DE RETIRADA"). */
+  dedicatedTitle?: string
+  dedicatedDescription?: string
   /** Contatos do cadastro do cliente (autopreenchimento + lista suspensa quando >1) */
   clientRecipients?: ClientRecipientOption[]
   /**
@@ -167,6 +178,9 @@ export function SendRecipientModal({
   pickupWindowsText = [],
   enableWithdrawalHistory = false,
   withdrawalHistoryCount = 0,
+  dedicatedWithdrawalHistory = false,
+  dedicatedTitle,
+  dedicatedDescription,
   clientRecipients = [],
   copyRecipients = [],
   onSend,
@@ -332,7 +346,7 @@ export function SendRecipientModal({
       setIncludeLocation(false)
       setIncludeOperatingHours(false)
       setIncludePickupWindows(false)
-      setIncludeWithdrawalHistory(false)
+      setIncludeWithdrawalHistory(dedicatedWithdrawalHistory)
       setSelectedBankId(defaultBankId)
       setSelectedUnitId(defaultUnitId)
       setBankTouched(false)
@@ -344,7 +358,16 @@ export function SendRecipientModal({
       setCopySyncedPhone(false)
       setCopySyncedEmail(false)
     }
-  }, [open, autoPhone, autoEmail, defaultBankId, defaultUnitId, docFormatProp, defaultHidePrices])
+  }, [
+    open,
+    autoPhone,
+    autoEmail,
+    defaultBankId,
+    defaultUnitId,
+    docFormatProp,
+    defaultHidePrices,
+    dedicatedWithdrawalHistory,
+  ])
 
   /** Ao trocar de canal, autopreenche o campo do canal se ainda não foi editado
    *  (0.0.1048: autopreenchimento só quando há APENAS UM contato no canal).
@@ -428,31 +451,36 @@ export function SendRecipientModal({
   // [0.0.1266] Histórico de retirada: só existe em contexto OS e com retiradas registradas
   const hasWithdrawalHistory = enableWithdrawalHistory && withdrawalHistoryCount > 0
 
-  // Pelo menos um bloco deve estar marcado (quando a seção "O QUE ENVIAR" está ativa)
-  const someBlockSelected = enableExtras
-    ? includeProposal ||
-      includeBank ||
-      includeLocation ||
-      includeOperatingHours ||
-      includePickupWindows ||
-      (includeWithdrawalHistory && hasWithdrawalHistory)
-    : true
+  // [0.0.1270] Modo dedicado: o histórico de retirada é o ÚNICO conteúdo — válido
+  // só com retiradas registradas (nada de PDF vazio).
+  const someBlockSelected = dedicatedWithdrawalHistory
+    ? hasWithdrawalHistory
+    : enableExtras
+      ? includeProposal ||
+        includeBank ||
+        includeLocation ||
+        includeOperatingHours ||
+        includePickupWindows ||
+        (includeWithdrawalHistory && hasWithdrawalHistory)
+      : true
 
   const canConfirm =
     someBlockSelected &&
     (channel === 'whatsapp'
       ? isValidWaNumber(phone.trim()) &&
-        (!includeBank || bankHasPix) &&
-        (!includeLocation || unitHasAddress) &&
-        (!includeOperatingHours || hasOperatingHours) &&
-        (!includePickupWindows || hasPickupWindows) &&
-        (!includeWithdrawalHistory || hasWithdrawalHistory)
+        (dedicatedWithdrawalHistory ||
+          ((!includeBank || bankHasPix) &&
+            (!includeLocation || unitHasAddress) &&
+            (!includeOperatingHours || hasOperatingHours) &&
+            (!includePickupWindows || hasPickupWindows) &&
+            (!includeWithdrawalHistory || hasWithdrawalHistory)))
       : isValidRecipientEmail(email.trim()) &&
-        (!includeBank || bankHasPix) &&
-        (!includeLocation || unitHasAddress) &&
-        (!includeOperatingHours || hasOperatingHours) &&
-        (!includePickupWindows || hasPickupWindows) &&
-        (!includeWithdrawalHistory || hasWithdrawalHistory))
+        (dedicatedWithdrawalHistory ||
+          ((!includeBank || bankHasPix) &&
+            (!includeLocation || unitHasAddress) &&
+            (!includeOperatingHours || hasOperatingHours) &&
+            (!includePickupWindows || hasPickupWindows) &&
+            (!includeWithdrawalHistory || hasWithdrawalHistory))))
 
   const handleSubmit = async () => {
     setTouchedPhone(true)
@@ -463,10 +491,12 @@ export function SendRecipientModal({
     const extras: SendExtrasPayload = {
       docFormat,
       hidePrices,
-      includeProposal: enableExtras ? includeProposal : true,
-      includeOperatingHours: includeOperatingHours && hasOperatingHours,
-      includePickupWindows: includePickupWindows && hasPickupWindows,
-      includeWithdrawalHistory: includeWithdrawalHistory && hasWithdrawalHistory,
+      includeProposal: dedicatedWithdrawalHistory ? false : enableExtras ? includeProposal : true,
+      includeOperatingHours:
+        !dedicatedWithdrawalHistory && includeOperatingHours && hasOperatingHours,
+      includePickupWindows: !dedicatedWithdrawalHistory && includePickupWindows && hasPickupWindows,
+      includeWithdrawalHistory:
+        (dedicatedWithdrawalHistory || includeWithdrawalHistory) && hasWithdrawalHistory,
       contact: selectedContact
         ? { name: selectedContact.name, role: selectedContact.role || '' }
         : null,
@@ -481,8 +511,8 @@ export function SendRecipientModal({
       try {
         await onSend('whatsapp', clean, {
           ...extras,
-          bank: includeBank ? selectedBank : undefined,
-          unit: includeLocation ? selectedUnit : undefined,
+          bank: includeBank && !dedicatedWithdrawalHistory ? selectedBank : undefined,
+          unit: includeLocation && !dedicatedWithdrawalHistory ? selectedUnit : undefined,
         })
       } finally {
         setSending(false)
@@ -497,8 +527,8 @@ export function SendRecipientModal({
       try {
         await onSend('email', cleanEmail, {
           ...extras,
-          bank: includeBank ? selectedBank : undefined,
-          unit: includeLocation ? selectedUnit : undefined,
+          bank: includeBank && !dedicatedWithdrawalHistory ? selectedBank : undefined,
+          unit: includeLocation && !dedicatedWithdrawalHistory ? selectedUnit : undefined,
         })
       } finally {
         setSending(false)
@@ -511,8 +541,14 @@ export function SendRecipientModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="rounded-xl border-[#2070A0]/30 bg-white max-w-lg">
         <DialogHeader>
-          <DialogTitle className="uppercase tracking-wide text-[#2070A0]">{title}</DialogTitle>
-          <DialogDescription className="uppercase text-xs">{description}</DialogDescription>
+          <DialogTitle className="uppercase tracking-wide text-[#2070A0]">
+            {dedicatedWithdrawalHistory && dedicatedTitle ? dedicatedTitle : title}
+          </DialogTitle>
+          <DialogDescription className="uppercase text-xs">
+            {dedicatedWithdrawalHistory && dedicatedDescription
+              ? dedicatedDescription
+              : description}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -687,77 +723,84 @@ export function SendRecipientModal({
             </div>
           )}
 
-          {/* FORMATO DO DOCUMENTO: PDF anexado ou LINK público (LINK padrão) */}
-          <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
-            <Label className="text-xs uppercase font-bold text-[#2070A0]">Formato do envio</Label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setDocFormat('pdf')}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
-                  docFormat === 'pdf'
-                    ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
-                    : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
-                }`}
-              >
-                <FileText className="h-4 w-4" />
-                PDF
-              </button>
-              <button
-                type="button"
-                onClick={() => setDocFormat('link')}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
-                  docFormat === 'link'
-                    ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
-                    : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
-                }`}
-              >
-                <Send className="h-4 w-4" />
-                LINK
-              </button>
+          {/* FORMATO DO DOCUMENTO: PDF anexado ou LINK público (LINK padrão).
+              [0.0.1270] Oculto no modo DEDICADO do histórico de retirada — o envio
+              sai sempre com o PDF do histórico anexado. */}
+          {!dedicatedWithdrawalHistory && (
+            <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
+              <Label className="text-xs uppercase font-bold text-[#2070A0]">Formato do envio</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDocFormat('pdf')}
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
+                    docFormat === 'pdf'
+                      ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
+                      : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
+                  }`}
+                >
+                  <FileText className="h-4 w-4" />
+                  PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDocFormat('link')}
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
+                    docFormat === 'link'
+                      ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
+                      : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
+                  }`}
+                >
+                  <Send className="h-4 w-4" />
+                  LINK
+                </button>
+              </div>
+              <p className="text-[11px] text-[#64748B]">
+                {docFormat === 'pdf'
+                  ? 'Gera o PDF da proposta e envia como anexo / download.'
+                  : 'Envia o link público da proposta — o cliente abre no navegador.'}
+              </p>
             </div>
-            <p className="text-[11px] text-[#64748B]">
-              {docFormat === 'pdf'
-                ? 'Gera o PDF da proposta e envia como anexo / download.'
-                : 'Envia o link público da proposta — o cliente abre no navegador.'}
-            </p>
-          </div>
+          )}
 
-          {/* [0.0.1066] VALORES: SEM VALORES por padrão (tags de serviço sem R$) */}
-          <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
-            <Label className="text-xs uppercase font-bold text-[#2070A0]">
-              Valores das tags de serviço
-            </Label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setHidePrices(false)}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
-                  !hidePrices
-                    ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
-                    : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
-                }`}
-              >
-                COM VALORES
-              </button>
-              <button
-                type="button"
-                onClick={() => setHidePrices(true)}
-                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
-                  hidePrices
-                    ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
-                    : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
-                }`}
-              >
-                SEM VALORES
-              </button>
+          {/* [0.0.1066] VALORES: SEM VALORES por padrão (tags de serviço sem R$) —
+              [0.0.1270] oculto no modo DEDICADO (histórico não tem valores). */}
+          {!dedicatedWithdrawalHistory && (
+            <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
+              <Label className="text-xs uppercase font-bold text-[#2070A0]">
+                Valores das tags de serviço
+              </Label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHidePrices(false)}
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
+                    !hidePrices
+                      ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
+                      : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
+                  }`}
+                >
+                  COM VALORES
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHidePrices(true)}
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold uppercase transition-colors ${
+                    hidePrices
+                      ? 'border-[#2070A0] bg-[#2070A0]/10 text-[#2070A0]'
+                      : 'border-[#2070A0]/25 text-[#2070A0] hover:bg-[#2070A0]/5'
+                  }`}
+                >
+                  SEM VALORES
+                </button>
+              </div>
+              <p className="text-[11px] text-[#64748B]">
+                {hidePrices
+                  ? 'As tags de serviço saem SEM os valores (R$) — quantidade e totais permanecem.'
+                  : 'O envio sai COM os valores (R$) das tags de serviço.'}
+              </p>
             </div>
-            <p className="text-[11px] text-[#64748B]">
-              {hidePrices
-                ? 'As tags de serviço saem SEM os valores (R$) — quantidade e totais permanecem.'
-                : 'O envio sai COM os valores (R$) das tags de serviço.'}
-            </p>
-          </div>
+          )}
 
           {/* O QUE ENVIAR — blocos independentes (proposta/OS) */}
           {enableExtras && (
@@ -956,8 +999,10 @@ export function SendRecipientModal({
 
           {/* BLOCO: HISTÓRICO DE RETIRADA (só OS — 0.0.1267) — FORA do gate
           enableExtras para o REENVIAR da listagem (enableExtras=false)
-          também exibir o checkbox. Gate próprio: enableWithdrawalHistory. */}
-          {enableWithdrawalHistory && (
+          também exibir o checkbox. Gate próprio: enableWithdrawalHistory.
+          [0.0.1270] Modo DEDICADO: bloco informativo (checkbox não é renderizado,
+          o histórico é o único conteúdo do envio). */}
+          {enableWithdrawalHistory && !dedicatedWithdrawalHistory && (
             <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
               <div className="flex items-start gap-2">
                 <Checkbox
@@ -986,6 +1031,26 @@ export function SendRecipientModal({
               {!hasWithdrawalHistory && (
                 <p className="ml-6 text-[10px] text-[#64748B]">
                   Sem retiradas registradas nesta OS.
+                </p>
+              )}
+            </div>
+          )}
+          {enableWithdrawalHistory && dedicatedWithdrawalHistory && (
+            <div className="space-y-2 rounded-xl border border-[#2070A0]/20 bg-[#2070A0]/[0.03] p-3">
+              {hasWithdrawalHistory ? (
+                <>
+                  <p className="flex items-center gap-1.5 text-xs font-bold uppercase text-[#22301E]">
+                    <History className="h-3.5 w-3.5 text-[#2070A0]" />
+                    Conteúdo: histórico de retirada (PDF anexado)
+                  </p>
+                  <p className="ml-6 text-[10px] text-[#64748B]">
+                    {withdrawalHistoryCount} retirada(s) registrada(s) nesta OS — sai apenas o
+                    histórico (sem a OS completa: sem itens, valores ou link).
+                  </p>
+                </>
+              ) : (
+                <p className="text-[11px] font-bold text-red-600">
+                  ESTA OS NÃO POSSUI RETIRADAS REGISTRADAS.
                 </p>
               )}
             </div>

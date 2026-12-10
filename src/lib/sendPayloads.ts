@@ -313,6 +313,38 @@ export function bankExtrasEmailSubject(bank: BankModel): string {
 }
 
 /**
+ * [0.0.1270] Mensagem do envio DEDICADO do HISTÓRICO DE RETIRADA da OS (botão
+ * de envio no Card 10 do histórico): resumo curto — saudação do cliente, nº da
+ * OS, quantidade de retiradas e total de peças — com o PDF do histórico anexado.
+ * NÃO inclui o conteúdo completo da OS (sem itens, valores ou link público).
+ */
+export function buildWithdrawalHistoryMessage(
+  orderNumber: string,
+  client: ClientModel | null | undefined,
+  channel: 'whatsapp' | 'email',
+  signature: string,
+  contactName?: string | null,
+  withdrawalCount?: number,
+  totalPieces?: number,
+): string {
+  const num = String(orderNumber || '').trim()
+  const title = `HISTÓRICO DE RETIRADA${num ? ` — OS ${num}` : ''}`
+  let msg = ''
+  msg += channel === 'whatsapp' ? `*${title}*\n\n` : `${title}\n\n`
+  msg += `${buildGreeting(client, contactName)}\n\n`
+  msg += 'Segue em anexo o PDF com o histórico de retiradas de mercadorias'
+  msg += num ? ` da OS ${num}.\n` : '.\n'
+  if (withdrawalCount && withdrawalCount > 0) {
+    msg += `\n*Retiradas registradas:* ${withdrawalCount}\n`
+  }
+  if (totalPieces && totalPieces > 0) {
+    msg += `*Total de peças retiradas:* ${totalPieces}\n`
+  }
+  msg += `\nQualquer dúvida, estamos à disposição.\n\nAtenciosamente,\n${signature}`
+  return channel === 'whatsapp' ? msg : msg.replace(/\*/g, '')
+}
+
+/**
  * Normaliza o formato do documento (PDF/LINK) recebido do modal de envio.
  * Tudo que não for 'pdf' cai no padrão LINK.
  */
