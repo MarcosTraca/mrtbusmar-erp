@@ -37,7 +37,11 @@ export type WithdrawalHistoryPdfDelivery = 'shared' | 'downloaded'
 type Rgb = [number, number, number]
 
 const COLOR_BLUE: Rgb = [0x20 / 255, 0x70 / 255, 0xa0 / 255]
-const COLOR_DARK: Rgb = [0x13, 0x19, 0x12]
+// [0.0.1277] CORREÇÃO: COLOR_DARK estava em BYTES CRUS (0x13, 0x19, 0x12) — fora da
+// escala 0..1 que o operador "rg" do PDF espera; todo valor > 1 é clampeado em 1.0,
+// o que imprimia o nome/dados da MRT Busmar, o número da OS, os dados do cliente e
+// o TOTAL DE PEÇAS em BRANCO sobre fundo branco. Agora dividido por 255.
+const COLOR_DARK: Rgb = [0x13 / 255, 0x19 / 255, 0x12 / 255]
 const COLOR_MUTED: Rgb = [0.42, 0.47, 0.41]
 const COLOR_BORDER: Rgb = [0.86, 0.91, 0.84]
 const COLOR_TOTAL_BG: Rgb = [0xeb / 255, 0xf3 / 255, 0xf8 / 255]
