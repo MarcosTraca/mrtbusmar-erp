@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T16:06:58.748Z",
+  "generatedAt": "2026-12-10T16:24:05.384Z",
   "collections": [
     {
       "name": "users",
@@ -1872,6 +1872,12 @@
         {
           "name": "print_client_observations",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "finalization_notes",
+          "type": "text",
           "required": false,
           "system": false
         }
