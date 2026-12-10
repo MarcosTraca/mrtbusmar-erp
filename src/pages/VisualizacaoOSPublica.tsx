@@ -363,8 +363,9 @@ export default function VisualizacaoOSPublica() {
               <p className="text-[11px] uppercase tracking-wider text-white/80 font-semibold">
                 Ordem de Serviço
               </p>
+              {/* [0.0.1278] order.number já vem "OS nº 1192/26" — sem o prefixo duplo */}
               <h2 className="font-serif italic font-bold text-2xl leading-tight">
-                OS nº {String(order.number || '').trim()}
+                {String(order.number || '').trim()}
               </h2>
               {order.ref_proposal_number && (
                 <p className="text-[11px] text-white/80 mt-0.5">

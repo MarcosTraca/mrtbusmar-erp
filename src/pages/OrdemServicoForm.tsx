@@ -1963,6 +1963,19 @@ export function OrdemServicoForm() {
   // apenas visual (não altera dados nem salvamento). Conteúdo por card:
   // 10 = comentários internos, 3 = transporte/frete, 9 = Financeiro/Contas a Receber
   // (parcelas), 5 = anexos, 6 = observações técnicas, 8 = terceirizado, 7 = pós-venda.
+  // [0.0.1278] Regra do usuário: o ícone "i" SÓ aparece com informação REAL.
+  // Card 10: notes NÃO conta (a tag automática [Último Envio:...] entra aí).
+  // Card 3: linha de volume DEFAULT '1' x 'VOLUME' (parseVolumeItemsList devolve
+  // essa linha quando não há dados) e quantVolumes default '1' NÃO são conteúdo.
+  const isDefaultVolumeRow = (r: any) =>
+    (Number(r?.quantidade) || 0) <= 1 &&
+    (Number(r?.peso) || 0) <= 0 &&
+    !String(r?.dimensao || '').trim() &&
+    ['VOLUME', ''].includes(
+      String(r?.tipo || '')
+        .trim()
+        .toUpperCase(),
+    )
   const orderCardHasContent: Record<number, boolean> = {
     10: internalComments.length > 0,
     // Card TERCEIRIZADO só existe quando hasTerceirizado — badge segue a mesma condição.
@@ -1970,8 +1983,8 @@ export function OrdemServicoForm() {
       transporteNome.trim() !== '' ||
       numeroColeta.trim() !== '' ||
       nomeAtendente.trim() !== '' ||
-      volumeItems.length > 0 ||
-      quantVolumes > 0,
+      volumeItems.some((r) => !isDefaultVolumeRow(r)) ||
+      quantVolumes > 1,
     9: installments.length > 0,
     5: allOrderAttachments.length > 0 || financeLinkedAttachments.length > 0,
     6: notes.trim() !== '',

@@ -44,17 +44,21 @@ export interface TransporteVolumeSectionProps {
   hidePrice?: boolean
 }
 
+// [0.0.1278] Linha de volume vazia — sem os defaults '1' x 'VOLUME', que eram
+// contados como conteúdo pelo detector do ícone "i" dos cards minimizados.
+export function createEmptyVolumeItemRow(): VolumeItemRow {
+  return {
+    id: `vol-${Date.now()}-1`,
+    quantidade: 0,
+    peso: 0,
+    tipo: '',
+    dimensao: '',
+  }
+}
+
 export function parseVolumeItemsList(raw: any): VolumeItemRow[] {
   if (!raw) {
-    return [
-      {
-        id: `vol-${Date.now()}-1`,
-        quantidade: 1,
-        peso: 0,
-        tipo: 'VOLUME',
-        dimensao: '',
-      },
-    ]
+    return [createEmptyVolumeItemRow()]
   }
 
   let list: any[] = []
@@ -70,22 +74,15 @@ export function parseVolumeItemsList(raw: any): VolumeItemRow[] {
   }
 
   if (list.length === 0) {
-    return [
-      {
-        id: `vol-${Date.now()}-1`,
-        quantidade: 1,
-        peso: 0,
-        tipo: 'VOLUME',
-        dimensao: '',
-      },
-    ]
+    return [createEmptyVolumeItemRow()]
   }
 
+  // [0.0.1278] sem default '1'/'VOLUME': campo vazio no banco continua vazio na tela
   return list.map((item, idx) => ({
     id: item.id || `vol-${Date.now()}-${idx}`,
-    quantidade: Number(item.quantidade ?? item.quant_volumes ?? item.quant) || 1,
+    quantidade: Number(item.quantidade ?? item.quant_volumes ?? item.quant) || 0,
     peso: Number(item.peso ?? item.peso_por_volume) || 0,
-    tipo: (item.tipo || item.tipo_volume || 'VOLUME').toString().toUpperCase(),
+    tipo: (item.tipo || item.tipo_volume || '').toString().toUpperCase(),
     dimensao: (item.dimensao || item.dimensoes || '').toString().toUpperCase(),
   }))
 }

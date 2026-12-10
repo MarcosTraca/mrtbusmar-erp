@@ -158,6 +158,7 @@ import {
   TransporteVolumeSection,
   type VolumeItemRow,
   parseVolumeItemsList,
+  createEmptyVolumeItemRow,
 } from '@/components/TransporteVolumeSection'
 import { getItems, type ItemModel } from '@/services/items'
 import {
@@ -575,15 +576,8 @@ export default function PropostaForm() {
   const [nomeAtendente, setNomeAtendente] = useState('')
   const [valorTransporte, setValorTransporte] = useState<number>(0)
   const [freteInclusoMercadoria, setFreteInclusoMercadoria] = useState<boolean>(false)
-  const [volumeItems, setVolumeItems] = useState<VolumeItemRow[]>([
-    {
-      id: `vol-${Date.now()}-1`,
-      quantidade: 1,
-      peso: 0,
-      tipo: 'VOLUME',
-      dimensao: '',
-    },
-  ])
+  // [0.0.1278] linha de volume NASCE VAZIA (sem default '1' x 'VOLUME')
+  const [volumeItems, setVolumeItems] = useState<VolumeItemRow[]>([createEmptyVolumeItemRow()])
 
   // Formatador de placa veicular brasileira (Padrão Antigo ABC-1234 e Mercosul ABC1D23)
   const formatLicensePlate = (val: string) => {
@@ -1172,6 +1166,19 @@ export default function PropostaForm() {
   // apenas visual (não altera dados nem salvamento). Conteúdo por card da PS:
   // 2 = solicitante/pedido/faturamento, 3 = itens, 4 = transporte/frete, 5 = condição
   // de pagamento, 6 = anexos, 7 = observações técnicas, 8 = comentários internos.
+  // [0.0.1278] Regra do usuário: o ícone "i" SÓ aparece quando existe informação
+  // REAL preenchida. Falso positivo do card 2 (vendedor é auto-preenchido, não é
+  // conteúdo do card) e do card 4 (linha de volume DEFAULT '1' x 'VOLUME' nasce
+  // vazia — parseVolumeItemsList devolve linha default quando não há dados).
+  const isDefaultVolumeRow = (r: any) =>
+    (Number(r?.quantidade) || 0) <= 1 &&
+    (Number(r?.peso) || 0) <= 0 &&
+    !String(r?.dimensao || '').trim() &&
+    ['VOLUME', ''].includes(
+      String(r?.tipo || '')
+        .trim()
+        .toUpperCase(),
+    )
   const proposalCardHasContent: Record<number, boolean> = {
     2:
       requesterName.trim() !== '' ||
@@ -1179,21 +1186,20 @@ export default function PropostaForm() {
       requesterPhone.trim() !== '' ||
       requesterWhatsapp.trim() !== '' ||
       requesterEmail.trim() !== '' ||
-      orderResponsible.trim() !== '' ||
       purchaseOrderNumber.trim() !== '' ||
       invoiceNumber.trim() !== '' ||
       invoiceType.trim() !== '' ||
       invoiceNotes.trim() !== '',
     3: items.length > 0,
     4:
-      frete.trim() !== '' ||
+      (frete.trim() !== '' && frete.trim().toUpperCase() !== 'FOB') ||
       transporteNome.trim() !== '' ||
       numeroColeta.trim() !== '' ||
       dataPedidoColeta.trim() !== '' ||
       nomeAtendente.trim() !== '' ||
       valorTransporte > 0 ||
       freteInclusoMercadoria ||
-      volumeItems.length > 0,
+      volumeItems.some((r) => !isDefaultVolumeRow(r)),
     5:
       paymentTerm.trim() !== '' ||
       paymentModality.trim() !== '' ||
@@ -1710,15 +1716,8 @@ export default function PropostaForm() {
         setNomeAtendente('')
         setValorTransporte(0)
         setFreteInclusoMercadoria(false)
-        setVolumeItems([
-          {
-            id: `vol-${Date.now()}-1`,
-            quantidade: 1,
-            peso: 0,
-            tipo: 'VOLUME',
-            dimensao: '',
-          },
-        ])
+        // [0.0.1278] linha de volume NASCE VAZIA (sem default '1' x 'VOLUME')
+        setVolumeItems([createEmptyVolumeItemRow()])
         // VENDEDOR (card 2) pré-preenchido com o vendedor logado (parte 3 do pacote):
         // busca o colaborador em `sellers` pelo e-mail ou vínculo user_account do
         // usuário autenticado; se não houver correspondência (ex.: admin/gerência),
