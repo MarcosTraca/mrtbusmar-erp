@@ -1790,6 +1790,15 @@ export async function exportOrderToPdf(
     if (neededF > condExtraH) condExtraH = neededF
   }
 
+  // [0.0.1256] altura PROPORCIONAL ao conteúdo: condExtraH já é a altura total
+  // necessária; a caixa vale o maior entre a base (70) e o necessário — com
+  // dizeres curtos fica compacta, com texto longo cresce até caber. O conteúdo
+  // da coluna ESQUERDA (nome em 2 linhas + nome fantasia) também participa do
+  // mínimo: nenhuma das duas colunas estoura a caixa.
+  // [0.0.1258] declarada AQUI (antes do balão, que usa condBoxH em balY) —
+  // estava após o 1º uso e o typecheck falhava (TS2448).
+  const condBoxH = Math.max(55, condExtraH, clientLeftNeeded)
+
   // [0.0.837/0.0.842] Balão NF CLIENTE (beneficiamento/remessa) — a linha
   // "Nota Fiscal: X (tipo)" do formulário entra DENTRO do balão (pedido do usuário)
   const clientInvoiceLines: Array<[string, string]> = []
@@ -1839,12 +1848,7 @@ export async function exportOrderToPdf(
   // a tabela de itens começa depois do mais baixo dos dois blocos.
   // [0.0.1254] a caixa cresce para comportar as linhas quebradas da coluna direita
   // (antes, texto quebrado "treipava" sobre a tabela de itens)
-  // [0.0.1256] altura PROPORCIONAL ao conteúdo: condExtraH já é a altura total
-  // necessária; a caixa vale o maior entre a base (70) e o necessário — com
-  // dizeres curtos fica compacta, com texto longo cresce até caber. O conteúdo
-  // da coluna ESQUERDA (nome em 2 linhas + nome fantasia) também participa do
-  // mínimo: nenhuma das duas colunas estoura a caixa.
-  const condBoxH = Math.max(55, condExtraH, clientLeftNeeded)
+  // [0.0.1256] altura PROPORCIONAL ao conteúdo (condBoxH, declarada acima).
   doc.drawRect({
     x: marginX,
     y: condBoxTopY,
