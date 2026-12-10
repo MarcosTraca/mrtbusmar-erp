@@ -1732,3 +1732,37 @@ export async function registerServiceOrderViewPublic(token: string): Promise<voi
     console.warn('Falha ao registrar visualização pública da OS:', err)
   }
 }
+
+/**
+ * [0.0.1294] Confirmação de recebimento do MATERIAL FINALIZADO pelo cliente na
+ * página pública (POST /backend/v1/mrt/os-confirm/:token) — o updateRule de
+ * service_orders permanece fechado; o hook server-side grava 'cliente_avisado'
+ * (normalizando legados 'avisado cliente'), sem rebaixar status posteriores
+ * (entregue/retirado/cancelada) e só a partir de PRONTA.
+ */
+export async function confirmOrderReceiptPublic(
+  token: string,
+): Promise<{ ok: boolean; changed: boolean; reason?: string; status?: string }> {
+  try {
+    const res = await pb.send<{
+      ok: boolean
+      changed: boolean
+      reason?: string
+      status?: string
+    }>('/backend/v1/mrt/os-confirm/' + encodeURIComponent(token), {
+      method: 'POST',
+      body: {},
+    })
+    return {
+      ok: !!res?.ok,
+      changed: !!res?.changed,
+      reason: res?.reason,
+      status: res?.status,
+    }
+  } catch (err: any) {
+    // 409 = material ainda não PRONTO; outros erros = falha de rede/servidor
+    const reason = err?.response?.reason || (err?.status === 409 ? 'material_not_ready' : undefined)
+    console.warn('Falha ao confirmar recebimento público da OS:', err)
+    return { ok: false, changed: false, reason }
+  }
+}

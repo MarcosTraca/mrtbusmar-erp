@@ -14,6 +14,7 @@ import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { useMessagingPermission } from '@/hooks/use-messaging-permission'
 import { useSendItemPermissions } from '@/hooks/useSendItemPermission'
 import type { SendItemKey } from '@/services/sendPermissions'
+import { EnvioMaterialFinalizadoCard } from '@/components/EnvioMaterialFinalizadoCard'
 
 /**
  * HUB ENVIOS — concentra os envios do sistema:
@@ -162,6 +163,9 @@ export function Envios() {
       </div>
 
       <div className="px-4 sm:px-6 py-6 max-w-5xl mx-auto">
+        {/* [0.0.1294] MATERIAL FINALIZADO — cartão próprio: OS + canal + destinatário + envio manual */}
+        <EnvioMaterialFinalizadoCard />
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {sendCards.map((card) => {
             const Icon = card.icon

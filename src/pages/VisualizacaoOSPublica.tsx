@@ -10,10 +10,11 @@ import {
   getCompanyLogoUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
-import { registerServiceOrderViewPublic } from '@/services/serviceOrders'
+import { registerServiceOrderViewPublic, confirmOrderReceiptPublic } from '@/services/serviceOrders'
 import { setOgMetaTags } from '@/lib/ogMetaTags'
 import { getCompanyAtendimentoLink } from '@/lib/companyContact'
-import { Loader2, FileText, Printer, Eye } from 'lucide-react'
+import { toUnifiedOrderStatus } from '@/lib/executionUnitStatus'
+import { Loader2, FileText, Printer, Eye, PackageCheck, CheckCircle2 } from 'lucide-react'
 
 /**
  * 0.0.803 — Página pública de visualização da OS pelo link /os/<token>
@@ -43,6 +44,10 @@ export default function VisualizacaoOSPublica() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [logoFailed, setLogoFailed] = useState(false)
+  // [0.0.1294] Confirmação de recebimento do MATERIAL FINALIZADO (Parte D)
+  const [confirming, setConfirming] = useState(false)
+  const [confirmed, setConfirmed] = useState(false)
+  const [confirmError, setConfirmError] = useState('')
 
   useEffect(() => {
     if (!token) {
@@ -197,6 +202,37 @@ export default function VisualizacaoOSPublica() {
   const client = (order as any).expand?.client
   const clientName = client?.name || client?.trade_name || order.solicitante || 'Cliente'
   const statusProducao = String(order.status || '').trim()
+
+  // [0.0.1294] PARTE C — Gate do MATERIAL FINALIZADO: o conteúdo só é exposto
+  // quando o status de execução da mercadoria é PRONTA/PRONTO (canônico 'pronta',
+  // legados 'finalizada'/'finalizado' normalizados por toUnifiedOrderStatus).
+  const isStatusPronta = toUnifiedOrderStatus(statusProducao) === 'pronta'
+  // [0.0.1294] PARTE D — Já confirmado (ou além)? Nunca reoferece o botão.
+  const isAlreadyConfirmed =
+    toUnifiedOrderStatus(statusProducao) === 'cliente_avisado' ||
+    toUnifiedOrderStatus(statusProducao) === 'entregue'
+
+  const handleConfirmReceipt = async () => {
+    if (!token || confirming || confirmed) return
+    setConfirming(true)
+    setConfirmError('')
+    try {
+      const res = await confirmOrderReceiptPublic(token)
+      if (res.changed) {
+        setConfirmed(true)
+        // Atualiza o status exibido no cabeçalho para CLIENTE AVISADO
+        setOrder((prev) => (prev ? { ...prev, status: 'cliente_avisado' } : prev))
+      } else if (res.reason === 'status_already_confirmed_or_beyond') {
+        setConfirmed(true)
+      } else {
+        setConfirmError('Não foi possível confirmar agora. Tente novamente.')
+      }
+    } catch (_) {
+      setConfirmError('Não foi possível confirmar agora. Tente novamente.')
+    } finally {
+      setConfirming(false)
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#F2F7FA] text-[#1B2A38] py-6 sm:py-10 px-3 sm:px-6 print:bg-white">
@@ -548,6 +584,69 @@ export default function VisualizacaoOSPublica() {
               </p>
             </div>
           )}
+
+        {/* [0.0.1294] PARTE C — MATERIAL FINALIZADO: só com status PRONTA/PRONTO.
+            Antes disso o cliente vê um aviso amigável ("material ainda em produção"). */}
+        {isStatusPronta ? (
+          <div className="px-6 py-5 border-t-2 border-emerald-500/60 bg-emerald-50/60 dark:bg-emerald-950/20">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 shrink-0">
+                <PackageCheck className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold uppercase text-[#1B2A38]">
+                  Material Finalizado — Pronto para Retirada
+                </p>
+                <p className="text-xs text-[#4A5D6E] mt-1">
+                  Seu material está finalizado e disponível para retirada ou despacho. Confirme o
+                  recebimento abaixo quando estiver com o material em mãos.
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="px-6 py-4 bg-[#F0F6FA] border-t border-[#EDF4E9] text-center text-[11px] text-[#6E7A68]">
+            Seu material ainda está em produção — assim que ficar pronto, avisaremos por aqui.
+          </div>
+        )}
+
+        {/* [0.0.1294] PARTE D — Confirmação de recebimento: muda a OS para CLIENTE AVISADO */}
+        {isStatusPronta && (
+          <div className="px-6 py-5 border-t border-[#EDF4E9] print:hidden">
+            {confirmed || isAlreadyConfirmed ? (
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/50 bg-emerald-50 px-4 py-3 text-emerald-700">
+                <CheckCircle2 className="h-5 w-5" />
+                <span className="text-sm font-bold uppercase">
+                  Recebimento confirmado — obrigado!
+                </span>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={handleConfirmReceipt}
+                  disabled={confirming}
+                  className="w-full h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-bold uppercase shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  {confirming ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-5 w-5" />
+                  )}
+                  {confirming ? 'CONFIRMANDO…' : 'CONFIRMAR RECEBIMENTO DO MATERIAL'}
+                </button>
+                <p className="text-[11px] text-[#6E7A68] text-center">
+                  Ao confirmar, sua Ordem de Serviço passa para o status CLIENTE AVISADO.
+                </p>
+                {confirmError && (
+                  <p className="text-[11px] text-[#C76A5A] text-center font-semibold">
+                    {confirmError}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Rodapé */}
         <div className="px-6 py-4 bg-[#F0F6FA] text-center text-[11px] text-[#6E7A68] flex items-center justify-center gap-1.5">
