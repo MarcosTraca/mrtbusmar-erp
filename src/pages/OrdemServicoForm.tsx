@@ -40,6 +40,7 @@ import {
   PackageOpen,
 } from 'lucide-react'
 import { CardNotesIndicator } from '@/components/CardNotesIndicator'
+import { InternalUseBadge } from '@/components/InternalUseBadge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9991,12 +9992,15 @@ export function OrdemServicoForm() {
                   >
                     <div className="flex items-start gap-2">
                       <div>
-                        <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
-                          6. Observações Técnicas & Produção
-                          <CardNotesIndicator
-                            visible={isSectionCollapsed(6) && !!orderCardHasContent[6]}
-                          />
-                        </h2>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
+                            6. Observações Técnicas & Produção
+                            <CardNotesIndicator
+                              visible={isSectionCollapsed(6) && !!orderCardHasContent[6]}
+                            />
+                          </h2>
+                          <InternalUseBadge />
+                        </div>
                         <p className="text-xs text-[#6E7A68]">
                           Instruções de corte, dobra, acabamento e inspeção fabril
                         </p>

@@ -49,6 +49,7 @@ import {
   Pencil,
 } from 'lucide-react'
 import { CardNotesIndicator } from '@/components/CardNotesIndicator'
+import { InternalUseBadge } from '@/components/InternalUseBadge'
 import {
   formatCurrencyBRL,
   formatCurrencyValue,
@@ -9607,9 +9608,12 @@ export default function PropostaForm() {
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
                 <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                   <div>
-                    <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
-                      7. OBSERVAÇÕES TÉCNICAS &amp; PRODUÇÃO
-                    </h2>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                        7. OBSERVAÇÕES TÉCNICAS &amp; PRODUÇÃO
+                      </h2>
+                      <InternalUseBadge />
+                    </div>
                     <p className="text-xs text-[#6E7A68] uppercase">
                       INSTRUÇÕES TÉCNICAS DE CORTE, ACABAMENTO E PRODUÇÃO
                     </p>
