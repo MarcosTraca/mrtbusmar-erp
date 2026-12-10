@@ -1,10 +1,9 @@
 import { Lock } from 'lucide-react'
 
 /**
- * Balão de aviso "Não Impresso / Uso Interno" (campo destinado somente a
- * Produção) — padrão da imagem de referência: pill arredondado com ícone de
- * cadeado, fundo vermelho vivo e letras brancas. Usado no card 7 da PS e no
- * card 6 da OS.
+ * Balão de aviso "Campo destinado somente a Produção" (uso interno) — pill
+ * arredondada com ícone de cadeado, fundo vermelho vivo e letras brancas.
+ * Usado no card 7 da PS e no card 6 da OS.
  */
 export function InternalUseBadge() {
   return (
@@ -13,7 +12,7 @@ export function InternalUseBadge() {
       title="Campo destinado somente a Produção — não sai na impressão"
     >
       <Lock className="h-3.5 w-3.5 text-white" aria-hidden="true" />
-      Não Impresso / Uso Interno
+      Campo destinado somente a Produção
     </span>
   )
 }
