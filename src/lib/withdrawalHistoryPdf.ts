@@ -1,0 +1,392 @@
+/**
+ * [0.0.1265] PDF dedicado do HISTÓRICO DE RETIRADAS da OS para ANEXO no
+ * envio/reenvio (checkbox INCLUIR HISTÓRICO DE RETIRADA do SendRecipientModal).
+ * Reusa o mesmo modelo de dados de osItemWithdrawal (withdrawals dentro do item)
+ * e segue a identidade visual da folha de impressão dedicada
+ * (WithdrawalHistoryPrintModal): cabeçalho institucional, tabela com cabeçalho
+ * azul institucional #2070A0/texto branco e rodapé de assinaturas.
+ *
+ * O anexo, na prática do envio rápido (wa.me/mailto não anexam arquivos), é
+ * GERADO E BAIXADO no momento da confirmação — mesmo comportamento do PDF da OS
+ * no formato "PDF anexado" do seletor do modal.
+ */
+import { SimplePdfDocument } from '@/lib/simplePdfEngine'
+import { formatDateTime2Digits } from '@/lib/formatters'
+import type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
+import type { ServiceOrderModel } from '@/services/serviceOrders'
+import type { ClientModel } from '@/services/clients'
+import type { CompanyProfileModel } from '@/services/companyProfile'
+
+export interface WithdrawalHistoryRow {
+  itemLabel: string
+  w: OsItemWithdrawal
+}
+
+type Rgb = [number, number, number]
+
+const COLOR_BLUE: Rgb = [0x20 / 255, 0x70 / 255, 0xa0 / 255]
+const COLOR_DARK: Rgb = [0x13, 0x19, 0x12]
+const COLOR_MUTED: Rgb = [0.42, 0.47, 0.41]
+const COLOR_BORDER: Rgb = [0.86, 0.91, 0.84]
+const COLOR_TOTAL_BG: Rgb = [0xeb / 255, 0xf3 / 255, 0xf8 / 255]
+
+/** Aceita items como array (modelo atual) ou string JSON (legado). */
+function normalizeItems(raw: unknown): any[] {
+  if (Array.isArray(raw)) return raw
+  if (typeof raw === 'string' && raw.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+/** Linhas consolidadas de retirada (item + registro) a partir da OS. */
+export function collectOrderWithdrawalRows(
+  order: ServiceOrderModel | null | undefined,
+): WithdrawalHistoryRow[] {
+  if (!order) return []
+  const rows: WithdrawalHistoryRow[] = []
+  normalizeItems((order as any).items).forEach((it: any, idx: number) => {
+    const label =
+      String(
+        it?.name || it?.description || `ITEM ${String(idx + 1).padStart(2, '0')}`,
+      ).toUpperCase() || `ITEM ${String(idx + 1).padStart(2, '0')}`
+    const withdrawals = Array.isArray(it?.withdrawals) ? it.withdrawals : []
+    for (const w of withdrawals) {
+      if (w && typeof w === 'object') rows.push({ itemLabel: label, w: w as OsItemWithdrawal })
+    }
+  })
+  return rows
+}
+
+/** Quebra simples por número de caracteres (coluna estreita da tabela). */
+function wrapSimple(text: string, maxChars: number, maxLines: number): string[] {
+  const clean = String(text || '').trim()
+  if (!clean) return ['—']
+  const words = clean.split(/\s+/)
+  const lines: string[] = []
+  let cur = ''
+  for (const word of words) {
+    const next = cur ? `${cur} ${word}` : word
+    if (next.length > maxChars && cur) {
+      lines.push(cur)
+      cur = word
+      if (lines.length === maxLines) break
+    } else {
+      cur = next
+    }
+  }
+  if (lines.length < maxLines && cur) lines.push(cur)
+  if (lines.length === maxLines) {
+    const last = lines[maxLines - 1]
+    if (last.length > maxChars)
+      lines[maxLines - 1] = `${last.slice(0, Math.max(1, maxChars - 3))}...`
+  }
+  return lines
+}
+
+function truncate(text: string, maxChars: number): string {
+  const clean = String(text || '').trim()
+  if (!clean) return '—'
+  return clean.length > maxChars ? `${clean.slice(0, Math.max(1, maxChars - 3))}...` : clean
+}
+
+function downloadPdfBytes(bytes: Uint8Array, filename: string) {
+  const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+}
+
+const COLUMNS = [
+  { label: 'ITEM', frac: 0.27, align: 'left' as const },
+  { label: 'QTD', frac: 0.07, align: 'center' as const },
+  { label: 'RESPONSÁVEL PELA RETIRADA', frac: 0.17, align: 'left' as const },
+  { label: 'CPF', frac: 0.14, align: 'left' as const },
+  { label: 'PLACA', frac: 0.1, align: 'left' as const },
+  { label: 'MARCADO POR', frac: 0.13, align: 'left' as const },
+  { label: 'DATA/HORA', frac: 0.12, align: 'left' as const },
+]
+
+/**
+ * Gera e baixa o PDF do HISTÓRICO DE RETIRADAS da OS (anexo do envio/reenvio).
+ * Não lança fora: erros de geração sobem para o consumidor tratar (toast).
+ */
+export async function exportOrderWithdrawalHistoryPdf(
+  order: ServiceOrderModel | null | undefined,
+  rows: WithdrawalHistoryRow[],
+  client?: ClientModel | null,
+  companyProfile?: CompanyProfileModel | null,
+  officialNumberParam?: string,
+): Promise<void> {
+  const doc = new SimplePdfDocument()
+  const marginX = 36
+  const contentWidth = doc.pageWidth - marginX * 2
+  let currentY = 40
+
+  const officialNumber = String(
+    officialNumberParam ||
+      (order as any)?.order_number_text ||
+      (order?.id ? `OS-${String(order.id).slice(0, 6).toUpperCase()}` : ''),
+  )
+  const safeNumber = officialNumber.replace(/[^a-zA-Z0-9_-]/g, '_') || 'OS'
+  const filename = `HISTORICO-RETIRADAS-${safeNumber}.pdf`
+
+  const companyTradeName = String(companyProfile?.trade_name || '')
+    .trim()
+    .toUpperCase()
+  const companyLegalName = String(companyProfile?.legal_name || '')
+    .trim()
+    .toUpperCase()
+  const companyName = companyTradeName || companyLegalName || 'MRT BUSMAR'
+  const clientName = String((client as any)?.trade_name || client?.name || '')
+    .trim()
+    .toUpperCase()
+  const printDate = formatDateTime2Digits(new Date())
+
+  // Cabeçalho institucional compacto (mesma leitura da folha de impressão)
+  doc.drawText({
+    text: companyName,
+    x: marginX,
+    y: currentY,
+    fontSize: 13,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: officialNumber || 'ORDEM DE SERVIÇO',
+    x: marginX + contentWidth - Math.min(120, officialNumber.length * 7 + 20),
+    y: currentY,
+    fontSize: 12,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+  currentY += 14
+  if (companyLegalName && companyTradeName && companyLegalName !== companyTradeName) {
+    doc.drawText({
+      text: companyLegalName,
+      x: marginX,
+      y: currentY,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+    currentY += 10
+  }
+  const subLine = `CLIENTE: ${clientName || '—'}   ·   EMITIDO EM: ${printDate}`
+  doc.drawText({
+    text: subLine,
+    x: marginX,
+    y: currentY,
+    fontSize: 8,
+    font: 'F1',
+    color: COLOR_DARK,
+  })
+  currentY += 14
+
+  // Faixa de título
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: 18,
+    fillColor: COLOR_TOTAL_BG,
+    strokeColor: COLOR_BLUE,
+    lineWidth: 0.5,
+  })
+  doc.drawText({
+    text: 'HISTÓRICO DE RETIRADAS',
+    x: marginX + 8,
+    y: currentY + 12,
+    fontSize: 9.5,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+  currentY += 26
+
+  const drawTableHeader = () => {
+    const headerH = 16
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: headerH,
+      fillColor: COLOR_BLUE,
+    })
+    let colX = marginX
+    for (const col of COLUMNS) {
+      const colW = contentWidth * col.frac
+      const textW = col.label.length * 4.4
+      const textX = col.align === 'center' ? colX + (colW - textW) / 2 : colX + 4
+      doc.drawText({
+        text: col.label,
+        x: textX,
+        y: currentY + 11,
+        fontSize: 7,
+        font: 'F2',
+        color: [1, 1, 1],
+      })
+      colX += colW
+    }
+    currentY += headerH
+  }
+
+  drawTableHeader()
+
+  let totalPieces = 0
+  for (const row of rows) {
+    const itemLines = wrapSimple(row.itemLabel, 30, 3)
+    const qty = Number(row.w.quantity) || 0
+    totalPieces += qty
+    const rowH = Math.max(22, itemLines.length * 9 + 8)
+
+    if (currentY + rowH > doc.pageHeight - 90) {
+      doc.addPage()
+      currentY = 36
+      drawTableHeader()
+    }
+
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: rowH,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+
+    const values: string[] = [
+      '',
+      truncate(String(qty), 8),
+      truncate(row.w.picked_up_by || '—', 20),
+      truncate((row.w as any).picked_up_cpf || '—', 18),
+      truncate((row.w as any).picked_up_placa || '—', 12),
+      truncate(row.w.marked_by_name || row.w.marked_by || '—', 18),
+      truncate(formatDateTime2Digits(row.w.marked_at) || '—', 18),
+    ]
+
+    let colX = marginX
+    for (let c = 0; c < COLUMNS.length; c++) {
+      const col = COLUMNS[c]
+      const colW = contentWidth * col.frac
+      if (c === 0) {
+        itemLines.forEach((line, li) => {
+          doc.drawText({
+            text: line,
+            x: colX + 4,
+            y: currentY + 9 + li * 9,
+            fontSize: 7.5,
+            font: 'F1',
+            color: COLOR_DARK,
+          })
+        })
+      } else {
+        const textW = values[c].length * 4.2
+        const textX = col.align === 'center' ? colX + Math.max(2, (colW - textW) / 2) : colX + 4
+        doc.drawText({
+          text: values[c],
+          x: textX,
+          y: currentY + 9,
+          fontSize: 7.5,
+          font: 'F1',
+          color: c === 1 ? COLOR_DARK : COLOR_MUTED,
+        })
+      }
+      colX += colW
+    }
+    currentY += rowH
+  }
+
+  // Linha de total
+  if (rows.length > 0) {
+    const totalH = 16
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth * (COLUMNS[0].frac + COLUMNS[1].frac),
+      height: totalH,
+      fillColor: COLOR_TOTAL_BG,
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'TOTAL DE PEÇAS',
+      x: marginX + 4,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawRect({
+      x: marginX + contentWidth * (COLUMNS[0].frac + COLUMNS[1].frac),
+      y: currentY,
+      width: contentWidth * (1 - COLUMNS[0].frac - COLUMNS[1].frac),
+      height: totalH,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: String(totalPieces),
+      x: marginX + contentWidth * (COLUMNS[0].frac + COLUMNS[1].frac) + 4,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    currentY += totalH
+  }
+
+  // Rodapé de assinaturas (mesmo padrão da folha de impressão)
+  if (currentY + 50 > doc.pageHeight - 40) {
+    doc.addPage()
+    currentY = 36
+  }
+  const signLineY = currentY + 34
+  const signW = contentWidth * 0.38
+  doc.drawLine({
+    x1: marginX,
+    y1: signLineY,
+    x2: marginX + signW,
+    y2: signLineY,
+    color: COLOR_DARK,
+    lineWidth: 0.8,
+  })
+  doc.drawText({
+    text: 'RESPONSÁVEL PELA ENTREGA',
+    x: marginX + 4,
+    y: signLineY + 10,
+    fontSize: 7,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  const sign2X = marginX + contentWidth - signW
+  doc.drawLine({
+    x1: sign2X,
+    y1: signLineY,
+    x2: marginX + contentWidth,
+    y2: signLineY,
+    color: COLOR_DARK,
+    lineWidth: 0.8,
+  })
+  doc.drawText({
+    text: 'RESPONSÁVEL PELA RETIRADA',
+    x: sign2X + 4,
+    y: signLineY + 10,
+    fontSize: 7,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  downloadPdfBytes(doc.buildPdf(), filename)
+}
