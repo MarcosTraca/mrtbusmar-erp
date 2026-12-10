@@ -8333,16 +8333,16 @@ export function OrdemServicoForm() {
                 >
                   <div className="flex items-start gap-2">
                     <div>
-                      <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                      <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
                         3. Transporte / Frete & Coleta
+                        <CardNotesIndicator
+                          visible={isSectionCollapsed(3) && !!orderCardHasContent[3]}
+                        />
                       </h2>
                       <p className="text-xs text-[#6E7A68]">
                         Modalidade de frete, transportadora e detalhamento de volumes
                       </p>
                     </div>
-                    <CardNotesIndicator
-                      visible={isSectionCollapsed(3) && !!orderCardHasContent[3]}
-                    />
                   </div>
                   {renderSectionToggle(3)}
                 </div>
@@ -8520,14 +8520,14 @@ export function OrdemServicoForm() {
                         <h2 className="font-serif italic font-bold text-lg uppercase text-[#2070A0] flex items-center gap-2">
                           <Truck className="h-5 w-5 text-[#2070A0]" />
                           TERCEIRIZADO
+                          <CardNotesIndicator
+                            visible={isSectionCollapsed(8) && !!orderCardHasContent[8]}
+                          />
                         </h2>
                         <p className="text-xs uppercase text-[#6E7A68]">
                           INFORMAÇÕES DE ENVIO E ACOMPANHAMENTO DO SERVIÇO TERCEIRIZADO
                         </p>
                       </div>
-                      <CardNotesIndicator
-                        visible={isSectionCollapsed(8) && !!orderCardHasContent[8]}
-                      />
                     </div>
                     <span className="text-[11px] font-bold text-[#185880] bg-[#EFF6FA] px-3 py-1 rounded-full border border-[#A5CBE3] uppercase self-start sm:self-auto">
                       SERVIÇO TERCEIRIZADO
@@ -9391,16 +9391,16 @@ export function OrdemServicoForm() {
                     >
                       <div className="flex items-start gap-2">
                         <div>
-                          <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E] dark:text-[#E2ECD8]">
+                          <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E] dark:text-[#E2ECD8] flex items-center gap-2">
                             FINANCEIRO / CONTAS A RECEBER
+                            <CardNotesIndicator
+                              visible={isSectionCollapsed(9) && !!orderCardHasContent[9]}
+                            />
                           </h2>
                           <p className="text-xs uppercase text-[#6E7A68] dark:text-[#8E9D88]">
                             ACOMPANHAMENTO DE PARCELAS E TÍTULOS VINCULADOS A ESTA ORDEM DE SERVIÇO
                           </p>
                         </div>
-                        <CardNotesIndicator
-                          visible={isSectionCollapsed(9) && !!orderCardHasContent[9]}
-                        />
                       </div>
 
                       {renderSectionToggle(9)}
@@ -9593,17 +9593,17 @@ export function OrdemServicoForm() {
                   >
                     <div className="flex items-start gap-2">
                       <div>
-                        <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                        <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
                           5. Anexos e Documentações
+                          <CardNotesIndicator
+                            visible={isSectionCollapsed(5) && !!orderCardHasContent[5]}
+                          />
                         </h2>
                         <p className="text-xs text-[#6E7A68]">
                           Quatro blocos independentes: Desenhos e Projetos, Nota do cliente,
                           Comprovantes e Docs
                         </p>
                       </div>
-                      <CardNotesIndicator
-                        visible={isSectionCollapsed(5) && !!orderCardHasContent[5]}
-                      />
                     </div>
                     {renderSectionToggle(5)}
                   </div>
@@ -9681,8 +9681,11 @@ export function OrdemServicoForm() {
                   >
                     <div className="flex items-start gap-2">
                       <div>
-                        <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                        <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
                           6. Observações Técnicas & Produção
+                          <CardNotesIndicator
+                            visible={isSectionCollapsed(6) && !!orderCardHasContent[6]}
+                          />
                         </h2>
                         <p className="text-xs text-[#6E7A68]">
                           Instruções de corte, dobra, acabamento e inspeção fabril
@@ -9740,9 +9743,6 @@ export function OrdemServicoForm() {
                           <X className="h-3.5 w-3.5" />
                         )}
                       </button>
-                      <CardNotesIndicator
-                        visible={isSectionCollapsed(6) && !!orderCardHasContent[6]}
-                      />
                       {renderSectionToggle(6)}
                     </div>
                   </div>
@@ -9784,14 +9784,14 @@ export function OrdemServicoForm() {
                         <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
                           <MessageCircle className="h-5 w-5 text-[#5B8C51]" />
                           8. COMENTÁRIOS INTERNOS
+                          <CardNotesIndicator
+                            visible={isSectionCollapsed(10) && !!orderCardHasContent[10]}
+                          />
                         </h2>
                         <p className="text-xs text-[#6E7A68]">
                           Anotações internas da equipe (não visíveis para o cliente)
                         </p>
                       </div>
-                      <CardNotesIndicator
-                        visible={isSectionCollapsed(10) && !!orderCardHasContent[10]}
-                      />
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -10050,15 +10050,15 @@ export function OrdemServicoForm() {
                         <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
                           <HeartHandshake className="h-5 w-5 text-[#5B8C51]" />
                           7. PÓS-VENDA & ACOMPANHAMENTO (CRM)
+                          <CardNotesIndicator
+                            visible={isSectionCollapsed(7) && !!orderCardHasContent[7]}
+                          />
                         </h2>
                         <p className="text-xs text-[#6E7A68]">
                           HISTÓRICO DE CONTATOS PÓS-ENTREGA, SATISFAÇÃO DO CLIENTE E REGISTRO DE
                           OCORRÊNCIAS
                         </p>
                       </div>
-                      <CardNotesIndicator
-                        visible={isSectionCollapsed(7) && !!orderCardHasContent[7]}
-                      />
                     </div>
 
                     <div className="flex items-center gap-2">
