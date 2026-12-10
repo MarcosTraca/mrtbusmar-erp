@@ -247,6 +247,8 @@ export interface ServiceProposalModel extends RecordModel {
   internal_comments?: ProposalInternalComment[] | string
   // [0.0.790] destinos de impressão das seções 7 (OBSERVAÇÕES TÉCNICAS & PRODUÇÃO) e 8 (COMENTÁRIOS INTERNOS)
   print_observacoes?: boolean
+  client_observations?: string
+  print_client_observations?: boolean
   print_comentarios?: boolean
   value_composition?: ValueCompositionData | string
   notes?: string
@@ -689,7 +691,7 @@ export async function getServiceProposals(
   // abertura de registro individual (getServiceProposalById) NÃO muda: continua
   // baixando tudo, inclusive anexos legados.
   const PROPOSAL_LIST_FIELDS =
-    'id,number,client,status,items,total,valid_until,notes,responsible,created,updated,issue_date,delivery_forecast,service_type,ref_order_number,payment_term,installments_data,authorization_status,order_responsible,purchase_order_number,invoice_number,invoice_type,execution_deadline,commercial_status,proposal_seq,proposal_year,rating,rating_comment,rating_date,frete,requester_name,requester_contact,requester_phone,requester_email,share_token,local_execucao,fornecedor_terceirizado,client_response,client_response_date,rejection_reason,client_response_ip,value_composition,client_response_channel,invoice_notes,frete_tipo_terceirizado,frete_terceirizado_nome,frete_terceirizado_placa,frete_terceirizado_cpf,frete_terceirizado_telefone,show_installments_on_print,read_at,cancelled_by_name,cancelled_authorized_by,credit_requested_by,credit_requested_by_name,credit_requested_at,credit_reviewed_by_name,credit_reviewed_at,cancel_reason,transporte_id,transporte_nome,numero_coleta,data_pedido_coleta,nome_atendente,valor_transporte,quant_volumes,peso_por_volume,total_volume,total_peso,volume_items,transporte_dados,frete_incluso_mercadoria,pedido_coleta,coleta_contato_nome,coleta_contato_telefone,coleta_cep,coleta_endereco,coleta_numero,coleta_complemento,coleta_bairro,coleta_cidade,coleta_uf,coleta_data_hora_desejada,coleta_observacoes,frete_tipo_veiculo,frete_motorista_nome,frete_motorista_cpf_cnh,frete_motorista_telefone,payment_modality,card_brand,payment_modalities,print_observacoes,print_comentarios,payment_method_id'
+    'id,number,client,status,items,total,valid_until,notes,responsible,created,updated,issue_date,delivery_forecast,service_type,ref_order_number,payment_term,installments_data,authorization_status,order_responsible,purchase_order_number,invoice_number,invoice_type,execution_deadline,commercial_status,proposal_seq,proposal_year,rating,rating_comment,rating_date,frete,requester_name,requester_contact,requester_phone,requester_email,share_token,local_execucao,fornecedor_terceirizado,client_response,client_response_date,rejection_reason,client_response_ip,value_composition,client_response_channel,invoice_notes,frete_tipo_terceirizado,frete_terceirizado_nome,frete_terceirizado_placa,frete_terceirizado_cpf,frete_terceirizado_telefone,show_installments_on_print,read_at,cancelled_by_name,cancelled_authorized_by,credit_requested_by,credit_requested_by_name,credit_requested_at,credit_reviewed_by_name,credit_reviewed_at,cancel_reason,transporte_id,transporte_nome,numero_coleta,data_pedido_coleta,nome_atendente,valor_transporte,quant_volumes,peso_por_volume,total_volume,total_peso,volume_items,transporte_dados,frete_incluso_mercadoria,pedido_coleta,coleta_contato_nome,coleta_contato_telefone,coleta_cep,coleta_endereco,coleta_numero,coleta_complemento,coleta_bairro,coleta_cidade,coleta_uf,coleta_data_hora_desejada,coleta_observacoes,frete_tipo_veiculo,frete_motorista_nome,frete_motorista_cpf_cnh,frete_motorista_telefone,payment_modality,card_brand,payment_modalities,print_observacoes,print_comentarios,client_observations,print_client_observations,payment_method_id'
 
   const options: {
     sort: string
@@ -1697,6 +1699,12 @@ export async function createMirrorServiceOrder(
       typeof proposal.print_observacoes === 'boolean' ? proposal.print_observacoes : true,
     print_comentarios:
       typeof proposal.print_comentarios === 'boolean' ? proposal.print_comentarios : false,
+    // Observações Cliente da PS são copiadas para a OS gerada (texto + flag de impressão)
+    client_observations: proposal.client_observations || '',
+    print_client_observations:
+      typeof proposal.print_client_observations === 'boolean'
+        ? proposal.print_client_observations
+        : true,
     value_composition: valueComp,
     payment_term: proposal.payment_term,
     // [0.0.986] espelha a referência à forma cadastrada na OS gerada

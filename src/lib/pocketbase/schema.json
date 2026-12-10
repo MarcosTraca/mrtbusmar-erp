@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T11:35:59.632Z",
+  "generatedAt": "2026-12-10T11:53:10.211Z",
   "collections": [
     {
       "name": "users",
@@ -1862,6 +1862,18 @@
           "type": "file",
           "required": false,
           "system": false
+        },
+        {
+          "name": "client_observations",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "print_client_observations",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -2460,6 +2472,18 @@
         {
           "name": "payment_method_id",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "client_observations",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "print_client_observations",
+          "type": "bool",
           "required": false,
           "system": false
         }
