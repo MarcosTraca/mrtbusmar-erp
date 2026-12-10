@@ -1031,6 +1031,12 @@ export async function createServiceProposal(
 
   const shareToken = data.share_token || (await generateUniqueShareToken())
 
+  // [0.0.1286] Toggle SAIR NA IMPRESSÃO do card OBSERVAÇÕES CLIENTE nasce MARCADO:
+  // nenhum caminho de CREATE grava false por padrão — sem escolha explícita
+  // (boolean), o registro é criado com true.
+  const printClientObs =
+    typeof data.print_client_observations === 'boolean' ? data.print_client_observations : true
+
   const showInstPrint =
     typeof data.show_installments_on_print === 'boolean'
       ? data.show_installments_on_print
@@ -1045,6 +1051,8 @@ export async function createServiceProposal(
     proposal_seq: proposalSeq,
     proposal_year: proposalYear,
     share_token: shareToken,
+    // [0.0.1286] default MARCADO no CREATE — nunca false silencioso
+    print_client_observations: printClientObs,
   }
 
   if (payload.items !== undefined) {
@@ -1195,6 +1203,13 @@ export async function updateServiceProposal(
   if (payload.commercial_status) {
     const { normalizeCommercialStatusName } = await import('./commercialStatuses')
     payload.commercial_status = normalizeCommercialStatusName(payload.commercial_status)
+  }
+
+  // [0.0.1286] UPDATE nunca apaga a flag do card OBSERVAÇÕES CLIENTE: sem o campo
+  // no payload (salvos parciais, toggles, ações de status), o bool do banco é
+  // mantido como está — nada de false silencioso em updates que não tocam no card.
+  if (payload.print_client_observations === undefined) {
+    delete payload.print_client_observations
   }
 
   const updated = await pb
@@ -1700,6 +1715,7 @@ export async function createMirrorServiceOrder(
     print_comentarios:
       typeof proposal.print_comentarios === 'boolean' ? proposal.print_comentarios : false,
     // Observações Cliente da PS são copiadas para a OS gerada (texto + flag de impressão)
+    // [0.0.1286] origem null/undefined → OS nasce com o toggle MARCADO (true)
     client_observations: proposal.client_observations || '',
     print_client_observations:
       typeof proposal.print_client_observations === 'boolean'
@@ -1908,6 +1924,13 @@ export async function duplicateServiceProposal(
     attachments_data: attachments.map((att) => ({ ...att })),
     internal_comments: internalComments.map((c) => ({ ...c })),
     notes: sourceProposal.notes || '',
+    // [0.0.1286] duplicação carrega o card OBSERVAÇÕES CLIENTE; sem escolha
+    // explícita na origem (null/undefined), nasce MARCADO (true)
+    client_observations: sourceProposal.client_observations || '',
+    print_client_observations:
+      typeof sourceProposal.print_client_observations === 'boolean'
+        ? sourceProposal.print_client_observations
+        : true,
     responsible: responsibleName || 'Comercial',
   }
 

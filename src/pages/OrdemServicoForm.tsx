@@ -3035,8 +3035,15 @@ export function OrdemServicoForm() {
         setNotes(ord.notes || '')
         // [0.0.1284] Card OBSERVAÇÕES CLIENTE: carga — toggle default MARCADO
         // (carga com !== false, mesmo padrão do card 6 e do card 35 da PS)
-        setClientObservations(ord.client_observations || '')
-        setPrintClientObservations(ord.print_client_observations !== false)
+        // [0.0.1286] false SEM texto = registro criado antes do card (bool novo
+        // autopreenchido com false) — NÃO foi escolha do usuário: volta a MARCADO,
+        // para o próximo save persistir true. Uncheck de verdade só é respeitado
+        // quando há texto no card.
+        const loadedClientObs = ord.client_observations || ''
+        setClientObservations(loadedClientObs)
+        setPrintClientObservations(
+          loadedClientObs.trim() !== '' ? ord.print_client_observations !== false : true,
+        )
         // [0.0.793] toggles de impressão + comentários internos (espelho da proposta):
         // observações saem por padrão quando o campo não existe (OS antigas)
         setPrintObservacoes(ord.print_observacoes !== false)
@@ -5773,8 +5780,9 @@ export function OrdemServicoForm() {
         print_observacoes: printObservacoes,
         print_comentarios: printComentarios,
         // [0.0.1284] duplicação leva o card OBSERVAÇÕES CLIENTE
+        // [0.0.1286] origem sem o bool (legado) → cópia nasce MARCADA
         client_observations: clientObservations,
-        print_client_observations: printClientObservations,
+        print_client_observations: printClientObservations !== false,
         // [0.0.800] duplicação leva o toggle SAIR NA DISTRIBUIÇÃO
         print_distribuicao: printDistribuicao,
         // [0.0.1176] duplicação: anexos do card 5 seguem para a cópia SEM base64 —
@@ -5992,7 +6000,7 @@ export function OrdemServicoForm() {
       print_comentarios: printComentarios,
       internal_comments: internalComments,
       client_observations: clientObservations,
-      print_client_observations: printClientObservations,
+      print_client_observations: printClientObservations !== false,
       items,
       installments_data: installments,
       id: id || 'nova',

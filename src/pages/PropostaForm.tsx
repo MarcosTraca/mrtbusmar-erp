@@ -1503,8 +1503,15 @@ export default function PropostaForm() {
             setPrintObservacoes(prop.print_observacoes !== false)
             setPrintComentarios(prop.print_comentarios === true)
             // [0.0.1283] Observações Cliente da PS (default de impressão: sai)
-            setClientObservations(prop.client_observations || '')
-            setPrintClientObservations(prop.print_client_observations !== false)
+            // [0.0.1286] false SEM texto = registro criado antes do card (o PocketBase
+            // autopreencheu o bool novo com false) — NÃO foi escolha do usuário:
+            // volta a MARCADO, para o próximo save persistir true. Uncheck de
+            // verdade só é respeitado quando há texto no card.
+            const loadedClientObs = prop.client_observations || ''
+            setClientObservations(loadedClientObs)
+            setPrintClientObservations(
+              loadedClientObs.trim() !== '' ? prop.print_client_observations !== false : true,
+            )
 
             // 3.1 Composição de Valores (padronizado com parseValueComposition)
             try {
@@ -3468,8 +3475,9 @@ export default function PropostaForm() {
         print_observacoes: printObservacoes,
         print_comentarios: printComentarios,
         // [0.0.1283] Observações Cliente também vão na duplicação da PS
+        // [0.0.1286] origem sem o bool (legado) → cópia nasce MARCADA
         client_observations: clientObservations,
-        print_client_observations: printClientObservations,
+        print_client_observations: printClientObservations !== false,
         value_composition: {
           materialValue: totalMaterialSum,
           serviceValues: serviceCosts,
@@ -3906,8 +3914,9 @@ export default function PropostaForm() {
         print_observacoes: printObservacoes,
         print_comentarios: printComentarios,
         // [0.0.1283] Observações Cliente da PS (texto máx 20000 + flag de impressão)
+        // [0.0.1286] false só sai do payload se o usuário desmarcou de propósito
         client_observations: clientObservations.trim(),
-        print_client_observations: printClientObservations,
+        print_client_observations: printClientObservations !== false,
         responsible: user?.name || user?.email || 'Comercial',
       }
 
@@ -4847,7 +4856,7 @@ export default function PropostaForm() {
       print_observacoes: printObservacoes,
       print_comentarios: printComentarios,
       client_observations: clientObservations,
-      print_client_observations: printClientObservations,
+      print_client_observations: printClientObservations !== false,
       id: id || 'nova',
       created: proposalRecord?.created || new Date().toISOString(),
       updated: new Date().toISOString(),

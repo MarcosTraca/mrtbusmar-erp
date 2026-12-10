@@ -910,6 +910,11 @@ export async function createServiceOrder(
     number: orderNumber,
     order_seq: orderSeq,
     order_year: orderYear,
+    // [0.0.1286] Toggle SAIR NA IMPRESSÃO do card OBSERVAÇÕES DO CLIENTE nasce
+    // MARCADO: sem escolha explícita (boolean), o CREATE grava true — nunca
+    // false silencioso (era a causa do registro sair desmarcado ao reabrir).
+    print_client_observations:
+      typeof data.print_client_observations === 'boolean' ? data.print_client_observations : true,
   }
 
   if (payload.items !== undefined) {
@@ -996,6 +1001,13 @@ export async function updateServiceOrder(
   // [0.0.904] retiradas parciais: serializa o histórico antes de gravar
   if (payload.item_withdrawals !== undefined && typeof payload.item_withdrawals !== 'string') {
     payload.item_withdrawals = serializeOrderWithdrawals(payload.item_withdrawals)
+  }
+
+  // [0.0.1286] UPDATE nunca apaga a flag do card OBSERVAÇÕES DO CLIENTE: sem o
+  // campo no payload (salvos parciais, ações de status, retiradas), o bool do
+  // banco é mantido como está — nada de false silencioso.
+  if (payload.print_client_observations === undefined) {
+    delete payload.print_client_observations
   }
 
   const updated = await pb.collection('service_orders').update<ServiceOrderModel>(id, payload, {
