@@ -1531,7 +1531,9 @@ export async function exportOrderToPdf(
   currentY += 8
 
   // 2. DADOS DO CLIENTE & CONDIÇÕES DA OS
-  const clientBoxH = 70
+  // [0.0.1256] altura base MÍNIMA (a caixa final = max(clientBoxH, condExtraH,
+  // clientLeftNeeded) — proporcional ao texto: pouco texto = caixa compacta).
+  const clientBoxH = 55
   doc.drawRect({
     x: marginX,
     y: currentY,
@@ -1589,6 +1591,9 @@ export async function exportOrderToPdf(
   // Linhas abaixo descem só o necessário quando o nome ocupa duas linhas
   const clientNameShift = (clientNameLines.length - 1) * clientNameLineH + tradeNameShift
 
+  // [0.0.1256] o CNPJ/INSC e o endereço (maxLines:1) podem sair do espaço da caixa
+  // base quando o nome quebra em 2 linhas — passam a participar da altura mínima.
+  const clientLeftNeeded = 36 + clientNameShift + 12
   const clientDoc = client?.cnpj ? `CNPJ: ${client.cnpj}` : client?.cpf ? `CPF: ${client.cpf}` : ''
   // [0.0.1059] INSC. ESTADUAL junto ao CNPJ na OS também (mesma regra da PS).
   const clientStateReg = client?.state_registration
@@ -1671,8 +1676,11 @@ export async function exportOrderToPdf(
     color: COLOR_BLUE,
   })
 
-  // Altura extra que a coluna direita precisa além do clientBoxH (70): as linhas
-  // quebradas em 2+ linhas empurram o início da tabela de itens (item 3).
+  // Altura TOTAL necessária para a coluna direita (a partir do topo da caixa):
+  // cada bloco atualiza com (condY - currentY + 4) e guardamos o maior valor.
+  // [0.0.1256] a caixa final passa a ser max(clientBoxH, condTotalNeeded) —
+  // ANTES era clientBoxH + condExtraH, o que somava a base 70 duas vezes e
+  // deixava a caixa altíssima mesmo com pouco texto (relato do usuário).
   let condExtraH = 0
   // cursor Y da coluna direita — cada bloco avança a partir dele
   let condY = currentY + 25
@@ -1835,7 +1843,12 @@ export async function exportOrderToPdf(
   // a tabela de itens começa depois do mais baixo dos dois blocos.
   // [0.0.1254] a caixa cresce para comportar as linhas quebradas da coluna direita
   // (antes, texto quebrado "treipava" sobre a tabela de itens)
-  const condBoxH = Math.max(clientBoxH, clientBoxH + condExtraH)
+  // [0.0.1256] altura PROPORCIONAL ao conteúdo: condExtraH já é a altura total
+  // necessária; a caixa vale o maior entre a base (70) e o necessário — com
+  // dizeres curtos fica compacta, com texto longo cresce até caber. O conteúdo
+  // da coluna ESQUERDA (nome em 2 linhas + nome fantasia) também participa do
+  // mínimo: nenhuma das duas colunas estoura a caixa.
+  const condBoxH = Math.max(clientBoxH, condExtraH, clientLeftNeeded)
   doc.drawRect({
     x: marginX,
     y: currentY,

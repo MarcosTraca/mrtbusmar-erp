@@ -226,7 +226,7 @@ import {
   fetchCurrentUserWorkShift,
 } from '@/lib/sendingSchedule'
 import { getProductionUnits, type ProductionUnitModel } from '@/services/production'
-import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
+import { HEADER_BTN_CLASS, HEADER_BTN_STYLE, HEADER_ICON_BTN_CLASS } from '@/lib/headerActionStyles'
 import {
   normalizeWaNumber,
   isValidWaNumber,
@@ -5726,6 +5726,22 @@ export default function PropostaForm() {
 
           {/* Botões de Ação no Topo: WhatsApp, E-mail, Imprimir e Duplicar SÓ COM ÍCONES */}
           <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
+            {/* [0.0.1256] ÍCONE VOLTAR À LISTA — 1º da linha de ações, à esquerda do
+                balão de comentário (WhatsApp), na posição marcada pelo usuário
+                (mesmo padrão do cabeçalho da OS, ~5908-5920). */}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => navigate('/propostas')}
+              className={HEADER_ICON_BTN_CLASS}
+              style={HEADER_BTN_STYLE}
+              title="Voltar para a lista de propostas"
+              aria-label="Voltar para a lista de propostas"
+            >
+              <ArrowLeft className="h-4 w-4 text-white" style={{ color: '#FFFFFF' }} />
+            </Button>
+
             {/* Botão EDITAR no topo quando em modo visualização somente-leitura */}
             {isReadOnly && id && (
               <Button
