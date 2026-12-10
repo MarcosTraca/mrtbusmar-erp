@@ -11,18 +11,18 @@ import {
 } from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/hooks/use-toast'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import {
-  listServiceOrders,
+  getServiceOrders,
   getOrderPublicUrl,
   buildOrderFinishedWhatsAppUrl,
   buildOrderFinishedMailtoUrl,
 } from '@/services/serviceOrders'
+import type { ServiceOrderModel } from '@/services/serviceOrders'
 import { getDocumentTextByKey } from '@/services/documentTexts'
-import { getClientById } from '@/services/clients'
+import { getClientById, type ClientModel } from '@/services/clients'
 import { toUnifiedOrderStatus, getUnifiedOrderStatusLabel } from '@/lib/executionUnitStatus'
 import { collectClientRecipients } from '@/lib/clientRecipients'
-import type { ClientModel, ServiceOrderModel } from '@/services/serviceProposals'
 
 interface EnvioMaterialFinalizadoCardProps {
   className?: string
@@ -61,8 +61,8 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
     setLoadingOrders(true)
     try {
       // Lista com client expandido; ordena PRONTA/PRONTO primeiro (material finalizado)
-      const list = await listServiceOrders({ page: 1, perPage: 200 })
-      const normalized = (list.items || []).map((o: any) => ({
+      const list = await getServiceOrders()
+      const normalized = (list || []).map((o: any) => ({
         ...o,
         _canon: toUnifiedOrderStatus(o.status),
       }))
