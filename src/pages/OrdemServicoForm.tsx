@@ -704,10 +704,6 @@ export function OrdemServicoForm() {
   // do card 6/observações técnicas e da PS: carga com !== false).
   const [clientObservations, setClientObservations] = useState<string>('')
   const [printClientObservations, setPrintClientObservations] = useState<boolean>(true)
-  // [0.0.1289] NOTAS — AVISO DE FINALIZAÇÃO/RETIRADA: texto editável a qualquer
-  // momento, depois enviado ao cliente por link público (fatias 2 e 3). Campo
-  // próprio da OS (finalization_notes), separado das notas técnicas (notes).
-  const [finalizationNotes, setFinalizationNotes] = useState<string>('')
 
   // [0.0.793] Toggles de impressão + comentários internos (espelho da proposta):
   // observações técnicas SAEM na impressão por padrão (true); comentários internos
@@ -3037,8 +3033,6 @@ export function OrdemServicoForm() {
         )
         isLinkedPropostaSemQuitacaoRef.current =
           Boolean((ord.ref_proposal_number || '').trim()) && !(loadedModality || '').trim()
-        // [0.0.1289] NOTAS — AVISO DE FINALIZAÇÃO/RETIRADA: carrega o texto já gravado
-        setFinalizationNotes(ord.finalization_notes || '')
         setNotes(ord.notes || '')
         // [0.0.1284] Card OBSERVAÇÕES CLIENTE: carga — toggle default MARCADO
         // (carga com !== false, mesmo padrão do card 6 e do card 35 da PS)
@@ -5236,8 +5230,6 @@ export function OrdemServicoForm() {
         payment_modalities: selectedQuitacaoFormas.map((f) => MODALITY_BY_FORMA[f] || f),
         card_brand: cardBrand,
         notes: notes.trim(),
-        // [0.0.1289] NOTAS — AVISO DE FINALIZAÇÃO/RETIRADA: texto viaja no save principal
-        finalization_notes: finalizationNotes,
         // [0.0.793] toggles de impressão + comentários internos (service serializa o array)
         print_observacoes: printObservacoes,
         print_comentarios: printComentarios,
@@ -5785,8 +5777,6 @@ export function OrdemServicoForm() {
         // [0.0.771] duplicação leva a lista completa de formas de quitação
         payment_modalities: selectedQuitacaoFormas.map((f) => MODALITY_BY_FORMA[f] || f),
         card_brand: cardBrand,
-        // [0.0.1289] duplicação leva o aviso de finalização/retirada
-        finalization_notes: finalizationNotes,
         notes: notes.trim(),
         // [0.0.793] duplicação leva os toggles de impressão e os comentários internos
         print_observacoes: printObservacoes,
@@ -6008,8 +5998,6 @@ export function OrdemServicoForm() {
       total: totalAmount,
       issue_date: issueDate,
       notes,
-      // [0.0.1289] contexto do PDF leva o aviso de finalização/retirada (uso fatia 2)
-      finalization_notes: finalizationNotes,
       print_observacoes: printObservacoes,
       print_comentarios: printComentarios,
       internal_comments: internalComments,
@@ -10192,29 +10180,6 @@ export function OrdemServicoForm() {
                         onChange={setNotes}
                         className="rounded-xl border-[#DCE8D6] text-xs"
                       />
-                      {/* [0.0.1289] NOTAS — AVISO DE FINALIZAÇÃO/RETIRADA: campo editável
-                          a qualquer momento; depois vai ao cliente por link público
-                          (fatias 2 e 3). Texto SEPARADO das notas técnicas. */}
-                      <div className="pt-3 mt-2 border-t border-[#EDF4E9] space-y-1.5">
-                        <Label
-                          htmlFor="finalization_notes"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          Aviso de Finalização / Retirada
-                        </Label>
-                        <p className="text-[11px] text-[#6E7A68]">
-                          Mensagem enviada ao cliente avisando da finalização/retirada — diferente
-                          das notas técnicas acima. Será enviada por link público.
-                        </p>
-                        <AutoGrowingTextarea
-                          id="finalization_notes"
-                          minRows={3}
-                          placeholder="Ex.: Sua mercadoria está pronta! Retirada de segunda a sexta, das 8h às 17h..."
-                          value={finalizationNotes}
-                          onChange={setFinalizationNotes}
-                          className="rounded-xl border-[#DCE8D6] text-xs"
-                        />
-                      </div>
                     </div>
                   )}
                 </div>
