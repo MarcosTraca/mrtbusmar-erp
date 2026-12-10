@@ -1168,6 +1168,47 @@ export default function PropostaForm() {
     attId: string
   } | null>(null)
 
+  // [0.0.1261] Indicador visual "i" nos cabeçalhos dos cards MINIMIZADOS com conteúdo:
+  // apenas visual (não altera dados nem salvamento). Conteúdo por card da PS:
+  // 2 = solicitante/pedido/faturamento, 3 = itens, 4 = transporte/frete, 5 = condição
+  // de pagamento, 6 = anexos, 7 = observações técnicas, 8 = comentários internos.
+  const proposalCardHasContent: Record<number, boolean> = {
+    2:
+      requesterName.trim() !== '' ||
+      requesterContact.trim() !== '' ||
+      requesterPhone.trim() !== '' ||
+      requesterWhatsapp.trim() !== '' ||
+      requesterEmail.trim() !== '' ||
+      orderResponsible.trim() !== '' ||
+      purchaseOrderNumber.trim() !== '' ||
+      invoiceNumber.trim() !== '' ||
+      invoiceType.trim() !== '' ||
+      invoiceNotes.trim() !== '',
+    3: items.length > 0,
+    4:
+      frete.trim() !== '' ||
+      transporteNome.trim() !== '' ||
+      numeroColeta.trim() !== '' ||
+      dataPedidoColeta.trim() !== '' ||
+      nomeAtendente.trim() !== '' ||
+      valorTransporte > 0 ||
+      freteInclusoMercadoria ||
+      volumeItems.length > 0,
+    5:
+      paymentTerm.trim() !== '' ||
+      paymentModality.trim() !== '' ||
+      cardBrand.trim() !== '' ||
+      installments.length > 0,
+    6:
+      drawingsAttachments.length > 0 ||
+      fiscalAttachments.length > 0 ||
+      receiptAttachments.length > 0 ||
+      clientDocsAttachments.length > 0 ||
+      financeLinkedAttachments.length > 0,
+    7: notes.trim() !== '',
+    8: internalComments.length > 0 || newCommentText.trim() !== '',
+  }
+
   // Abas do formulário: 'dados' (padrão) e 'historico'
   const [activeFormTab, setActiveFormTab] = useState<'dados' | 'historico'>('dados')
   const [proposalHistoryList, setProposalHistoryList] = useState<ProposalHistoryModel[]>([])
@@ -6206,7 +6247,7 @@ export default function PropostaForm() {
                             placeholder="DIGITE O NOME DO CLIENTE OU SELECIONE NA LISTA..."
                             disabled={effectiveReadOnly}
                             showBadges={true}
-                            highlight={true}
+                            highlightClient
                           />
                         </div>
 
