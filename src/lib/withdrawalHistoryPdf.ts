@@ -8,11 +8,10 @@
  * CLIENTE, barra "HISTORICO DE RETIRADAS" azul-claro e tabela com cabeçalho
  * azul institucional #2070A0/texto branco em maiúsculas.
  *
- * [0.0.1272] ANEXO DE VERDADE: o PDF sai na MESMA mensagem do envio quando o
- * dispositivo suporta compartilhar arquivos (Web Share API com File — WhatsApp
- * Web/mobile e clientes de e-mail recebem o PDF anexado). Sem suporte, o arquivo
- * é baixado e o aviso orienta a anexá-lo à mensagem aberta — wa.me/mailto puros
- * não conseguem anexar arquivos.
+ * [0.0.1273] A entrega do PDF junto à mensagem (Web Share com arquivo / download
+ * para anexo manual) vive em withdrawalHistorySend.ts: aqui o gerador expõe
+ * buildOrderWithdrawalHistoryPdf (bytes puros) e, por compatibilidade com os
+ * consumidores atuais, mantém exportOrderWithdrawalHistoryPdf (baixa o arquivo).
  */
 import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
 import { formatDateTime2Digits, formatDate2Digits } from '@/lib/formatters'
@@ -119,6 +118,10 @@ function downloadPdfBytes(bytes: Uint8Array, filename: string) {
  * [0.0.1272] Entrega o PDF como ANEXO da mesma mensagem quando possível
  * (Web Share API com arquivo — WhatsApp/app de e-mail recebem o PDF anexado);
  * sem suporte (ou cancelamento), baixa o arquivo para anexo manual.
+ *
+ * [0.0.1273] deprecated: a entrega JUNTO à mensagem (Web Share nível 2 com o
+ * texto) vive em withdrawalHistorySend.ts; esta função ficou só para os
+ * consumidores legados que baixam o arquivo direto.
  */
 async function deliverPdfBytes(
   bytes: Uint8Array,
@@ -162,18 +165,17 @@ const COLUMNS = [
 ]
 
 /**
- * Gera e entrega o PDF do HISTÓRICO DE RETIRADAS da OS (anexo do envio/reenvio).
- * Devolve como o arquivo chegou ao usuário ('shared' = anexado via compartilhar;
- * 'downloaded' = baixado para anexo manual). Erros de geração sobem para o
- * consumidor tratar (toast).
+ * [0.0.1273] Gera o PDF do HISTÓRICO DE RETIRADAS da OS e devolve os BYTES puros
+ * (para o consumidor anexar/compartilhar/baixar como quiser) + o nome de arquivo
+ * seguro. Erros de geração sobem para o consumidor tratar (toast).
  */
-export async function exportOrderWithdrawalHistoryPdf(
+export async function buildOrderWithdrawalHistoryPdf(
   order: ServiceOrderModel | null | undefined,
   rows: WithdrawalHistoryRow[],
   client?: ClientModel | null,
   companyProfile?: CompanyProfileModel | null,
   officialNumberParam?: string,
-): Promise<WithdrawalHistoryPdfDelivery> {
+): Promise<{ bytes: Uint8Array; filename: string }> {
   const doc = new SimplePdfDocument()
   const marginX = 36
   const contentWidth = doc.pageWidth - marginX * 2
