@@ -973,18 +973,22 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               installments.length > 0 &&
               displayPaymentTermLabel(order.payment_term) && (
                 <div className="mb-5">
+                  {/* [0.0.1254] sem "& Recibos": a coluna RECIBO sai da impressão
+                      (usuário marcou "RECIBO TOTAL" com X) */}
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#2070A0] mb-1.5">
-                    Programação de Pagamento {!hidePrices ? '& Recibos' : ''}
+                    Programação de Pagamento
                   </div>
+                  {/* [0.0.1254] mesmas colunas do PDF exportado (Parcela/Vencimento/Valor) */}
                   <div className="border border-gray-200 rounded-lg overflow-hidden">
                     <table className="w-full text-left text-[10px]">
                       <thead>
                         <tr className="bg-gray-100 text-gray-600 font-semibold border-b border-gray-200">
                           <th className="py-1 px-3">Parcela</th>
                           <th className="py-1 px-3">Vencimento</th>
+                          {/* [0.0.1254] colunas STATUS e RECIBO removidas da impressão:
+                              status gravado sai sempre em branco e o recibo não é
+                              emitido por esta programação */}
                           {!hidePrices && <th className="py-1 px-3 text-right">Valor</th>}
-                          {!hidePrices && <th className="py-1 px-3 text-center">Status</th>}
-                          {!hidePrices && <th className="py-1 px-3">Recibo</th>}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
@@ -992,13 +996,6 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                           // [0.0.943] installments_data da OS grava valor/vencimento
                           // (convenção da OS); amount é o campo legado do parser da proposta
                           const parcelaValor = Number(inst.amount ?? inst.valor ?? 0) || 0
-                          const statusTexto =
-                            parcelaValor > 0
-                              ? String(inst.status || '').replace(
-                                  /R\$\s*0,00/g,
-                                  formatCurrencyBRL(parcelaValor),
-                                )
-                              : String(inst.status || '')
                           return (
                             <tr key={i} className="even:bg-gray-50/40">
                               <td className="py-1 px-3 font-medium text-gray-800 font-mono">
@@ -1018,16 +1015,6 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                                 <>
                                   <td className="py-1 px-3 text-right font-mono font-bold text-gray-900">
                                     {formatCurrencyBRL(parcelaValor)}
-                                  </td>
-                                  <td className="py-1 px-3 text-center">
-                                    <span className="px-1.5 py-0.2 rounded text-[9px] bg-gray-100 font-bold">
-                                      {statusTexto}
-                                    </span>
-                                  </td>
-                                  <td className="py-1 px-3 text-gray-700">
-                                    {installments.length > 1
-                                      ? `Recibo da Parcela (${formatCurrencyBRL(parcelaValor)})`
-                                      : `Recibo Total (${formatCurrencyBRL(order.total || 0)})`}
                                   </td>
                                 </>
                               )}

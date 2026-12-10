@@ -1114,8 +1114,9 @@ export function OrdemServicoForm() {
     setWithdrawalModalIndex(idx)
     const it = items[idx] as OsItemWithStatus
     setWithdrawalQty(String(getRemainingQuantity(it) || 1))
-    // [0.0.939] RESPONSÁVEL PELA RETIRADA vem preenchido com o usuário logado
-    setWithdrawalPickedBy(user?.name || '')
+    // [0.0.1254] RESPONSÁVEL PELA RETIRADA inicia EM BRANCO — quem retira é o
+    // cliente/responsável informado manualmente (não o vendedor logado).
+    setWithdrawalPickedBy('')
     setWithdrawalPickedCpf('')
     setWithdrawalPickedPlaca('')
   }

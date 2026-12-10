@@ -196,8 +196,11 @@ export function WithdrawalHistoryPrintModal({
                   </div>
                 </div>
                 <div className="text-right font-mono shrink-0">
+                  {/* [0.0.1254] officialNumber JÁ chega formatado como "OS nº 1197/26"
+                      (formatOrderOfficialNumber) — não envolver de novo, isso duplicava
+                      o identificador no cabeçalho ("OS nº OS nº 1197/26"). */}
                   <span className="text-sm font-bold block">
-                    {officialNumber ? `OS nº ${officialNumber}` : 'ORDEM DE SERVIÇO'}
+                    {officialNumber ? officialNumber : 'ORDEM DE SERVIÇO'}
                   </span>
                   <span className="text-[10px] block">{printDate}</span>
                 </div>
@@ -220,21 +223,36 @@ export function WithdrawalHistoryPrintModal({
                 </span>
               </div>
 
-              {/* Tabela do histórico */}
-              <table className="w-full text-left text-[11px] border-collapse">
+              {/* Tabela do histórico — [0.0.1254] larguras fixas por coluna (A4):
+                  a soma fecha em 100% e o ITEM respira; células alinhadas ao topo
+                  para linhas de 2+ linhas de descrição não desalinharem o QTD. */}
+              <table className="w-full table-fixed text-left text-[11px] border-collapse">
+                <colgroup>
+                  <col className="w-[27%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[10%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[12%]" />
+                </colgroup>
                 <thead>
                   <tr className="bg-gray-100 border-b-2 border-black">
-                    <th className="py-2 px-2 border border-black font-bold">ITEM</th>
-                    <th className="py-2 px-2 border border-black font-bold w-14 text-center">
+                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">ITEM</th>
+                    <th className="py-2.5 px-2.5 border border-black font-bold text-center align-top">
                       QTD
                     </th>
-                    <th className="py-2 px-2 border border-black font-bold">
+                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">
                       RESPONSÁVEL PELA RETIRADA
                     </th>
-                    <th className="py-2 px-2 border border-black font-bold">CPF</th>
-                    <th className="py-2 px-2 border border-black font-bold">PLACA</th>
-                    <th className="py-2 px-2 border border-black font-bold">MARCADO POR</th>
-                    <th className="py-2 px-2 border border-black font-bold">DATA/HORA</th>
+                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">CPF</th>
+                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">PLACA</th>
+                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">
+                      MARCADO POR
+                    </th>
+                    <th className="py-2.5 px-2.5 border border-black font-bold align-top">
+                      DATA/HORA
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -249,24 +267,26 @@ export function WithdrawalHistoryPrintModal({
                     </tr>
                   ) : (
                     rows.map((r, i) => (
-                      <tr key={r.w.id || i} className="break-inside-avoid">
-                        <td className="py-1.5 px-2 border border-black uppercase">{r.itemLabel}</td>
-                        <td className="py-1.5 px-2 border border-black text-center font-mono font-bold">
+                      <tr key={r.w.id || i} className="break-inside-avoid align-top">
+                        <td className="py-2 px-2.5 border border-black uppercase leading-snug">
+                          {r.itemLabel}
+                        </td>
+                        <td className="py-2 px-2.5 border border-black text-center font-mono font-bold">
                           {Number(r.w.quantity) || 0}
                         </td>
-                        <td className="py-1.5 px-2 border border-black uppercase">
+                        <td className="py-2 px-2.5 border border-black uppercase leading-snug">
                           {r.w.picked_up_by || '—'}
                         </td>
-                        <td className="py-1.5 px-2 border border-black font-mono">
+                        <td className="py-2 px-2.5 border border-black font-mono">
                           {r.w.picked_up_cpf || '—'}
                         </td>
-                        <td className="py-1.5 px-2 border border-black font-mono">
+                        <td className="py-2 px-2.5 border border-black font-mono">
                           {r.w.picked_up_placa || '—'}
                         </td>
-                        <td className="py-1.5 px-2 border border-black uppercase">
+                        <td className="py-2 px-2.5 border border-black uppercase leading-snug">
                           {r.w.marked_by_name || r.w.marked_by || '—'}
                         </td>
-                        <td className="py-1.5 px-2 border border-black font-mono">
+                        <td className="py-2 px-2.5 border border-black font-mono">
                           {formatDateTime2Digits(r.w.marked_at) || '—'}
                         </td>
                       </tr>
@@ -278,11 +298,14 @@ export function WithdrawalHistoryPrintModal({
                     <tr className="bg-gray-100">
                       <td
                         colSpan={2}
-                        className="py-2 px-2 border border-black font-bold uppercase text-right"
+                        className="py-2.5 px-2.5 border border-black font-bold uppercase text-right"
                       >
                         TOTAL DE PEÇAS
                       </td>
-                      <td colSpan={5} className="py-2 px-2 border border-black font-mono font-bold">
+                      <td
+                        colSpan={5}
+                        className="py-2.5 px-2.5 border border-black font-mono font-bold"
+                      >
                         {totalPieces}
                       </td>
                     </tr>
@@ -290,14 +313,15 @@ export function WithdrawalHistoryPrintModal({
                 )}
               </table>
 
-              {/* Rodapé de assinatura */}
-              <div className="mt-10 flex flex-col sm:flex-row justify-between gap-6 text-[10px] uppercase">
-                <div className="text-center min-w-[200px]">
-                  <div className="border-b border-black w-48 mx-auto mb-1" />
+              {/* Rodapé de assinatura — [0.0.1254] linhas de assinatura mais longas
+                  e distribuídas nas margens da A4 */}
+              <div className="mt-16 flex flex-row justify-between items-end gap-6 text-[10px] uppercase">
+                <div className="text-center w-[38%]">
+                  <div className="border-b border-black w-full mb-1.5" />
                   <span className="font-bold block">RESPONSÁVEL PELA ENTREGA</span>
                 </div>
-                <div className="text-center min-w-[200px]">
-                  <div className="border-b border-black w-48 mx-auto mb-1" />
+                <div className="text-center w-[38%]">
+                  <div className="border-b border-black w-full mb-1.5" />
                   <span className="font-bold block">RESPONSÁVEL PELA RETIRADA</span>
                 </div>
               </div>

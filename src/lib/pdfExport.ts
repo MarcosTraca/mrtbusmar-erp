@@ -1654,7 +1654,14 @@ export async function exportOrderToPdf(
   const balInvCfop = String((order as any).invoice_client_cfop ?? '').trim()
 
   // Coluna Direita: Condições da OS
+  // [0.0.1254] Correção do "trepando campos / saindo fora": a coluna direita
+  // tinha largura implícita (halfW-8) mas os textos eram cortados por caractere
+  // (.slice(0, 48)) em vez de QUEBRAR — linhas longas invadiam a margem e o
+  // visual de sobreposição com a tabela de itens. Agora cada linha usa
+  // drawTextWrapped (quebra real, largura = halfW - 16) e o bloco cresce para
+  // baixo (condBoxH dinâmico), empurrando a tabela de itens.
   const colRightX = marginX + halfW + 8
+  const colRightMaxW = marginX + contentWidth - colRightX - 8
   doc.drawText({
     text: 'CONDIÇÕES & PRAZOS DA OS',
     x: colRightX,
@@ -1664,52 +1671,54 @@ export async function exportOrderToPdf(
     color: COLOR_BLUE,
   })
 
-  if (order.ref_proposal_number) {
-    doc.drawText({
-      text: `REF. PROPOSTA: ${order.ref_proposal_number}`.toUpperCase().slice(0, 48),
-      x: colRightX,
-      y: currentY + 25,
-      fontSize: 7.5,
-      font: 'F1',
-      color: COLOR_DARK,
+  // Altura extra que a coluna direita precisa além do clientBoxH (70): as linhas
+  // quebradas em 2+ linhas empurram o início da tabela de itens (item 3).
+  let condExtraH = 0
+  // cursor Y da coluna direita — cada bloco avança a partir dele
+  let condY = currentY + 25
+
+  const drawCondLine = (
+    label: string,
+    value: string,
+    opts?: { bold?: boolean; fontSize?: number },
+  ) => {
+    const fSize = opts?.fontSize ?? 7.5
+    const bold = opts?.bold ?? false
+    const text = `${label}: ${value}`.toUpperCase().trim()
+    const lines = wrapPdfText(text, colRightMaxW, fSize, bold, 4)
+    lines.forEach((line, li) => {
+      doc.drawText({
+        text: line,
+        x: colRightX,
+        y: condY + li * 10,
+        fontSize: fSize,
+        font: bold ? 'F2' : 'F1',
+        color: COLOR_DARK,
+      })
     })
+    condY += lines.length * 10
+    // garante que a caixa nunca seja menor que o conteúdo da coluna direita
+    const needed = condY - currentY + 4
+    if (needed > condExtraH) condExtraH = needed
+  }
+
+  if (order.ref_proposal_number) {
+    drawCondLine('REF. PROPOSTA', String(order.ref_proposal_number))
   } else {
     const prazoStr = (order.execution_deadline || '02 A 04 DIAS ÚTEIS').toUpperCase()
-    doc.drawText({
-      text: `PRAZO DE EXECUÇÃO: ${prazoStr}`.slice(0, 48),
-      x: colRightX,
-      y: currentY + 25,
-      fontSize: 7.5,
-      font: 'F1',
-      color: COLOR_DARK,
-    })
+    drawCondLine('PRAZO DE EXECUÇÃO', prazoStr)
   }
 
   // [0.0.978] OC (Pedido de Compra) da OS — vem da proposta no GERAR OS (card 2) ou
   // digitado direto na OS. Mesma ordem da impressão: Ref. Proposta → Pedido de
   // Compra → Prazo → Responsável → Frete. Ausente = nada é desenhado (sem linha vazia).
   const ocStr = String(order.purchase_order_number || '').trim()
-  const ocShift = ocStr ? 11 : 0
   if (ocStr) {
-    doc.drawText({
-      text: `ORDEM DE COMPRA: ${ocStr}`.toUpperCase().slice(0, 48),
-      x: colRightX,
-      y: currentY + 36,
-      fontSize: 7.5,
-      font: 'F1',
-      color: COLOR_DARK,
-    })
+    drawCondLine('ORDEM DE COMPRA', ocStr)
   }
 
   const orderPrazo = (order.execution_deadline || 'A COMBINAR').toUpperCase()
-  doc.drawText({
-    text: `PRAZO: ${orderPrazo}`.slice(0, 48),
-    x: colRightX,
-    y: currentY + 36 + ocShift,
-    fontSize: 7.5,
-    font: 'F1',
-    color: COLOR_DARK,
-  })
+  drawCondLine('PRAZO', orderPrazo)
 
   // [0.0.895] RESPONSÁVEL = VENDEDOR: order_responsible gravado (proposta de origem
   // grava o VENDEDOR; OS direta grava o vendedor logado que criou) → responsible
@@ -1721,26 +1730,12 @@ export async function exportOrderToPdf(
     order.expand?.responsible_user?.name ||
     '—'
   ).toUpperCase()
-  doc.drawText({
-    text: `RESPONSÁVEL: ${respStr}`.slice(0, 48),
-    x: colRightX,
-    y: currentY + 47 + ocShift,
-    fontSize: 7.5,
-    font: 'F1',
-    color: COLOR_DARK,
-  })
+  drawCondLine('RESPONSÁVEL', respStr)
 
   // [0.0.981] Solicitante (espelho da PS) — linha única, acima do FRETE
   const reqStr = ((order as any).requester_name || '').toUpperCase().trim()
   if (reqStr) {
-    doc.drawText({
-      text: `SOLICITANTE: ${reqStr}`.slice(0, 48),
-      x: colRightX,
-      y: currentY + 58 + ocShift,
-      fontSize: 7.5,
-      font: 'F1',
-      color: COLOR_DARK,
-    })
+    drawCondLine('SOLICITANTE', reqStr)
   }
   // [0.0.982] Observação no corpo da nota (espelho da PS) — linha única abaixo do
   // SOLICITANTE, mesmo padrão: ausente = nada é desenhado e nada é deslocado.
@@ -1751,46 +1746,46 @@ export async function exportOrderToPdf(
   const obsNotes = ((order as any).invoice_notes || '').toUpperCase().trim()
   const hasObsReq = !!reqUpper
   const hasObsNotes = !!obsNotes
-  const obsShift = hasObsReq || hasObsNotes ? 11 : 0
-  const obsShift2 = hasObsReq && hasObsNotes ? 11 : 0
   if (hasObsReq) {
-    doc.drawText({
-      text: `OBS. DA NOTA: SOLICITANTE: ${reqUpper}`.slice(0, 48),
-      x: colRightX,
-      y: currentY + 69 + ocShift,
-      fontSize: 7.5,
-      font: 'F1',
-      color: COLOR_DARK,
-    })
+    drawCondLine('OBS. DA NOTA: SOLICITANTE', reqUpper)
   } else if (hasObsNotes) {
-    doc.drawText({
-      text: `OBS. DA NOTA: ${obsNotes}`.slice(0, 48),
-      x: colRightX,
-      y: currentY + 69 + ocShift,
-      fontSize: 7.5,
-      font: 'F1',
-      color: COLOR_DARK,
-    })
+    drawCondLine('OBS. DA NOTA', obsNotes)
   }
   if (hasObsReq && hasObsNotes) {
-    doc.drawText({
-      text: obsNotes.slice(0, 48),
-      x: colRightX + 8,
-      y: currentY + 80 + ocShift,
-      fontSize: 7.5,
-      font: 'F1',
-      color: COLOR_DARK,
+    // continuação da observação em 2ª linha (indentada, como antes)
+    const contLines = wrapPdfText(obsNotes, colRightMaxW - 8, 7.5, false, 2)
+    contLines.forEach((line, li) => {
+      doc.drawText({
+        text: line,
+        x: colRightX + 8,
+        y: condY + li * 10,
+        fontSize: 7.5,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
     })
+    condY += contLines.length * 10
+    const needed2 = condY - currentY + 4
+    if (needed2 > condExtraH) condExtraH = needed2
   }
   const freteStr = (order.frete || 'FOB').toUpperCase()
-  doc.drawText({
-    text: `TRANSPORTE / FRETE: ${freteStr}`,
-    x: colRightX,
-    y: currentY + 69 + ocShift + obsShift + obsShift2,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
+  {
+    const freteText = `TRANSPORTE / FRETE: ${freteStr}`.toUpperCase()
+    const freteLines = wrapPdfText(freteText, colRightMaxW, 7.5, true, 2)
+    freteLines.forEach((line, li) => {
+      doc.drawText({
+        text: line,
+        x: colRightX,
+        y: condY + li * 10,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+    })
+    condY += freteLines.length * 10
+    const neededF = condY - currentY + 4
+    if (neededF > condExtraH) condExtraH = neededF
+  }
 
   // [0.0.837/0.0.842] Balão NF CLIENTE (beneficiamento/remessa) — a linha
   // "Nota Fiscal: X (tipo)" do formulário entra DENTRO do balão (pedido do usuário)
@@ -1802,9 +1797,10 @@ export async function exportOrderToPdf(
   if (balInvCfop) clientInvoiceLines.push(['CFOP', balInvCfop])
   let balBottom = -1
   if (clientInvoiceLines.length > 0) {
-    const balY = currentY + 70 + ocShift + obsShift + obsShift2
+    // [0.0.1254] o balão começa após a última linha de texto da coluna direita
+    const balY = Math.max(currentY + clientBoxH, condY) + 6
     const balH = 18 + clientInvoiceLines.length * 11
-    const colRightW = halfW - 8
+    const colRightW = colRightMaxW
     balBottom = balY + balH
     doc.drawRect({
       x: colRightX,
@@ -1836,8 +1832,20 @@ export async function exportOrderToPdf(
   }
 
   // O balão pode ultrapassar a caixa do cliente (fica abaixo dela na coluna direita):
-  // a tabela de itens começa depois do mais baixo dos dois blocos
-  currentY = Math.max(currentY + clientBoxH, balBottom) + 10
+  // a tabela de itens começa depois do mais baixo dos dois blocos.
+  // [0.0.1254] a caixa cresce para comportar as linhas quebradas da coluna direita
+  // (antes, texto quebrado "treipava" sobre a tabela de itens)
+  const condBoxH = Math.max(clientBoxH, clientBoxH + condExtraH)
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: condBoxH,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BORDER,
+    lineWidth: 0.5,
+  })
+  currentY = Math.max(currentY + condBoxH, balBottom) + 10
 
   // 3. TABELA DE ITENS DA OS
   doc.drawText({
