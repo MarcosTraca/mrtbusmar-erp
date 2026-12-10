@@ -698,6 +698,11 @@ export function OrdemServicoForm() {
   const [paymentModality, setPaymentModality] = useState<string>('')
   const [cardBrand, setCardBrand] = useState<string>('')
   const [notes, setNotes] = useState<string>('')
+  // [0.0.1284] Card OBSERVAÇÕES CLIENTE (espelho do card 35 da PS — 0.0.1283):
+  // texto do cliente + toggle SAIR NA IMPRESSÃO (default MARCADO, mesmo padrão
+  // do card 6/observações técnicas e da PS: carga com !== false).
+  const [clientObservations, setClientObservations] = useState<string>('')
+  const [printClientObservations, setPrintClientObservations] = useState<boolean>(true)
 
   // [0.0.793] Toggles de impressão + comentários internos (espelho da proposta):
   // observações técnicas SAEM na impressão por padrão (true); comentários internos
@@ -845,6 +850,8 @@ export function OrdemServicoForm() {
     8: false,
     9: true,
     10: true,
+    // [0.0.1284] Card 2.5 OBSERVAÇÕES CLIENTE nasce ABERTO (entre os cards 2 e 3)
+    35: false,
   })
   const toggleSection = (num: number) =>
     setCollapsedSections((prev) => ({ ...prev, [num]: !prev[num] }))
@@ -2001,6 +2008,9 @@ export function OrdemServicoForm() {
     6: notes.trim() !== '',
     8: terceirizadoNome.trim() !== '' || hasTerceirizado,
     7: orderPosVendaList.length > 0,
+    // [0.0.1284] Card OBSERVAÇÕES CLIENTE — sectionKey próprio 35 (numeração
+    // 1-10 já usada, mesmo padrão do card 35 da PS); só com texto real.
+    35: clientObservations.trim() !== '',
   }
 
   // Refs de arquivos
@@ -3023,6 +3033,10 @@ export function OrdemServicoForm() {
         isLinkedPropostaSemQuitacaoRef.current =
           Boolean((ord.ref_proposal_number || '').trim()) && !(loadedModality || '').trim()
         setNotes(ord.notes || '')
+        // [0.0.1284] Card OBSERVAÇÕES CLIENTE: carga — toggle default MARCADO
+        // (carga com !== false, mesmo padrão do card 6 e do card 35 da PS)
+        setClientObservations(ord.client_observations || '')
+        setPrintClientObservations(ord.print_client_observations !== false)
         // [0.0.793] toggles de impressão + comentários internos (espelho da proposta):
         // observações saem por padrão quando o campo não existe (OS antigas)
         setPrintObservacoes(ord.print_observacoes !== false)
@@ -5211,6 +5225,9 @@ export function OrdemServicoForm() {
         // [0.0.793] toggles de impressão + comentários internos (service serializa o array)
         print_observacoes: printObservacoes,
         print_comentarios: printComentarios,
+        // [0.0.1284] Card OBSERVAÇÕES CLIENTE: texto + flag de impressão viajam no save
+        client_observations: clientObservations,
+        print_client_observations: printClientObservations,
         // [0.0.800] toggle SAIR NA DISTRIBUIÇÃO
         print_distribuicao: printDistribuicao,
         // [0.0.1172] anexos de comentário: mesmo tratamento do card — o JSON NUNCA
@@ -5755,6 +5772,9 @@ export function OrdemServicoForm() {
         // [0.0.793] duplicação leva os toggles de impressão e os comentários internos
         print_observacoes: printObservacoes,
         print_comentarios: printComentarios,
+        // [0.0.1284] duplicação leva o card OBSERVAÇÕES CLIENTE
+        client_observations: clientObservations,
+        print_client_observations: printClientObservations,
         // [0.0.800] duplicação leva o toggle SAIR NA DISTRIBUIÇÃO
         print_distribuicao: printDistribuicao,
         // [0.0.1176] duplicação: anexos do card 5 seguem para a cópia SEM base64 —
@@ -5971,6 +5991,8 @@ export function OrdemServicoForm() {
       print_observacoes: printObservacoes,
       print_comentarios: printComentarios,
       internal_comments: internalComments,
+      client_observations: clientObservations,
+      print_client_observations: printClientObservations,
       items,
       installments_data: installments,
       id: id || 'nova',
@@ -8632,6 +8654,76 @@ export function OrdemServicoForm() {
                 {isSectionCollapsed(2) && (
                   <div className="py-3 text-center text-[11px] font-mono text-[#6E7A68] uppercase">
                     BLOCO 2 — ITENS DISCRIMINADOS DA OS: MINIMIZADO
+                  </div>
+                )}
+              </div>
+
+              {/* [0.0.1284] CARD OBSERVAÇÕES CLIENTE — entre os cards 2 e 3, estilo
+                  BALÃO (mesmo visual dos demais cards da OS), sectionKey 35 (livre). */}
+              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+                <div
+                  className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between gap-2"
+                  onClick={handleSectionHeaderClick(35)}
+                >
+                  <div className="flex items-start gap-2">
+                    <div>
+                      <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
+                        2.5. Observações do Cliente
+                        <CardNotesIndicator
+                          visible={isSectionCollapsed(35) && !!orderCardHasContent[35]}
+                        />
+                      </h2>
+                      <p className="text-xs text-[#6E7A68]">
+                        Observações e instruções dadas pelo cliente
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setPrintClientObservations((v) => !v)
+                      }}
+                      className={`h-8 px-3 rounded-lg text-[10px] font-bold uppercase inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                        printClientObservations
+                          ? 'bg-[#2070A0] border-[#2070A0] text-white hover:bg-[#185880]'
+                          : 'bg-white border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA]'
+                      }`}
+                      title={
+                        printClientObservations
+                          ? 'SAI NA IMPRESSÃO — clique para NÃO sair'
+                          : 'NÃO SAI NA IMPRESSÃO — clique para sair'
+                      }
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      SAIR NA IMPRESSÃO
+                      {printClientObservations ? (
+                        <Check className="h-3.5 w-3.5" />
+                      ) : (
+                        <X className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                    {renderSectionToggle(35)}
+                  </div>
+                </div>
+
+                {!isSectionCollapsed(35) && (
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="client_observations"
+                      className="text-xs font-semibold text-[#22301E]"
+                    >
+                      Observações do Cliente
+                    </Label>
+                    <AutoGrowingTextarea
+                      id="client_observations"
+                      minRows={3}
+                      placeholder="Observações e instruções dadas pelo cliente..."
+                      value={clientObservations}
+                      onChange={setClientObservations}
+                      className="rounded-xl border-[#DCE8D6] text-xs"
+                    />
                   </div>
                 )}
               </div>
