@@ -39,6 +39,7 @@ import {
   Paperclip,
   PackageOpen,
 } from 'lucide-react'
+import { CardNotesIndicator } from '@/components/CardNotesIndicator'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -1943,6 +1944,26 @@ export function OrdemServicoForm() {
     () => mapOrderAttachmentsToBlocks(allOrderAttachments),
     [allOrderAttachments],
   )
+
+  // [0.0.1260] Indicador visual "i" nos cabeçalhos dos cards MINIMIZADOS com conteúdo:
+  // apenas visual (não altera dados nem salvamento). Conteúdo por card:
+  // 10 = comentários internos, 3 = transporte/frete, 9 = Financeiro/Contas a Receber
+  // (parcelas), 5 = anexos, 6 = observações técnicas, 8 = terceirizado, 7 = pós-venda.
+  const orderCardHasContent: Record<number, boolean> = {
+    10: internalComments.length > 0,
+    // Card TERCEIRIZADO só existe quando hasTerceirizado — badge segue a mesma condição.
+    3:
+      transporteNome.trim() !== '' ||
+      numeroColeta.trim() !== '' ||
+      nomeAtendente.trim() !== '' ||
+      volumeItems.length > 0 ||
+      quantVolumes > 0,
+    9: installments.length > 0,
+    5: allOrderAttachments.length > 0 || financeLinkedAttachments.length > 0,
+    6: notes.trim() !== '',
+    8: terceirizadoNome.trim() !== '' || hasTerceirizado,
+    7: orderPosVendaList.length > 0,
+  }
 
   // Refs de arquivos
   const drawingsInputRef = useRef<HTMLInputElement>(null)
@@ -6318,6 +6339,7 @@ export function OrdemServicoForm() {
                             onChange={setClientId}
                             placeholder="DIGITE O NOME DO CLIENTE OU SELECIONE NA LISTA..."
                             showBadges={true}
+                            highlightClient
                           />
 
                           {/* Informações financeiras do cliente (TAREFA B: CONDIÇÃO, LIMITE e SALDO DISPONÍVEL) */}
@@ -8318,6 +8340,9 @@ export function OrdemServicoForm() {
                         Modalidade de frete, transportadora e detalhamento de volumes
                       </p>
                     </div>
+                    <CardNotesIndicator
+                      visible={isSectionCollapsed(3) && !!orderCardHasContent[3]}
+                    />
                   </div>
                   {renderSectionToggle(3)}
                 </div>
@@ -8500,6 +8525,9 @@ export function OrdemServicoForm() {
                           INFORMAÇÕES DE ENVIO E ACOMPANHAMENTO DO SERVIÇO TERCEIRIZADO
                         </p>
                       </div>
+                      <CardNotesIndicator
+                        visible={isSectionCollapsed(8) && !!orderCardHasContent[8]}
+                      />
                     </div>
                     <span className="text-[11px] font-bold text-[#185880] bg-[#EFF6FA] px-3 py-1 rounded-full border border-[#A5CBE3] uppercase self-start sm:self-auto">
                       SERVIÇO TERCEIRIZADO
@@ -9370,6 +9398,9 @@ export function OrdemServicoForm() {
                             ACOMPANHAMENTO DE PARCELAS E TÍTULOS VINCULADOS A ESTA ORDEM DE SERVIÇO
                           </p>
                         </div>
+                        <CardNotesIndicator
+                          visible={isSectionCollapsed(9) && !!orderCardHasContent[9]}
+                        />
                       </div>
 
                       {renderSectionToggle(9)}
@@ -9570,6 +9601,9 @@ export function OrdemServicoForm() {
                           Comprovantes e Docs
                         </p>
                       </div>
+                      <CardNotesIndicator
+                        visible={isSectionCollapsed(5) && !!orderCardHasContent[5]}
+                      />
                     </div>
                     {renderSectionToggle(5)}
                   </div>
@@ -9706,6 +9740,9 @@ export function OrdemServicoForm() {
                           <X className="h-3.5 w-3.5" />
                         )}
                       </button>
+                      <CardNotesIndicator
+                        visible={isSectionCollapsed(6) && !!orderCardHasContent[6]}
+                      />
                       {renderSectionToggle(6)}
                     </div>
                   </div>
@@ -9752,6 +9789,9 @@ export function OrdemServicoForm() {
                           Anotações internas da equipe (não visíveis para o cliente)
                         </p>
                       </div>
+                      <CardNotesIndicator
+                        visible={isSectionCollapsed(10) && !!orderCardHasContent[10]}
+                      />
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -10016,6 +10056,9 @@ export function OrdemServicoForm() {
                           OCORRÊNCIAS
                         </p>
                       </div>
+                      <CardNotesIndicator
+                        visible={isSectionCollapsed(7) && !!orderCardHasContent[7]}
+                      />
                     </div>
 
                     <div className="flex items-center gap-2">

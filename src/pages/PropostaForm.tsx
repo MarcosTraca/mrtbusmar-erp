@@ -48,6 +48,7 @@ import {
   Info,
   Pencil,
 } from 'lucide-react'
+import { CardNotesIndicator } from '@/components/CardNotesIndicator'
 import {
   formatCurrencyBRL,
   formatCurrencyValue,
@@ -6205,6 +6206,7 @@ export default function PropostaForm() {
                             placeholder="DIGITE O NOME DO CLIENTE OU SELECIONE NA LISTA..."
                             disabled={effectiveReadOnly}
                             showBadges={true}
+                            highlight={true}
                           />
                         </div>
 
@@ -6665,21 +6667,26 @@ export default function PropostaForm() {
                       CONTROLE DO SOLICITANTE, ORDEM DE COMPRA E NATUREZA DA NOTA FISCAL
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => toggleSection(2)}
-                    className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
-                    title={collapsedSections[2] ? 'MAXIMIZAR SEÇÃO 2' : 'MINIMIZAR SEÇÃO 2'}
-                    aria-label={collapsedSections[2] ? 'MAXIMIZAR SEÇÃO 2' : 'MINIMIZAR SEÇÃO 2'}
-                  >
-                    {collapsedSections[2] ? (
-                      <ChevronDown className="h-4 w-4 text-[#2070A0]" />
-                    ) : (
-                      <ChevronUp className="h-4 w-4 text-[#2070A0]" />
-                    )}
-                  </Button>{' '}
+                  <div className="flex items-center gap-2">
+                    <CardNotesIndicator
+                      visible={collapsedSections[2] && proposalCardHasContent[2]}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => toggleSection(2)}
+                      className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                      title={collapsedSections[2] ? 'MAXIMIZAR SEÇÃO 2' : 'MINIMIZAR SEÇÃO 2'}
+                      aria-label={collapsedSections[2] ? 'MAXIMIZAR SEÇÃO 2' : 'MINIMIZAR SEÇÃO 2'}
+                    >
+                      {collapsedSections[2] ? (
+                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
+                      ) : (
+                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
+                      )}
+                    </Button>
+                  </div>
                 </div>
 
                 {!collapsedSections[2] && (
@@ -6946,6 +6953,9 @@ export default function PropostaForm() {
                     <p className="text-xs text-[#6E7A68] uppercase">DETALHAMENTO DO PRODUTO</p>
                   </div>
                   <div className="flex items-center gap-2">
+                    <CardNotesIndicator
+                      visible={collapsedSections[3] && proposalCardHasContent[3]}
+                    />
                     <Button
                       type="button"
                       variant="outline"
@@ -8002,21 +8012,26 @@ export default function PropostaForm() {
                       MODALIDADE DE FRETE, DADOS DA TRANSPORTADORA E ESPECIFICAÇÃO DE VOLUMES
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => toggleSection(4)}
-                    className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
-                    title={collapsedSections[4] ? 'MAXIMIZAR SEÇÃO 4' : 'MINIMIZAR SEÇÃO 4'}
-                    aria-label={collapsedSections[4] ? 'MAXIMIZAR SEÇÃO 4' : 'MINIMIZAR SEÇÃO 4'}
-                  >
-                    {collapsedSections[4] ? (
-                      <ChevronDown className="h-4 w-4 text-[#2070A0]" />
-                    ) : (
-                      <ChevronUp className="h-4 w-4 text-[#2070A0]" />
-                    )}
-                  </Button>{' '}
+                  <div className="flex items-center gap-2">
+                    <CardNotesIndicator
+                      visible={collapsedSections[4] && proposalCardHasContent[4]}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => toggleSection(4)}
+                      className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                      title={collapsedSections[4] ? 'MAXIMIZAR SEÇÃO 4' : 'MINIMIZAR SEÇÃO 4'}
+                      aria-label={collapsedSections[4] ? 'MAXIMIZAR SEÇÃO 4' : 'MINIMIZAR SEÇÃO 4'}
+                    >
+                      {collapsedSections[4] ? (
+                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
+                      ) : (
+                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
+                      )}
+                    </Button>
+                  </div>
                 </div>
 
                 {!collapsedSections[4] && (
@@ -8419,21 +8434,26 @@ export default function PropostaForm() {
                       SELECIONE AS OPÇÕES CADASTRADAS NO MÓDULO DE FORMAS DE PAGAMENTO
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => toggleSection(5)}
-                    className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
-                    title={collapsedSections[5] ? 'MAXIMIZAR SEÇÃO 5' : 'MINIMIZAR SEÇÃO 5'}
-                    aria-label={collapsedSections[5] ? 'MAXIMIZAR SEÇÃO 5' : 'MINIMIZAR SEÇÃO 5'}
-                  >
-                    {collapsedSections[5] ? (
-                      <ChevronDown className="h-4 w-4 text-[#2070A0]" />
-                    ) : (
-                      <ChevronUp className="h-4 w-4 text-[#2070A0]" />
-                    )}
-                  </Button>{' '}
+                  <div className="flex items-center gap-2">
+                    <CardNotesIndicator
+                      visible={collapsedSections[5] && proposalCardHasContent[5]}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => toggleSection(5)}
+                      className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                      title={collapsedSections[5] ? 'MAXIMIZAR SEÇÃO 5' : 'MINIMIZAR SEÇÃO 5'}
+                      aria-label={collapsedSections[5] ? 'MAXIMIZAR SEÇÃO 5' : 'MINIMIZAR SEÇÃO 5'}
+                    >
+                      {collapsedSections[5] ? (
+                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
+                      ) : (
+                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
+                      )}
+                    </Button>
+                  </div>
                 </div>
 
                 {!collapsedSections[5] && (
@@ -9145,21 +9165,28 @@ export default function PropostaForm() {
                         COMPROVANTES E DOCS
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => toggleSection(6)}
-                      className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
-                      title={collapsedSections[6] ? 'MAXIMIZAR SEÇÃO 6' : 'MINIMIZAR SEÇÃO 6'}
-                      aria-label={collapsedSections[6] ? 'MAXIMIZAR SEÇÃO 6' : 'MINIMIZAR SEÇÃO 6'}
-                    >
-                      {collapsedSections[6] ? (
-                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
-                      ) : (
-                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
-                      )}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <CardNotesIndicator
+                        visible={collapsedSections[6] && proposalCardHasContent[6]}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => toggleSection(6)}
+                        className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                        title={collapsedSections[6] ? 'MAXIMIZAR SEÇÃO 6' : 'MINIMIZAR SEÇÃO 6'}
+                        aria-label={
+                          collapsedSections[6] ? 'MAXIMIZAR SEÇÃO 6' : 'MINIMIZAR SEÇÃO 6'
+                        }
+                      >
+                        {collapsedSections[6] ? (
+                          <ChevronDown className="h-4 w-4 text-[#2070A0]" />
+                        ) : (
+                          <ChevronUp className="h-4 w-4 text-[#2070A0]" />
+                        )}
+                      </Button>
+                    </div>
                   </div>
 
                   {!collapsedSections[6] && (
@@ -9559,21 +9586,26 @@ export default function PropostaForm() {
                       SAIR NA IMPRESSÃO
                     </span>
                   </label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => toggleSection(7)}
-                    className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
-                    title={collapsedSections[7] ? 'MAXIMIZAR SEÇÃO 7' : 'MINIMIZAR SEÇÃO 7'}
-                    aria-label={collapsedSections[7] ? 'MAXIMIZAR SEÇÃO 7' : 'MINIMIZAR SEÇÃO 7'}
-                  >
-                    {collapsedSections[7] ? (
-                      <ChevronDown className="h-4 w-4 text-[#2070A0]" />
-                    ) : (
-                      <ChevronUp className="h-4 w-4 text-[#2070A0]" />
-                    )}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <CardNotesIndicator
+                      visible={collapsedSections[7] && proposalCardHasContent[7]}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => toggleSection(7)}
+                      className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                      title={collapsedSections[7] ? 'MAXIMIZAR SEÇÃO 7' : 'MINIMIZAR SEÇÃO 7'}
+                      aria-label={collapsedSections[7] ? 'MAXIMIZAR SEÇÃO 7' : 'MINIMIZAR SEÇÃO 7'}
+                    >
+                      {collapsedSections[7] ? (
+                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
+                      ) : (
+                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
+                      )}
+                    </Button>
+                  </div>
                 </div>
 
                 {!collapsedSections[7] && (
@@ -9622,21 +9654,26 @@ export default function PropostaForm() {
                       SAIR NA IMPRESSÃO
                     </span>
                   </label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => toggleSection(8)}
-                    className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
-                    title={collapsedSections[8] ? 'MAXIMIZAR SEÇÃO 8' : 'MINIMIZAR SEÇÃO 8'}
-                    aria-label={collapsedSections[8] ? 'MAXIMIZAR SEÇÃO 8' : 'MINIMIZAR SEÇÃO 8'}
-                  >
-                    {collapsedSections[8] ? (
-                      <ChevronDown className="h-4 w-4 text-[#2070A0]" />
-                    ) : (
-                      <ChevronUp className="h-4 w-4 text-[#2070A0]" />
-                    )}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <CardNotesIndicator
+                      visible={collapsedSections[8] && proposalCardHasContent[8]}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => toggleSection(8)}
+                      className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                      title={collapsedSections[8] ? 'MAXIMIZAR SEÇÃO 8' : 'MINIMIZAR SEÇÃO 8'}
+                      aria-label={collapsedSections[8] ? 'MAXIMIZAR SEÇÃO 8' : 'MINIMIZAR SEÇÃO 8'}
+                    >
+                      {collapsedSections[8] ? (
+                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
+                      ) : (
+                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
+                      )}
+                    </Button>
+                  </div>
                 </div>
 
                 {!collapsedSections[8] && (

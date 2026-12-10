@@ -5,6 +5,8 @@ import { ClientModel } from '@/services/clients'
 import { cn } from '@/lib/utils'
 
 export interface ClienteAutocompleteProps {
+  /** Destaque visual do campo CLIENTE (borda azul institucional 2px + fundo levemente azulado + fonte maior em negrito). */
+  highlightClient?: boolean
   clients: ClientModel[]
   value: string
   onChange: (clientId: string) => void
@@ -28,6 +30,7 @@ export function ClienteAutocomplete({
   required = false,
   autoFocus = false,
   showBadges = true,
+  highlightClient = false,
 }: ClienteAutocompleteProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
@@ -187,6 +190,8 @@ export function ClienteAutocomplete({
           spellCheck={false}
           className={cn(
             'w-full h-10 sm:h-11 pl-3.5 pr-16 rounded-xl border border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E] placeholder:text-[#8E9B89] placeholder:font-normal uppercase focus:outline-none focus:ring-2 focus:ring-[#5B8C51] focus:border-transparent transition-all shadow-xs',
+            highlightClient &&
+              'h-11 sm:h-12 border-2 border-[#2070A0] bg-[#F2F8FC] text-sm font-bold text-[#185880] shadow-[0_2px_8px_rgba(32,112,160,0.18)] hover:bg-[#EDF5FB] focus-visible:ring-2 focus-visible:ring-[#2070A0]/35 focus:ring-[#2070A0] focus:border-transparent',
             disabled && 'bg-[#F4F7F2] text-[#8E9B89] cursor-not-allowed',
             className,
           )}
