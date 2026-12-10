@@ -39,6 +39,12 @@ export interface SendExtras {
   pickupWindows?: PickupWindow[] | null
   /** Proposta/OS (link público ou PDF) faz parte do envio? (padrão: true) */
   includeProposal?: boolean
+  /**
+   * [0.0.1263] OS: incluir o HISTÓRICO DE RETIRADA de mercadorias no envio
+   * (formato PDF: segundo PDF anexado; formato LINK: linha informando o histórico).
+   * Só oferecido quando a OS tem retiradas registradas.
+   */
+  includeWithdrawalHistory?: boolean
 }
 
 export function getBankPixQrUrlSafe(bank: BankModel | null | undefined): string | null {
@@ -285,6 +291,14 @@ export function composeFinalMessage(
       contactName,
     )
     final = final ? `${final}\n\n${block}` : block
+  }
+  if (extras.includeWithdrawalHistory) {
+    blocks.push('HISTÓRICO DE RETIRADA')
+    const line =
+      channel === 'whatsapp'
+        ? '*HISTÓRICO DE RETIRADA:* segue em anexo o histórico de retiradas de mercadorias desta OS (PDF).'
+        : 'HISTÓRICO DE RETIRADA: segue em anexo o histórico de retiradas de mercadorias desta OS (PDF).'
+    final = final ? `${final}\n\n${line}` : line
   }
 
   // Nada marcado (nem proposta): mensagem vazia — o modal bloqueia esse caso,
