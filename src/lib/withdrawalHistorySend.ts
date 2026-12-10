@@ -84,6 +84,12 @@ export async function deliverWithdrawalHistoryWhatsApp(
   } catch {
     return { delivery: 'downloaded', channelOpened: false } // cancelado pelo usuário
   }
+  // [0.0.1275] Sem destinatário (ex.: reenvio da listagem, que abre o canal com
+  // o texto completo depois), baixa APENAS o PDF — nunca abre um wa.me vazio.
+  if (!recipient) {
+    downloadWithdrawalHistoryPdfBytes(pdfBytes, filename)
+    return { delivery: 'downloaded', channelOpened: false }
+  }
   const body = encodeURIComponent(message)
   window.open(`https://wa.me/${recipient}?text=${body}`, '_blank', 'noopener,noreferrer')
   downloadWithdrawalHistoryPdfBytes(pdfBytes, filename)
@@ -101,8 +107,13 @@ export async function deliverWithdrawalHistoryEmail(
   message: string,
   recipient: string,
 ): Promise<WithdrawalHistorySendResult> {
-  const mailto = `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`
-  window.location.href = mailto
-  downloadWithdrawalHistoryPdfBytes(pdfBytes, filename)
-  return { delivery: 'downloaded', channelOpened: true }
+  // [0.0.1275] Sem destinatário (ex.: reenvio da listagem, que abre o mailto
+  // completo depois), baixa APENAS o PDF — nunca navega para um mailto vazio.
+  if (recipient) {
+    const mailto = `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`
+    window.location.href = mailto
+  } else {
+    downloadWithdrawalHistoryPdfBytes(pdfBytes, filename)
+  }
+  return { delivery: 'downloaded', channelOpened: Boolean(recipient) }
 }

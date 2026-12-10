@@ -923,13 +923,49 @@ export default function OrdensServico() {
         const clientForPdf =
           clients.find((c) => c.id === order.client) || order.expand?.client || null
         const companyProfile = await getCompanyProfile().catch(() => null)
-        await exportOrderWithdrawalHistoryPdf(
+        const built = await buildOrderWithdrawalHistoryPdf(
           order,
           withdrawalRows,
           clientForPdf,
           companyProfile,
           formatOrderOfficialNumber(order.number, order.order_seq, order.order_year),
         )
+        // [0.0.1275] PDF sai JUNTO à MESMA ação do envio — nada de download separado.
+        // WhatsApp tenta Web Share nível 2 (texto + PDF na mesma folha); e-mail
+        // mantém o canal com o texto e baixa o PDF (com aviso) para anexo manual.
+        if (channel === 'whatsapp') {
+          const result = await deliverWithdrawalHistoryWhatsApp(
+            built.bytes,
+            built.filename,
+            withdrawalHistoryLine,
+            '', // recipient resolvido dentro de executeSendWhatsApp
+          )
+          if (result.delivery === 'shared') {
+            toast({
+              title: 'HISTÓRICO DE RETIRADA ENVIADO',
+              description: 'MENSAGEM E PDF SAIRAM JUNTOS (WEB SHARE).',
+            })
+            setResendDocTarget(null)
+            whatsappShared = true
+            return
+          }
+          // Sem Web Share (ex.: desktop): PDF baixado + canal normal com o texto
+          // (wa.me completo com a linha do histórico, aberto pelo
+          // executeSendWhatsApp abaixo) — nunca em silêncio.
+          toast({
+            title: 'ANEXO NÃO SUPORTADO NESTE NAVEGADOR',
+            description:
+              'O PDF DO HISTÓRICO FOI BAIXADO PARA ANEXO MANUAL. A MENSAGEM FOI ABERTA NO WHATSAPP SEM O ARQUIVO.',
+            variant: 'destructive',
+          })
+        } else {
+          await deliverWithdrawalHistoryEmail(built.bytes, built.filename, '', '', '')
+          toast({
+            title: 'ANEXO NÃO SUPORTADO EM E-MAIL',
+            description: 'O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O AO E-MAIL ABERTO.',
+            variant: 'destructive',
+          })
+        }
       } catch (err: any) {
         console.error('Erro ao gerar PDF do histórico de retirada:', err)
         toast({
@@ -941,12 +977,19 @@ export default function OrdensServico() {
         return
       }
     }
+    // [0.0.1275] WhatsApp já entregou mensagem+PDF juntos via Web Share? Não abre
+    // o wa.me duplicado depois.
+    let whatsappShared = false
+
     // Mensagem base com a linha do histórico (reenvio: WhatsApp/e-mail por OS concluída)
     const messageOverride = withdrawalHistoryLine
       ? ({ [channel]: withdrawalHistoryLine } as const)
       : null
 
     if (channel === 'whatsapp') {
+      // [0.0.1275] Quando o Web Share já entregou mensagem+PDF juntos, não abre
+      // o wa.me de novo (evita mensagem duplicada).
+      if (whatsappShared) return
       await executeSendWhatsApp(
         order,
         attachments,

@@ -159,7 +159,15 @@ import {
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { WithdrawalHistoryPrintModal } from '@/components/WithdrawalHistoryPrintModal'
 import { exportOrderToPdf } from '@/lib/pdfExport'
-import { exportOrderWithdrawalHistoryPdf } from '@/lib/withdrawalHistoryPdf'
+import {
+  buildOrderWithdrawalHistoryPdf,
+  exportOrderWithdrawalHistoryPdf,
+} from '@/lib/withdrawalHistoryPdf'
+import {
+  deliverWithdrawalHistoryEmail,
+  deliverWithdrawalHistoryWhatsApp,
+  withdrawalHistoryPdfFileName,
+} from '@/lib/withdrawalHistorySend'
 import { AttachmentBlock } from '@/components/AttachmentBlock'
 import {
   FINANCE_DEFAULT_ORDER_BLOCK,
@@ -4597,17 +4605,24 @@ export function OrdemServicoForm() {
       }
     }
 
-    // [0.0.1266] HISTÓRICO DE RETIRADA marcado: gera e baixa o PDF dedicado
-    // (anexo prático do envio — mesmo padrão do PDF da OS no formato "PDF anexado")
+    // [0.0.1275] HISTÓRICO DE RETIRADA marcado: mensagem e PDF saem JUNTOS numa
+    // única ação — WhatsApp tenta Web Share nível 2 (texto + arquivo na mesma
+    // folha de compartilhamento); sem suporte, o wa.me abre com o texto e o PDF
+    // é baixado para anexo manual (com aviso — nunca download silencioso).
+    // E-mail não anexa arquivo via web: mailto sai com o texto + PDF baixado.
     if (includeWithdrawalHistory && withdrawalRows.length > 0) {
+      let histPdfBytes: Uint8Array
+      let histPdfFilename: string
       try {
-        await exportOrderWithdrawalHistoryPdf(
+        const built = await buildOrderWithdrawalHistoryPdf(
           currentOrder,
           withdrawalRows,
           client,
           companyProfile,
           officialNumber === 'OS-NOVA' ? undefined : officialNumber,
         )
+        histPdfBytes = built.bytes
+        histPdfFilename = built.filename
       } catch (err: any) {
         console.error('Erro ao gerar PDF do histórico de retirada:', err)
         toast({
@@ -4617,6 +4632,86 @@ export function OrdemServicoForm() {
         })
         return
       }
+
+      if (channel === 'whatsapp') {
+        const base = await buildOrderFinishedWhatsAppUrl(
+          currentOrder,
+          client,
+          sellerName,
+          customNotificationTemplate,
+          recipient,
+        )
+        const { message } = composeFinalMessage(
+          withGreeting(base ? decodeURIComponent(base.split('text=')[1] || '') : ''),
+          sendExtras,
+          client,
+          'whatsapp',
+          collaboratorSignature,
+          selectedContactName,
+        )
+        const finalMessage = sanitizeWhatsAppBody(message)
+        try {
+          const result = await deliverWithdrawalHistoryWhatsApp(
+            histPdfBytes,
+            histPdfFilename,
+            finalMessage,
+            recipient,
+          )
+          if (result.delivery === 'shared') {
+            toast({
+              title: 'HISTÓRICO DE RETIRADA ENVIADO',
+              description: `MENSAGEM E PDF SAIRAM JUNTOS PARA ${recipient}.`,
+            })
+            return
+          }
+          if (!result.channelOpened) {
+            // Usuário cancelou a folha de compartilhamento — nada foi enviado
+            return
+          }
+          toast({
+            title: 'WHATSAPP ABERTO',
+            description: `ENVIO DA OS COM EXTRAS PARA ${recipient}. O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O NA CONVERSA.`,
+          })
+          return
+        } catch {
+          // Cancelamento propagado — nada foi enviado
+          return
+        }
+      }
+
+      // E-mail: mailto com o texto + PDF baixado para anexo manual (aviso abaixo
+      // junto ao toast padrão do mailto)
+      const baseMailto = await buildOrderFinishedMailtoUrl(
+        currentOrder,
+        client,
+        sellerName,
+        customNotificationTemplate,
+        recipient,
+      )
+      const baseBody = baseMailto ? decodeURIComponent(baseMailto.split('body=')[1] || '') : ''
+      const baseSubject = baseMailto
+        ? decodeURIComponent((baseMailto.split('subject=')[1] || '').split('&body=')[0] || '')
+        : ''
+      const { message } = composeFinalMessage(
+        withGreeting(baseBody),
+        sendExtras,
+        client,
+        'email',
+        collaboratorSignature,
+        selectedContactName,
+      )
+      await deliverWithdrawalHistoryEmail(
+        histPdfBytes,
+        histPdfFilename,
+        baseSubject || 'ORDEM DE SERVIÇO MRT BUSMAR',
+        message,
+        recipient,
+      )
+      toast({
+        title: 'E-mail preparado',
+        description: `Abrindo cliente de e-mail para ${recipient}... O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O AO E-MAIL.`,
+      })
+      return
     }
 
     if (channel === 'whatsapp') {
@@ -4732,15 +4827,21 @@ export function OrdemServicoForm() {
     const orderNumber = officialNumber === 'OS-NOVA' ? undefined : officialNumber
     const totalPieces = withdrawalPrintRows.reduce((sum, r) => sum + (Number(r.w.quantity) || 0), 0)
 
-    // PDF do histórico de retirada (mesmo arquivo do envio completo marcado com o extra)
+    let withdrawalPdfBytes: Uint8Array | null = null
+    let withdrawalPdfFilename = ''
+
+    // [0.0.1275] PDF do histórico de retirada — anexado à MESMA ação do envio
+    // (deliverWithdrawalHistory*): nada de download separado do envio.
     try {
-      await exportOrderWithdrawalHistoryPdf(
+      const built = await buildOrderWithdrawalHistoryPdf(
         currentOrder,
         withdrawalPrintRows,
         client,
         companyProfile,
         orderNumber,
       )
+      withdrawalPdfBytes = built.bytes
+      withdrawalPdfFilename = built.filename
     } catch (err: any) {
       console.error('Erro ao gerar PDF do histórico de retirada:', err)
       toast({
@@ -4751,7 +4852,7 @@ export function OrdemServicoForm() {
       return
     }
 
-    const message = buildWithdrawalHistoryMessage(
+    let message = buildWithdrawalHistoryMessage(
       orderNumber || '',
       client,
       channel,
@@ -4770,30 +4871,53 @@ export function OrdemServicoForm() {
       }))
       .filter((c) => (channel === 'whatsapp' ? c.whatsapp : isValidRecipientEmail(c.email)))
 
+    // [0.0.1275] Envio CONJUNTO: mensagem + PDF saem numa única ação. WhatsApp
+    // usa Web Share nível 2 (arquivo + texto na mesma folha); sem suporte, o
+    // wa.me abre com o texto e o PDF é baixado (com aviso — nunca silencioso).
+    // E-mail: mailto sai com o texto + PDF baixado para anexo manual.
+    message = sanitizeWhatsAppBody(message) // remove URLs da logo na saudação (0.0.714)
+
     if (channel === 'whatsapp') {
-      const body = encodeURIComponent(sanitizeWhatsAppBody(message))
-      window.open(`https://wa.me/${recipient}?text=${body}`, '_blank', 'noopener,noreferrer')
-      toast({
-        title: 'WHATSAPP ABERTO',
-        description: `ENVIO DO HISTÓRICO DE RETIRADA PREPARADO PARA ${recipient}.`,
-      })
-      for (const c of copyTargets) {
-        if (c.whatsapp === recipient) continue
-        window.open(`https://wa.me/${c.whatsapp}?text=${body}`, '_blank', 'noopener,noreferrer')
+      try {
+        const result = await deliverWithdrawalHistoryWhatsApp(
+          withdrawalPdfBytes!,
+          withdrawalPdfFilename,
+          message,
+          recipient,
+        )
+        if (result.delivery === 'shared') {
+          toast({
+            title: 'HISTÓRICO DE RETIRADA ENVIADO',
+            description: `MENSAGEM E PDF SAIRAM JUNTOS PARA ${recipient}.`,
+          })
+          return
+        }
+        if (!result.channelOpened) {
+          // Usuário cancelou a folha de compartilhamento — nada foi enviado
+          return
+        }
+        toast({
+          title: 'WHATSAPP ABERTO',
+          description: `ENVIO DO HISTÓRICO DE RETIRADA PREPARADO PARA ${recipient}. O PDF FOI BAIXADO — ANEXE-O NA CONVERSA.`,
+        })
+        return
+      } catch {
+        // Cancelamento propagado — nada foi enviado
+        return
       }
-      return
     }
 
     const subject = `HISTÓRICO DE RETIRADA${orderNumber ? ` — OS ${orderNumber}` : ''}`
-    let mailto = `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`
-    const ccList = copyTargets.map((c) => c.email).join(',')
-    if (ccList) {
-      mailto = mailto.replace(/^mailto:([^?]*)/, (_m, addr) => `mailto:${addr},${ccList}`)
-    }
-    window.location.href = mailto
+    await deliverWithdrawalHistoryEmail(
+      withdrawalPdfBytes!,
+      withdrawalPdfFilename,
+      subject,
+      message,
+      recipient,
+    )
     toast({
       title: 'E-mail preparado',
-      description: `Abrindo cliente de e-mail para ${recipient}...`,
+      description: `Abrindo cliente de e-mail para ${recipient}... O PDF FOI BAIXADO — ANEXE-O AO E-MAIL.`,
     })
   }
 
