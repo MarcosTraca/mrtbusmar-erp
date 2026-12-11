@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T01:25:08.504Z",
+  "generatedAt": "2026-12-11T01:35:02.239Z",
   "collections": [
     {
       "name": "users",
@@ -8297,7 +8297,14 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["bancos", "localizacao", "proposta", "ordem", "agente_mensagens"]
+          "selectValues": [
+            "bancos",
+            "localizacao",
+            "proposta",
+            "ordem",
+            "agente_mensagens",
+            "envio_material_finalizado"
+          ]
         },
         {
           "name": "allowed",

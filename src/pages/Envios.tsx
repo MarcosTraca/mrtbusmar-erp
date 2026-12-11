@@ -78,6 +78,7 @@ export function Envios() {
 
   // Cada card só entra na lista se o usuário tem a permissão daquele item
   const sendCards = sendPermsLoaded ? ALL_CARDS.filter((c) => canSendItem(c.key)) : ALL_CARDS
+  const canMaterialFinalizado = sendPermsLoaded ? canSendItem('envio_material_finalizado') : true
 
   if (!canSendMessages) {
     return (
@@ -97,7 +98,7 @@ export function Envios() {
   }
 
   // Todos os itens bloqueados individualmente: nenhum card a mostrar
-  if (sendPermsLoaded && sendCards.length === 0) {
+  if (sendPermsLoaded && sendCards.length === 0 && !canMaterialFinalizado) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8">
         <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400">
@@ -167,7 +168,7 @@ export function Envios() {
           {/* [0.0.1294/0.0.1301] MATERIAL FINALIZADO — cartão FECHADO no mesmo padrão dos
               demais (ícone + título + descrição); ao clicar, expande o formulário de envio
               (OS + canal + destinatário) ocupando as duas colunas do grid. */}
-          <EnvioMaterialFinalizadoCard />
+          {canMaterialFinalizado && <EnvioMaterialFinalizadoCard />}
           {sendCards.map((card) => {
             const Icon = card.icon
             return (

@@ -2,7 +2,7 @@
  * sendPermissions.ts — permissões SEPARADAS por item do hub ENVIOS.
  * Coleção send_permissions: um registro por (user_email, item) com allowed = true/false.
  * Ausência de registro = LIBERADO (default true); Gerência/Administrador sempre veem tudo.
- * Itens: bancos, localizacao, proposta, ordem, agente_mensagens.
+ * Itens: bancos, localizacao, proposta, ordem, agente_mensagens, envio_material_finalizado.
  */
 import pb from '@/lib/pocketbase/client'
 import { isUserAdmin } from '@/services/menuPermissions'
@@ -33,6 +33,11 @@ export const SEND_ITEMS = [
     key: 'agente_mensagens',
     label: 'MENSAGENS DO AGENTE (PÓS-VENDA/COBRANÇA)',
     description: 'TELA DE MENSAGENS PRONTAS DO AGENTE (/agentes/mensagens)',
+  },
+  {
+    key: 'envio_material_finalizado',
+    label: 'MATERIAL FINALIZADO',
+    description: 'ENVIO DE AVISO DE MATERIAL FINALIZADO DA OS (WHATSAPP/E-MAIL) NA CENTRAL /ENVIOS',
   },
 ] as const
 
