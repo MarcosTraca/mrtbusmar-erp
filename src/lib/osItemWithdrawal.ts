@@ -14,6 +14,17 @@ export const OS_ITEM_STATUS_LABELS: Record<OsItemStatus, string> = {
   RETIRADO: 'RETIRADO',
 }
 
+/**
+ * [0.0.1314] FATIA B — autorização de entrega POR ITEM da OS.
+ * Espelho do campo JSON `entrega_autorizacao` da alocação correspondente em
+ * production_allocations (migração 1797000000 — já aplicada no banco).
+ */
+export interface EntregaAutorizacao {
+  autorizador_id?: string
+  autorizador_nome?: string
+  autorizado_em?: string
+}
+
 /** Registro de retirada. Nunca é apagado: o histórico é anexo permanente da OS. */
 export interface OsItemWithdrawal {
   id: string
@@ -24,6 +35,12 @@ export interface OsItemWithdrawal {
   picked_up_cpf?: string
   /** Placa do veículo da retirada */
   picked_up_placa?: string
+  /** [0.0.1314] Colaborador da filial que entregou/conferiu as peças (retirada filial/cliente) */
+  colaborador_filial?: string
+  /** [0.0.1314] Observação da retirada — campo só abre quando o item tem descrição */
+  observacao?: string
+  /** [0.0.1314] Quem autorizou a entrega (entrega_autorizacao da alocação do item) */
+  entrega_autorizacao?: EntregaAutorizacao
   marked_by: string
   marked_by_name?: string
   marked_at: string
@@ -78,6 +95,29 @@ export function getFirstWithdrawalDate(items: OsItemWithStatus[]): string | unde
 /** Apenas Comercial, Gerência (cargo ADMINISTRATIVO) e Admin podem marcar retirada. */
 export function canMarkWithdrawal(opts: { isAdmin: boolean; role?: string | null }): boolean {
   return opts.isAdmin || opts.role === 'ADMINISTRATIVO' || opts.role === 'COMERCIAL'
+}
+
+/**
+ * [0.0.1314] FATIA B — quem pode preencher o AUTORIZAÇÃO DE ENTREGA por item:
+ * Administrador ou cargos Comercial, Financeiro e Gerência.
+ */
+export function canAuthorizeEntrega(opts: { isAdmin: boolean; role?: string | null }): boolean {
+  if (opts.isAdmin) return true
+  const role = String(opts.role || '')
+    .trim()
+    .toUpperCase()
+  return role === 'COMERCIAL' || role === 'FINANCEIRO' || role === 'GERÊNCIA' || role === 'GERENCIA'
+}
+
+/** [0.0.1314] A alocação do item já tem autorização de entrega gravada? */
+export function hasEntregaAutorizada(
+  entrega: Partial<EntregaAutorizacao> | null | undefined,
+): boolean {
+  return Boolean(
+    entrega &&
+    String(entrega.autorizador_nome || '').trim() &&
+    String(entrega.autorizado_em || '').trim(),
+  )
 }
 
 /** Formata ISO para "dd/mm/aaaa HH:MM" (horário local). */
