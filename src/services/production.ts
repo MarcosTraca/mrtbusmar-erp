@@ -4,6 +4,7 @@ import {
   formatOrderOfficialNumber,
   type ServiceOrderModel,
 } from './serviceOrders'
+import type { EntregaAutorizacao } from '@/lib/osItemWithdrawal'
 import { syncReceivablesFromServiceOrder } from './finance'
 import { collectOrderExecutionEntries, isManualHoldOrderStatus } from '@/lib/executionUnitStatus'
 
@@ -68,6 +69,8 @@ export interface ProductionAllocationModel {
   portador_qtd_pecas?: string
   retirada_tipo?: RetiradaTipo | string
   retirada_parcial_info?: string
+  /** [0.0.1315] FATIA B — autorização de entrega do item (JSON: autorizador_id/autorizador_nome/autorizado_em) */
+  entrega_autorizacao?: EntregaAutorizacao | string
   tag_scopes?: TagScopeMap | string
   tag_statuses?: TagStatusMap | string
   tag_deliveries?: TagDeliveryMap | string
@@ -361,6 +364,7 @@ type AllocationSaveItem = {
   observacoes?: string
   responsavel?: string
   touched?: boolean
+  entrega_autorizacao?: EntregaAutorizacao
   tag_scopes?: TagScopeMap
   tag_statuses?: TagStatusMap
   tag_deliveries?: TagDeliveryMap
@@ -414,6 +418,11 @@ function buildAllocationPayload(orderId: string, item: AllocationSaveItem): any 
     payload.retirada_parcial_info = String((item as any).retirada_parcial_info || '')
       .toUpperCase()
       .trim()
+  }
+  if ((item as any).entrega_autorizacao !== undefined) {
+    const ea = (item as any).entrega_autorizacao
+    payload.entrega_autorizacao =
+      ea && typeof ea === 'object' ? JSON.stringify(ea) : String(ea || '')
   }
 
   if (item.tag_scopes !== undefined) {
