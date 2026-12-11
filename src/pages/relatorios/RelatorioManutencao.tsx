@@ -182,10 +182,33 @@ export const RelatorioManutencao: React.FC = () => {
     rows: filteredRecords,
     columns: printColumns,
     rowKey: (r: MaintenanceRecord, i: number) => r.id || String(i),
+    // [0.0.1305] somatório CUSTO TOTAL no rodapé da folha (PDF + impressão) —
+    // mesmo valor do tfoot/badge da tela (só no modo COM valores)
+    summaryRows: shouldShowValues
+      ? [{ label: 'CUSTO TOTAL:', value: formatCurrency(totalAmount) }]
+      : undefined,
   }
 
   const handlePrint = () => void printReport(printOptions)
   const handleExportPdf = () => void exportReportToPdf(printOptions)
+
+  // [0.0.1305] Variantes "sem valores": mesma cadeia de impressão/PDF, mas com as
+  // colunas monetárias omitidas (mesmo padrão do relatório de OS — coluna some,
+  // não fica vazia) e sem linha de somatório
+  const printOptionsNoValues = useMemo(
+    () => ({
+      ...printOptions,
+      filename: `RELATORIO_MANUTENCAO_SEM_VALORES_${new Date().toISOString().slice(0, 10)}`,
+      columns: printColumns.filter((c) => !c.header.includes('R$')),
+      // modo SEM VALORES: coluna e somatório de valores ocultos
+      summaryRows: undefined,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [printOptions, printColumns],
+  )
+
+  const handlePrintNoValues = () => void printReport(printOptionsNoValues)
+  const handleExportPdfNoValues = () => void exportReportToPdf(printOptionsNoValues)
 
   const handleReset = () => {
     period.resetPeriod()
@@ -251,6 +274,26 @@ export const RelatorioManutencao: React.FC = () => {
               >
                 <FileDown className="h-3.5 w-3.5" /> GERAR PDF
               </button>
+              {shouldShowValues && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handlePrintNoValues}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+                    aria-label="Imprimir relatório de manutenção sem valores monetários"
+                  >
+                    <Printer className="h-3.5 w-3.5" /> IMPRIMIR SEM VALORES
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportPdfNoValues}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+                    aria-label="Gerar PDF do relatório de manutenção sem valores monetários"
+                  >
+                    <FileDown className="h-3.5 w-3.5" /> GERAR PDF SEM VALORES
+                  </button>
+                </>
+              )}
             </div>
             <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-lg border border-white/20">
               <button
