@@ -101,9 +101,10 @@ export interface SendExtrasPayload {
    */
   includeWithdrawalHistory?: boolean
   /**
-   * [0.0.1297] INCLUIR LINK PÚBLICO: a mensagem sai com o rodapé
-   * "🔗 Acompanhe sua OS: {link}". Consumidores resolvem getOrderPublicUrl
-   * apenas quando marcado (o gate de status PRONTO é server-side).
+   * [0.0.1297] AVISO DE MATERIAL FINALIZADO (antes "Incluir link público"): a
+   * mensagem sai com o rodapé "🔗 Acompanhe sua OS: {link}". Consumidores
+   * resolvem getOrderPublicUrl apenas quando marcado (o gate de status PRONTO
+   * é server-side).
    */
   includePublicLink?: boolean
 }
@@ -1034,7 +1035,7 @@ export function SendRecipientModal({
                 </label>
               </div>
 
-              {/* [0.0.1297] BLOCO: INCLUIR LINK PÚBLICO — logo abaixo do histórico */}
+              {/* [0.0.1300] BLOCO: AVISO DE MATERIAL FINALIZADO — logo abaixo do histórico */}
               <div className="flex items-start gap-2">
                 <Checkbox
                   id="send-include-public-link"
@@ -1047,7 +1048,7 @@ export function SendRecipientModal({
                   className="flex cursor-pointer items-center gap-1.5 text-xs font-bold uppercase text-[#22301E]"
                 >
                   <Link2 className="h-3.5 w-3.5 text-[#2070A0]" />
-                  Incluir link público
+                  Aviso de material finalizado
                 </label>
               </div>
               {includePublicLink && (

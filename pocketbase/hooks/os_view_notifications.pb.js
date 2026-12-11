@@ -24,9 +24,12 @@ routerAdd('POST', '/backend/v1/mrt/os-view/{token}', (e) => {
       return e.json(400, { error: 'token ausente' })
     }
 
+    // Goja/PocketBase deste runtime NAO resolve bind params ({:t}) em
+    // findFirstRecordByFilter — memoria do projeto (apply_fees): filtrar por
+    // interpolacao direta. Token ja vem sanitizado de aspas simples.
     let order = null
     try {
-      order = $app.findFirstRecordByFilter('service_orders', "share_token = '{:t}'", { t: token })
+      order = $app.findFirstRecordByFilter('service_orders', "share_token = '" + token + "'")
     } catch (_) {
       order = null
     }
@@ -69,9 +72,13 @@ routerAdd('POST', '/backend/v1/mrt/os-view/{token}', (e) => {
         let creatorUserId = ''
         if (respName) {
           try {
-            const sellers = $app.findRecordsByFilter('sellers', "name = '{:nm}'", '', 1, 0, {
-              nm: respName,
-            })
+            const sellers = $app.findRecordsByFilter(
+              'sellers',
+              "name = '" + respName + "'",
+              '',
+              1,
+              0,
+            )
             if (sellers.length > 0) {
               creatorUserId = String(sellers[0].get('user_account') || '').trim()
               if (!creatorUserId) {
@@ -80,9 +87,13 @@ routerAdd('POST', '/backend/v1/mrt/os-view/{token}', (e) => {
                   .toLowerCase()
                 if (sellerEmail) {
                   try {
-                    const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
-                      em: sellerEmail,
-                    })
+                    const users = $app.findRecordsByFilter(
+                      'users',
+                      "email = '" + sellerEmail + "'",
+                      '',
+                      1,
+                      0,
+                    )
                     if (users.length > 0) creatorUserId = String(users[0].get('id') || '')
                   } catch (_) {}
                 }
