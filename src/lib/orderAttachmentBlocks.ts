@@ -97,11 +97,22 @@ export function mapOrderAttachmentsToBlocks<T extends { category?: string | null
     clientDocs: [],
   }
   // [0.0.1322] FIX do crash "Cannot read properties of undefined (reading 'push')":
-  // nenhum bucket pode chegar undefined ao receber .push — o destino é sempre um
-  // dos 4 arrays acima (resolveOrderAttachmentBlock só devolve essas chaves) e o
-  // push é guardado: um anexo anômalo é ignorado em vez de derrubar a página.
+  // nenhum bucket pode chegar undefined ao receber .push — o push é guardado: um
+  // anexo anômalo é ignorado em vez de derrubar a página.
+  // [0.0.1323] FIX do bug "dá como anexado mas não traz o anexo": o índice do
+  // bucket era a CATEGORIA ('fiscal_orders'/'payment_receipts'/'client_docs') mas
+  // as chaves de `out` são os BLOCOS ('fiscal'/'receipts'/'clientDocs') — os 3
+  // buckets caíam em undefined e o guard do 0.0.1322 descartava o anexo em
+  // silêncio (carga e render). Tradução categoria → chave do bucket explícita.
+  const BUCKET_BY_BLOCK: Record<string, 'drawings' | 'fiscal' | 'receipts' | 'clientDocs'> = {
+    drawings: 'drawings',
+    fiscal_orders: 'fiscal',
+    payment_receipts: 'receipts',
+    client_docs: 'clientDocs',
+  }
   for (const a of Array.isArray(attachments) ? attachments : []) {
-    const bucket = out[resolveOrderAttachmentBlock(a?.category)]
+    const bucketKey = BUCKET_BY_BLOCK[resolveOrderAttachmentBlock(a?.category)] || 'clientDocs'
+    const bucket = out[bucketKey]
     if (Array.isArray(bucket)) bucket.push(a)
   }
   return out as {
