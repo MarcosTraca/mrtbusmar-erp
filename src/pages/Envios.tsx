@@ -163,10 +163,11 @@ export function Envios() {
       </div>
 
       <div className="px-4 sm:px-6 py-6 max-w-5xl mx-auto">
-        {/* [0.0.1294] MATERIAL FINALIZADO — cartão próprio: OS + canal + destinatário + envio manual */}
-        <EnvioMaterialFinalizadoCard />
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* [0.0.1294/0.0.1301] MATERIAL FINALIZADO — cartão FECHADO no mesmo padrão dos
+              demais (ícone + título + descrição); ao clicar, expande o formulário de envio
+              (OS + canal + destinatário) ocupando as duas colunas do grid. */}
+          <EnvioMaterialFinalizadoCard />
           {sendCards.map((card) => {
             const Icon = card.icon
             return (

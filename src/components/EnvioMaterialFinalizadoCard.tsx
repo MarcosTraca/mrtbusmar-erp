@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { PackageCheck, Send, User, Mail, MessageCircle, Loader2, CheckCircle2 } from 'lucide-react'
+import {
+  PackageCheck,
+  Send,
+  User,
+  Mail,
+  MessageCircle,
+  Loader2,
+  CheckCircle2,
+  ChevronDown,
+  X,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -42,9 +52,15 @@ type Channel = 'whatsapp' | 'email'
  * envios existentes) e QUANDO enviar (botão manual, sem automação).
  * Dizeres: document_texts key 'os_finalizada_notificacao' (página /dizeres).
  * A mensagem leva o link público da OS ({origin}/os/<token>).
+ *
+ * [0.0.1301] Apresentação: o cartão fica FECHADO por padrão, no mesmo padrão
+ * visual dos demais cartões da central (ícone + título + descrição, dentro do
+ * grid). Ao clicar, o formulário expande inline (span 2 colunas) e pode ser
+ * recolhido de novo pelo cabeçalho ou pelo X. Nada do envio muda.
  */
 export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinalizadoCardProps) {
   const { toast } = useToast()
+  const [open, setOpen] = useState(false)
 
   const [orders, setOrders] = useState<ServiceOrderModel[]>([])
   const [loadingOrders, setLoadingOrders] = useState(true)
@@ -105,9 +121,11 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
     }
   }, [])
 
+  // [0.0.1301] A lista de OS só carrega quando o usuário ABRE o cartão
+  // (cartão fechado = página leve, mesmo padrão dos demais cards do hub).
   useEffect(() => {
-    loadOrders()
-  }, [loadOrders])
+    if (open) loadOrders()
+  }, [open, loadOrders])
 
   // Nome do usuário logado como assinatura padrão
   useEffect(() => {
@@ -250,15 +268,25 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
     <div
       className={
         className ||
-        'p-5 rounded-2xl border-2 border-emerald-500/60 bg-white dark:bg-[#111A24] space-y-4'
+        `rounded-2xl bg-white dark:bg-[#111A24] transition-all ${
+          open
+            ? 'sm:col-span-2 border-2 border-emerald-500/60 shadow-md'
+            : 'border border-[#D6E3EE] dark:border-[#203144] hover:border-[#2070A0] hover:shadow-md'
+        }`
       }
       data-testid="envio-material-finalizado-card"
     >
-      <div className="flex items-start gap-3">
-        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 shrink-0">
+      {/* Cabeçalho-clicável: mesmo padrão visual dos demais cards do hub */}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full text-left p-5 flex items-start gap-4 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2070A0] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#111A24]"
+      >
+        <div className="p-3 rounded-xl bg-[#E3EEF7] dark:bg-[#1B2A3A] text-[#2070A0] dark:text-[#6DB8E8] shrink-0">
           <PackageCheck className="h-6 w-6" />
         </div>
-        <div className="min-w-0">
+        <div className="space-y-1 min-w-0 flex-1">
           <span className="block text-sm font-bold text-[#1B2A38] dark:text-white uppercase">
             MATERIAL FINALIZADO
           </span>
@@ -268,141 +296,154 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
             LINK PÚBLICO DA OS.
           </p>
         </div>
-      </div>
-
-      {/* OS */}
-      <div className="space-y-1.5">
-        <Label className="text-[11px] uppercase font-semibold text-[#1B2A38] dark:text-white">
-          Ordem de Serviço
-        </Label>
-        <Select
-          value={orderId}
-          onValueChange={setOrderId}
-          disabled={loadingOrders || orders.length === 0}
+        <span
+          aria-hidden="true"
+          className="p-1.5 rounded-lg text-[#5A6D80] dark:text-[#8EABC0] shrink-0"
         >
-          <SelectTrigger className="w-full" aria-label="Selecionar ordem de serviço">
-            <SelectValue placeholder={loadingOrders ? 'Carregando OS…' : 'Selecione a OS'} />
-          </SelectTrigger>
-          <SelectContent className="max-h-72">
-            {orders.map((o: any) => {
-              const canon = (o as any)._canon || toUnifiedOrderStatus(o.status)
-              return (
-                <SelectItem key={o.id} value={o.id}>
-                  OS nº {o.number || o.id} — {o.client_name || o.expand?.client?.name || 'Cliente'}{' '}
-                  · {getUnifiedOrderStatusLabel(canon)}
-                </SelectItem>
-              )
-            })}
-          </SelectContent>
-        </Select>
-        {loadingOrders && (
-          <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] flex items-center gap-1">
-            <Loader2 className="h-3 w-3 animate-spin" /> Carregando ordens de serviço…
-          </p>
-        )}
-      </div>
+          {open ? <X className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+        </span>
+      </button>
 
-      {/* Canal */}
-      <div className="space-y-1.5">
-        <Label className="text-[11px] uppercase font-semibold text-[#1B2A38] dark:text-white">
-          Canal
-        </Label>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant={channel === 'whatsapp' ? 'default' : 'outline'}
-            onClick={() => setChannel('whatsapp')}
-            className={
-              channel === 'whatsapp'
-                ? 'flex-1 bg-emerald-600 hover:bg-emerald-700 text-white'
-                : 'flex-1'
-            }
-          >
-            <MessageCircle className="h-4 w-4" /> WhatsApp
-          </Button>
-          <Button
-            type="button"
-            variant={channel === 'email' ? 'default' : 'outline'}
-            onClick={() => setChannel('email')}
-            className={
-              channel === 'email' ? 'flex-1 bg-[#2070A0] hover:bg-[#18608C] text-white' : 'flex-1'
-            }
-          >
-            <Mail className="h-4 w-4" /> E-mail
-          </Button>
-        </div>
-      </div>
-
-      {/* Destinatário */}
-      <div className="space-y-1.5">
-        <Label
-          htmlFor="mf-recipient"
-          className="text-[11px] uppercase font-semibold text-[#1B2A38] dark:text-white"
-        >
-          Destinatário
-        </Label>
-        {recipients.length > 0 && !customRecipient && (
-          <Select value={recipientIndex} onValueChange={setRecipientIndex}>
-            <SelectTrigger className="w-full" aria-label="Selecionar destinatário">
-              <SelectValue placeholder="Selecione o contato do cliente" />
-            </SelectTrigger>
-            <SelectContent>
-              {recipients.map((r, i) => (
-                <SelectItem key={i} value={r}>
-                  {r}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        <Input
-          id="mf-recipient"
-          type={channel === 'email' ? 'email' : 'tel'}
-          inputMode={channel === 'whatsapp' ? 'tel' : 'email'}
-          autoComplete="off"
-          placeholder={
-            channel === 'whatsapp'
-              ? 'Ou digite o número (ex.: 2199999-9999)'
-              : 'Ou digite o e-mail do destinatário'
-          }
-          value={customRecipient || recipientIndex}
-          onChange={(e) => setCustomRecipient(e.target.value)}
-        />
-        <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] flex items-center gap-1">
-          <User className="h-3 w-3" />
-          PRÉ-PREENCHIDO COM O CONTATO PRINCIPAL DO CADASTRO DO CLIENTE — EDITÁVEL.
-        </p>
-      </div>
-
-      {/* Prévia da mensagem */}
-      {selectedOrder && (
-        <div className="rounded-xl bg-[#F4F8FB] dark:bg-[#0D141D] border border-[#D6E3EE] dark:border-[#203144] p-3">
-          <p className="text-[10px] font-bold uppercase text-[#5A6D80] dark:text-[#8EABC0] mb-1">
-            Prévia da mensagem (dizeres de /dizeres + link público)
-          </p>
-          <p className="text-xs text-[#1B2A38] dark:text-white whitespace-pre-wrap break-words">
-            {(template || 'Sem dizeres cadastrados em /dizeres (chave: OS FINALIZADA)').slice(
-              0,
-              400,
+      {open && (
+        <div className="px-5 pb-5 pt-4 space-y-4 border-t border-[#D6E3EE] dark:border-[#203144]">
+          {/* OS */}
+          <div className="space-y-1.5">
+            <Label className="text-[11px] uppercase font-semibold text-[#1B2A38] dark:text-white">
+              Ordem de Serviço
+            </Label>
+            <Select
+              value={orderId}
+              onValueChange={setOrderId}
+              disabled={loadingOrders || orders.length === 0}
+            >
+              <SelectTrigger className="w-full" aria-label="Selecionar ordem de serviço">
+                <SelectValue placeholder={loadingOrders ? 'Carregando OS…' : 'Selecione a OS'} />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                {orders.map((o: any) => {
+                  const canon = (o as any)._canon || toUnifiedOrderStatus(o.status)
+                  return (
+                    <SelectItem key={o.id} value={o.id}>
+                      OS nº {o.number || o.id} —{' '}
+                      {o.client_name || o.expand?.client?.name || 'Cliente'} ·{' '}
+                      {getUnifiedOrderStatusLabel(canon)}
+                    </SelectItem>
+                  )
+                })}
+              </SelectContent>
+            </Select>
+            {loadingOrders && (
+              <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] flex items-center gap-1">
+                <Loader2 className="h-3 w-3 animate-spin" /> Carregando ordens de serviço…
+              </p>
             )}
-            {(template || '').length > 400 ? '…' : ''}
-          </p>
+          </div>
+
+          {/* Canal */}
+          <div className="space-y-1.5">
+            <Label className="text-[11px] uppercase font-semibold text-[#1B2A38] dark:text-white">
+              Canal
+            </Label>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant={channel === 'whatsapp' ? 'default' : 'outline'}
+                onClick={() => setChannel('whatsapp')}
+                className={
+                  channel === 'whatsapp'
+                    ? 'flex-1 bg-emerald-600 hover:bg-emerald-700 text-white'
+                    : 'flex-1'
+                }
+              >
+                <MessageCircle className="h-4 w-4" /> WhatsApp
+              </Button>
+              <Button
+                type="button"
+                variant={channel === 'email' ? 'default' : 'outline'}
+                onClick={() => setChannel('email')}
+                className={
+                  channel === 'email'
+                    ? 'flex-1 bg-[#2070A0] hover:bg-[#18608C] text-white'
+                    : 'flex-1'
+                }
+              >
+                <Mail className="h-4 w-4" /> E-mail
+              </Button>
+            </div>
+          </div>
+
+          {/* Destinatário */}
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="mf-recipient"
+              className="text-[11px] uppercase font-semibold text-[#1B2A38] dark:text-white"
+            >
+              Destinatário
+            </Label>
+            {recipients.length > 0 && !customRecipient && (
+              <Select value={recipientIndex} onValueChange={setRecipientIndex}>
+                <SelectTrigger className="w-full" aria-label="Selecionar destinatário">
+                  <SelectValue placeholder="Selecione o contato do cliente" />
+                </SelectTrigger>
+                <SelectContent>
+                  {recipients.map((r, i) => (
+                    <SelectItem key={i} value={r}>
+                      {r}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            <Input
+              id="mf-recipient"
+              type={channel === 'email' ? 'email' : 'tel'}
+              inputMode={channel === 'whatsapp' ? 'tel' : 'email'}
+              autoComplete="off"
+              placeholder={
+                channel === 'whatsapp'
+                  ? 'Ou digite o número (ex.: 2199999-9999)'
+                  : 'Ou digite o e-mail do destinatário'
+              }
+              value={customRecipient || recipientIndex}
+              onChange={(e) => setCustomRecipient(e.target.value)}
+            />
+            <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] flex items-center gap-1">
+              <User className="h-3 w-3" />
+              PRÉ-PREENCHIDO COM O CONTATO PRINCIPAL DO CADASTRO DO CLIENTE — EDITÁVEL.
+            </p>
+          </div>
+
+          {/* Prévia da mensagem */}
+          {selectedOrder && (
+            <div className="rounded-xl bg-[#F4F8FB] dark:bg-[#0D141D] border border-[#D6E3EE] dark:border-[#203144] p-3">
+              <p className="text-[10px] font-bold uppercase text-[#5A6D80] dark:text-[#8EABC0] mb-1">
+                Prévia da mensagem (dizeres de /dizeres + link público)
+              </p>
+              <p className="text-xs text-[#1B2A38] dark:text-white whitespace-pre-wrap break-words">
+                {(template || 'Sem dizeres cadastrados em /dizeres (chave: OS FINALIZADA)').slice(
+                  0,
+                  400,
+                )}
+                {(template || '').length > 400 ? '…' : ''}
+              </p>
+            </div>
+          )}
+
+          <Button
+            type="button"
+            onClick={handleSend}
+            disabled={sending || !selectedOrder || !effectiveRecipient}
+            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white uppercase font-bold"
+          >
+            {sending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4" />
+            )}
+            {sending ? 'PREPARANDO…' : 'ENVIAR MATERIAL FINALIZADO'}
+          </Button>
         </div>
       )}
-
-      <Button
-        type="button"
-        onClick={handleSend}
-        disabled={sending || !selectedOrder || !effectiveRecipient}
-        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white uppercase font-bold"
-      >
-        {sending ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <CheckCircle2 className="h-4 w-4" />
-        )}
-        {sending ? 'PREPARANDO…' : 'ENVIAR MATERIAL FINALIZADO'}
-      </Button>
     </div>
   )
 }
