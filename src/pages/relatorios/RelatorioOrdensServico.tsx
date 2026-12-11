@@ -12,6 +12,8 @@ import {
   formatCurrencyBRL as formatCurrency,
   formatDate2Digits as formatDate,
 } from '@/lib/formatters'
+import type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
+import { collectOrderWithdrawals, formatWithdrawalDate } from '@/lib/osItemWithdrawal'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
 import { exportReportToPdf, printReport, type ReportPrintColumn } from '@/lib/reportPrint'
 import { Badge } from '@/components/ui/badge'
@@ -50,9 +52,42 @@ const getOrderClientName = (o: ServiceOrderModel): string => {
   return base ? base.toUpperCase() : 'NÃO INFORMADO'
 }
 
-const getOrderDeliveryDate = (o: ServiceOrderModel): string | null => {
-  const raw = o.due_date || o.delivered_at
-  return raw ? formatDate(raw) : null
+const getOrderRefProposal = (o: ServiceOrderModel): string =>
+  String((o as any).ref_proposal_number || '').trim()
+
+// [0.0.1326] PS de origem ao lado do código da OS — mesmo modelo do relatório de PS
+// ("CÓDIGO PS · OS nº X"): aqui sai "1202/26 · PS 2442/26". Sem PS vinculada, só o código.
+const getOrderCodeWithProposal = (o: ServiceOrderModel): string => {
+  const ps = getOrderRefProposal(o)
+  return ps ? `${getOrderCode(o)} · PS ${ps}` : getOrderCode(o)
+}
+
+// [0.0.1326] Dados de retirada da OS (histórico item_withdrawals — card 10 da ficha).
+// Sem retirada registrada, as células ficam em branco.
+const getOrderWithdrawals = (o: ServiceOrderModel): OsItemWithdrawal[] => {
+  const raw = (o as any).item_withdrawals
+  if (Array.isArray(raw)) return raw as OsItemWithdrawal[]
+  // itens[].withdrawals (formato antigo, gravado no array de itens da OS)
+  return collectOrderWithdrawals(Array.isArray(o.items) ? (o.items as any[]) : [])
+}
+
+// Data (dd/mm/aaaa) da 1ª retirada registrada em qualquer item (coluna RETIRADA)
+const getOrderWithdrawalDate = (o: ServiceOrderModel): string => {
+  const list = getOrderWithdrawals(o).filter((w) => w.marked_at)
+  if (list.length === 0) return ''
+  const first = list.reduce((min, w) =>
+    new Date(w.marked_at).getTime() < new Date(min.marked_at).getTime() ? w : min,
+  )
+  return formatWithdrawalDate(first.marked_at)
+}
+
+// Retirada mais recente — fonte do responsável/CPF/placa
+const getOrderLastWithdrawal = (o: ServiceOrderModel): OsItemWithdrawal | null => {
+  const list = getOrderWithdrawals(o)
+  if (list.length === 0) return null
+  return list.reduce((last, w) =>
+    new Date(w.marked_at || 0).getTime() >= new Date(last.marked_at || 0).getTime() ? w : last,
+  )
 }
 
 export const RelatorioOrdensServico: React.FC = () => {
@@ -147,7 +182,7 @@ export const RelatorioOrdensServico: React.FC = () => {
   // [0.0.1090] Colunas da folha = colunas visíveis na tela (o que se vê é o que sai)
   const printColumns: ReportPrintColumn<ServiceOrderModel>[] = useMemo(() => {
     const cols: ReportPrintColumn<ServiceOrderModel>[] = [
-      { header: 'CÓDIGO OS', value: getOrderCode },
+      { header: 'CÓDIGO OS', value: getOrderCodeWithProposal },
       {
         header: 'DATA',
         value: (o) => formatDate(o.created || o.updated),
@@ -161,9 +196,22 @@ export const RelatorioOrdensServico: React.FC = () => {
         header: 'UNIDADE',
         value: (o) => (o as any).unit || (o as any).unidade || 'MATRIZ',
       },
+      // [0.0.1326] coluna ENTREGA virou RETIRADA (data da retirada registrada) + portador
       {
-        header: 'ENTREGA',
-        value: (o) => getOrderDeliveryDate(o) || '—',
+        header: 'RETIRADA',
+        value: (o) => getOrderWithdrawalDate(o) || '—',
+      },
+      {
+        header: 'RESPONSÁVEL PELA RETIRADA',
+        value: (o) => (getOrderLastWithdrawal(o)?.picked_up_by || '').toUpperCase() || '—',
+      },
+      {
+        header: 'CPF',
+        value: (o) => getOrderLastWithdrawal(o)?.picked_up_cpf || '—',
+      },
+      {
+        header: 'PLACA',
+        value: (o) => getOrderLastWithdrawal(o)?.picked_up_placa || '—',
       },
     ]
     if (shouldShowValues) {
@@ -359,7 +407,10 @@ export const RelatorioOrdensServico: React.FC = () => {
                   <th className="p-3">CLIENTE</th>
                   <th className="p-3">STATUS</th>
                   <th className="p-3">UNIDADE</th>
-                  <th className="p-3">ENTREGA</th>
+                  <th className="p-3">RETIRADA</th>
+                  <th className="p-3">RESPONSÁVEL PELA RETIRADA</th>
+                  <th className="p-3">CPF</th>
+                  <th className="p-3">PLACA</th>
                   {shouldShowValues && <th className="p-3 text-right">TOTAL (R$)</th>}
                 </tr>
               </thead>
@@ -370,9 +421,20 @@ export const RelatorioOrdensServico: React.FC = () => {
                     className="hover:bg-[#F1F6FA] dark:hover:bg-[#0F172A] transition-colors font-medium text-[#1B2A38] dark:text-[#E2E8F0]"
                   >
                     <td className="p-3 font-bold text-[#2070A0]">
-                      <Link to={`/ordens-servico/${ord.id}`} className="hover:underline">
-                        {getOrderCode(ord)}
-                      </Link>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Link to={`/ordens-servico/${ord.id}`} className="hover:underline">
+                          {getOrderCode(ord)}
+                        </Link>
+                        {getOrderRefProposal(ord) && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-mono font-bold uppercase bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30"
+                            title={`Proposta de Serviço de origem: PS ${getOrderRefProposal(ord)}`}
+                          >
+                            {`PS ${getOrderRefProposal(ord)}`}
+                          </Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
                       {formatDate(ord.created || ord.updated)}
@@ -394,7 +456,16 @@ export const RelatorioOrdensServico: React.FC = () => {
                       </Badge>
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
-                      {getOrderDeliveryDate(ord) || '—'}
+                      {getOrderWithdrawalDate(ord) || '—'}
+                    </td>
+                    <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8] uppercase">
+                      {getOrderLastWithdrawal(ord)?.picked_up_by || '—'}
+                    </td>
+                    <td className="p-3 font-mono text-[#5A6D80] dark:text-[#94A3B8]">
+                      {getOrderLastWithdrawal(ord)?.picked_up_cpf || '—'}
+                    </td>
+                    <td className="p-3 font-mono text-[#5A6D80] dark:text-[#94A3B8]">
+                      {getOrderLastWithdrawal(ord)?.picked_up_placa || '—'}
                     </td>
                     {shouldShowValues && (
                       <td className="p-3 text-right font-bold text-emerald-700 dark:text-emerald-400">
@@ -407,7 +478,7 @@ export const RelatorioOrdensServico: React.FC = () => {
               {shouldShowValues && (
                 <tfoot>
                   <tr className="bg-[#EBF3F8] dark:bg-[#0F172A] font-bold text-[#1B2A38] dark:text-white border-t-2 border-[#2070A0]">
-                    <td colSpan={6} className="p-3 text-right uppercase text-xs">
+                    <td colSpan={9} className="p-3 text-right uppercase text-xs">
                       TOTAL CONSOLIDADO:
                     </td>
                     <td className="p-3 text-right text-emerald-700 dark:text-emerald-400 text-sm">
