@@ -18,6 +18,8 @@ import {
   Printer,
   Calendar,
   Loader2,
+  ShieldCheck,
+  Check,
   X,
   AlertTriangle,
 } from 'lucide-react'
@@ -82,6 +84,13 @@ import {
   type RetiradaModo,
   type RetiradaTipo,
 } from '@/services/production'
+import { updateAllocation } from '@/services/production'
+import {
+  canAuthorizeEntrega,
+  hasEntregaAutorizada,
+  type EntregaAutorizacao,
+} from '@/lib/osItemWithdrawal'
+import { getUserCanonicalRole } from '@/services/rolePermissions'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { formatDate2Digits, parseFlexibleDateToISO } from '@/lib/formatters'
 import {
@@ -130,6 +139,19 @@ interface EditableAllocationItem {
   portador_qtd_pecas?: string
   retirada_tipo?: RetiradaTipo | string
   retirada_parcial_info?: string
+  // [0.0.1317] FATIA B parte 2 — autorização de entrega por item (espelho do
+  // campo JSON entrega_autorizacao da alocação em production_allocations)
+  entrega_autorizacao?: EntregaAutorizacao | string
+}
+
+// [0.0.1317] FATIA B parte 2 — formatador dd/mm/aaaa hh:mm da autorização
+// (mesmo padrão do fmtEntregaAutorizadoEm da ficha da OS)
+function fmtEntregaAutorizadoEm(iso: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 function getNowDateTimeLocal(): string {
@@ -247,6 +269,62 @@ export default function ProducaoDistribuicao() {
   const [originalAllocations, setOriginalAllocations] = useState<ProductionAllocationModel[]>([])
   const [loadingAllocations, setLoadingAllocations] = useState(false)
   const [savingAllocations, setSavingAllocations] = useState(false)
+
+  // [0.0.1317] FATIA B parte 2 — AUTORIZAR ENTREGA por item: gate por cargo
+  // (admin || COMERCIAL || FINANCEIRO || GERÊNCIA), igual à ficha da OS.
+  const [canonicalUserRole, setCanonicalUserRole] = useState<string>('')
+  const [savingEntregaAutorizacao, setSavingEntregaAutorizacao] = useState<number | null>(null)
+  useEffect(() => {
+    let active = true
+    getUserCanonicalRole(user)
+      .then((role) => {
+        if (active) setCanonicalUserRole(role)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [user])
+
+  const handleToggleEntregaAutorizacao = async (index: number) => {
+    if (!canAuthorizeEntrega({ isAdmin: Boolean(isAdmin), role: canonicalUserRole })) return
+    const current = itemsAllocation[index]?.entrega_autorizacao
+    const nextValue: EntregaAutorizacao | undefined = hasEntregaAutorizada(current)
+      ? undefined
+      : {
+          autorizador_id: user?.id || '',
+          autorizador_nome: user?.name || user?.email || '',
+          autorizado_em: new Date().toISOString(),
+        }
+    // Otimista: reflete na hora; rollback se o update falhar
+    setItemsAllocation((prev) =>
+      prev.map((a, i) => (i === index ? { ...a, entrega_autorizacao: nextValue } : a)),
+    )
+    const allocId = itemsAllocation[index]?.id
+    if (!allocId) {
+      // Alocação ainda não gravada: fica no estado e persiste no salvar do lote
+      toast({ title: 'ENTREGA AUTORIZADA (PENDENTE DE SALVAMENTO)' })
+      return
+    }
+    try {
+      setSavingEntregaAutorizacao(index)
+      await updateAllocation(allocId, { entrega_autorizacao: nextValue || null })
+      toast({
+        title: hasEntregaAutorizada(nextValue) ? 'ENTREGA AUTORIZADA' : 'AUTORIZAÇÃO REMOVIDA',
+      })
+    } catch (err: any) {
+      setItemsAllocation((prev) =>
+        prev.map((a, i) => (i === index ? { ...a, entrega_autorizacao: current } : a)),
+      )
+      toast({
+        title: 'ERRO AO AUTORIZAR ENTREGA',
+        description: err?.message || 'FALHA AO GRAVAR A AUTORIZAÇÃO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingEntregaAutorizacao(null)
+    }
+  }
 
   // Vendedor e anexos da OS selecionada
   const [orderSeller, setOrderSeller] = useState<string>('')
@@ -996,6 +1074,10 @@ export default function ProducaoDistribuicao() {
           portador_qtd_pecas: existing?.portador_qtd_pecas || '',
           retirada_tipo: (existing?.retirada_tipo as RetiradaTipo) || 'TOTAL',
           retirada_parcial_info: existing?.retirada_parcial_info || '',
+          // [0.0.1317] FATIA B parte 2 — autorização de entrega do item vem da
+          // própria alocação (gravada pela OS ou pela distribuição — mesmo campo)
+          entrega_autorizacao:
+            (existing?.entrega_autorizacao as EntregaAutorizacao | string | undefined) || undefined,
         }
       })
 
@@ -1034,6 +1116,7 @@ export default function ProducaoDistribuicao() {
           portador_qtd_pecas: '',
           retirada_tipo: 'TOTAL',
           retirada_parcial_info: '',
+          entrega_autorizacao: undefined,
         })
       }
 
@@ -1326,6 +1409,9 @@ export default function ProducaoDistribuicao() {
       retirada_parcial_info: it.retirada_parcial_info
         ? String(it.retirada_parcial_info).toUpperCase().trim()
         : '',
+      // [0.0.1317] FATIA B parte 2 — preserva a autorização de entrega do item
+      // (gravada pela OS ou pela distribuição) para o payload não apagar o campo
+      entrega_autorizacao: (it.entrega_autorizacao as EntregaAutorizacao | undefined) || '',
     }
 
     // Se o usuário for MATRIZ, tem permissão plena para gravar tudo
@@ -2948,6 +3034,59 @@ export default function ProducaoDistribuicao() {
                                         }
                                         className="w-full min-h-[56px] text-xs uppercase rounded-lg border-[#DCE8D6] bg-white p-2 leading-relaxed focus-visible:ring-1 focus-visible:ring-[#2070A0]"
                                       />
+                                    </div>
+
+                                    {/* [0.0.1317] FATIA B parte 2 — AUTORIZAÇÃO DE
+                                        ENTREGA POR ITEM: mesmo padrão do botão da
+                                        ficha da OS (card 2), gateado por
+                                        canAuthorizeEntrega (admin/COMERCIAL/FINANCEIRO/
+                                        GERÊNCIA). Lê/grava o MESMO campo
+                                        entrega_autorizacao de production_allocations. */}
+                                    <div className="pt-0.5 flex flex-wrap items-center gap-1.5">
+                                      {canAuthorizeEntrega({
+                                        isAdmin: Boolean(isAdmin),
+                                        role: canonicalUserRole,
+                                      }) && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleToggleEntregaAutorizacao(idx)}
+                                          disabled={savingEntregaAutorizacao === idx}
+                                          className={`h-7 px-2.5 rounded-lg text-[10px] font-bold uppercase inline-flex items-center gap-1 cursor-pointer border ${
+                                            hasEntregaAutorizada(item.entrega_autorizacao)
+                                              ? 'bg-[#16A34A] hover:bg-[#15803D] border-[#15803D] text-white'
+                                              : 'bg-white hover:bg-[#EFF6FA] border-[#A5CBE3] text-[#2070A0]'
+                                          }`}
+                                          title={
+                                            hasEntregaAutorizada(item.entrega_autorizacao)
+                                              ? 'Clique para DESAUTORIZAR a entrega deste item'
+                                              : 'Autorizar a entrega deste item'
+                                          }
+                                          aria-pressed={hasEntregaAutorizada(
+                                            item.entrega_autorizacao,
+                                          )}
+                                        >
+                                          {savingEntregaAutorizacao === idx ? (
+                                            <Loader2 className="h-3 w-3 animate-spin" />
+                                          ) : (
+                                            <Check className="h-3 w-3" />
+                                          )}
+                                          {hasEntregaAutorizada(item.entrega_autorizacao)
+                                            ? 'ENTREGA AUTORIZADA'
+                                            : 'AUTORIZAR ENTREGA'}
+                                        </button>
+                                      )}
+                                      {hasEntregaAutorizada(item.entrega_autorizacao) && (
+                                        <span className="text-[10px] font-semibold uppercase text-[#2E7D32]">
+                                          AUTORIZADO POR{' '}
+                                          {String(
+                                            item.entrega_autorizacao?.autorizador_nome || '',
+                                          ).toUpperCase()}{' '}
+                                          EM{' '}
+                                          {fmtEntregaAutorizadoEm(
+                                            item.entrega_autorizacao?.autorizado_em || '',
+                                          )}
+                                        </span>
+                                      )}
                                     </div>
 
                                     {/* MOTIVO DO RETRABALHO (obrigatório se status for RETRABALHO) */}
