@@ -1377,6 +1377,9 @@ export function buildOrderFinishedMessageBody(
   const normalizedItems = parseOrderItems(order.items)
 
   // 0.0.735: linha "Proposta: PS nº X/26" acima do número da OS (só quando houver proposta vinculada)
+  // [0.0.1331] {numero_ps}: o MESMO número da proposta vinculada, já rotulado "PS nº ..." —
+  // usado pelo dizeres (os_finalizada_notificacao) na linha "Proposta de serviço:", para não
+  // herdar o rótulo "OS nº" do {numero} puro (que continua sendo sempre o número da OS).
   const refProposalRaw = String(order.ref_proposal_number || '').trim()
   const refProposalMatch = refProposalRaw.match(/(\d+)\s*\/\s*(\d+)/)
   const proposalRefLabel = refProposalMatch
@@ -1470,6 +1473,9 @@ export function buildOrderFinishedMessageBody(
   if (customTemplate && customTemplate.trim()) {
     body = customTemplate
       .replace(/{cliente}/g, clientName)
+      // [0.0.1331] {numero_ps} ANTES de {numero}: devolve "PS nº X/YY" (ou vazio sem
+      // proposta vinculada — nunca o número da OS com rótulo trocado)
+      .replace(/{numero_ps}/g, proposalRefLabel)
       .replace(/{numero}/g, officialNum)
       .replace(/{prazo}/g, formattedDeadline)
       .replace(/{itens}/g, itemsList)
