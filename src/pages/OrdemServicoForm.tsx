@@ -609,8 +609,8 @@ export function OrdemServicoForm() {
       tag_scopes_auto?: Record<string, string>
       tag_statuses?: Record<string, string>
       tag_deliveries?: Record<string, string>
-      // [0.0.1316] FATIA B — autorização de entrega POR ITEM (espelho do campo
-      // entrega_autorizacao da alocação em production_allocations)
+      // [0.0.1319] FATIA B — AUTORIZAÇÃO DE RETIRADA NA FILIAL por item (espelho do
+      // campo entrega_autorizacao da alocação em production_allocations)
       entrega_autorizacao?: EntregaAutorizacao
     }>
   >([])
@@ -1188,7 +1188,7 @@ export function OrdemServicoForm() {
     setWithdrawalObservacao('')
   }
 
-  // [0.0.1316] formatador local dd/mm/aaaa hh:mm para a autorização de entrega
+  // [0.0.1319] formatador local dd/mm/aaaa hh:mm da autorização de retirada na filial
   const fmtEntregaAutorizadoEm = (iso: string) => {
     if (!iso) return ''
     const d = new Date(iso)
@@ -1197,35 +1197,65 @@ export function OrdemServicoForm() {
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
   }
 
-  // [0.0.1316] FATIA B — AUTORIZAÇÃO DE ENTREGA POR ITEM da ficha da OS:
+  // [0.0.1319] FATIA B — AUTORIZAÇÃO DE RETIRADA NA FILIAL POR ITEM da ficha da OS:
   // liga/desliga no estado inline de alocações; quem gravou é o usuário logado
   // (autorizador_id/autorizador_nome/autorizado_em = agora). O gate de quem
   // pode autorizar é por cargo (canAuthorizeEntrega: admin || COMERCIAL ||
   // FINANCEIRO || GERÊNCIA) — NÃO passa por isAllowedToSave. O save da OS
   // persiste via saveAllocationsForOrder (campo já whitelisted no service).
+  // ÚNICO lugar onde se autoriza/desautoriza — a distribuição é só leitura.
   const [savingEntregaAutorizacao, setSavingEntregaAutorizacao] = useState<number | null>(null)
   const handleToggleEntregaAutorizacao = async (index: number) => {
     if (!canAuthorizeEntrega({ isAdmin: Boolean(isAdmin), role: canonicalUserRole })) return
     const current = orderAllocations[index]?.entrega_autorizacao
-    const nextValue: EntregaAutorizacao | undefined = hasEntregaAutorizada(current)
+    const wasAutorizada = hasEntregaAutorizada(current)
+    const nextValue: EntregaAutorizacao | undefined = wasAutorizada
       ? undefined
       : {
           autorizador_id: user?.id || '',
           autorizador_nome: user?.name || user?.email || '',
           autorizado_em: new Date().toISOString(),
         }
+    // [0.0.1319] identificadores legíveis do item p/ o histórico da OS
+    const it = items[index]
+    const itemName = String(it?.name || it?.description || `ITEM ${index + 1}`)
+      .trim()
+      .toUpperCase()
     setOrderAllocations((prev) =>
       prev.map((a, i) => (i === index ? { ...a, entrega_autorizacao: nextValue } : a)),
     )
     // Persistência direta (quando a alocação já existe no banco): autorizar /
     // desautorizar sobrevive mesmo sem salvar a OS depois.
     const allocId = orderAllocations[index]?.id
+    const persist = async () => {
+      if (allocId && id) {
+        await updateAllocation(allocId, { entrega_autorizacao: nextValue || null })
+      }
+      // [0.0.1319] toda autorização/desautorização vira entrada no histórico da OS
+      if (id) {
+        const when = fmtEntregaAutorizadoEm(new Date().toISOString())
+        const actor = (user?.name || user?.email || '').toUpperCase()
+        try {
+          await recordOrderHistory({
+            order_id: id,
+            usuario: user?.name || user?.email || '',
+            acao: 'AUTORIZAÇÃO DE RETIRADA NA FILIAL',
+            detalhe: wasAutorizada
+              ? `ITEM "${itemName}" DESAUTORIZADO POR ${actor} EM ${when}`
+              : `ITEM "${itemName}" AUTORIZADO POR ${actor} EM ${when}`,
+          })
+          loadHistory(id)
+        } catch (hErr) {
+          console.warn('Erro ao gravar histórico da autorização de retirada:', hErr)
+        }
+      }
+    }
     if (allocId && id) {
       setSavingEntregaAutorizacao(index)
       try {
-        await updateAllocation(allocId, { entrega_autorizacao: nextValue || null })
+        await persist()
       } catch (err: any) {
-        console.error('Erro ao gravar autorização de entrega:', err)
+        console.error('Erro ao gravar autorização de retirada na filial:', err)
         // rollback do estado em caso de falha
         setOrderAllocations((prev) =>
           prev.map((a, i) => (i === index ? { ...a, entrega_autorizacao: current } : a)),
@@ -1283,13 +1313,13 @@ export function OrdemServicoForm() {
       // [0.0.939] CPF e placa do responsável pela retirada
       picked_up_cpf: withdrawalPickedCpf.trim().toUpperCase(),
       picked_up_placa: withdrawalPickedPlaca.trim().toUpperCase(),
-      // [0.0.1316] FATIA B — portador completo: colaborador da filial que
-      // entregou/conferiu as peças e observação (só quando o item tem descrição)
-      colaborador_filial: withdrawalColaboradorFilial.trim().toUpperCase(),
-      observacao: withdrawalShowObservacao ? withdrawalObservacao.trim() : '',
-      // [0.0.1316] FATIA B — AUTORIZAÇÃO DE ENTREGA do item: vem da alocação
+      // [0.0.1319] FATIA B — portador completo: colaborador da filial que
+      // entregou/conferiu as peças e observação (só quando o item tem descrição);
+      // AUTORIZAÇÃO DE RETIRADA NA FILIAL do item: vem da alocação
       // (production_allocations, fonte da verdade por índice) e entra no
       // registro automaticamente (espelho no histórico de retiradas)
+      colaborador_filial: withdrawalColaboradorFilial.trim().toUpperCase(),
+      observacao: withdrawalShowObservacao ? withdrawalObservacao.trim() : '',
       entrega_autorizacao: orderAllocations[withdrawalModalIndex]?.entrega_autorizacao || undefined,
       marked_by: user?.email || markedBy,
       marked_by_name: markedBy,
@@ -1314,8 +1344,8 @@ export function OrdemServicoForm() {
             order_id: id,
             usuario: markedBy,
             acao: 'RETIRADA',
-            // [0.0.1316] FATIA B — detalhe com o PORTADOR COMPLETO:
-            // colaborador da filial, autorização de entrega e observação
+            // [0.0.1319] FATIA B — detalhe com o PORTADOR COMPLETO:
+            // colaborador da filial, autorização de retirada na filial e observação
             detalhe: (() => {
               const parts = [
                 `RETIRADA DE ${qty} PEÇA(S) DE "${(it.name || it.description || 'ITEM').toUpperCase()}"`,
@@ -3333,8 +3363,8 @@ export function OrdemServicoForm() {
               found?.tag_deliveries && typeof found.tag_deliveries === 'string'
                 ? JSON.parse(found.tag_deliveries)
                 : found?.tag_deliveries || {}
-            // [0.0.1316] FATIA B — autorização de entrega por item: no banco é
-            // string JSON; aqui vira objeto para o form (estado + UI)
+            // [0.0.1319] FATIA B — autorização de retirada na filial por item:
+            // no banco é string JSON; aqui vira objeto para o form (estado + UI)
             const rawEA = (found as any)?.entrega_autorizacao
             const parsedEA: EntregaAutorizacao | undefined = rawEA
               ? typeof rawEA === 'string'
@@ -3363,7 +3393,7 @@ export function OrdemServicoForm() {
               status: found?.status || 'PENDENTE',
               observacoes: found?.observacoes || '',
               responsavel: found?.responsavel || '',
-              // [0.0.1316] FATIA B — espelho do campo da alocação por item
+              // [0.0.1319] FATIA B — espelho do campo da alocação por item
               entrega_autorizacao: parsedEA,
               touched: isTouched,
               tag_scopes: parsedTags,
@@ -5607,7 +5637,7 @@ export function OrdemServicoForm() {
                     tag_scopes: rl.tag_scopes,
                     tag_statuses: a.tag_statuses,
                     tag_deliveries: a.tag_deliveries,
-                    // [0.0.1316] FATIA B — autorização de entrega por item
+                    // [0.0.1319] FATIA B — autorização de retirada na filial por item
                     entrega_autorizacao: a.entrega_autorizacao,
                   }
                 }),
@@ -5713,7 +5743,7 @@ export function OrdemServicoForm() {
                   tag_scopes: rl.tag_scopes,
                   tag_statuses: a.tag_statuses,
                   tag_deliveries: a.tag_deliveries,
-                  // [0.0.1316] FATIA B — autorização de entrega por item
+                  // [0.0.1319] FATIA B — autorização de retirada na filial por item
                   entrega_autorizacao: a.entrega_autorizacao,
                 }
               }),
@@ -7849,10 +7879,11 @@ export function OrdemServicoForm() {
                                                     REGISTRAR RETIRADA
                                                   </button>
                                                 )}
-                                                {/* [0.0.1316] FATIA B — AUTORIZAÇÃO DE ENTREGA
-                                                    POR ITEM: checkbox visível só para
+                                                {/* [0.0.1319] FATIA B — AUTORIZAÇÃO DE RETIRADA
+                                                    NA FILIAL POR ITEM: visível só para
                                                     admin/COMERCIAL/FINANCEIRO/GERÊNCIA
-                                                    (gate por CARGO, não isAllowedToSave) */}
+                                                    (gate por CARGO, não isAllowedToSave).
+                                                    Único lugar onde se autoriza/desautoriza. */}
                                                 {canAuthorizeEntrega({
                                                   isAdmin: Boolean(isAdmin),
                                                   role: canonicalUserRole,
@@ -7877,8 +7908,8 @@ export function OrdemServicoForm() {
                                                         orderAllocations[index]
                                                           ?.entrega_autorizacao,
                                                       )
-                                                        ? 'Clique para DESAUTORIZAR a entrega deste item'
-                                                        : 'Autorizar a entrega deste item'
+                                                        ? 'Clique para DESAUTORIZAR a retirada deste item na filial'
+                                                        : 'Autorizar a retirada deste item na filial'
                                                     }
                                                     aria-pressed={hasEntregaAutorizada(
                                                       orderAllocations[index]?.entrega_autorizacao,
@@ -7892,8 +7923,8 @@ export function OrdemServicoForm() {
                                                     {hasEntregaAutorizada(
                                                       orderAllocations[index]?.entrega_autorizacao,
                                                     )
-                                                      ? 'ENTREGA AUTORIZADA'
-                                                      : 'AUTORIZAR ENTREGA'}
+                                                      ? 'RETIRADA NA FILIAL AUTORIZADA'
+                                                      : 'AUTORIZAR RETIRADA NA FILIAL'}
                                                   </button>
                                                 )}
                                               </>
@@ -11827,15 +11858,15 @@ export function OrdemServicoForm() {
                 />
               </div>
             )}
-            {/* [0.0.1316] FATIA B — aviso de que o item está com a entrega
-                autorizada (dados do autorizador entram no registro) */}
+            {/* [0.0.1319] FATIA B — aviso de que o item está com a retirada na
+                filial autorizada (dados do autorizador entram no registro) */}
             {hasEntregaAutorizada(
               withdrawalModalIndex !== null
                 ? orderAllocations[withdrawalModalIndex]?.entrega_autorizacao
                 : undefined,
             ) && (
               <div className="px-2.5 py-1.5 rounded-lg bg-[#E8F5E9] border border-[#A5D6A7] text-[10px] font-semibold uppercase text-[#2E7D32]">
-                ENTREGA AUTORIZADA POR{' '}
+                RETIRADA NA FILIAL AUTORIZADA POR{' '}
                 {String(
                   withdrawalModalIndex !== null
                     ? orderAllocations[withdrawalModalIndex]?.entrega_autorizacao

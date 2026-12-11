@@ -85,12 +85,7 @@ import {
   type RetiradaTipo,
 } from '@/services/production'
 import { updateAllocation } from '@/services/production'
-import {
-  canAuthorizeEntrega,
-  hasEntregaAutorizada,
-  type EntregaAutorizacao,
-} from '@/lib/osItemWithdrawal'
-import { getUserCanonicalRole } from '@/services/rolePermissions'
+import { hasEntregaAutorizada, type EntregaAutorizacao } from '@/lib/osItemWithdrawal'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { formatDate2Digits, parseFlexibleDateToISO } from '@/lib/formatters'
 import {
@@ -293,63 +288,11 @@ export default function ProducaoDistribuicao() {
   const [loadingAllocations, setLoadingAllocations] = useState(false)
   const [savingAllocations, setSavingAllocations] = useState(false)
 
-  // [0.0.1317] FATIA B parte 2 — AUTORIZAR ENTREGA por item: gate por cargo
-  // (admin || COMERCIAL || FINANCEIRO || GERÊNCIA), igual à ficha da OS.
-  const [canonicalUserRole, setCanonicalUserRole] = useState<string>('')
-  const [savingEntregaAutorizacao, setSavingEntregaAutorizacao] = useState<number | null>(null)
-  useEffect(() => {
-    let active = true
-    getUserCanonicalRole(user)
-      .then((role) => {
-        if (active) setCanonicalUserRole(role)
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [user])
-
-  const handleToggleEntregaAutorizacao = async (index: number) => {
-    if (!canAuthorizeEntrega({ isAdmin: Boolean(isAdmin), role: canonicalUserRole })) return
-    // [0.0.1318] Normaliza o valor cru (objeto ou string JSON legada) antes de
-    // decidir o toggle — era isso que derrubava o typecheck da 0.0.1317
-    const current = normalizeEntregaAutorizacao(itemsAllocation[index]?.entrega_autorizacao)
-    const nextValue: EntregaAutorizacao | undefined = hasEntregaAutorizada(current)
-      ? undefined
-      : {
-          autorizador_id: user?.id || '',
-          autorizador_nome: user?.name || user?.email || '',
-          autorizado_em: new Date().toISOString(),
-        }
-    // Otimista: reflete na hora; rollback se o update falhar
-    setItemsAllocation((prev) =>
-      prev.map((a, i) => (i === index ? { ...a, entrega_autorizacao: nextValue || '' } : a)),
-    )
-    const allocId = itemsAllocation[index]?.id
-    if (!allocId) {
-      // Alocação ainda não gravada: fica no estado e persiste no salvar do lote
-      toast({ title: 'ENTREGA AUTORIZADA (PENDENTE DE SALVAMENTO)' })
-      return
-    }
-    try {
-      setSavingEntregaAutorizacao(index)
-      await updateAllocation(allocId, { entrega_autorizacao: nextValue || '' })
-      toast({
-        title: hasEntregaAutorizada(nextValue) ? 'ENTREGA AUTORIZADA' : 'AUTORIZAÇÃO REMOVIDA',
-      })
-    } catch (err: any) {
-      setItemsAllocation((prev) =>
-        prev.map((a, i) => (i === index ? { ...a, entrega_autorizacao: current || '' } : a)),
-      )
-      toast({
-        title: 'ERRO AO AUTORIZAR ENTREGA',
-        description: err?.message || 'FALHA AO GRAVAR A AUTORIZAÇÃO.',
-        variant: 'destructive',
-      })
-    } finally {
-      setSavingEntregaAutorizacao(null)
-    }
-  }
+  // [0.0.1319] A autorização de retirada na filial SÓ é feita pela ficha da OS:
+  // aqui (Distribuição/Produção) o campo entrega_autorizacao é SÓ LEITURA —
+  // nada de botão de autorizar/desautorizar. O item autorizado exibe
+  // "ENTREGA AUTORIZADA" + "AUTORIZADO POR ... EM ..."; o salvar do lote
+  // preserva o campo (buildPayloadForItem/extraFields + buildAllocationPayload).
 
   // Vendedor e anexos da OS selecionada
   const [orderSeller, setOrderSeller] = useState<string>('')
@@ -3063,50 +3006,21 @@ export default function ProducaoDistribuicao() {
                                       />
                                     </div>
 
-                                    {/* [0.0.1317] FATIA B parte 2 — AUTORIZAÇÃO DE
-                                        ENTREGA POR ITEM: mesmo padrão do botão da
-                                        ficha da OS (card 2), gateado por
-                                        canAuthorizeEntrega (admin/COMERCIAL/FINANCEIRO/
-                                        GERÊNCIA). Lê/grava o MESMO campo
-                                        entrega_autorizacao de production_allocations. */}
+                                    {/* [0.0.1319] FATIA B — ENTREGA AUTORIZADA: badge SÓ
+                                        LEITURA. Autorizar/desautorizar é feito APENAS na
+                                        ficha da OS (card 2); aqui a distribuição apenas
+                                        exibe o campo entrega_autorizacao gravado pela OS. */}
                                     <div className="pt-0.5 flex flex-wrap items-center gap-1.5">
-                                      {canAuthorizeEntrega({
-                                        isAdmin: Boolean(isAdmin),
-                                        role: canonicalUserRole,
-                                      }) && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleToggleEntregaAutorizacao(idx)}
-                                          disabled={savingEntregaAutorizacao === idx}
-                                          className={`h-7 px-2.5 rounded-lg text-[10px] font-bold uppercase inline-flex items-center gap-1 cursor-pointer border ${
-                                            hasEntregaAutorizada(
-                                              normalizeEntregaAutorizacao(item.entrega_autorizacao),
-                                            )
-                                              ? 'bg-[#16A34A] hover:bg-[#15803D] border-[#15803D] text-white'
-                                              : 'bg-white hover:bg-[#EFF6FA] border-[#A5CBE3] text-[#2070A0]'
-                                          }`}
-                                          title={
-                                            hasEntregaAutorizada(
-                                              normalizeEntregaAutorizacao(item.entrega_autorizacao),
-                                            )
-                                              ? 'Clique para DESAUTORIZAR a entrega deste item'
-                                              : 'Autorizar a entrega deste item'
-                                          }
-                                          aria-pressed={hasEntregaAutorizada(
-                                            normalizeEntregaAutorizacao(item.entrega_autorizacao),
-                                          )}
+                                      {hasEntregaAutorizada(
+                                        normalizeEntregaAutorizacao(item.entrega_autorizacao),
+                                      ) && (
+                                        <span
+                                          className="h-7 px-2.5 rounded-lg bg-[#16A34A] border-[#15803D] text-white text-[10px] font-bold uppercase inline-flex items-center gap-1 select-none shadow-2xs"
+                                          title="Retirada na filial autorizada pela ficha da OS (somente leitura)"
                                         >
-                                          {savingEntregaAutorizacao === idx ? (
-                                            <Loader2 className="h-3 w-3 animate-spin" />
-                                          ) : (
-                                            <Check className="h-3 w-3" />
-                                          )}
-                                          {hasEntregaAutorizada(
-                                            normalizeEntregaAutorizacao(item.entrega_autorizacao),
-                                          )
-                                            ? 'ENTREGA AUTORIZADA'
-                                            : 'AUTORIZAR ENTREGA'}
-                                        </button>
+                                          <Check className="h-3 w-3" />
+                                          ENTREGA AUTORIZADA
+                                        </span>
                                       )}
                                       {hasEntregaAutorizada(
                                         normalizeEntregaAutorizacao(item.entrega_autorizacao),
