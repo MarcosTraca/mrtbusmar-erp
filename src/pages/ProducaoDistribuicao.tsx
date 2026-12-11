@@ -656,21 +656,41 @@ export default function ProducaoDistribuicao() {
   }, [])
 
   // [0.0.1320] RESP. PELA RETIRADA — carrega UMA vez a lista de colaboradores
-  // (sellers) cujo cargo/role seja PRODUÇÃO, COMERCIAL, GERÊNCIA ou
-  // ADMINISTRAÇÃO. Vazio/opcional por padrão: a UI oferece a opção "—".
+  // (sellers) dos setores PRODUÇÃO, COMERCIAL, GERÊNCIA e ADMINISTRAÇÃO
+  // (Administrativo/Administrador). [0.0.1321] CORREÇÃO: no cadastro o campo
+  // role é o CARGO LIVRE (ex.: "Operador de Guilhotina", "Contas a Receber",
+  // "Vendas Interna") — o setor real está no DEPARTAMENTO (Comercial,
+  // PRODUÇÃO MATRIZ/FILIAL, Administrativo, GERENCIA). O filtro passa a ler o
+  // nome do departamento (expand.department.name), usando role apenas como
+  // reforço; administrador master entra sempre. Vazio/opcional por padrão:
+  // a UI oferece a opção "—".
   useEffect(() => {
     let active = true
+    const stripAccents = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     const loadRespRetiradaOptions = async () => {
       try {
         const cols = await getCollaborators()
         if (!active) return
-        const wanted = ['PRODUÇÃO', 'COMERCIAL', 'GERÊNCIA', 'GERENCIA', 'ADMINISTRAÇÃO']
         const names = new Set<string>()
         cols.forEach((c) => {
-          const role = (c.role || '').trim().toUpperCase()
-          const isRespRetiradaRole = wanted.some((w) => role === w || role.includes(w))
-          const isMaster = role.includes('ADMINISTRADOR MASTER')
-          if ((isRespRetiradaRole || isMaster) && c.name && c.name.trim()) {
+          const rawRole = (c.role || '').trim().toUpperCase()
+          const role = stripAccents(rawRole)
+          const dept = stripAccents((c.expand?.department?.name || '').trim().toUpperCase())
+          const isProducao = dept.includes('PRODU') || role.includes('PRODU')
+          const isComercial =
+            dept.includes('COMERC') ||
+            dept.includes('VEND') ||
+            role.includes('COMERC') ||
+            role.includes('VEND')
+          const isGerencia = dept.includes('GERENC') || role.includes('GERENC')
+          const isAdministracao =
+            dept.includes('ADMINISTR') || role.includes('ADMINISTR') || role === 'ADMIN'
+          const isMaster = role.includes('ADMINISTRADOR MASTER') || rawRole === 'MASTER'
+          if (
+            (isProducao || isComercial || isGerencia || isAdministracao || isMaster) &&
+            c.name &&
+            c.name.trim()
+          ) {
             names.add(c.name.trim().toUpperCase())
           }
         })
