@@ -8,6 +8,13 @@
  * CLIENTE, barra "HISTORICO DE RETIRADAS" azul-claro e tabela com cabeçalho
  * azul institucional #2070A0/texto branco em maiúsculas.
  *
+ * [0.0.1327] ORIENTAÇÃO PAISAGEM: a tabela tem 10 colunas e em A4 retrato os
+ * textos saíam cortados/sobrepostos. O documento agora nasce em A4 PAISAGEM
+ * (SimplePdfDocument('landscape'), 297×210mm) e as colunas foram redimensionadas
+ * para a largura nova (frações de uma linha que somam 1.0). OBS.: nas linhas de
+ * dados o CPF saía na coluna PLACA e as seguintes deslocadas — o array values
+ * pulava o índice 4 (placa) na hora de montar os valores; corrigido.
+ *
  * [0.0.1273] A entrega do PDF junto à mensagem (Web Share com arquivo / download
  * para anexo manual) vive em withdrawalHistorySend.ts: aqui o gerador expõe
  * buildOrderWithdrawalHistoryPdf (bytes puros) e, por compatibilidade com os
@@ -167,16 +174,19 @@ const COLUMNS = [
   // [0.0.1318] FATIA B parte 2 — 3 colunas novas do portador completo (mesma
   // referência do card 10 da OS / osItemWithdrawal.ts): COLABORADOR DA FILIAL,
   // AUTORIZADO POR (entrega_autorizacao.autorizador_nome) e OBSERVAÇÃO.
-  { label: 'ITEM', frac: 0.16, align: 'left' as const },
-  { label: 'QTD', frac: 0.05, align: 'center' as const },
-  { label: 'RESPONSÁVEL PELA RETIRADA', frac: 0.13, align: 'left' as const },
-  { label: 'CPF', frac: 0.09, align: 'left' as const },
-  { label: 'PLACA', frac: 0.07, align: 'left' as const },
-  { label: 'RESP. PELA ENTREGA AO CLIENTE/PORTADOR', frac: 0.13, align: 'left' as const },
-  { label: 'AUTORIZADO POR', frac: 0.11, align: 'left' as const },
-  { label: 'OBSERVAÇÃO', frac: 0.12, align: 'left' as const },
-  { label: 'MARCADO POR', frac: 0.07, align: 'left' as const },
-  { label: 'DATA/HORA', frac: 0.07, align: 'left' as const },
+  // [0.0.1327] frações refeitas para A4 PAISAGEM (297mm úteis): ITEM e os
+  // campos de texto longo ganham mais largura; soma = 1.0. Mesmas frações
+  // do <colgroup> da folha de impressão (WithdrawalHistoryPrintModal).
+  { label: 'ITEM', frac: 0.19, align: 'left' as const },
+  { label: 'QTD', frac: 0.035, align: 'center' as const },
+  { label: 'RESPONSÁVEL PELA RETIRADA', frac: 0.115, align: 'left' as const },
+  { label: 'CPF', frac: 0.08, align: 'left' as const },
+  { label: 'PLACA', frac: 0.05, align: 'left' as const },
+  { label: 'RESP. PELA ENTREGA AO CLIENTE/PORTADOR', frac: 0.115, align: 'left' as const },
+  { label: 'AUTORIZADO POR', frac: 0.085, align: 'left' as const },
+  { label: 'OBSERVAÇÃO', frac: 0.13, align: 'left' as const },
+  { label: 'MARCADO POR', frac: 0.09, align: 'left' as const },
+  { label: 'DATA/HORA', frac: 0.1, align: 'left' as const },
 ]
 
 /**
@@ -191,7 +201,9 @@ export async function buildOrderWithdrawalHistoryPdf(
   companyProfile?: CompanyProfileModel | null,
   officialNumberParam?: string,
 ): Promise<{ bytes: Uint8Array; filename: string }> {
-  const doc = new SimplePdfDocument()
+  // [0.0.1327] A4 PAISAGEM: 297×210mm (841.89×595.28pt) — pedido do usuário,
+  // 10 colunas não cabiam legíveis em retrato.
+  const doc = new SimplePdfDocument('landscape')
   const marginX = 36
   const contentWidth = doc.pageWidth - marginX * 2
   let currentY = 30
@@ -534,8 +546,17 @@ export async function buildOrderWithdrawalHistoryPdf(
   })
   currentY += 26
 
+  // [0.0.1327] Rótulos longos (RESP. PELA ENTREGA AO CLIENTE/PORTADOR etc.)
+  // quebram em até 2 linhas dentro da própria coluna — em retrato eles se
+  // sobrepunham aos vizinhos; na paisagem a largura nova resolve junto.
+  const headerLinesByCol: string[][] = COLUMNS.map((col) => {
+    const colW = contentWidth * col.frac
+    const maxChars = Math.max(6, Math.floor((colW - 8) / 4.4))
+    return wrapSimple(col.label, maxChars, 2)
+  })
+
   const drawTableHeader = () => {
-    const headerH = 16
+    const headerH = Math.max(16, Math.max(...headerLinesByCol.map((l) => l.length)) * 8 + 8)
     doc.drawRect({
       x: marginX,
       y: currentY,
@@ -544,17 +565,21 @@ export async function buildOrderWithdrawalHistoryPdf(
       fillColor: COLOR_BLUE,
     })
     let colX = marginX
-    for (const col of COLUMNS) {
+    for (let c = 0; c < COLUMNS.length; c++) {
+      const col = COLUMNS[c]
       const colW = contentWidth * col.frac
-      const textW = col.label.length * 4.4
-      const textX = col.align === 'center' ? colX + (colW - textW) / 2 : colX + 4
-      doc.drawText({
-        text: col.label,
-        x: textX,
-        y: currentY + 11,
-        fontSize: 7,
-        font: 'F2',
-        color: [1, 1, 1],
+      const lines = headerLinesByCol[c]
+      lines.forEach((line, li) => {
+        const textW = line.length * 4.4
+        const textX = col.align === 'center' ? colX + (colW - textW) / 2 : colX + 4
+        doc.drawText({
+          text: line,
+          x: textX,
+          y: currentY + 10 + li * 8,
+          fontSize: 7,
+          font: 'F2',
+          color: [1, 1, 1],
+        })
       })
       colX += colW
     }
@@ -567,18 +592,21 @@ export async function buildOrderWithdrawalHistoryPdf(
   for (const row of rows) {
     // [0.0.1318] COLABORADOR DA FILIAL / AUTORIZADO POR / OBSERVAÇÃO quebram
     // em até 2 linhas cada — altura da linha comporta o maior bloco
+    // [0.0.1327] Larguras de wrap por caracteres redimensionadas para as colunas
+    // da PAISAGEM (frac x ~770pt úteis ÷ ~4.2pt/char @7.5pt).
     const colFilialLines = wrapSimple(
       String((row.w as any).colaborador_filial || '').toUpperCase(),
-      16,
-      2,
+      19,
+      3,
     )
     const autorizadoPorLines = wrapSimple(
       String((row.w as any).entrega_autorizacao?.autorizador_nome || '').toUpperCase(),
-      13,
-      2,
+      15,
+      3,
     )
-    const observacaoLines = wrapSimple(String((row.w as any).observacao || '').toUpperCase(), 14, 2)
-    const itemLines = wrapSimple(row.itemLabel, 30, 3)
+    const observacaoLines = wrapSimple(String((row.w as any).observacao || '').toUpperCase(), 22, 3)
+    const itemLines = wrapSimple(row.itemLabel, 34, 4)
+    const retiradaLines = wrapSimple(String(row.w.picked_up_by || '—').toUpperCase(), 14, 2)
     const qty = Number(row.w.quantity) || 0
     totalPieces += qty
     const wrapLinesMax = Math.max(
@@ -586,6 +614,7 @@ export async function buildOrderWithdrawalHistoryPdf(
       colFilialLines.length,
       autorizadoPorLines.length,
       observacaoLines.length,
+      retiradaLines.length,
     )
     const rowH = Math.max(22, wrapLinesMax * 9 + 8)
 
@@ -609,11 +638,11 @@ export async function buildOrderWithdrawalHistoryPdf(
       '',
       truncate(String(qty), 8),
       truncate(row.w.picked_up_by || '—', 20),
-      truncate((row.w as any).picked_up_cpf || '—', 18),
-      truncate((row.w as any).picked_up_placa || '—', 12),
-      truncate((row.w as any).colaborador_filial || '—', 18),
-      truncate((row.w as any).entrega_autorizacao?.autorizador_nome || '—', 16),
-      truncate((row.w as any).observacao || '—', 20),
+      truncate(row.w.picked_up_cpf || '—', 18),
+      truncate(row.w.picked_up_placa || '—', 12),
+      truncate((row.w as any).colaborador_filial || '—', 20),
+      truncate((row.w as any).entrega_autorizacao?.autorizador_nome || '—', 18),
+      truncate((row.w as any).observacao || '—', 22),
       truncate(row.w.marked_by_name || row.w.marked_by || '—', 18),
       truncate(formatDateTime2Digits(row.w.marked_at) || '—', 18),
     ]
@@ -631,6 +660,18 @@ export async function buildOrderWithdrawalHistoryPdf(
             fontSize: 7.5,
             font: 'F1',
             color: COLOR_DARK,
+          })
+        })
+      } else if (c === 2) {
+        // RESP. PELA RETIRADA também quebra (nomes longos, coluna de 14 chars)
+        retiradaLines.forEach((line, li) => {
+          doc.drawText({
+            text: line,
+            x: colX + 4,
+            y: currentY + 9 + li * 9,
+            fontSize: 7.5,
+            font: 'F1',
+            color: COLOR_MUTED,
           })
         })
       } else {

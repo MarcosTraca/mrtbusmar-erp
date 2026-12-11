@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Printer } from 'lucide-react'
 import {
@@ -86,6 +87,19 @@ export function WithdrawalHistoryPrintModal({
   const totalPieces = rows.reduce((sum, r) => sum + (Number(r.w.quantity) || 0), 0)
   const printDate = formatDateTime2Digits(new Date())
 
+  // [0.0.1327] @page A4 PAISAGEM injetado durante a sessão de impressão (mesmo
+  // mecanismo do LabelPrintSheet): a folha já sai deitada, sem o usuário ter que
+  // trocar RETRATO → PAISAGEM na caixa de imprimir. Removido ao encerrar.
+  useEffect(() => {
+    const style = document.createElement('style')
+    style.id = 'withdrawal-history-landscape-page-rule'
+    style.textContent = '@media print { @page { size: A4 landscape; margin: 8mm 8mm 10mm 8mm; } }'
+    document.head.appendChild(style)
+    return () => {
+      document.getElementById('withdrawal-history-landscape-page-rule')?.remove()
+    }
+  }, [open])
+
   const handlePrint = () => {
     const originalTitle = document.title
     const docPrefix = companyTradeName || companyLegalName || 'OS'
@@ -164,7 +178,9 @@ export function WithdrawalHistoryPrintModal({
         open &&
         createPortal(
           <div className="withdrawal-print-portal" id="withdrawal-history-print-area">
-            <div className="text-black bg-white p-6 font-sans max-w-[194mm] mx-auto text-xs">
+            {/* [0.0.1327] PAISAGEM: folha útil ~279mm (297 − margens @page 8/8) e
+                padding menor — o conteúdo aproveita a largura da folha deitada. */}
+            <div className="text-black bg-white p-4 font-sans w-[279mm] mx-auto text-xs">
               {/* Cabeçalho institucional (mesmo padrão das demais impressões do sistema) */}
               <div className="border-b-2 border-black pb-3 mb-4 flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -234,18 +250,20 @@ export function WithdrawalHistoryPrintModal({
                   print-color-adjust: exact (ver main.css). */}
               <table className="w-full table-fixed text-left text-[11px] border-collapse">
                 {/* [0.0.1318] FATIA B parte 2 — mesmas frações das colunas do PDF
-                    (withdrawalHistoryPdf.ts): 3 colunas novas do portador completo */}
+                    (withdrawalHistoryPdf.ts): 3 colunas novas do portador completo.
+                    [0.0.1327] frações refeitas para a folha PAISAGEM (somam 100%),
+                    idênticas às do PDF dedicado. */}
                 <colgroup>
-                  <col className="w-[16%]" />
+                  <col className="w-[19%]" />
+                  <col className="w-[3.5%]" />
+                  <col className="w-[11.5%]" />
+                  <col className="w-[8%]" />
                   <col className="w-[5%]" />
+                  <col className="w-[11.5%]" />
+                  <col className="w-[8.5%]" />
                   <col className="w-[13%]" />
                   <col className="w-[9%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[7%]" />
+                  <col className="w-[10%]" />
                 </colgroup>
                 <thead>
                   <tr className="bg-[#2070A0] text-white font-semibold border-b border-[#2070A0] text-left">
@@ -302,6 +320,12 @@ export function WithdrawalHistoryPrintModal({
                         </td>
                         <td className="py-2 px-2.5 border border-[#DCE8D6] uppercase leading-snug text-gray-900">
                           {r.w.picked_up_by || '—'}
+                        </td>
+                        {/* [0.0.1327] CORREÇÃO: a célula do CPF não existia e os
+                            valores seguintes saíam deslocados (CPF na coluna PLACA
+                            etc. — visível no print do usuário). */}
+                        <td className="py-2 px-2.5 border border-[#DCE8D6] font-mono text-gray-700">
+                          {(r.w as any).picked_up_cpf || '—'}
                         </td>
                         <td className="py-2 px-2.5 border border-[#DCE8D6] font-mono text-gray-700">
                           {r.w.picked_up_placa || '—'}
