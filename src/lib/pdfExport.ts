@@ -1,4 +1,5 @@
 import { SimplePdfDocument, loadImageAsRgbBytes } from './simplePdfEngine'
+import { toUnifiedOrderStatus } from '@/lib/executionUnitStatus'
 import {
   getCompanyProfile,
   getCompanyLogoUrl,
@@ -1335,6 +1336,19 @@ export async function exportOrderToPdf(
   const marginX = 36
   const contentWidth = doc.pageWidth - marginX * 2
   let currentY = 36
+
+  // [0.0.1325] MARCA D'ÁGUA RETRABALHO no PDF — MESMO critério da impressão HTML
+  // (OrderPrintView, 0.0.1324): toUnifiedOrderStatus(order.status) === 'retrabalho'.
+  // Vale para as DUAS variantes (COM e SEM VALORES) porque o desenho acontece
+  // dentro do buildPdf, nos dois pontos de download (early-return e final).
+  if (toUnifiedOrderStatus(order.status).toLowerCase() === 'retrabalho') {
+    doc.setWatermark({
+      text: 'RETRABALHO',
+      fontSize: 46,
+      color: [0.55, 0.55, 0.55],
+      rotationDeg: 45,
+    })
+  }
 
   let companyProfile: CompanyProfileModel | null = null
   try {

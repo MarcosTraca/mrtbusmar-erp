@@ -4,6 +4,8 @@
  * (logo da empresa de company_profile, azul #2070A0, CAIXA ALTA, itens, pagamentos, parcelas).
  */
 
+import { measurePdfText } from './pdfTextWrap'
+
 interface TextLine {
   text: string
   x: number
@@ -11,6 +13,21 @@ interface TextLine {
   fontSize: number
   font?: 'F1' | 'F2' // F1 = Helvetica, F2 = Helvetica-Bold
   color?: [number, number, number] // [r, g, b] 0..1
+  /**
+   * [0.0.1325] Rotação do texto em GRAUS, no sentido ANTI-HORÁRIO no espaço do
+   * PDF (y cresce para cima). Ausente/0 = texto horizontal (comportamento atual).
+   * Emitida na matriz do operador Tm (cos sin -sin cos). Marca d'água diagonal
+   * da OS usa 45 (equivale visualmente ao rotate(-45deg) do CSS da impressão).
+   */
+  rotationDeg?: number
+}
+
+/** [0.0.1325] Configuração da marca d'água (aplicada a TODAS as páginas no buildPdf). */
+export interface PdfWatermarkConfig {
+  text: string
+  fontSize: number
+  color?: [number, number, number]
+  rotationDeg?: number
 }
 
 interface RectShape {
@@ -57,6 +74,11 @@ export class SimplePdfDocument {
   }[] = []
 
   private currentPageIndex = -1
+
+  /** [0.0.1325] Marca d'água do documento (nula = nenhuma). Desenhada ATRÁS do
+   * conteúdo de cada página (primeiro ops do stream) com transparência real
+   * via ExtGState (/ca), para não atrapalhar a leitura. */
+  private watermark: PdfWatermarkConfig | null = null
 
   constructor(orientation: 'portrait' | 'landscape' = 'portrait') {
     // Paisagem troca as dimensões A4 (297mm x 210mm = 841.89 x 595.28 points)
@@ -109,6 +131,16 @@ export class SimplePdfDocument {
     if (this.currentPageIndex >= 0) {
       this.pages[this.currentPageIndex].images.push(img)
     }
+  }
+
+  /**
+   * [0.0.1325] Define a marca d'água do documento. Deve ser chamada ANTES do
+   * buildPdf() — vale para TODAS as páginas existentes e para as criadas depois.
+   * Texto diagonal centralizado na página, cinza translúcido (alpha real via
+   * ExtGState), desenhado ATRÁS do conteúdo. Passar null remove.
+   */
+  public setWatermark(w: PdfWatermarkConfig | null): void {
+    this.watermark = w
   }
 
   /**
@@ -218,6 +250,10 @@ export class SimplePdfDocument {
     const font1Id = nextId++
     const font2Id = nextId++
 
+    // [0.0.1325] ExtGState com transparência (ca/CA) — usado apenas pela marca
+    // d'água; registrado nos recursos de TODAS as páginas (inócuo sem uso).
+    const gsId = nextId++
+
     const pageObjIds: number[] = []
     const contentObjIds: number[] = []
     const imageObjIdsByPage: number[][] = []
@@ -262,6 +298,13 @@ export class SimplePdfDocument {
       data: `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>`,
     })
 
+    // [0.0.1325] Estado gráfico da marca d'água: 25% de opacidade (equivalente
+    // ao gray-500/25 da impressão HTML).
+    objects.push({
+      id: gsId,
+      data: `<< /Type /ExtGState /ca 0.25 /CA 0.25 >>`,
+    })
+
     // 4. Cada página
     for (let pIdx = 0; pIdx < this.pages.length; pIdx++) {
       const page = this.pages[pIdx]
@@ -278,7 +321,7 @@ export class SimplePdfDocument {
         id: pId,
         data: `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${this.pageWidth.toFixed(
           2,
-        )} ${this.pageHeight.toFixed(2)}] /Resources << /Font << /F1 ${font1Id} 0 R /F2 ${font2Id} 0 R >> ${xObjectDict} >> /Contents ${cId} 0 R >>`,
+        )} ${this.pageHeight.toFixed(2)}] /Resources << /Font << /F1 ${font1Id} 0 R /F2 ${font2Id} 0 R >> /ExtGState << /GS0 ${gsId} 0 R >> ${xObjectDict} >> /Contents ${cId} 0 R >>`,
       })
 
       // Imagens da página
@@ -306,6 +349,30 @@ export class SimplePdfDocument {
 
       // Conteúdo de comandos da página
       let stream = ''
+
+      // [0.0.1325] Marca d'água da página — PRIMEIRO ops do stream (fica ATRÁS
+      // do conteúdo). Texto diagonal centralizado com alpha real (ExtGState).
+      if (this.watermark) {
+        const wmText = this.escapePdfText(this.watermark.text)
+        const wmFontSize = this.watermark.fontSize
+        const wmFont = 'F2' // Helvetica-Bold — mesma pegada da marca da impressão HTML
+        const wmColor = this.watermark.color || [0.42, 0.45, 0.5]
+        const wmRotation = ((this.watermark.rotationDeg ?? 45) * Math.PI) / 180
+        const cos = Math.cos(wmRotation)
+        const sin = Math.sin(wmRotation)
+        const wmWidth = measurePdfText(this.watermark.text, wmFontSize, true)
+        // Centro da página; a linha de base recua metade do comprimento ao longo
+        // da diagonal e desce ~metade da altura da caixa (cap height) perpendicular.
+        const wmStartX = this.pageWidth / 2 - (wmWidth / 2) * cos - wmFontSize * 0.36 * -sin
+        const wmStartPdfY = this.pageHeight / 2 - (wmWidth / 2) * sin - wmFontSize * 0.36 * cos
+        stream += `q\n`
+        stream += `/GS0 gs\n`
+        stream += `${wmColor[0].toFixed(3)} ${wmColor[1].toFixed(3)} ${wmColor[2].toFixed(3)} rg\n`
+        stream += `/${wmFont} ${wmFontSize.toFixed(2)} Tf\n`
+        stream += `${cos.toFixed(4)} ${sin.toFixed(4)} ${(-sin).toFixed(4)} ${cos.toFixed(4)} ${wmStartX.toFixed(2)} ${wmStartPdfY.toFixed(2)} Tm\n`
+        stream += `(${wmText}) Tj\n`
+        stream += `Q\n`
+      }
 
       // Retângulos
       for (const r of page.rects) {
@@ -392,7 +459,15 @@ export class SimplePdfDocument {
         stream += `BT\n`
         stream += `/${fontName} ${t.fontSize.toFixed(2)} Tf\n`
         stream += `${color[0].toFixed(3)} ${color[1].toFixed(3)} ${color[2].toFixed(3)} rg\n`
-        stream += `1 0 0 1 ${t.x.toFixed(2)} ${pdfY.toFixed(2)} Tm\n`
+        if (t.rotationDeg) {
+          // [0.0.1325] Matriz de rotação anti-horária (cos sin -sin cos) no Tm
+          const rad = (t.rotationDeg * Math.PI) / 180
+          const c = Math.cos(rad)
+          const s = Math.sin(rad)
+          stream += `${c.toFixed(4)} ${s.toFixed(4)} ${(-s).toFixed(4)} ${c.toFixed(4)} ${t.x.toFixed(2)} ${pdfY.toFixed(2)} Tm\n`
+        } else {
+          stream += `1 0 0 1 ${t.x.toFixed(2)} ${pdfY.toFixed(2)} Tm\n`
+        }
         stream += `(${this.escapePdfText(t.text)}) Tj\n`
         stream += `ET\n`
       }
