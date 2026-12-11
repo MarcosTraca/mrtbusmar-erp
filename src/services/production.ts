@@ -551,6 +551,22 @@ export async function saveAllocationsForOrder(
   return savedList
 }
 
+// [0.0.1316] FATIA B — grava/limpa SOMENTE o campo entrega_autorizacao da
+// alocação (toggle do botão AUTORIZAR ENTREGA por item na ficha da OS).
+// Update parcial: não toca nos demais campos nem em touched (a linha real
+// da alocação continua sendo dona desses valores).
+export async function updateAllocation(
+  id: string,
+  patch: Partial<AllocationSaveItem>,
+): Promise<ProductionAllocationModel> {
+  const payload = buildAllocationPayload('', { ...patch, id } as AllocationSaveItem)
+  return await pb
+    .collection('production_allocations')
+    .update<ProductionAllocationModel>(id, payload, {
+      expand: 'exec_unit,delivery_unit',
+    })
+}
+
 export async function updateAllocationStatus(
   id: string,
   status: ProductionAllocationStatus,
