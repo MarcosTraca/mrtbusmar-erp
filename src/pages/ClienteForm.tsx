@@ -1509,6 +1509,11 @@ export default function ClienteForm() {
       responsible_name: finalResponsibleName.trim(),
       responsible_user: finalResponsibleUserId,
 
+      // [0.0.1307] VENDEDOR CADASTRADOR: quem está logado no momento do cadastro.
+      // Só vai no payload de CRIAÇÃO — updateClient nunca altera este campo
+      // (nunca muda depois, regra de comissão da conquista).
+      registering_salesperson: user?.id || undefined,
+
       // Endereço
       postal_code: postalCode.trim(),
       address: address.trim(),

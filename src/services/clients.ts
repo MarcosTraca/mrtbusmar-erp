@@ -139,6 +139,8 @@ export interface ClientModel extends RecordModel {
       name: string
       email: string
     }
+    /** [0.0.1307] Vendedor cadastrador (nunca muda) */
+    registering_salesperson?: SellerModel
     credit_analyzed_by_user?: {
       id: string
       name: string
@@ -150,6 +152,8 @@ export interface ClientModel extends RecordModel {
       email: string
     }
   }
+  /** [0.0.1307] Vendedor cadastrador: id bruto da relação (sem expand) */
+  registering_salesperson?: string
   postal_code?: string
   address?: string
   number?: string
@@ -194,7 +198,7 @@ export async function getClients(
   const CLIENT_LIST_FIELDS =
     'id,collectionName,name,trade_name,cnpj,cpf,person_type,email,purchase_email,finance_email,' +
     'invoice_email,phone,whatsapp,purchase_whatsapp,purchase_phone,finance_whatsapp,finance_phone,' +
-    'city,state,seller,responsible_name,' +
+    'city,state,seller,responsible_name,registering_salesperson,' +
     'billing_released,billing_condition,has_overdue_debts,client_origin,original_seller_name,' +
     'company_contacts,purchase_contacts,finance_contacts'
   const options: { sort: string; filter?: string; fields?: string } = {
@@ -217,8 +221,20 @@ export async function getClients(
     const sellerById = new Map(sellers.map((s) => [s.id, s]))
     return list.map((c) => {
       const sellerRec = c.seller ? sellerById.get(c.seller) : undefined
-      if (!sellerRec) return c
-      return { ...c, expand: { ...c.expand, seller: sellerRec } }
+      let expand = c.expand
+      if (sellerRec) {
+        expand = { ...expand, seller: sellerRec }
+      }
+      // [0.0.1307] VENDEDOR CADASTRADOR resolvido a partir da mesma lista de sellers
+      // (coleção pequena), sem expand server-side — mesmo padrão do campo `seller`.
+      const registeringRec = c.registering_salesperson
+        ? sellerById.get(c.registering_salesperson)
+        : undefined
+      if (registeringRec) {
+        expand = { ...expand, registering_salesperson: registeringRec }
+      }
+      if (expand === c.expand) return c
+      return { ...c, expand }
     })
   }
 
@@ -258,7 +274,7 @@ export async function getClients(
 
 export async function getClientById(id: string): Promise<ClientModel> {
   return await pb.collection('clients').getOne<ClientModel>(id, {
-    expand: 'seller,responsible_user',
+    expand: 'seller,responsible_user,registering_salesperson',
   })
 }
 
@@ -319,6 +335,7 @@ export async function createClient(
   if (payload.previous_sellers_history && typeof payload.previous_sellers_history !== 'string') {
     payload.previous_sellers_history = JSON.stringify(payload.previous_sellers_history)
   }
+  // [0.0.1307] VENDEDOR CADASTRADOR: gravado no createClient (nunca updateClient).
   if (payload.company_contacts && typeof payload.company_contacts !== 'string') {
     payload.company_contacts = JSON.stringify(payload.company_contacts)
   }
