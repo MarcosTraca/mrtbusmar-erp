@@ -139,9 +139,32 @@ interface EditableAllocationItem {
   portador_qtd_pecas?: string
   retirada_tipo?: RetiradaTipo | string
   retirada_parcial_info?: string
-  // [0.0.1317] FATIA B parte 2 — autorização de entrega por item (espelho do
-  // campo JSON entrega_autorizacao da alocação em production_allocations)
+  // [0.0.1318] FATIA B parte 2 — autorização de entrega por item (espelho do
+  // campo JSON entrega_autorizacao da alocação em production_allocations;
+  // normalizado para objeto ao ler — ver normalizeEntregaAutorizacao)
   entrega_autorizacao?: EntregaAutorizacao | string
+}
+
+/**
+ * [0.0.1318] FATIA B parte 2 — normaliza o valor cru do campo JSON
+ * entrega_autorizacao do banco (objeto ou string JSON legada) para o objeto
+ * EntregaAutorizacao. String vazia/inválida => undefined (sem autorização).
+ */
+export function normalizeEntregaAutorizacao(
+  raw: EntregaAutorizacao | string | null | undefined,
+): EntregaAutorizacao | undefined {
+  if (!raw) return undefined
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    if (!trimmed || trimmed === '{}' || trimmed === 'null') return undefined
+    try {
+      const parsed = JSON.parse(trimmed)
+      return parsed && typeof parsed === 'object' ? (parsed as EntregaAutorizacao) : undefined
+    } catch {
+      return undefined
+    }
+  }
+  return typeof raw === 'object' ? (raw as EntregaAutorizacao) : undefined
 }
 
 // [0.0.1317] FATIA B parte 2 — formatador dd/mm/aaaa hh:mm da autorização
@@ -288,7 +311,9 @@ export default function ProducaoDistribuicao() {
 
   const handleToggleEntregaAutorizacao = async (index: number) => {
     if (!canAuthorizeEntrega({ isAdmin: Boolean(isAdmin), role: canonicalUserRole })) return
-    const current = itemsAllocation[index]?.entrega_autorizacao
+    // [0.0.1318] Normaliza o valor cru (objeto ou string JSON legada) antes de
+    // decidir o toggle — era isso que derrubava o typecheck da 0.0.1317
+    const current = normalizeEntregaAutorizacao(itemsAllocation[index]?.entrega_autorizacao)
     const nextValue: EntregaAutorizacao | undefined = hasEntregaAutorizada(current)
       ? undefined
       : {
@@ -298,7 +323,7 @@ export default function ProducaoDistribuicao() {
         }
     // Otimista: reflete na hora; rollback se o update falhar
     setItemsAllocation((prev) =>
-      prev.map((a, i) => (i === index ? { ...a, entrega_autorizacao: nextValue } : a)),
+      prev.map((a, i) => (i === index ? { ...a, entrega_autorizacao: nextValue || '' } : a)),
     )
     const allocId = itemsAllocation[index]?.id
     if (!allocId) {
@@ -308,13 +333,13 @@ export default function ProducaoDistribuicao() {
     }
     try {
       setSavingEntregaAutorizacao(index)
-      await updateAllocation(allocId, { entrega_autorizacao: nextValue || null })
+      await updateAllocation(allocId, { entrega_autorizacao: nextValue || '' })
       toast({
         title: hasEntregaAutorizada(nextValue) ? 'ENTREGA AUTORIZADA' : 'AUTORIZAÇÃO REMOVIDA',
       })
     } catch (err: any) {
       setItemsAllocation((prev) =>
-        prev.map((a, i) => (i === index ? { ...a, entrega_autorizacao: current } : a)),
+        prev.map((a, i) => (i === index ? { ...a, entrega_autorizacao: current || '' } : a)),
       )
       toast({
         title: 'ERRO AO AUTORIZAR ENTREGA',
@@ -1074,10 +1099,10 @@ export default function ProducaoDistribuicao() {
           portador_qtd_pecas: existing?.portador_qtd_pecas || '',
           retirada_tipo: (existing?.retirada_tipo as RetiradaTipo) || 'TOTAL',
           retirada_parcial_info: existing?.retirada_parcial_info || '',
-          // [0.0.1317] FATIA B parte 2 — autorização de entrega do item vem da
-          // própria alocação (gravada pela OS ou pela distribuição — mesmo campo)
-          entrega_autorizacao:
-            (existing?.entrega_autorizacao as EntregaAutorizacao | string | undefined) || undefined,
+          // [0.0.1318] FATIA B parte 2 — autorização de entrega do item vem da
+          // própria alocação (gravada pela OS ou pela distribuição — mesmo campo);
+          // normalizada p/ objeto (legado pode vir como string JSON)
+          entrega_autorizacao: normalizeEntregaAutorizacao(existing?.entrega_autorizacao),
         }
       })
 
@@ -1409,9 +1434,11 @@ export default function ProducaoDistribuicao() {
       retirada_parcial_info: it.retirada_parcial_info
         ? String(it.retirada_parcial_info).toUpperCase().trim()
         : '',
-      // [0.0.1317] FATIA B parte 2 — preserva a autorização de entrega do item
-      // (gravada pela OS ou pela distribuição) para o payload não apagar o campo
-      entrega_autorizacao: (it.entrega_autorizacao as EntregaAutorizacao | undefined) || '',
+      // [0.0.1318] FATIA B parte 2 — preserva a autorização de entrega do item
+      // (gravada pela OS ou pela distribuição) para o payload não apagar o campo;
+      // normaliza objeto/string legada e repassa cru (buildAllocationPayload
+      // serializa objeto => JSON, '' => limpa o campo no banco)
+      entrega_autorizacao: normalizeEntregaAutorizacao(it.entrega_autorizacao) || ('' as const),
     }
 
     // Se o usuário for MATRIZ, tem permissão plena para gravar tudo
@@ -3052,17 +3079,21 @@ export default function ProducaoDistribuicao() {
                                           onClick={() => handleToggleEntregaAutorizacao(idx)}
                                           disabled={savingEntregaAutorizacao === idx}
                                           className={`h-7 px-2.5 rounded-lg text-[10px] font-bold uppercase inline-flex items-center gap-1 cursor-pointer border ${
-                                            hasEntregaAutorizada(item.entrega_autorizacao)
+                                            hasEntregaAutorizada(
+                                              normalizeEntregaAutorizacao(item.entrega_autorizacao),
+                                            )
                                               ? 'bg-[#16A34A] hover:bg-[#15803D] border-[#15803D] text-white'
                                               : 'bg-white hover:bg-[#EFF6FA] border-[#A5CBE3] text-[#2070A0]'
                                           }`}
                                           title={
-                                            hasEntregaAutorizada(item.entrega_autorizacao)
+                                            hasEntregaAutorizada(
+                                              normalizeEntregaAutorizacao(item.entrega_autorizacao),
+                                            )
                                               ? 'Clique para DESAUTORIZAR a entrega deste item'
                                               : 'Autorizar a entrega deste item'
                                           }
                                           aria-pressed={hasEntregaAutorizada(
-                                            item.entrega_autorizacao,
+                                            normalizeEntregaAutorizacao(item.entrega_autorizacao),
                                           )}
                                         >
                                           {savingEntregaAutorizacao === idx ? (
@@ -3070,20 +3101,26 @@ export default function ProducaoDistribuicao() {
                                           ) : (
                                             <Check className="h-3 w-3" />
                                           )}
-                                          {hasEntregaAutorizada(item.entrega_autorizacao)
+                                          {hasEntregaAutorizada(
+                                            normalizeEntregaAutorizacao(item.entrega_autorizacao),
+                                          )
                                             ? 'ENTREGA AUTORIZADA'
                                             : 'AUTORIZAR ENTREGA'}
                                         </button>
                                       )}
-                                      {hasEntregaAutorizada(item.entrega_autorizacao) && (
+                                      {hasEntregaAutorizada(
+                                        normalizeEntregaAutorizacao(item.entrega_autorizacao),
+                                      ) && (
                                         <span className="text-[10px] font-semibold uppercase text-[#2E7D32]">
                                           AUTORIZADO POR{' '}
                                           {String(
-                                            item.entrega_autorizacao?.autorizador_nome || '',
+                                            normalizeEntregaAutorizacao(item.entrega_autorizacao)
+                                              ?.autorizador_nome || '',
                                           ).toUpperCase()}{' '}
                                           EM{' '}
                                           {fmtEntregaAutorizadoEm(
-                                            item.entrega_autorizacao?.autorizado_em || '',
+                                            normalizeEntregaAutorizacao(item.entrega_autorizacao)
+                                              ?.autorizado_em || '',
                                           )}
                                         </span>
                                       )}

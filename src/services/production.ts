@@ -353,6 +353,9 @@ export async function getAllocations(options?: {
   })
 }
 
+// [0.0.1318] FATIA B parte 2 — entrega_autorizacao aceita `''` (string vazia)
+// além do objeto: é como a Distribuição preserva o campo no payload do lote, e
+// '' é o valor que LIMPA entrega_autorizacao no banco (toggle de desautorizar).
 type AllocationSaveItem = {
   id?: string
   service_order_item_id?: string
@@ -364,7 +367,7 @@ type AllocationSaveItem = {
   observacoes?: string
   responsavel?: string
   touched?: boolean
-  entrega_autorizacao?: EntregaAutorizacao
+  entrega_autorizacao?: EntregaAutorizacao | ''
   tag_scopes?: TagScopeMap
   tag_statuses?: TagStatusMap
   tag_deliveries?: TagDeliveryMap
@@ -421,8 +424,10 @@ function buildAllocationPayload(orderId: string, item: AllocationSaveItem): any 
   }
   if ((item as any).entrega_autorizacao !== undefined) {
     const ea = (item as any).entrega_autorizacao
-    payload.entrega_autorizacao =
-      ea && typeof ea === 'object' ? JSON.stringify(ea) : String(ea || '')
+    // [0.0.1318] `''` (string vazia) limpa o campo no banco — é o caminho do
+    // toggle de DESAUTORIZAR (distribuição e OS). Objeto => JSON serializado;
+    // qualquer outra string legada vira '' (sem autorização).
+    payload.entrega_autorizacao = ea && typeof ea === 'object' ? JSON.stringify(ea) : ''
   }
 
   if (item.tag_scopes !== undefined) {

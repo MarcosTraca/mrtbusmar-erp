@@ -164,13 +164,19 @@ async function deliverPdfBytes(
 }
 
 const COLUMNS = [
-  { label: 'ITEM', frac: 0.27, align: 'left' as const },
-  { label: 'QTD', frac: 0.07, align: 'center' as const },
-  { label: 'RESPONSÁVEL PELA RETIRADA', frac: 0.17, align: 'left' as const },
-  { label: 'CPF', frac: 0.14, align: 'left' as const },
-  { label: 'PLACA', frac: 0.1, align: 'left' as const },
-  { label: 'MARCADO POR', frac: 0.13, align: 'left' as const },
-  { label: 'DATA/HORA', frac: 0.12, align: 'left' as const },
+  // [0.0.1318] FATIA B parte 2 — 3 colunas novas do portador completo (mesma
+  // referência do card 10 da OS / osItemWithdrawal.ts): COLABORADOR DA FILIAL,
+  // AUTORIZADO POR (entrega_autorizacao.autorizador_nome) e OBSERVAÇÃO.
+  { label: 'ITEM', frac: 0.16, align: 'left' as const },
+  { label: 'QTD', frac: 0.05, align: 'center' as const },
+  { label: 'RESPONSÁVEL PELA RETIRADA', frac: 0.13, align: 'left' as const },
+  { label: 'CPF', frac: 0.09, align: 'left' as const },
+  { label: 'PLACA', frac: 0.07, align: 'left' as const },
+  { label: 'COLABORADOR DA FILIAL', frac: 0.13, align: 'left' as const },
+  { label: 'AUTORIZADO POR', frac: 0.11, align: 'left' as const },
+  { label: 'OBSERVAÇÃO', frac: 0.12, align: 'left' as const },
+  { label: 'MARCADO POR', frac: 0.07, align: 'left' as const },
+  { label: 'DATA/HORA', frac: 0.07, align: 'left' as const },
 ]
 
 /**
@@ -559,10 +565,29 @@ export async function buildOrderWithdrawalHistoryPdf(
 
   let totalPieces = 0
   for (const row of rows) {
+    // [0.0.1318] COLABORADOR DA FILIAL / AUTORIZADO POR / OBSERVAÇÃO quebram
+    // em até 2 linhas cada — altura da linha comporta o maior bloco
+    const colFilialLines = wrapSimple(
+      String((row.w as any).colaborador_filial || '').toUpperCase(),
+      16,
+      2,
+    )
+    const autorizadoPorLines = wrapSimple(
+      String((row.w as any).entrega_autorizacao?.autorizador_nome || '').toUpperCase(),
+      13,
+      2,
+    )
+    const observacaoLines = wrapSimple(String((row.w as any).observacao || '').toUpperCase(), 14, 2)
     const itemLines = wrapSimple(row.itemLabel, 30, 3)
     const qty = Number(row.w.quantity) || 0
     totalPieces += qty
-    const rowH = Math.max(22, itemLines.length * 9 + 8)
+    const wrapLinesMax = Math.max(
+      itemLines.length,
+      colFilialLines.length,
+      autorizadoPorLines.length,
+      observacaoLines.length,
+    )
+    const rowH = Math.max(22, wrapLinesMax * 9 + 8)
 
     if (currentY + rowH > doc.pageHeight - 90) {
       doc.addPage()
@@ -586,6 +611,9 @@ export async function buildOrderWithdrawalHistoryPdf(
       truncate(row.w.picked_up_by || '—', 20),
       truncate((row.w as any).picked_up_cpf || '—', 18),
       truncate((row.w as any).picked_up_placa || '—', 12),
+      truncate((row.w as any).colaborador_filial || '—', 18),
+      truncate((row.w as any).entrega_autorizacao?.autorizador_nome || '—', 16),
+      truncate((row.w as any).observacao || '—', 20),
       truncate(row.w.marked_by_name || row.w.marked_by || '—', 18),
       truncate(formatDateTime2Digits(row.w.marked_at) || '—', 18),
     ]

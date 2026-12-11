@@ -233,14 +233,19 @@ export function WithdrawalHistoryPrintModal({
                   #DCE8D6 (sem zebrado). Cores garantidas no PDF via
                   print-color-adjust: exact (ver main.css). */}
               <table className="w-full table-fixed text-left text-[11px] border-collapse">
+                {/* [0.0.1318] FATIA B parte 2 — mesmas frações das colunas do PDF
+                    (withdrawalHistoryPdf.ts): 3 colunas novas do portador completo */}
                 <colgroup>
-                  <col className="w-[27%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[17%]" />
-                  <col className="w-[14%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[16%]" />
+                  <col className="w-[5%]" />
                   <col className="w-[13%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[11%]" />
                   <col className="w-[12%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[7%]" />
                 </colgroup>
                 <thead>
                   <tr className="bg-[#2070A0] text-white font-semibold border-b border-[#2070A0] text-left">
@@ -260,6 +265,15 @@ export function WithdrawalHistoryPrintModal({
                       PLACA
                     </th>
                     <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
+                      COLABORADOR DA FILIAL
+                    </th>
+                    <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
+                      AUTORIZADO POR
+                    </th>
+                    <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
+                      OBSERVAÇÃO
+                    </th>
+                    <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
                       MARCADO POR
                     </th>
                     <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
@@ -271,7 +285,7 @@ export function WithdrawalHistoryPrintModal({
                   {rows.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={7}
+                        colSpan={10}
                         className="py-4 text-center border border-[#DCE8D6] text-gray-600 uppercase"
                       >
                         NENHUMA RETIRADA REGISTRADA PARA ESTA ORDEM DE SERVIÇO.
@@ -290,10 +304,18 @@ export function WithdrawalHistoryPrintModal({
                           {r.w.picked_up_by || '—'}
                         </td>
                         <td className="py-2 px-2.5 border border-[#DCE8D6] font-mono text-gray-700">
-                          {r.w.picked_up_cpf || '—'}
-                        </td>
-                        <td className="py-2 px-2.5 border border-[#DCE8D6] font-mono text-gray-700">
                           {r.w.picked_up_placa || '—'}
+                        </td>
+                        {/* [0.0.1318] FATIA B parte 2 — portador completo, mesmo
+                            conteúdo dos values do PDF (osItemWithdrawal.ts) */}
+                        <td className="py-2 px-2.5 border border-[#DCE8D6] uppercase leading-snug text-gray-700">
+                          {r.w.colaborador_filial || '—'}
+                        </td>
+                        <td className="py-2 px-2.5 border border-[#DCE8D6] uppercase leading-snug text-gray-700">
+                          {r.w.entrega_autorizacao?.autorizador_nome || '—'}
+                        </td>
+                        <td className="py-2 px-2.5 border border-[#DCE8D6] uppercase leading-snug text-gray-700">
+                          {r.w.observacao || '—'}
                         </td>
                         <td className="py-2 px-2.5 border border-[#DCE8D6] uppercase leading-snug text-gray-900">
                           {r.w.marked_by_name || r.w.marked_by || '—'}
@@ -315,7 +337,7 @@ export function WithdrawalHistoryPrintModal({
                         TOTAL DE PEÇAS
                       </td>
                       <td
-                        colSpan={5}
+                        colSpan={8}
                         className="py-2.5 px-2.5 border border-[#DCE8D6] font-mono font-bold text-gray-900"
                       >
                         {totalPieces}
