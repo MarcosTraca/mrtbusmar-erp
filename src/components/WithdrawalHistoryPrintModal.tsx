@@ -248,22 +248,30 @@ export function WithdrawalHistoryPrintModal({
                   linhas de dados com texto escuro sobre fundo branco e bordas finas
                   #DCE8D6 (sem zebrado). Cores garantidas no PDF via
                   print-color-adjust: exact (ver main.css). */}
-              <table className="w-full table-fixed text-left text-[11px] border-collapse">
+              {/* [0.0.1328] break-words nos <th>/<td> de texto: com table-fixed +
+                  larguras fixas, uma palavra/cabeçalho mais largo que a coluna
+                  quebraria no meio e vazaria (visível no print do usuário) —
+                  agora cabe dentro da própria célula, em quantas linhas
+                  forem necessárias. */}
+              <table className="w-full table-fixed text-left text-[11px] border-collapse [&_th]:break-words [&_td]:break-words">
                 {/* [0.0.1318] FATIA B parte 2 — mesmas frações das colunas do PDF
                     (withdrawalHistoryPdf.ts): 3 colunas novas do portador completo.
                     [0.0.1327] frações refeitas para a folha PAISAGEM (somam 100%),
                     idênticas às do PDF dedicado. */}
                 <colgroup>
-                  <col className="w-[19%]" />
-                  <col className="w-[3.5%]" />
+                  {/* [0.0.1328] frações reequilibradas — IDÊNTICAS às do PDF
+                      (withdrawalHistoryPdf.ts COLUMNS): RESP. PELA ENTREGA e
+                      OBSERVAÇÃO ganham espaço e o cabeçalho não invade a PLACA. */}
+                  <col className="w-[17.5%]" />
+                  <col className="w-[3.2%]" />
                   <col className="w-[11.5%]" />
-                  <col className="w-[8%]" />
-                  <col className="w-[5%]" />
-                  <col className="w-[11.5%]" />
-                  <col className="w-[8.5%]" />
-                  <col className="w-[13%]" />
+                  <col className="w-[7.5%]" />
+                  <col className="w-[5.5%]" />
+                  <col className="w-[12.5%]" />
                   <col className="w-[9%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[10.3%]" />
                 </colgroup>
                 <thead>
                   <tr className="bg-[#2070A0] text-white font-semibold border-b border-[#2070A0] text-left">

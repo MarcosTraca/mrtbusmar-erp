@@ -11,21 +11,25 @@
  * [0.0.1327] ORIENTAÇÃO PAISAGEM: a tabela tem 10 colunas e em A4 retrato os
  * textos saíam cortados/sobrepostos. O documento agora nasce em A4 PAISAGEM
  * (SimplePdfDocument('landscape'), 297×210mm) e as colunas foram redimensionadas
- * para a largura nova (frações de uma linha que somam 1.0). OBS.: nas linhas de
- * dados o CPF saía na coluna PLACA e as seguintes deslocadas — o array values
- * pulava o índice 4 (placa) na hora de montar os valores; corrigido.
+ * para a largura nova (frações de uma linha que somam 1.0).
+ *
+ * [0.0.1328] QUEBRA DE LINHA REAL: nada mais é cortado por contagem de
+ * caracteres — o motor (simplePdfEngine) não recorta texto por coluna, então os
+ * cabeçalhos (RESP. PELA ENTREGA AO CLIENTE/PORTADOR) e as células longas
+ * (observação, data/hora, nomes) passam a quebrar por LARGURA MEDIDA
+ * (pdfTextWrap/Helvetica), em quantas linhas forem necessárias, e a linha da
+ * tabela cresce para caber o bloco maior. A observação sai INTEIRA (era
+ * "MERCADORIA FEITA NA..." truncada) e a data/hora sai completa
+ * (era "11/12/2026 às 1..."). Mesmo modelo do envio WhatsApp: o PDF anexado
+ * pelo SendRecipientModal/withdrawalHistorySend nasce daqui.
  *
  * [0.0.1273] A entrega do PDF junto à mensagem (Web Share com arquivo / download
  * para anexo manual) vive em withdrawalHistorySend.ts: aqui o gerador expõe
  * buildOrderWithdrawalHistoryPdf (bytes puros) e, por compatibilidade com os
  * consumidores atuais, mantém exportOrderWithdrawalHistoryPdf (baixa o arquivo).
- *
- * [0.0.1274] Correção de compilação: buildOrderWithdrawalHistoryPdf volta a
- * DEVOLVER { bytes, filename } (o rodapé tinha ficado chamando o legacy
- * deliverPdfBytes, que devolve string) e exportOrderWithdrawalHistoryPdf é
- * reexportado daqui mesmo, como os consumidores importam.
  */
 import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
+import { wrapPdfText } from '@/lib/pdfTextWrap'
 import { formatDateTime2Digits, formatDate2Digits } from '@/lib/formatters'
 import type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
 import type { ServiceOrderModel } from '@/services/serviceOrders'
@@ -86,36 +90,14 @@ export function collectOrderWithdrawalRows(
   return rows
 }
 
-/** Quebra simples por número de caracteres (coluna estreita da tabela). */
-function wrapSimple(text: string, maxChars: number, maxLines: number): string[] {
-  const clean = String(text || '').trim()
-  if (!clean) return ['—']
-  const words = clean.split(/\s+/)
-  const lines: string[] = []
-  let cur = ''
-  for (const word of words) {
-    const next = cur ? `${cur} ${word}` : word
-    if (next.length > maxChars && cur) {
-      lines.push(cur)
-      cur = word
-      if (lines.length === maxLines) break
-    } else {
-      cur = next
-    }
-  }
-  if (lines.length < maxLines && cur) lines.push(cur)
-  if (lines.length === maxLines) {
-    const last = lines[maxLines - 1]
-    if (last.length > maxChars)
-      lines[maxLines - 1] = `${last.slice(0, Math.max(1, maxChars - 3))}...`
-  }
-  return lines
-}
-
-function truncate(text: string, maxChars: number): string {
-  const clean = String(text || '').trim()
-  if (!clean) return '—'
-  return clean.length > maxChars ? `${clean.slice(0, Math.max(1, maxChars - 3))}...` : clean
+/**
+ * [0.0.1328] Quebra por LARGURA MEDIDA (Helvetica, pdfTextWrap) nas células e
+ * nos cabeçalhos da tabela — sem truncar. `maxLines` ausente = sem limite
+ * (a linha da tabela cresce; o texto NUNCA é cortado). O parâmetro maxChars
+ * virou largura em pt (maxChars * 4.2 ≈ largura da coluna menos padding).
+ */
+function wrapSimple(text: string, maxWidthPt: number, maxLines?: number): string[] {
+  return wrapPdfText(String(text || '').toUpperCase(), maxWidthPt, 7.5, false, maxLines)
 }
 
 function downloadPdfBytes(bytes: Uint8Array, filename: string) {
@@ -130,63 +112,26 @@ function downloadPdfBytes(bytes: Uint8Array, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
 
-/**
- * [0.0.1272] Entrega o PDF como ANEXO da mesma mensagem quando possível
- * (Web Share API com arquivo — WhatsApp/app de e-mail recebem o PDF anexado);
- * sem suporte (ou cancelamento), baixa o arquivo para anexo manual.
- *
- * [0.0.1273] deprecated: a entrega JUNTO à mensagem (Web Share nível 2 com o
- * texto) vive em withdrawalHistorySend.ts; esta função ficou só para os
- * consumidores legados que baixam o arquivo direto.
- */
-async function deliverPdfBytes(
-  bytes: Uint8Array,
-  filename: string,
-  title: string,
-): Promise<WithdrawalHistoryPdfDelivery> {
-  try {
-    const file = new File([bytes as BlobPart], filename, { type: 'application/pdf' })
-    const nav = navigator as Navigator & {
-      canShare?: (data?: ShareData) => boolean
-      share?: (data?: ShareData) => Promise<void>
-    }
-    if (
-      typeof nav.share === 'function' &&
-      typeof nav.canShare === 'function' &&
-      nav.canShare({ files: [file] })
-    ) {
-      await nav.share({ files: [file], title })
-      return 'shared'
-    }
-  } catch (err: any) {
-    // Usuário cancelou a folha de compartilhamento — cai para o download.
-    if (err?.name === 'AbortError') {
-      downloadPdfBytes(bytes, filename)
-      return 'downloaded'
-    }
-    console.warn('Compartilhamento do PDF do histórico falhou, baixando arquivo:', err)
-  }
-  downloadPdfBytes(bytes, filename)
-  return 'downloaded'
-}
-
 const COLUMNS = [
   // [0.0.1318] FATIA B parte 2 — 3 colunas novas do portador completo (mesma
   // referência do card 10 da OS / osItemWithdrawal.ts): COLABORADOR DA FILIAL,
   // AUTORIZADO POR (entrega_autorizacao.autorizador_nome) e OBSERVAÇÃO.
-  // [0.0.1327] frações refeitas para A4 PAISAGEM (297mm úteis): ITEM e os
-  // campos de texto longo ganham mais largura; soma = 1.0. Mesmas frações
-  // do <colgroup> da folha de impressão (WithdrawalHistoryPrintModal).
-  { label: 'ITEM', frac: 0.19, align: 'left' as const },
-  { label: 'QTD', frac: 0.035, align: 'center' as const },
+  // [0.0.1328] frações reequilibradas da PAISAGEM (soma = 1.0; colX andou de
+  // trás para frente: OBSERVAÇÃO e RESP. PELA ENTREGA ganham espaço, QTD/PLACA/
+  // CPF encolhem, e o cabeçalho longo volta a caber SEM invadir a coluna
+  // PLACA). Cabeçalhos e células quebram por largura medida (wrapPdfText).
+  // Mesmas frações do <colgroup> da folha de impressão
+  // (WithdrawalHistoryPrintModal) — alterar sempre nos DOIS.
+  { label: 'ITEM', frac: 0.175, align: 'left' as const },
+  { label: 'QTD', frac: 0.032, align: 'center' as const },
   { label: 'RESPONSÁVEL PELA RETIRADA', frac: 0.115, align: 'left' as const },
-  { label: 'CPF', frac: 0.08, align: 'left' as const },
-  { label: 'PLACA', frac: 0.05, align: 'left' as const },
-  { label: 'RESP. PELA ENTREGA AO CLIENTE/PORTADOR', frac: 0.115, align: 'left' as const },
-  { label: 'AUTORIZADO POR', frac: 0.085, align: 'left' as const },
-  { label: 'OBSERVAÇÃO', frac: 0.13, align: 'left' as const },
+  { label: 'CPF', frac: 0.075, align: 'left' as const },
+  { label: 'PLACA', frac: 0.055, align: 'left' as const },
+  { label: 'RESP. PELA ENTREGA AO CLIENTE/PORTADOR', frac: 0.125, align: 'left' as const },
+  { label: 'AUTORIZADO POR', frac: 0.09, align: 'left' as const },
+  { label: 'OBSERVAÇÃO', frac: 0.14, align: 'left' as const },
   { label: 'MARCADO POR', frac: 0.09, align: 'left' as const },
-  { label: 'DATA/HORA', frac: 0.1, align: 'left' as const },
+  { label: 'DATA/HORA', frac: 0.103, align: 'left' as const },
 ]
 
 /**
@@ -366,65 +311,55 @@ export async function buildOrderWithdrawalHistoryPdf(
     })
   }
 
-  doc.drawText({
-    text: truncate(companyName, 40),
-    x: textStartX,
-    y: currentY + 14,
-    fontSize: 13,
-    font: 'F2',
-    color: COLOR_DARK,
+  // [0.0.1328] Cabeçalho institucional: o nome da empresa e a linha de contatos
+  // quebram por LARGURA MEDIDA dentro da área livre (até a caixa ORDEM DE
+  // SERVIÇO) — sem truncate, nada é cortado.
+  const companyTextW = rightBoxX - textStartX - 10
+  const companyTopLines = wrapPdfText(companyName, companyTextW, 13, true, 2)
+  companyTopLines.forEach((line, li) => {
+    doc.drawText({
+      text: line,
+      x: textStartX,
+      y: currentY + 14 + li * 11,
+      fontSize: 13,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
   })
+  const companyTopUsed = companyTopLines.length * 11
   doc.drawText({
     text: 'SOLUÇÃO EM CORTE E DOBRA',
     x: textStartX,
-    y: currentY + 26,
+    y: currentY + 14 + companyTopUsed,
     fontSize: 8.5,
     font: 'F1',
     color: COLOR_BLUE,
   })
-  if (companyLegalName && companyTradeName && companyLegalName !== companyTradeName) {
-    doc.drawText({
-      text: truncate(companyLegalName, 60),
-      x: textStartX,
-      y: currentY + 35,
-      fontSize: 6.5,
-      font: 'F1',
-      color: COLOR_MUTED,
+  const companyDetailLines = [
+    ...(companyLegalName && companyTradeName && companyLegalName !== companyTradeName
+      ? [companyLegalName]
+      : []),
+    ...(companyCnpj || companyCityState
+      ? [[companyCnpj ? `CNPJ: ${companyCnpj}` : '', companyCityState].filter(Boolean).join(' · ')]
+      : []),
+    ...(companyAddress ? [companyAddress] : []),
+    ...(companyContacts ? [companyContacts] : []),
+  ].filter(Boolean)
+  let detailY = currentY + 26 + companyTopUsed
+  companyDetailLines.forEach((line) => {
+    const lines = wrapPdfText(line, companyTextW, 6.5, false, 2)
+    lines.forEach((l, li) => {
+      doc.drawText({
+        text: l,
+        x: textStartX,
+        y: detailY + li * 8,
+        fontSize: 6.5,
+        font: 'F1',
+        color: COLOR_MUTED,
+      })
     })
-  }
-  if (companyCnpj || companyCityState) {
-    doc.drawText({
-      text: truncate(
-        [companyCnpj ? `CNPJ: ${companyCnpj}` : '', companyCityState].filter(Boolean).join(' · '),
-        60,
-      ),
-      x: textStartX,
-      y: currentY + 43,
-      fontSize: 6.5,
-      font: 'F1',
-      color: COLOR_MUTED,
-    })
-  }
-  if (companyAddress) {
-    doc.drawText({
-      text: truncate(companyAddress, 80),
-      x: textStartX,
-      y: currentY + 51,
-      fontSize: 6.5,
-      font: 'F1',
-      color: COLOR_MUTED,
-    })
-  }
-  if (companyContacts) {
-    doc.drawText({
-      text: truncate(companyContacts, 80),
-      x: textStartX,
-      y: currentY + 59,
-      fontSize: 6.5,
-      font: 'F1',
-      color: COLOR_MUTED,
-    })
-  }
+    detailY += lines.length * 8
+  })
 
   // Caixa lateral: OS e Data (igual à OS impressa)
   doc.drawRect({
@@ -445,7 +380,7 @@ export async function buildOrderWithdrawalHistoryPdf(
     color: COLOR_BLUE,
   })
   doc.drawText({
-    text: truncate(officialNumber || 'ORDEM DE SERVIÇO', 20),
+    text: officialNumber || 'ORDEM DE SERVIÇO',
     x: rightBoxX + 10,
     y: currentY + 30,
     fontSize: 11,
@@ -482,7 +417,9 @@ export async function buildOrderWithdrawalHistoryPdf(
     color: COLOR_BLUE,
   })
   currentY += 12
-  const clientNameLines = wrapSimple(clientName || 'CLIENTE NÃO INFORMADO', 70, 2)
+  // [0.0.1328] nome/documento/endereço do cliente quebram por largura medida
+  // (largura total da folha), sem truncate.
+  const clientNameLines = wrapPdfText(clientName || 'CLIENTE NÃO INFORMADO', contentWidth, 9, true)
   clientNameLines.forEach((line, li) => {
     doc.drawText({
       text: line,
@@ -495,24 +432,28 @@ export async function buildOrderWithdrawalHistoryPdf(
   })
   currentY += clientNameLines.length * 10
   if (clientDocLine) {
-    doc.drawText({
-      text: truncate(clientDocLine, 95),
-      x: marginX,
-      y: currentY,
-      fontSize: 7.5,
-      font: 'F1',
-      color: COLOR_DARK,
+    wrapPdfText(clientDocLine, contentWidth, 7.5, false).forEach((line, li) => {
+      doc.drawText({
+        text: line,
+        x: marginX,
+        y: currentY + li * 10,
+        fontSize: 7.5,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
     })
     currentY += 10
   }
   if (clientAddress) {
-    doc.drawText({
-      text: truncate(clientAddress, 110),
-      x: marginX,
-      y: currentY,
-      fontSize: 7,
-      font: 'F1',
-      color: COLOR_MUTED,
+    wrapPdfText(clientAddress, contentWidth, 7, false).forEach((line, li) => {
+      doc.drawText({
+        text: line,
+        x: marginX,
+        y: currentY + li * 10,
+        fontSize: 7,
+        font: 'F1',
+        color: COLOR_MUTED,
+      })
     })
     currentY += 10
   }
@@ -546,14 +487,17 @@ export async function buildOrderWithdrawalHistoryPdf(
   })
   currentY += 26
 
-  // [0.0.1327] Rótulos longos (RESP. PELA ENTREGA AO CLIENTE/PORTADOR etc.)
-  // quebram em até 2 linhas dentro da própria coluna — em retrato eles se
-  // sobrepunham aos vizinhos; na paisagem a largura nova resolve junto.
-  const headerLinesByCol: string[][] = COLUMNS.map((col) => {
-    const colW = contentWidth * col.frac
-    const maxChars = Math.max(6, Math.floor((colW - 8) / 4.4))
-    return wrapSimple(col.label, maxChars, 2)
-  })
+  // Largura ÚTIL de cada coluna (fracao × largura da folha) e padding lateral.
+  const CELL_PAD = 4
+  const colWidths = COLUMNS.map((col) => contentWidth * col.frac)
+  const cellTextW = (c: number) => colWidths[c] - CELL_PAD * 2
+
+  // [0.0.1328] Cabeçalhos quebram por LARGURA MEDIDA em até 3 linhas DENTRO da
+  // própria coluna (bold 7pt, medido com o mesmo measurer do motor) —
+  // "RESP. PELA ENTREGA AO CLIENTE/PORTADOR" não invade mais a coluna PLACA.
+  const headerLinesByCol: string[][] = COLUMNS.map((col, c) =>
+    wrapPdfText(col.label, cellTextW(c), 7, true, 3),
+  )
 
   const drawTableHeader = () => {
     const headerH = Math.max(16, Math.max(...headerLinesByCol.map((l) => l.length)) * 8 + 8)
@@ -567,11 +511,10 @@ export async function buildOrderWithdrawalHistoryPdf(
     let colX = marginX
     for (let c = 0; c < COLUMNS.length; c++) {
       const col = COLUMNS[c]
-      const colW = contentWidth * col.frac
       const lines = headerLinesByCol[c]
       lines.forEach((line, li) => {
-        const textW = line.length * 4.4
-        const textX = col.align === 'center' ? colX + (colW - textW) / 2 : colX + 4
+        const textW = line.length * 4.2
+        const textX = col.align === 'center' ? colX + (colWidths[c] - textW) / 2 : colX + CELL_PAD
         doc.drawText({
           text: line,
           x: textX,
@@ -581,7 +524,7 @@ export async function buildOrderWithdrawalHistoryPdf(
           color: [1, 1, 1],
         })
       })
-      colX += colW
+      colX += colWidths[c]
     }
     currentY += headerH
   }
@@ -590,23 +533,26 @@ export async function buildOrderWithdrawalHistoryPdf(
 
   let totalPieces = 0
   for (const row of rows) {
-    // [0.0.1318] COLABORADOR DA FILIAL / AUTORIZADO POR / OBSERVAÇÃO quebram
-    // em até 2 linhas cada — altura da linha comporta o maior bloco
-    // [0.0.1327] Larguras de wrap por caracteres redimensionadas para as colunas
-    // da PAISAGEM (frac x ~770pt úteis ÷ ~4.2pt/char @7.5pt).
-    const colFilialLines = wrapSimple(
-      String((row.w as any).colaborador_filial || '').toUpperCase(),
-      19,
-      3,
-    )
+    // [0.0.1328] TODAS as células de texto quebram por LARGURA MEDIDA, sem
+    // limite de linhas: a linha da tabela cresce para caber o maior bloco e a
+    // OBSERVAÇÃO/DATA-HORA saem INTEIRAS (antes: truncate → "MERCADORIA FEITA
+    // NA..." / "11/12/2026 às 1...").
+    const colFilialLines = wrapSimple(String((row.w as any).colaborador_filial || ''), cellTextW(5))
     const autorizadoPorLines = wrapSimple(
-      String((row.w as any).entrega_autorizacao?.autorizador_nome || '').toUpperCase(),
-      15,
-      3,
+      String((row.w as any).entrega_autorizacao?.autorizador_nome || ''),
+      cellTextW(6),
     )
-    const observacaoLines = wrapSimple(String((row.w as any).observacao || '').toUpperCase(), 22, 3)
-    const itemLines = wrapSimple(row.itemLabel, 34, 4)
-    const retiradaLines = wrapSimple(String(row.w.picked_up_by || '—').toUpperCase(), 14, 2)
+    const observacaoLines = wrapSimple(String((row.w as any).observacao || ''), cellTextW(7))
+    const itemLines = wrapSimple(row.itemLabel, cellTextW(0))
+    const retiradaLines = wrapSimple(String(row.w.picked_up_by || '—'), cellTextW(2))
+    const marcadoPorLines = wrapSimple(
+      String(row.w.marked_by_name || row.w.marked_by || '—'),
+      cellTextW(8),
+    )
+    const dataHoraLines = wrapSimple(
+      String(formatDateTime2Digits(row.w.marked_at) || '—'),
+      cellTextW(9),
+    )
     const qty = Number(row.w.quantity) || 0
     totalPieces += qty
     const wrapLinesMax = Math.max(
@@ -615,6 +561,8 @@ export async function buildOrderWithdrawalHistoryPdf(
       autorizadoPorLines.length,
       observacaoLines.length,
       retiradaLines.length,
+      marcadoPorLines.length,
+      dataHoraLines.length,
     )
     const rowH = Math.max(22, wrapLinesMax * 9 + 8)
 
@@ -634,51 +582,46 @@ export async function buildOrderWithdrawalHistoryPdf(
       lineWidth: 0.5,
     })
 
-    const values: string[] = [
-      '',
-      truncate(String(qty), 8),
-      truncate(row.w.picked_up_by || '—', 20),
-      truncate(row.w.picked_up_cpf || '—', 18),
-      truncate(row.w.picked_up_placa || '—', 12),
-      truncate((row.w as any).colaborador_filial || '—', 20),
-      truncate((row.w as any).entrega_autorizacao?.autorizador_nome || '—', 18),
-      truncate((row.w as any).observacao || '—', 22),
-      truncate(row.w.marked_by_name || row.w.marked_by || '—', 18),
-      truncate(formatDateTime2Digits(row.w.marked_at) || '—', 18),
-    ]
+    // Células multilinha (crescem para baixo a partir do topo da linha) e
+    // células de 1 linha (QTD, CPF, PLACA — valores curtos, sem quebra).
+    const multilineCells: Record<number, string[]> = {
+      0: itemLines,
+      2: retiradaLines,
+      5: colFilialLines,
+      6: autorizadoPorLines,
+      7: observacaoLines,
+      8: marcadoPorLines,
+      9: dataHoraLines,
+    }
 
     let colX = marginX
     for (let c = 0; c < COLUMNS.length; c++) {
       const col = COLUMNS[c]
-      const colW = contentWidth * col.frac
-      if (c === 0) {
-        itemLines.forEach((line, li) => {
+      if (multilineCells[c]) {
+        multilineCells[c].forEach((line, li) => {
           doc.drawText({
             text: line,
-            x: colX + 4,
+            x: colX + CELL_PAD,
             y: currentY + 9 + li * 9,
             fontSize: 7.5,
             font: 'F1',
-            color: COLOR_DARK,
-          })
-        })
-      } else if (c === 2) {
-        // RESP. PELA RETIRADA também quebra (nomes longos, coluna de 14 chars)
-        retiradaLines.forEach((line, li) => {
-          doc.drawText({
-            text: line,
-            x: colX + 4,
-            y: currentY + 9 + li * 9,
-            fontSize: 7.5,
-            font: 'F1',
-            color: COLOR_MUTED,
+            color: c === 0 ? COLOR_DARK : COLOR_MUTED,
           })
         })
       } else {
-        const textW = values[c].length * 4.2
-        const textX = col.align === 'center' ? colX + Math.max(2, (colW - textW) / 2) : colX + 4
+        const raw =
+          c === 1
+            ? String(qty)
+            : c === 3
+              ? String(row.w.picked_up_cpf || '—')
+              : String(row.w.picked_up_placa || '—')
+        const textW = raw.length * 4.2
+        const textX =
+          col.align === 'center'
+            ? colX + Math.max(CELL_PAD, (colWidths[c] - textW) / 2)
+            : colX + CELL_PAD
         doc.drawText({
-          text: values[c],
+          text: raw,
           x: textX,
           y: currentY + 9,
           fontSize: 7.5,
@@ -686,7 +629,7 @@ export async function buildOrderWithdrawalHistoryPdf(
           color: c === 1 ? COLOR_DARK : COLOR_MUTED,
         })
       }
-      colX += colW
+      colX += colWidths[c]
     }
     currentY += rowH
   }
