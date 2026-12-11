@@ -2790,8 +2790,9 @@ export default function ProducaoDistribuicao() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 flex-wrap min-w-0">
                     <Layers className="h-5 w-5 text-white shrink-0" />
+                    {/* 0.0.1310: formatOrderOfficialNumber já retorna "OS 0001/2026" — não repetir o prefixo (ficava "OS OS") */}
                     <DialogTitle className="font-serif italic font-bold text-base sm:text-lg text-white uppercase truncate">
-                      DISTRIBUIÇÃO DA OS{' '}
+                      DISTRIBUIÇÃO{' '}
                       {formatOrderOfficialNumber(
                         selectedOrder.number,
                         selectedOrder.order_seq,
@@ -3082,12 +3083,6 @@ export default function ProducaoDistribuicao() {
                                               className="text-xs uppercase font-bold text-[#2070A0]"
                                             >
                                               CLIENTE
-                                            </SelectItem>
-                                            <SelectItem
-                                              value="RETIRADA NA FILIAL"
-                                              className="text-xs uppercase font-bold text-[#6E7A68]"
-                                            >
-                                              RETIRADA NA FILIAL
                                             </SelectItem>
                                           </SelectContent>
                                         </Select>
