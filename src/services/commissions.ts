@@ -27,14 +27,18 @@ export interface CommissionItemDetail {
   withheldAmount: number
   payableAmount: number
   status: 'liberada' | 'retida'
-  receivablesInCurrentMonth: number // Títulos a receber do cliente no mês da competência
-  receivablesInNextMonth: number // Títulos a receber do cliente no próximo mês
+  receivablesCurrentMonth: number // Títulos a receber do cliente no mês da competência
+  receivablesNextMonth: number // Títulos a receber do cliente no próximo mês
+  /** [0.0.1309] Vendedor cadastrador do cliente (comissão de conquista) — sem vínculo = ausente */
+  registeringSalespersonName?: string
 }
 
 export interface ClientCommissionSummary {
   clientId: string
   clientName: string
   clientOrigin: 'novo' | 'migrado'
+  /** [0.0.1309] Vendedor cadastrador do cliente (comissão de conquista) */
+  registeringSalespersonName?: string
   ordersCount: number
   totalSales: number
   commissionGross: number
@@ -267,6 +271,9 @@ export async function calculateSellerCommissions(
     { hasDebts: boolean; overdueTotal: number; clientOrigin: 'novo' | 'migrado' }
   >()
 
+  // [0.0.1309] clientId -> id do vendedor cadastrador (depois resolvido para nome)
+  const registeringSellerByClient = new Map<string, string>()
+
   // Pré-calcula débitos em atraso para cada cliente participante
   const clientIds = Array.from(
     new Set(Array.from(salesMap.values()).map((s: any) => s.clientId)),
@@ -279,6 +286,9 @@ export async function calculateSellerCommissions(
       try {
         const cRec = await pb.collection('clients').getOne(cid)
         if (cRec.client_origin === 'migrado') origin = 'migrado'
+        // [0.0.1309] Cadastrador do cliente (comissão de conquista) — id bruto, resolvido adiante
+        const regSellerId = String((cRec as any).registering_salesperson || '')
+        if (regSellerId) registeringSellerByClient.set(cid, regSellerId)
       } catch {
         /* ignore */
       }
@@ -290,6 +300,19 @@ export async function calculateSellerCommissions(
       })
     } catch {
       clientDebtCache.set(cid, { hasDebts: false, overdueTotal: 0, clientOrigin: 'novo' })
+    }
+  }
+
+  // [0.0.1309] Resolve os nomes dos vendedores cadastradores (coleção pequena, 1 consulta)
+  if (registeringSellerByClient.size > 0) {
+    try {
+      const sellerRecs = await pb.collection('sellers').getFullList({ fields: 'id,name' })
+      const nameById = new Map(sellerRecs.map((s: any) => [s.id, String(s.name || '')]))
+      for (const [cid, sid] of registeringSellerByClient) {
+        registeringSellerByClient.set(cid, nameById.get(sid) || '')
+      }
+    } catch {
+      /* mantém vazio — a tela exibe '—' */
     }
   }
 
@@ -373,7 +396,8 @@ export async function calculateSellerCommissions(
       payableAmount,
       status: isOverdue ? 'retida' : 'liberada',
       receivablesInCurrentMonth: recCurrentMonth,
-      receivablesInNextMonth: recNextMonth,
+      receivablesNextMonth: recNextMonth,
+      registeringSalespersonName: registeringSellerByClient.get(sale.clientId) || undefined,
     }
 
     items.push(itemDetail)
@@ -402,6 +426,7 @@ export async function calculateSellerCommissions(
         overdueAmount: debtInfo.overdueTotal,
         receivablesCurrentMonth: recCurrentMonth,
         receivablesNextMonth: recNextMonth,
+        registeringSalespersonName: registeringSellerByClient.get(sale.clientId) || undefined,
         items: [itemDetail],
       })
     }

@@ -12,11 +12,13 @@ import {
   BarChart3,
   Layers,
   FileSpreadsheet,
+  FileDown,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { formatCurrencyBRL } from '@/lib/formatters'
+import { exportReportToPdf, printReport, type ReportPrintColumn } from '@/lib/reportPrint'
 import type { CommissionCalculationSummary } from '@/services/commissions'
 import {
   BarChart,
@@ -138,6 +140,138 @@ export function RelatorioComissoesConsolidado({
     ].filter((d) => d.value > 0)
   }, [dynamicTotals, filterOrigin, summary.totalCommissionReleased])
 
+  // [0.0.1309] Folha (PDF/impressão) = colunas da tela, incluindo CONQUISTA
+  // (vendedor cadastrador do cliente) e VENDA (vendedor responsável da venda).
+  const vendaSellerName = summary.sellerName?.trim() || '—'
+  const conquistaLabel = (name?: string) => (name && name.trim()) || '—'
+
+  const printOptions = useMemo(() => {
+    const isSintetico = reportView !== 'analitico'
+    const columns: ReportPrintColumn<any>[] = isSintetico
+      ? [
+          { header: 'CLIENTE', value: (c: any) => c.clientName },
+          { header: 'CONQUISTA', value: (c: any) => conquistaLabel(c.registeringSalespersonName) },
+          { header: 'VENDA', value: () => vendaSellerName },
+          {
+            header: 'ORIGEM',
+            value: (c: any) => (c.clientOrigin === 'migrado' ? 'MIGRADO' : 'NOVO'),
+          },
+          { header: 'QTD', align: 'right', value: (c: any) => String(c.ordersCount) },
+          {
+            header: 'FATURAMENTO (R$)',
+            align: 'right',
+            value: (c: any) => formatCurrencyBRL(c.totalSales),
+          },
+          {
+            header: 'COM. BRUTA (R$)',
+            align: 'right',
+            value: (c: any) => formatCurrencyBRL(c.commissionGross),
+          },
+          {
+            header: 'RETIDA (R$)',
+            align: 'right',
+            value: (c: any) =>
+              c.commissionWithheld > 0 ? formatCurrencyBRL(c.commissionWithheld) : '-',
+          },
+          {
+            header: 'LÍQUIDA (R$)',
+            align: 'right',
+            value: (c: any) => formatCurrencyBRL(c.commissionNetPayable),
+          },
+          {
+            header: 'REC. MÊS (R$)',
+            align: 'right',
+            value: (c: any) =>
+              c.receivablesCurrentMonth > 0 ? formatCurrencyBRL(c.receivablesCurrentMonth) : '-',
+          },
+          {
+            header: 'PRÓX. MÊS (R$)',
+            align: 'right',
+            value: (c: any) =>
+              c.receivablesNextMonth > 0 ? formatCurrencyBRL(c.receivablesNextMonth) : '-',
+          },
+          { header: 'SITUAÇÃO', value: (c: any) => (c.hasOverdueDebts ? 'COM ATRASO' : 'EM DIA') },
+        ]
+      : [
+          { header: 'DOC / OS', value: (it: any) => it.orderNumber },
+          { header: 'CLIENTE', value: (it: any) => it.clientName },
+          {
+            header: 'CONQUISTA',
+            value: (it: any) => conquistaLabel(it.registeringSalespersonName),
+          },
+          { header: 'VENDA', value: () => vendaSellerName },
+          {
+            header: 'ORIGEM',
+            value: (it: any) => (it.clientOrigin === 'migrado' ? 'MIGRADO' : 'NOVO'),
+          },
+          {
+            header: 'EMISSÃO',
+            value: (it: any) => (it.saleDate ? it.saleDate.substring(0, 10) : '-'),
+          },
+          {
+            header: 'VALOR (R$)',
+            align: 'right',
+            value: (it: any) => formatCurrencyBRL(it.saleAmount),
+          },
+          { header: '%', align: 'right', value: (it: any) => `${it.commissionRate}%` },
+          {
+            header: 'COMISSÃO (R$)',
+            align: 'right',
+            value: (it: any) => formatCurrencyBRL(it.commissionAmount),
+          },
+          {
+            header: 'RETIDA (R$)',
+            align: 'right',
+            value: (it: any) =>
+              it.withheldAmount > 0 ? formatCurrencyBRL(it.withheldAmount) : '-',
+          },
+          {
+            header: 'LÍQUIDO (R$)',
+            align: 'right',
+            value: (it: any) => formatCurrencyBRL(it.payableAmount),
+          },
+        ]
+
+    return {
+      title: `RELATÓRIO DE COMISSÕES — ${isSintetico ? 'VISÃO SINTÉTICA POR CLIENTE' : 'VISÃO ANALÍTICA POR VENDA / OS'}`,
+      subtitle: `VENDEDOR: ${(summary.sellerName || '').toUpperCase()} · COMPETÊNCIA: ${monthLabel.toUpperCase()}/${yearStr} · CLIENTES: ${filterOrigin === 'todos' ? 'TODOS' : filterOrigin.toUpperCase()}`,
+      filename: `RELATORIO_COMISSOES_${summary.competence}_${isSintetico ? 'SINTETICO' : 'ANALITICO'}`,
+      rows: (isSintetico ? filteredClientSummaries : filteredItems) as any[],
+      columns,
+      rowKey: (_row: any, index: number) => String(index),
+      // [0.0.1309] TOTAL CONSOLIDADO no rodapé da folha — mesmo valor dos cartões da tela
+      summaryRows: [
+        { label: 'TOTAL CONSOLIDADO:', value: formatCurrencyBRL(dynamicTotals.totalPayable) },
+      ],
+    }
+  }, [
+    reportView,
+    filteredClientSummaries,
+    filteredItems,
+    dynamicTotals.totalPayable,
+    summary.sellerName,
+    summary.competence,
+    monthLabel,
+    yearStr,
+    filterOrigin,
+  ])
+
+  // [0.0.1309] Modo SEM VALORES: colunas monetárias (R$) omitidas e sem somatório
+  const printOptionsNoValues = useMemo(
+    () => ({
+      ...printOptions,
+      filename: `${printOptions.filename}_SEM_VALORES`,
+      columns: printOptions.columns.filter((c) => !c.header.includes('R$')),
+      summaryRows: undefined,
+    }),
+    [printOptions],
+  )
+
+  const handleExportPdf = () => void exportReportToPdf(printOptions)
+  const handleExportPdfNoValues = () => void exportReportToPdf(printOptionsNoValues)
+  const handlePrintFolha = () => void printReport(printOptions)
+  const handlePrintNoValues = () => void printReport(printOptionsNoValues)
+
   const handlePrint = () => {
     window.print()
   }
@@ -216,7 +350,7 @@ export function RelatorioComissoesConsolidado({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             onClick={handlePrint}
@@ -225,6 +359,35 @@ export function RelatorioComissoesConsolidado({
           >
             <Printer className="h-3.5 w-3.5" />
             <span>Imprimir Relatório</span>
+          </Button>
+          <Button
+            type="button"
+            onClick={handleExportPdf}
+            size="sm"
+            className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold flex items-center gap-2"
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            <span>Gerar PDF</span>
+          </Button>
+          <Button
+            type="button"
+            onClick={handlePrintNoValues}
+            size="sm"
+            variant="outline"
+            className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#4A5545] text-xs font-semibold flex items-center gap-1.5"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Imprimir sem valores</span>
+          </Button>
+          <Button
+            type="button"
+            onClick={handleExportPdfNoValues}
+            size="sm"
+            variant="outline"
+            className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#4A5545] text-xs font-semibold flex items-center gap-1.5"
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            <span>PDF sem valores</span>
           </Button>
         </div>
       </div>
@@ -410,34 +573,40 @@ export function RelatorioComissoesConsolidado({
                       >
                         <thead style={{ display: 'table-header-group' }}>
                           <tr className="border-b border-gray-200 bg-gray-50 text-[9px] uppercase font-bold text-gray-700">
-                            <th className="py-1.5 px-2 w-[20%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-2 w-[16%] overflow-hidden text-ellipsis whitespace-nowrap">
                               CLIENTE
                             </th>
-                            <th className="py-1.5 px-1 text-center w-[7%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1 text-center w-[6%] overflow-hidden text-ellipsis whitespace-nowrap">
                               ORIGEM
                             </th>
-                            <th className="py-1.5 px-1 text-center w-[5%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 overflow-hidden text-ellipsis whitespace-nowrap w-[11%]">
+                              CONQUISTA
+                            </th>
+                            <th className="py-1.5 px-1.5 overflow-hidden text-ellipsis whitespace-nowrap w-[11%]">
+                              VENDA
+                            </th>
+                            <th className="py-1.5 px-1 text-center w-[4%] overflow-hidden text-ellipsis whitespace-nowrap">
                               QTD
                             </th>
-                            <th className="py-1.5 px-1.5 text-right w-[11%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 text-right w-[10%] overflow-hidden text-ellipsis whitespace-nowrap">
                               FATURAMENTO
                             </th>
-                            <th className="py-1.5 px-1.5 text-right w-[10%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 text-right w-[8%] overflow-hidden text-ellipsis whitespace-nowrap">
                               COM. BRUTA
                             </th>
-                            <th className="py-1.5 px-1.5 text-right text-red-700 w-[10%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 text-right text-red-700 w-[7%] overflow-hidden text-ellipsis whitespace-nowrap">
                               RETIDA
                             </th>
-                            <th className="py-1.5 px-1.5 text-right font-bold text-[#2D5A27] w-[11%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 text-right font-bold text-[#2D5A27] w-[9%] overflow-hidden text-ellipsis whitespace-nowrap">
                               LÍQUIDA
                             </th>
-                            <th className="py-1.5 px-1.5 text-right text-blue-900 bg-blue-50/50 w-[9%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 text-right text-blue-900 bg-blue-50/50 w-[6%] overflow-hidden text-ellipsis whitespace-nowrap">
                               REC. MÊS
                             </th>
-                            <th className="py-1.5 px-1.5 text-right text-indigo-900 bg-indigo-50/50 w-[9%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 text-right text-indigo-900 bg-indigo-50/50 w-[6%] overflow-hidden text-ellipsis whitespace-nowrap">
                               PRÓX. MÊS
                             </th>
-                            <th className="py-1.5 px-1 text-center w-[8%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1 text-center w-[6%] overflow-hidden text-ellipsis whitespace-nowrap">
                               SITUAÇÃO
                             </th>
                           </tr>
@@ -445,7 +614,7 @@ export function RelatorioComissoesConsolidado({
                         <tbody className="divide-y divide-gray-200 text-[10px] print:text-[8.5px]">
                           {filteredClientSummaries.length === 0 ? (
                             <tr>
-                              <td colSpan={10} className="py-6 text-center text-gray-500">
+                              <td colSpan={12} className="py-6 text-center text-gray-500">
                                 Nenhuma venda encontrada para o filtro selecionado ({filterOrigin})
                                 na competência {monthLabel}/{yearStr}.
                               </td>
@@ -470,6 +639,12 @@ export function RelatorioComissoesConsolidado({
                                   >
                                     {cl.clientOrigin === 'migrado' ? 'MIG.' : 'NOVO'}
                                   </span>
+                                </td>
+                                <td className="py-2.5 px-1.5 text-gray-700 overflow-hidden text-ellipsis whitespace-nowrap">
+                                  {cl.registeringSalespersonName || '—'}
+                                </td>
+                                <td className="py-2.5 px-1.5 text-gray-700 overflow-hidden text-ellipsis whitespace-nowrap">
+                                  {summary.sellerName || '—'}
                                 </td>
                                 <td className="py-2.5 px-1 text-center text-gray-600">
                                   {cl.ordersCount}
@@ -520,7 +695,7 @@ export function RelatorioComissoesConsolidado({
                             className="border-t-2 border-gray-300 bg-gray-100 font-bold text-[11px] text-gray-900"
                             style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
                           >
-                            <td className="py-2.5 px-2" colSpan={2}>
+                            <td className="py-2.5 px-2" colSpan={4}>
                               TOTAIS CONSOLIDADOS
                             </td>
                             <td className="py-2.5 px-1 text-center">{dynamicTotals.salesCount}</td>
@@ -578,31 +753,37 @@ export function RelatorioComissoesConsolidado({
                       >
                         <thead style={{ display: 'table-header-group' }}>
                           <tr className="border-b border-gray-200 bg-gray-50 text-[9px] uppercase font-bold text-gray-700">
-                            <th className="py-1.5 px-2 w-[14%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-2 w-[11%] overflow-hidden text-ellipsis whitespace-nowrap">
                               DOC / OS
                             </th>
-                            <th className="py-1.5 px-2 w-[22%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-2 w-[14%] overflow-hidden text-ellipsis whitespace-nowrap">
                               CLIENTE
                             </th>
-                            <th className="py-1.5 px-1 text-center w-[8%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 overflow-hidden text-ellipsis whitespace-nowrap w-[11%]">
+                              CONQUISTA
+                            </th>
+                            <th className="py-1.5 px-1.5 overflow-hidden text-ellipsis whitespace-nowrap w-[11%]">
+                              VENDA
+                            </th>
+                            <th className="py-1.5 px-1 text-center w-[7%] overflow-hidden text-ellipsis whitespace-nowrap">
                               ORIGEM
                             </th>
-                            <th className="py-1.5 px-1 text-center w-[9%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1 text-center w-[8%] overflow-hidden text-ellipsis whitespace-nowrap">
                               EMISSÃO
                             </th>
-                            <th className="py-1.5 px-1.5 text-right w-[11%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 text-right w-[10%] overflow-hidden text-ellipsis whitespace-nowrap">
                               VALOR
                             </th>
-                            <th className="py-1.5 px-1 text-center w-[5%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1 text-center w-[4%] overflow-hidden text-ellipsis whitespace-nowrap">
                               %
                             </th>
-                            <th className="py-1.5 px-1.5 text-right w-[10%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 text-right w-[8%] overflow-hidden text-ellipsis whitespace-nowrap">
                               COMISSÃO
                             </th>
-                            <th className="py-1.5 px-1.5 text-right text-red-700 w-[10%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 text-right text-red-700 w-[7%] overflow-hidden text-ellipsis whitespace-nowrap">
                               RETIDA
                             </th>
-                            <th className="py-1.5 px-1.5 text-right font-bold text-[#2D5A27] w-[11%] overflow-hidden text-ellipsis whitespace-nowrap">
+                            <th className="py-1.5 px-1.5 text-right font-bold text-[#2D5A27] w-[9%] overflow-hidden text-ellipsis whitespace-nowrap">
                               LÍQUIDO
                             </th>
                           </tr>
@@ -610,7 +791,7 @@ export function RelatorioComissoesConsolidado({
                         <tbody className="divide-y divide-gray-200 text-[10px] print:text-[8.5px]">
                           {filteredItems.length === 0 ? (
                             <tr>
-                              <td colSpan={9} className="py-6 text-center text-gray-500">
+                              <td colSpan={11} className="py-6 text-center text-gray-500">
                                 Nenhum lançamento analítico disponível para o filtro selecionado (
                                 {filterOrigin}).
                               </td>
@@ -627,6 +808,12 @@ export function RelatorioComissoesConsolidado({
                                 </td>
                                 <td className="py-2 px-2 text-gray-800 overflow-hidden text-ellipsis whitespace-nowrap">
                                   {item.clientName}
+                                </td>
+                                <td className="py-2 px-1.5 text-gray-700 overflow-hidden text-ellipsis whitespace-nowrap">
+                                  {item.registeringSalespersonName || '—'}
+                                </td>
+                                <td className="py-2 px-1.5 text-gray-700 overflow-hidden text-ellipsis whitespace-nowrap">
+                                  {summary.sellerName || '—'}
                                 </td>
                                 <td className="py-2 px-1 text-center overflow-hidden">
                                   <span
