@@ -69,6 +69,8 @@ export interface ProductionAllocationModel {
   portador_qtd_pecas?: string
   retirada_tipo?: RetiradaTipo | string
   retirada_parcial_info?: string
+  /** [0.0.1320] RESP. PELA RETIRADA — nome do colaborador selecionado por item na Distribuição (opcional) */
+  resp_retirada?: string
   /** [0.0.1315] FATIA B — autorização de entrega do item (JSON: autorizador_id/autorizador_nome/autorizado_em) */
   entrega_autorizacao?: EntregaAutorizacao | string
   tag_scopes?: TagScopeMap | string
@@ -367,6 +369,7 @@ type AllocationSaveItem = {
   observacoes?: string
   responsavel?: string
   touched?: boolean
+  resp_retirada?: string
   entrega_autorizacao?: EntregaAutorizacao | ''
   tag_scopes?: TagScopeMap
   tag_statuses?: TagStatusMap
@@ -419,6 +422,11 @@ function buildAllocationPayload(orderId: string, item: AllocationSaveItem): any 
   }
   if ((item as any).retirada_parcial_info !== undefined) {
     payload.retirada_parcial_info = String((item as any).retirada_parcial_info || '')
+      .toUpperCase()
+      .trim()
+  }
+  if ((item as any).resp_retirada !== undefined) {
+    payload.resp_retirada = String((item as any).resp_retirada || '')
       .toUpperCase()
       .trim()
   }

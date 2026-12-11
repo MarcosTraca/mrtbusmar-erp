@@ -85,6 +85,7 @@ import {
   type RetiradaTipo,
 } from '@/services/production'
 import { updateAllocation } from '@/services/production'
+import { getCollaborators, type SellerModel } from '@/services/sellers'
 import { hasEntregaAutorizada, type EntregaAutorizacao } from '@/lib/osItemWithdrawal'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { formatDate2Digits, parseFlexibleDateToISO } from '@/lib/formatters'
@@ -134,6 +135,8 @@ interface EditableAllocationItem {
   portador_qtd_pecas?: string
   retirada_tipo?: RetiradaTipo | string
   retirada_parcial_info?: string
+  // [0.0.1320] RESP. PELA RETIRADA — nome do colaborador (opcional, '' = sem seleção)
+  resp_retirada?: string
   // [0.0.1318] FATIA B parte 2 — autorização de entrega por item (espelho do
   // campo JSON entrega_autorizacao da alocação em production_allocations;
   // normalizado para objeto ao ler — ver normalizeEntregaAutorizacao)
@@ -287,6 +290,10 @@ export default function ProducaoDistribuicao() {
   const [originalAllocations, setOriginalAllocations] = useState<ProductionAllocationModel[]>([])
   const [loadingAllocations, setLoadingAllocations] = useState(false)
   const [savingAllocations, setSavingAllocations] = useState(false)
+
+  // [0.0.1320] RESP. PELA RETIRADA — colaboradores selecionáveis (cargo PRODUÇÃO,
+  // COMERCIAL, GERÊNCIA ou ADMINISTRAÇÃO; inclui ADMINISTRADOR MASTER)
+  const [respRetiradaOptions, setRespRetiradaOptions] = useState<string[]>([])
 
   // [0.0.1319] A autorização de retirada na filial SÓ é feita pela ficha da OS:
   // aqui (Distribuição/Produção) o campo entrega_autorizacao é SÓ LEITURA —
@@ -646,6 +653,36 @@ export default function ProducaoDistribuicao() {
 
   useEffect(() => {
     loadData()
+  }, [])
+
+  // [0.0.1320] RESP. PELA RETIRADA — carrega UMA vez a lista de colaboradores
+  // (sellers) cujo cargo/role seja PRODUÇÃO, COMERCIAL, GERÊNCIA ou
+  // ADMINISTRAÇÃO. Vazio/opcional por padrão: a UI oferece a opção "—".
+  useEffect(() => {
+    let active = true
+    const loadRespRetiradaOptions = async () => {
+      try {
+        const cols = await getCollaborators()
+        if (!active) return
+        const wanted = ['PRODUÇÃO', 'COMERCIAL', 'GERÊNCIA', 'GERENCIA', 'ADMINISTRAÇÃO']
+        const names = new Set<string>()
+        cols.forEach((c) => {
+          const role = (c.role || '').trim().toUpperCase()
+          const isRespRetiradaRole = wanted.some((w) => role === w || role.includes(w))
+          const isMaster = role.includes('ADMINISTRADOR MASTER')
+          if ((isRespRetiradaRole || isMaster) && c.name && c.name.trim()) {
+            names.add(c.name.trim().toUpperCase())
+          }
+        })
+        setRespRetiradaOptions(Array.from(names).sort((a, b) => a.localeCompare(b)))
+      } catch (err) {
+        console.warn('Falha ao carregar colaboradores p/ RESP. PELA RETIRADA:', err)
+      }
+    }
+    loadRespRetiradaOptions()
+    return () => {
+      active = false
+    }
   }, [])
 
   useRealtime('service_orders', () => loadData(), true)
@@ -1042,6 +1079,8 @@ export default function ProducaoDistribuicao() {
           portador_qtd_pecas: existing?.portador_qtd_pecas || '',
           retirada_tipo: (existing?.retirada_tipo as RetiradaTipo) || 'TOTAL',
           retirada_parcial_info: existing?.retirada_parcial_info || '',
+          // [0.0.1320] RESP. PELA RETIRADA — nome do colaborador escolhido (opcional)
+          resp_retirada: existing?.resp_retirada || '',
           // [0.0.1318] FATIA B parte 2 — autorização de entrega do item vem da
           // própria alocação (gravada pela OS ou pela distribuição — mesmo campo);
           // normalizada p/ objeto (legado pode vir como string JSON)
@@ -1084,6 +1123,7 @@ export default function ProducaoDistribuicao() {
           portador_qtd_pecas: '',
           retirada_tipo: 'TOTAL',
           retirada_parcial_info: '',
+          resp_retirada: '',
           entrega_autorizacao: undefined,
         })
       }
@@ -1377,6 +1417,9 @@ export default function ProducaoDistribuicao() {
       retirada_parcial_info: it.retirada_parcial_info
         ? String(it.retirada_parcial_info).toUpperCase().trim()
         : '',
+      // [0.0.1320] RESP. PELA RETIRADA — persiste junto do item (MATRIZ e FILIAL);
+      // '' grava vazio no banco (sem seleção) e não apaga o dos demais itens
+      resp_retirada: it.resp_retirada ? String(it.resp_retirada).toUpperCase().trim() : '',
       // [0.0.1318] FATIA B parte 2 — preserva a autorização de entrega do item
       // (gravada pela OS ou pela distribuição) para o payload não apagar o campo;
       // normaliza objeto/string legada e repassa cru (buildAllocationPayload
@@ -3174,6 +3217,44 @@ export default function ProducaoDistribuicao() {
                                             >
                                               CLIENTE
                                             </SelectItem>
+                                          </SelectContent>
+                                        </Select>
+                                      </div>
+
+                                      {/* [0.0.1320] RESP. PELA RETIRADA — logo ABAIXO do seletor RETIRADA */}
+                                      <div className="sm:col-span-2">
+                                        <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                          RESP. PELA RETIRADA:
+                                        </label>
+                                        <Select
+                                          value={item.resp_retirada || '—'}
+                                          onValueChange={(val) =>
+                                            handleUpdateItemAllocation(
+                                              idx,
+                                              'resp_retirada',
+                                              val === '—' ? '' : val,
+                                            )
+                                          }
+                                        >
+                                          <SelectTrigger className="h-8 text-xs font-bold uppercase bg-white border-[#DCE8D6]">
+                                            <SelectValue />
+                                          </SelectTrigger>
+                                          <SelectContent className="rounded-xl border-[#DCE8D6] uppercase">
+                                            <SelectItem
+                                              value="—"
+                                              className="text-xs uppercase font-bold text-[#6E7A68]"
+                                            >
+                                              —
+                                            </SelectItem>
+                                            {respRetiradaOptions.map((name) => (
+                                              <SelectItem
+                                                key={name}
+                                                value={name}
+                                                className="text-xs uppercase font-bold text-[#2D5A27]"
+                                              >
+                                                {name}
+                                              </SelectItem>
+                                            ))}
                                           </SelectContent>
                                         </Select>
                                       </div>

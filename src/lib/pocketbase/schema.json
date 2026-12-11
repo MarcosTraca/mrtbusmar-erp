@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T15:47:20.788Z",
+  "generatedAt": "2026-12-11T16:10:10.664Z",
   "collections": [
     {
       "name": "users",
@@ -6462,6 +6462,12 @@
         {
           "name": "entrega_autorizacao",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resp_retirada",
+          "type": "text",
           "required": false,
           "system": false
         }
