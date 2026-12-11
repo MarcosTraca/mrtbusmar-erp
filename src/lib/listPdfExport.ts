@@ -16,6 +16,7 @@ import {
 } from '@/services/serviceProposals'
 import { formatOrderOfficialNumber, type ServiceOrderModel } from '@/services/serviceOrders'
 import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
+import { measurePdfText } from './pdfTextWrap'
 
 // Cores canônicas (mesmas de pdfExport.ts)
 const COLOR_BLUE: [number, number, number] = [0x20 / 255, 0x70 / 255, 0xa0 / 255] // #2070A0
@@ -52,6 +53,8 @@ interface ListPdfOptions<T> {
   subValue?: (row: T) => string
   /** [0.0.1303] Linhas de somatório (TOTAL CONSOLIDADO) desenhadas após a tabela */
   summaryRows?: ListPdfSummaryRow[]
+  /** [0.0.1329] Nota de rodapé (legenda) desenhada após a tabela/somatório */
+  footerNote?: string
 }
 
 function triggerDownload(pdfBytes: Uint8Array, filename: string): void {
@@ -270,8 +273,17 @@ export async function exportFilteredListToPdf<T>(opts: ListPdfOptions<T>): Promi
       // Encolhe para caber na coluna (aproximação por caracteres)
       const maxChars = Math.max(6, Math.floor((colX[i].w - 8) / (7 * 0.5)))
       if (text.length > maxChars) text = `${text.slice(0, maxChars - 1)}…`
+      // [0.0.1329] truncamento POR LARGURA REAL (measurePdfText), não por
+      // contagem de caracteres — a aproximação antiga deixava texto passar
+      // da borda da coluna e trepar no vizinho (CLIENTE → STATUS → UNIDADE).
+      const cellMax = colX[i].w - 8
+      let safe = text
+      while (safe.length > 1 && measurePdfText(safe, 7, false) > cellMax) {
+        safe = safe.slice(0, -1)
+      }
+      if (safe !== text) safe = `${safe.trimEnd()}…`
       doc.drawText({
-        text,
+        text: safe,
         x: colX[i].x + 4,
         y: currentY + 12,
         fontSize: 7,
@@ -344,6 +356,23 @@ export async function exportFilteredListToPdf<T>(opts: ListPdfOptions<T>): Promi
     currentY += 20
   }
 
+  // [0.0.1329] Nota de rodapé (legenda, ex.: "M = MATRIZ · F = FILIAL")
+  if (opts.footerNote) {
+    if (currentY + 14 > bottomLimit) {
+      doc.addPage()
+      currentY = 36
+    }
+    doc.drawText({
+      text: opts.footerNote.toUpperCase().slice(0, 120),
+      x: marginX,
+      y: currentY + 10,
+      fontSize: 6.5,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+    currentY += 14
+  }
+
   triggerDownload(doc.buildPdf(), opts.filename)
 }
 
@@ -368,6 +397,8 @@ export function printFilteredList<T>(opts: {
     colSpan2?: number
     colIndex?: number
   }[]
+  /** [0.0.1329] Nota de rodapé (legenda) após a tabela */
+  footerNote?: string
 }): void {
   const esc = (s: string) =>
     String(s || '')
@@ -376,6 +407,13 @@ export function printFilteredList<T>(opts: {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
 
+  // [0.0.1329] larguras RELATIVAS via <colgroup> (mesmos números do width do
+  // PDF) + table-layout fixed: sem isso o navegador distribuía igualmente e
+  // textos longos trepavam para a coluna vizinha.
+  const totalWidth = opts.columns.reduce((acc, c) => acc + c.width, 0)
+  const colgroupHtml = opts.columns
+    .map((c) => `<col style="width:${(((c.width || 100) / totalWidth) * 100).toFixed(2)}%" />`)
+    .join('')
   const headHtml = opts.columns
     .map((c) => `<th style="text-align:${c.align || 'left'}">${esc(c.header)}</th>`)
     .join('')
@@ -436,6 +474,10 @@ export function printFilteredList<T>(opts: {
     th { background: #F8FAF7; border: 1px solid #DCE8D6; padding: 6px 6px; font-size: 9px; text-transform: uppercase; }
     td { border: 1px solid #DCE8D6; padding: 5px 6px; vertical-align: top; text-transform: uppercase; }
     tr.zebra td { background: #F6F9FC; }
+    /* [0.0.1329] nada trepa: texto quebra dentro da própria célula */
+    td .cell { overflow-wrap: anywhere; word-break: break-word; }
+    table { table-layout: fixed; }
+    .footnote { font-size: 8px; color: #6E7A68; margin-top: 6px; text-transform: uppercase; }
     td .sub { color: #2070A0; font-weight: bold; font-size: 8.5px; margin-top: 2px; }
     tfoot td { background: #F8FAF7; font-weight: bold; border-top: 2px solid #2070A0; color: #1B2A38; }
   </style>
@@ -451,6 +493,7 @@ export function printFilteredList<T>(opts: {
     <div class="count"><span>REGISTROS</span><b>${opts.rows.length}</b></div>
   </div>
   <table>
+    <colgroup>${colgroupHtml}</colgroup>
     <thead><tr>${headHtml}</tr></thead>
     <tbody>${bodyHtml || '<tr><td colspan="99">NENHUM REGISTRO ENCONTRADO PELOS FILTROS ATIVOS</td></tr>'}</tbody>
     ${

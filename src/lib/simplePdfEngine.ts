@@ -75,9 +75,11 @@ export class SimplePdfDocument {
 
   private currentPageIndex = -1
 
-  /** [0.0.1325] Marca d'água do documento (nula = nenhuma). Desenhada ATRÁS do
-   * conteúdo de cada página (primeiro ops do stream) com transparência real
-   * via ExtGState (/ca), para não atrapalhar a leitura. */
+  /** [0.0.1329] Marca d'água do documento (nula = nenhuma). Desenhada NA FRENTE
+   * do conteúdo de cada página (último ops do stream, por cima dos desenhos),
+   * com transparência real via ExtGState (/ca) para os dados continuarem
+   * legíveis por baixo (pedido do usuário: "o retrabalho tem que vir na
+   * frente"). */
   private watermark: PdfWatermarkConfig | null = null
 
   constructor(orientation: 'portrait' | 'landscape' = 'portrait') {
@@ -137,7 +139,8 @@ export class SimplePdfDocument {
    * [0.0.1325] Define a marca d'água do documento. Deve ser chamada ANTES do
    * buildPdf() — vale para TODAS as páginas existentes e para as criadas depois.
    * Texto diagonal centralizado na página, cinza translúcido (alpha real via
-   * ExtGState), desenhado ATRÁS do conteúdo. Passar null remove.
+   * ExtGState). [0.0.1329] desenhada NA FRENTE do conteúdo (por cima, sem
+   * esconder os dados graças ao alpha 25%). Passar null remove.
    */
   public setWatermark(w: PdfWatermarkConfig | null): void {
     this.watermark = w
@@ -350,9 +353,12 @@ export class SimplePdfDocument {
       // Conteúdo de comandos da página
       let stream = ''
 
-      // [0.0.1325] Marca d'água da página — PRIMEIRO ops do stream (fica ATRÁS
-      // do conteúdo). Texto diagonal centralizado com alpha real (ExtGState).
-      if (this.watermark) {
+      // [0.0.1329] Marca d'água da página — desenhada NO FIM do stream (ver
+      // emitWatermark abaixo): fica NA FRENTE do conteúdo, pedido do usuário
+      // ("o retrabalho tem que vir na frente"), com alpha real (ExtGState) para
+      // não esconder os dados por baixo.
+      const emitWatermark = (): string => {
+        if (!this.watermark) return ''
         const wmText = this.escapePdfText(this.watermark.text)
         const wmFontSize = this.watermark.fontSize
         const wmFont = 'F2' // Helvetica-Bold — mesma pegada da marca da impressão HTML
@@ -365,13 +371,15 @@ export class SimplePdfDocument {
         // da diagonal e desce ~metade da altura da caixa (cap height) perpendicular.
         const wmStartX = this.pageWidth / 2 - (wmWidth / 2) * cos - wmFontSize * 0.36 * -sin
         const wmStartPdfY = this.pageHeight / 2 - (wmWidth / 2) * sin - wmFontSize * 0.36 * cos
-        stream += `q\n`
-        stream += `/GS0 gs\n`
-        stream += `${wmColor[0].toFixed(3)} ${wmColor[1].toFixed(3)} ${wmColor[2].toFixed(3)} rg\n`
-        stream += `/${wmFont} ${wmFontSize.toFixed(2)} Tf\n`
-        stream += `${cos.toFixed(4)} ${sin.toFixed(4)} ${(-sin).toFixed(4)} ${cos.toFixed(4)} ${wmStartX.toFixed(2)} ${wmStartPdfY.toFixed(2)} Tm\n`
-        stream += `(${wmText}) Tj\n`
-        stream += `Q\n`
+        return (
+          `q\n` +
+          `/GS0 gs\n` +
+          `${wmColor[0].toFixed(3)} ${wmColor[1].toFixed(3)} ${wmColor[2].toFixed(3)} rg\n` +
+          `/${wmFont} ${wmFontSize.toFixed(2)} Tf\n` +
+          `${cos.toFixed(4)} ${sin.toFixed(4)} ${(-sin).toFixed(4)} ${cos.toFixed(4)} ${wmStartX.toFixed(2)} ${wmStartPdfY.toFixed(2)} Tm\n` +
+          `(${wmText}) Tj\n` +
+          `Q\n`
+        )
       }
 
       // Retângulos
@@ -471,6 +479,10 @@ export class SimplePdfDocument {
         stream += `(${this.escapePdfText(t.text)}) Tj\n`
         stream += `ET\n`
       }
+
+      // [0.0.1329] Marca d'água POR ÚLTIMO no stream = NA FRENTE do conteúdo
+      // (com transparência 25% — os dados continuam legíveis por baixo).
+      stream += emitWatermark()
 
       const streamBytes = new TextEncoder().encode(stream)
       const cHeader = `<< /Length ${streamBytes.length} >>\nstream\n`

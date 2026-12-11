@@ -20,6 +20,10 @@ export interface ReportPrintColumn<T> {
   header: string
   value: (row: T) => string
   align?: 'left' | 'right'
+  /** [0.0.1329] Largura relativa da coluna no PDF (unidades arbitrárias,
+   * proporcionais entre si). Sem ela, cai na fórmula antiga pelo tamanho do
+   * cabeçalho — que é o que fazia colunas treparem umas nas outras. */
+  width?: number
 }
 
 export interface ReportPrintSummaryRow {
@@ -38,6 +42,8 @@ export interface ReportPrintOptions<T> {
   rowKey: (row: T, index: number) => string
   /** [0.0.1303] Linhas de somatório (TOTAL CONSOLIDADO) no PDF e na impressão */
   summaryRows?: ReportPrintSummaryRow[]
+  /** [0.0.1329] Nota de rodapé (legenda) após a tabela, no PDF e na impressão */
+  footerNote?: string
 }
 
 /** PDF da lista filtrada (mesma engine da Avaliação por Atendimento). */
@@ -50,7 +56,7 @@ export async function exportReportToPdf<T>(opts: ReportPrintOptions<T>): Promise
     rowKey: opts.rowKey,
     columns: opts.columns.map((c) => ({
       header: c.header,
-      width: Math.max(40, c.header.length * 6 + (c.align === 'right' ? 40 : 90)),
+      width: c.width ?? Math.max(40, c.header.length * 6 + (c.align === 'right' ? 40 : 90)),
       align: c.align,
       value: c.value,
     })),
@@ -61,6 +67,8 @@ export async function exportReportToPdf<T>(opts: ReportPrintOptions<T>): Promise
       colIndex: s.colIndex ?? opts.columns.length - 1,
       align: opts.columns[s.colIndex ?? opts.columns.length - 1]?.align,
     })),
+    // [0.0.1329] nota de rodapé (ex.: legenda "M = MATRIZ · F = FILIAL")
+    footerNote: opts.footerNote,
   })
 }
 
@@ -76,8 +84,18 @@ export async function printReport<T>(opts: ReportPrintOptions<T>): Promise<void>
     logoSrc = null
   }
 
+  // [0.0.1329] colgroup com larguras RELATIVAS (mesmos números do width do PDF):
+  // sem isso o navegador distribuía igualmente e cabeçalhos/textos longos
+  // trepavam para a coluna vizinha (CLIENTE → STATUS → UNIDADE).
+  const totalWidth = opts.columns.reduce((acc, c) => acc + (c.width ?? 100), 0)
   const headHtml = opts.columns
-    .map((c) => `<th style="text-align:${c.align || 'left'}">${escHtml(c.header)}</th>`)
+    .map(
+      (c) =>
+        `<th style="text-align:${c.align || 'left'};width:${(
+          ((c.width ?? 100) / totalWidth) *
+          100
+        ).toFixed(2)}%">${escHtml(c.header)}</th>`,
+    )
     .join('')
 
   const bodyHtml = opts.rows
@@ -86,7 +104,9 @@ export async function printReport<T>(opts: ReportPrintOptions<T>): Promise<void>
         ${opts.columns
           .map(
             (c) =>
-              `<td style="text-align:${c.align || 'left'}">${escHtml(c.value(row) || '—')}</td>`,
+              `<td style="text-align:${c.align || 'left'}"><div class="cell">${escHtml(
+                c.value(row) || '—',
+              )}</div></td>`,
           )
           .join('')}
       </tr>`,
@@ -111,6 +131,11 @@ export async function printReport<T>(opts: ReportPrintOptions<T>): Promise<void>
   th { background: #2070A0; color: #fff; border: 1px solid #1B5A80; padding: 4px 6px; font-size: 9px; text-transform: uppercase; text-align: left; }
   td { border: 1px solid #D6E3EE; padding: 4px 6px; vertical-align: top; text-transform: uppercase; }
   tr.zebra td { background: #F1F7FB; }
+  /* [0.0.1329] nada trepa: texto quebra dentro da própria célula; palavra
+     maior que a coluna é quebrada (overflow-wrap anywhere), nunca invade a vizinha */
+  td .cell { overflow-wrap: anywhere; word-break: break-word; }
+  table { table-layout: fixed; }
+  .footnote { font-size: 8px; color: #5A6D80; margin-top: 6px; text-transform: uppercase; }
   .empty { font-size: 11px; color: #5A6D80; padding: 16px 0; text-align: center; }
 </style></head>
 <body>
@@ -137,6 +162,7 @@ export async function printReport<T>(opts: ReportPrintOptions<T>): Promise<void>
         }</table>`
       : '<div class="empty">NENHUM REGISTRO ENCONTRADO PELOS FILTROS ATIVOS</div>'
   }
+  ${opts.footerNote ? `<div class="footnote">${escHtml(opts.footerNote)}</div>` : ''}
 </body></html>`)
   win.document.close()
   win.focus()

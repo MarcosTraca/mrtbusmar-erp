@@ -90,7 +90,19 @@ export function WithdrawalHistoryPrintModal({
   // [0.0.1327] @page A4 PAISAGEM injetado durante a sessão de impressão (mesmo
   // mecanismo do LabelPrintSheet): a folha já sai deitada, sem o usuário ter que
   // trocar RETRATO → PAISAGEM na caixa de imprimir. Removido ao encerrar.
+  //
+  // [0.0.1329] REGRESSÃO CORRIGIDA (contaminação da OS inteira): o efeito
+  // appendava o <style> INCONDICIONALMENTE, inclusive com open=false (a ficha
+  // da OS monta o modal fechado) —
+  // o @page landscape ficava colado no <head> mesmo ANTES de abrir o modal e,
+  // depois do primeiro abrir/fechar, para sempre. Com isso a impressão da OS
+  // INTEIRA (OrderPrintView) saía deitada e a caixa de imprimir perdia a
+  // alternância retrato/paisagem (@page com size fixo trava a orientação do
+  // Chromium). Agora o <style> só existe ENQUANTO o modal está aberto: a folha
+  // da OS volta a ser RETRATO (padrão do app, main.css @page A4 portrait) e o
+  // usuário volta a poder alternar a orientação na caixa de imprimir.
   useEffect(() => {
+    if (!open) return
     const style = document.createElement('style')
     style.id = 'withdrawal-history-landscape-page-rule'
     style.textContent = '@media print { @page { size: A4 landscape; margin: 8mm 8mm 10mm 8mm; } }'

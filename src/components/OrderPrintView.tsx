@@ -284,12 +284,15 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         className="w-full bg-white text-gray-900 p-8 font-sans leading-relaxed text-xs print:p-6"
         data-os-print-fill="true"
       >
-        {/* [0.0.1324] Marca d'água RETRABALHO: diagonal ~45° pela página, cinza
-            translúcido, pointer-events-none, z-0 atrás do conteúdo (z-10). */}
+        {/* [0.0.1329] Marca d'água RETRABALHO: diagonal ~45° pela página, cinza
+            translúcido, pointer-events-none. "O RETRABALHO TEM QUE VIR NA FRENTE"
+            (pedido do usuário): z-20 ACIMA do conteúdo (z-10) — em print o
+            z-index mantém a ordem de pintura; o alpha 25% mantém os dados
+            legíveis por baixo. */}
         {isRetrabalho && (
           <div
             aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden print:fixed print:inset-0"
+            className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center overflow-hidden print:fixed print:inset-0 print:z-20"
           >
             <span
               className="text-gray-500/25 font-bold uppercase tracking-[0.2em] whitespace-nowrap select-none"
@@ -303,7 +306,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             </span>
           </div>
         )}
-        {/* [0.0.1324] Conteúdo acima da marca d'água */}
+        {/* [0.0.1329] Conteúdo — abaixo da marca d'água na ordem de pintura (z-10 < z-20) */}
         <div className="relative z-10 os-print-body flex flex-col">
           {/* [0.0.866/0.0.868] CORPO em flex-col para preencher a área útil da folha (a raiz
   ganha min-height apenas em @media print, via main.css): o spacer fica
