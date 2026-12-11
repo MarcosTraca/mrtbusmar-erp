@@ -7361,7 +7361,9 @@ export function OrdemServicoForm() {
                                 <th className="py-3 px-3">RESPONSÁVEL PELA RETIRADA</th>
                                 <th className="py-3 px-3">CPF</th>
                                 <th className="py-3 px-3">PLACA</th>
-                                <th className="py-3 px-3">COLABORADOR DA FILIAL</th>
+                                <th className="py-3 px-3">
+                                  RESP. PELA ENTREGA AO CLIENTE/PORTADOR
+                                </th>
                                 <th className="py-3 px-3">AUTORIZADO POR</th>
                                 <th className="py-3 px-3">OBSERVAÇÃO</th>
                                 <th className="py-3 px-3">MARCADO POR</th>
@@ -11828,14 +11830,14 @@ export function OrdemServicoForm() {
                 className="text-xs font-semibold text-[#22301E]"
                 htmlFor="withdrawal-colaborador-filial"
               >
-                COLABORADOR DA FILIAL
+                RESP. PELA ENTREGA AO CLIENTE/PORTADOR
               </Label>
               <Input
                 id="withdrawal-colaborador-filial"
                 type="text"
                 value={withdrawalColaboradorFilial}
                 onChange={(e) => setWithdrawalColaboradorFilial(e.target.value)}
-                placeholder="COLABORADOR DA FILIAL QUE ENTREGOU..."
+                placeholder="RESP. PELA ENTREGA AO CLIENTE/PORTADOR..."
                 className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
               />
             </div>

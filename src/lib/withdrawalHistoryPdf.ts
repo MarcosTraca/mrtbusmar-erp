@@ -172,7 +172,7 @@ const COLUMNS = [
   { label: 'RESPONSÁVEL PELA RETIRADA', frac: 0.13, align: 'left' as const },
   { label: 'CPF', frac: 0.09, align: 'left' as const },
   { label: 'PLACA', frac: 0.07, align: 'left' as const },
-  { label: 'COLABORADOR DA FILIAL', frac: 0.13, align: 'left' as const },
+  { label: 'RESP. PELA ENTREGA AO CLIENTE/PORTADOR', frac: 0.13, align: 'left' as const },
   { label: 'AUTORIZADO POR', frac: 0.11, align: 'left' as const },
   { label: 'OBSERVAÇÃO', frac: 0.12, align: 'left' as const },
   { label: 'MARCADO POR', frac: 0.07, align: 'left' as const },

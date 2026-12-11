@@ -265,7 +265,7 @@ export function WithdrawalHistoryPrintModal({
                       PLACA
                     </th>
                     <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
-                      COLABORADOR DA FILIAL
+                      RESP. PELA ENTREGA AO CLIENTE/PORTADOR
                     </th>
                     <th className="py-1.5 px-2.5 border border-[#2070A0] font-bold uppercase text-[9.5px] align-top">
                       AUTORIZADO POR
