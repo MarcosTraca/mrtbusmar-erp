@@ -395,7 +395,7 @@ export async function calculateSellerCommissions(
       withheldAmount,
       payableAmount,
       status: isOverdue ? 'retida' : 'liberada',
-      receivablesInCurrentMonth: recCurrentMonth,
+      receivablesCurrentMonth: recCurrentMonth,
       receivablesNextMonth: recNextMonth,
       registeringSalespersonName: registeringSellerByClient.get(sale.clientId) || undefined,
     }
