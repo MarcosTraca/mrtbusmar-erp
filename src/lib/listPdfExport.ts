@@ -425,11 +425,11 @@ export function printFilteredList<T>(opts: {
         ${opts.columns
           .map(
             (c, i) =>
-              `<td style="text-align:${c.align || 'left'}">${
+              `<td style="text-align:${c.align || 'left'}"><div class="cell">${
                 i === 0 && opts.subValue && opts.subValue(row)
                   ? `${esc((c.value(row) || '').toUpperCase())}<div class="sub">${esc(opts.subValue(row).toUpperCase())}</div>`
                   : esc((c.value(row) || '').toUpperCase())
-              }</td>`,
+              }</div></td>`,
           )
           .join('')}
       </tr>`,
@@ -510,6 +510,7 @@ export function printFilteredList<T>(opts: {
         : ''
     }
   </table>
+  ${opts.footerNote ? `<div class="footnote">${esc(opts.footerNote)}</div>` : ''}
 </body>
 </html>`)
     win.document.close()

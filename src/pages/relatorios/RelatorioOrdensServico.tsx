@@ -55,6 +55,16 @@ const getOrderClientName = (o: ServiceOrderModel): string => {
 const getOrderRefProposal = (o: ServiceOrderModel): string =>
   String((o as any).ref_proposal_number || '').trim()
 
+// [0.0.1330] unidade abreviada: M = Matriz / F = Filial (legenda no rodapé do PDF).
+// Qualquer valor que contenha "FILIAL" vira F; caso contrário M (padrão MATRIZ).
+const formatUnidadeShort = (unidade: string): string => {
+  const u = String(unidade || '')
+    .trim()
+    .toUpperCase()
+  if (!u) return 'M'
+  return u.includes('FILIAL') ? 'F' : 'M'
+}
+
 // [0.0.1326] PS de origem ao lado do código da OS — mesmo modelo do relatório de PS
 // ("CÓDIGO PS · OS nº X"): aqui sai "1202/26 · PS 2442/26". Sem PS vinculada, só o código.
 const getOrderCodeWithProposal = (o: ServiceOrderModel): string => {
@@ -182,35 +192,45 @@ export const RelatorioOrdensServico: React.FC = () => {
   // [0.0.1090] Colunas da folha = colunas visíveis na tela (o que se vê é o que sai)
   const printColumns: ReportPrintColumn<ServiceOrderModel>[] = useMemo(() => {
     const cols: ReportPrintColumn<ServiceOrderModel>[] = [
-      { header: 'CÓDIGO OS', value: getOrderCodeWithProposal },
+      // [0.0.1330] larguras explícitas por coluna (width?): CÓDIGO OS e CLIENTE
+      // mais largas; STATUS e UNIDADE com espaço próprio — nada trepa na vizinha
+      { header: 'CÓDIGO OS', width: 130, value: getOrderCodeWithProposal },
       {
         header: 'DATA',
+        width: 65,
         value: (o) => formatDate(o.created || o.updated),
       },
-      { header: 'CLIENTE', value: getOrderClientName },
+      { header: 'CLIENTE', width: 210, value: getOrderClientName },
       {
         header: 'STATUS',
+        width: 115,
         value: (o) => (o.status || 'PENDENTE').toUpperCase(),
       },
+      // [0.0.1330] unidade abreviada: M = Matriz / F = Filial (legenda no rodapé)
       {
         header: 'UNIDADE',
-        value: (o) => (o as any).unit || (o as any).unidade || 'MATRIZ',
+        width: 65,
+        value: (o) => formatUnidadeShort((o as any).unit || (o as any).unidade || 'MATRIZ'),
       },
       // [0.0.1326] coluna ENTREGA virou RETIRADA (data da retirada registrada) + portador
       {
         header: 'RETIRADA',
+        width: 70,
         value: (o) => getOrderWithdrawalDate(o) || '—',
       },
       {
-        header: 'RESPONSÁVEL PELA RETIRADA',
+        header: 'RESP. RETIRADA',
+        width: 130,
         value: (o) => (getOrderLastWithdrawal(o)?.picked_up_by || '').toUpperCase() || '—',
       },
       {
         header: 'CPF',
+        width: 95,
         value: (o) => getOrderLastWithdrawal(o)?.picked_up_cpf || '—',
       },
       {
         header: 'PLACA',
+        width: 75,
         value: (o) => getOrderLastWithdrawal(o)?.picked_up_placa || '—',
       },
     ]
@@ -218,6 +238,7 @@ export const RelatorioOrdensServico: React.FC = () => {
       cols.push({
         header: 'TOTAL (R$)',
         align: 'right',
+        width: 75,
         value: (o) => getOrderTotal(o).toFixed(2).replace('.', ','),
       })
     }
@@ -260,6 +281,8 @@ export const RelatorioOrdensServico: React.FC = () => {
     summaryRows: shouldShowValues
       ? [{ label: 'TOTAL CONSOLIDADO:', value: formatCurrency(totalAmount) }]
       : undefined,
+    // [0.0.1330] legenda da unidade abreviada (M/F) no rodapé do PDF e da impressão
+    footerNote: 'M = MATRIZ · F = FILIAL',
   }
 
   const handlePrint = () => void printReport(printOptions)
@@ -400,6 +423,18 @@ export const RelatorioOrdensServico: React.FC = () => {
         <div className="bg-white dark:bg-[#1E293B] border border-[#D6E3EE] dark:border-[#334155] rounded-xl overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs uppercase border-collapse">
+              {/* [0.0.1330] mesmas larguras relativas do PDF/impressão — proporção
+                  idêntica entre tela e folha (a tabela da tela é w-full) */}
+              <colgroup>
+                {printColumns.map((c, i) => (
+                  <col
+                    key={c.header + i}
+                    style={{
+                      width: `${((c.width ?? 100) / printColumns.reduce((a, x) => a + (x.width ?? 100), 0)) * 100}%`,
+                    }}
+                  />
+                ))}
+              </colgroup>
               <thead>
                 <tr className="bg-[#2070A0] text-white font-bold tracking-wider text-[11px]">
                   <th className="p-3">CÓDIGO OS</th>
@@ -408,7 +443,7 @@ export const RelatorioOrdensServico: React.FC = () => {
                   <th className="p-3">STATUS</th>
                   <th className="p-3">UNIDADE</th>
                   <th className="p-3">RETIRADA</th>
-                  <th className="p-3">RESPONSÁVEL PELA RETIRADA</th>
+                  <th className="p-3">RESP. RETIRADA</th>
                   <th className="p-3">CPF</th>
                   <th className="p-3">PLACA</th>
                   {shouldShowValues && <th className="p-3 text-right">TOTAL (R$)</th>}
@@ -452,7 +487,7 @@ export const RelatorioOrdensServico: React.FC = () => {
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
                       <Badge variant="secondary" className="text-[10px] uppercase font-semibold">
-                        {(ord as any).unit || (ord as any).unidade || 'MATRIZ'}
+                        {formatUnidadeShort((ord as any).unit || (ord as any).unidade || 'MATRIZ')}
                       </Badge>
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
