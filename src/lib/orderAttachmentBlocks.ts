@@ -96,8 +96,13 @@ export function mapOrderAttachmentsToBlocks<T extends { category?: string | null
     receipts: [],
     clientDocs: [],
   }
+  // [0.0.1322] FIX do crash "Cannot read properties of undefined (reading 'push')":
+  // nenhum bucket pode chegar undefined ao receber .push — o destino é sempre um
+  // dos 4 arrays acima (resolveOrderAttachmentBlock só devolve essas chaves) e o
+  // push é guardado: um anexo anômalo é ignorado em vez de derrubar a página.
   for (const a of Array.isArray(attachments) ? attachments : []) {
-    out[resolveOrderAttachmentBlock(a?.category)].push(a)
+    const bucket = out[resolveOrderAttachmentBlock(a?.category)]
+    if (Array.isArray(bucket)) bucket.push(a)
   }
   return out as {
     drawings: T[]

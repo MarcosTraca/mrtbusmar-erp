@@ -156,7 +156,11 @@ export async function loadFinanceLinkedAttachments(opts: {
   orderNumber?: string
   proposalNumber?: string
 }): Promise<FinanceLinkedAttachment[]> {
-  const entries = await fetchFinanceLinkedEntries(opts)
+  // [0.0.1322] FIX do crash "Cannot read properties of undefined (reading 'push')"
+  // na ficha da OS: a lista de lançamentos e cada campo de anexos tolera registro
+  // legado (campo ausente/null) — nada quebra, lista vazia é estado válido.
+  const fetchedEntries = await fetchFinanceLinkedEntries(opts)
+  const entries = Array.isArray(fetchedEntries) ? fetchedEntries : []
   const out: FinanceLinkedAttachment[] = []
   const seen = new Set<string>()
   for (const entry of entries) {

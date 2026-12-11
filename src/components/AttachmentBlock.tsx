@@ -43,7 +43,10 @@ export function AttachmentBlock({
 }: AttachmentBlockProps) {
   const internalInputRef = useRef<HTMLInputElement | null>(null)
   const ref = inputRef ?? internalInputRef
-  const count = items.length
+  // [0.0.1322] items nunca pode chegar undefined (crash "reading 'push'/'length'"
+  // na renderização do card 5 da OS): normaliza para array vazio.
+  const safeItems = Array.isArray(items) ? items : []
+  const count = safeItems.length
 
   return (
     <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
@@ -59,7 +62,7 @@ export function AttachmentBlock({
           {count === 0 ? (
             <p className="text-[11px] text-[#6E7A68] italic py-2">{emptyText}</p>
           ) : (
-            items.map((att) => (
+            safeItems.map((att) => (
               <div
                 key={att.id}
                 className={
