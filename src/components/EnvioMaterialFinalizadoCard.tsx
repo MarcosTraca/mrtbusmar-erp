@@ -22,7 +22,12 @@ import type { ServiceOrderModel } from '@/services/serviceOrders'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { getClientById, type ClientModel } from '@/services/clients'
 import { toUnifiedOrderStatus, getUnifiedOrderStatusLabel } from '@/lib/executionUnitStatus'
-import { collectClientRecipients } from '@/lib/clientRecipients'
+import {
+  collectClientRecipients,
+  getCadastroWhatsApp,
+  getCadastroEmail,
+} from '@/lib/clientRecipients'
+import { recordOrderHistory } from '@/services/orderHistory'
 
 interface EnvioMaterialFinalizadoCardProps {
   className?: string
@@ -130,12 +135,18 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
         const client = (await getClientById(clientId)) as ClientModel
         if (!alive || !client) return
         const list = collectClientRecipients(client).map((r) => ({
-          value: channel === 'whatsapp' ? r.phone : r.email,
+          value: channel === 'whatsapp' ? r.whatsapp || r.phone : r.email,
           label: r.name || r.role || 'Contato',
         }))
         const valid = list.filter((r) => !!r.value)
         setRecipients(valid.map((r) => r.value))
-        if (valid.length > 0) setRecipientIndex(valid[0].value)
+        // [0.0.1298] Pré-seleção = CONTATO PRINCIPAL do cadastro (getCadastro*),
+        // não o primeiro contato de lista. Continua editável no Input (customRecipient).
+        const cadastroValue =
+          channel === 'whatsapp' ? getCadastroWhatsApp(client) : getCadastroEmail(client)
+        if (cadastroValue) setRecipientIndex(cadastroValue)
+        else if (valid.length > 0) setRecipientIndex(valid[0].value)
+        else setRecipientIndex('')
       } catch (err) {
         console.warn('Falha ao carregar contatos do cliente da OS:', err)
       }
@@ -205,6 +216,19 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
         )
         if (!url) throw new Error('Cliente sem e-mail cadastrado e nenhum e-mail digitado')
         window.location.href = url
+      }
+
+      // [0.0.1298] Histórico do envio do MATERIAL FINALIZADO (canal + destinatário
+      // + link público) — mesmo padrão recordOrderHistory dos envios da OS.
+      try {
+        await recordOrderHistory({
+          order_id: selectedOrder.id,
+          usuario: collaboratorName || 'Equipe MRT Busmar',
+          acao: channel === 'whatsapp' ? 'ENVIO DA OS POR WHATSAPP' : 'ENVIO DA OS POR E-MAIL',
+          detalhe: `MATERIAL FINALIZADO ENVIADO AO DESTINATÁRIO ${effectiveRecipient} INCLUINDO O LINK PÚBLICO DA OS.`,
+        })
+      } catch (histErr) {
+        console.warn('Erro ao gravar histórico do envio do material finalizado:', histErr)
       }
 
       toast({
@@ -346,7 +370,7 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
         />
         <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] flex items-center gap-1">
           <User className="h-3 w-3" />
-          CONTATOS DO CLIENTE DA OS — MESMO PADRÃO DOS ENVIOS EXISTENTES.
+          PRÉ-PREENCHIDO COM O CONTATO PRINCIPAL DO CADASTRO DO CLIENTE — EDITÁVEL.
         </p>
       </div>
 
