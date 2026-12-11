@@ -182,7 +182,6 @@ export default function OrdensServico() {
   const [loading, setLoading] = useState(true)
 
   // Filtros
-  const [filtersOpen, setFiltersOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState<ServiceOrderStatus | 'all'>('all')
   // [0.0.804] Filtro de rastreamento de visualização pelo cliente (link público da OS)
   const [viewedFilter, setViewedFilter] = useState<'all' | 'viewed' | 'not_viewed'>('all')
@@ -195,6 +194,9 @@ export default function OrdensServico() {
   type SalesPeriodMode = 'dia' | 'semana' | 'quinzena' | 'mes'
   const [salesPeriodMode, setSalesPeriodMode] = useState<SalesPeriodMode>('mes')
   const [salesPeriodOffset, setSalesPeriodOffset] = useState<number>(0)
+  // [0.0.1304] Quadro TOTAL DE VENDAS: nasce MINIMIZADO por padrão e abre/fecha
+  // ao clicar no cabeçalho (padrão dos cards colapsáveis de /envios).
+  const [salesTotalsOpen, setSalesTotalsOpen] = useState(false)
 
   // Cálculos do Bloco TOTAL DE VENDAS
   const { periodLabel, periodRangeOrders, salesTotalsBySeller, salesGrandTotal } = useMemo(() => {
@@ -1633,456 +1635,469 @@ export default function OrdensServico() {
               </button>
             )}
           </div>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setFiltersOpen((prev) => !prev)}
-            className="h-8 px-2.5 rounded-xl text-xs font-bold text-white hover:bg-white/20 uppercase flex items-center gap-1.5 transition-colors"
-            title={filtersOpen ? 'MINIMIZAR PAINEL DE FILTROS' : 'MAXIMIZAR PAINEL DE FILTROS'}
-            aria-label={filtersOpen ? 'MINIMIZAR PAINEL DE FILTROS' : 'MAXIMIZAR PAINEL DE FILTROS'}
-          >
-            <span>{filtersOpen ? 'MINIMIZAR FILTROS' : 'MAXIMIZAR FILTROS'}</span>
-            {filtersOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </Button>
         </div>
 
-        {/* Conteúdo Expandido dos Filtros */}
-        {filtersOpen && (
-          <div className="flex flex-col gap-3 pt-1">
-            <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
-              {/* 1. BUSCA COMPLETA E MULTI-TERMO (Lado esquerdo - primeiro elemento) */}
-              <div className="flex-1 min-w-[240px] flex items-center gap-2 bg-white/10 dark:bg-black/20 px-3 py-2 rounded-xl border border-white/20 backdrop-blur-xs">
-                <Search className="h-4 w-4 text-white/80 shrink-0" />
-                <Input
-                  type="text"
-                  placeholder="BUSCA COMPLETA: CLIENTE, PRODUTO, TEL, VALOR, SOLICITANTE, OC, NF..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent min-w-0 text-white placeholder:text-white/60 uppercase"
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    className="text-xs font-bold text-amber-200 hover:text-white uppercase"
-                  >
-                    LIMPAR
-                  </button>
-                )}
-              </div>
-
-              {/* 2. STATUS DA OS */}
-              <div className="w-full lg:w-56 shrink-0">
-                <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
-                  <SelectTrigger
-                    data-header-filter="true"
-                    className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase"
-                  >
-                    <SelectValue placeholder="TODOS OS STATUS DA OS" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144]">
-                    <SelectItem value="all" className="text-xs font-semibold uppercase">
-                      TODOS OS STATUS DA OS
-                    </SelectItem>
-                    <SelectItem
-                      value="Enviado a Produção"
-                      className="text-xs font-semibold uppercase"
-                    >
-                      ENVIADO A PRODUÇÃO
-                    </SelectItem>
-                    <SelectItem value="em producao" className="text-xs font-semibold uppercase">
-                      EM PRODUÇÃO
-                    </SelectItem>
-                    <SelectItem value="retrabalho" className="text-xs font-semibold uppercase">
-                      RETRABALHO
-                    </SelectItem>
-                    <SelectItem value="pronta" className="text-xs font-semibold uppercase">
-                      PRONTA
-                    </SelectItem>
-                    <SelectItem value="entregue" className="text-xs font-semibold uppercase">
-                      ENTREGUE
-                    </SelectItem>
-                    <SelectItem value="cancelada" className="text-xs font-semibold uppercase">
-                      CANCELADA
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* 2.1. VISUALIZADA PELO CLIENTE (rastreamento do link público — 0.0.804) */}
-              <div className="w-full lg:w-48 shrink-0">
-                <Select
-                  value={viewedFilter}
-                  onValueChange={(v: any) => setViewedFilter(v as 'all' | 'viewed' | 'not_viewed')}
+        {/* [0.0.1304] Conteúdo dos filtros SEMPRE VISÍVEL (fora do controle de minimizar) */}
+        <div className="flex flex-col gap-3 pt-1">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+            {/* 1. BUSCA COMPLETA E MULTI-TERMO (Lado esquerdo - primeiro elemento) */}
+            <div className="flex-1 min-w-[240px] flex items-center gap-2 bg-white/10 dark:bg-black/20 px-3 py-2 rounded-xl border border-white/20 backdrop-blur-xs">
+              <Search className="h-4 w-4 text-white/80 shrink-0" />
+              <Input
+                type="text"
+                placeholder="BUSCA COMPLETA: CLIENTE, PRODUTO, TEL, VALOR, SOLICITANTE, OC, NF..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent min-w-0 text-white placeholder:text-white/60 uppercase"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="text-xs font-bold text-amber-200 hover:text-white uppercase"
                 >
-                  <SelectTrigger
-                    data-header-filter="true"
-                    className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase"
-                  >
-                    <SelectValue placeholder="VISUALIZAÇÃO" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144]">
-                    <SelectItem value="all" className="text-xs font-semibold uppercase">
-                      VISUALIZAÇÃO: TODAS
-                    </SelectItem>
-                    <SelectItem value="viewed" className="text-xs font-semibold uppercase">
-                      VISUALIZADA PELO CLIENTE
-                    </SelectItem>
-                    <SelectItem value="not_viewed" className="text-xs font-semibold uppercase">
-                      NÃO VISUALIZADA
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* 3. VENDEDOR / RESPONSÁVEL DO COMERCIAL */}
-              <div className="w-full lg:w-56 shrink-0">
-                <Select value={sellerFilter} onValueChange={setSellerFilter}>
-                  <SelectTrigger
-                    data-header-filter="true"
-                    className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate"
-                  >
-                    <SelectValue placeholder="TODOS OS VENDEDORES" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144] max-h-60">
-                    <SelectItem value="all" className="text-xs font-semibold uppercase">
-                      TODOS OS VENDEDORES
-                    </SelectItem>
-                    {sellers.map((s) => (
-                      <SelectItem
-                        key={s.id}
-                        value={s.name}
-                        className="text-xs font-semibold uppercase"
-                      >
-                        {s.name.toUpperCase()}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* 4. FILTRO POR DATA E PERÍODO */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white/10 dark:bg-black/20 p-1.5 rounded-xl border border-white/20 shrink-0">
-                <div className="flex items-center gap-1 px-1.5 text-white shrink-0">
-                  <Calendar className="h-4 w-4" />
-                  <span className="text-[11px] font-bold uppercase tracking-wider hidden xl:inline">
-                    PERÍODO:
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
-                  <span className="text-[10px] font-bold text-white/80 uppercase shrink-0">DE</span>
-                  <Input
-                    type="date"
-                    value={startDateFilter}
-                    onChange={(e) => setStartDateFilter(e.target.value)}
-                    title="DATA INICIAL DO PERÍODO"
-                    className="h-8 px-2 rounded-lg border-0 bg-transparent text-xs text-white uppercase font-mono focus-visible:ring-0"
-                  />
-                </div>
-
-                <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
-                  <span className="text-[10px] font-bold text-white/80 uppercase shrink-0">
-                    ATÉ
-                  </span>
-                  <Input
-                    type="date"
-                    value={endDateFilter}
-                    onChange={(e) => setEndDateFilter(e.target.value)}
-                    title="DATA FINAL DO PERÍODO"
-                    className="h-8 px-2 rounded-lg border-0 bg-transparent text-xs text-white uppercase font-mono focus-visible:ring-0"
-                  />
-                </div>
-
-                {(startDateFilter || endDateFilter) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStartDateFilter('')
-                      setEndDateFilter('')
-                    }}
-                    className="h-8 px-2.5 rounded-lg text-[10px] font-bold text-amber-200 hover:text-white transition-colors uppercase flex items-center gap-1 shrink-0"
-                    title="LIMPAR PERÍODO DE DATAS"
-                  >
-                    <X className="h-3 w-3" />
-                    LIMPAR
-                  </button>
-                )}
-              </div>
+                  LIMPAR
+                </button>
+              )}
             </div>
 
-            {/* Indicador de Filtro de Período Ativo */}
-            {(startDateFilter || endDateFilter) && (
-              <div className="flex items-center justify-between px-3 py-1.5 bg-white/10 rounded-xl border border-white/20 text-[11px] text-white">
-                <div className="flex items-center gap-2">
-                  <Calendar className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    FILTRO POR DATA ATIVO:{' '}
-                    <strong>
-                      {startDateFilter && endDateFilter
-                        ? `${formatDate2Digits(startDateFilter)} ATÉ ${formatDate2Digits(endDateFilter)}`
-                        : startDateFilter
-                          ? `A PARTIR DE ${formatDate2Digits(startDateFilter)}`
-                          : `ATÉ ${formatDate2Digits(endDateFilter)}`}
-                    </strong>
-                    {orders.length > 0 && ` (${orders.length} ORDEM(NS) ENCONTRADA(S))`}
-                  </span>
-                </div>
+            {/* 2. STATUS DA OS */}
+            <div className="w-full lg:w-56 shrink-0">
+              <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
+                <SelectTrigger
+                  data-header-filter="true"
+                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase"
+                >
+                  <SelectValue placeholder="TODOS OS STATUS DA OS" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144]">
+                  <SelectItem value="all" className="text-xs font-semibold uppercase">
+                    TODOS OS STATUS DA OS
+                  </SelectItem>
+                  <SelectItem
+                    value="Enviado a Produção"
+                    className="text-xs font-semibold uppercase"
+                  >
+                    ENVIADO A PRODUÇÃO
+                  </SelectItem>
+                  <SelectItem value="em producao" className="text-xs font-semibold uppercase">
+                    EM PRODUÇÃO
+                  </SelectItem>
+                  <SelectItem value="retrabalho" className="text-xs font-semibold uppercase">
+                    RETRABALHO
+                  </SelectItem>
+                  <SelectItem value="pronta" className="text-xs font-semibold uppercase">
+                    PRONTA
+                  </SelectItem>
+                  <SelectItem value="entregue" className="text-xs font-semibold uppercase">
+                    ENTREGUE
+                  </SelectItem>
+                  <SelectItem value="cancelada" className="text-xs font-semibold uppercase">
+                    CANCELADA
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 2.1. VISUALIZADA PELO CLIENTE (rastreamento do link público — 0.0.804) */}
+            <div className="w-full lg:w-48 shrink-0">
+              <Select
+                value={viewedFilter}
+                onValueChange={(v: any) => setViewedFilter(v as 'all' | 'viewed' | 'not_viewed')}
+              >
+                <SelectTrigger
+                  data-header-filter="true"
+                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase"
+                >
+                  <SelectValue placeholder="VISUALIZAÇÃO" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144]">
+                  <SelectItem value="all" className="text-xs font-semibold uppercase">
+                    VISUALIZAÇÃO: TODAS
+                  </SelectItem>
+                  <SelectItem value="viewed" className="text-xs font-semibold uppercase">
+                    VISUALIZADA PELO CLIENTE
+                  </SelectItem>
+                  <SelectItem value="not_viewed" className="text-xs font-semibold uppercase">
+                    NÃO VISUALIZADA
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 3. VENDEDOR / RESPONSÁVEL DO COMERCIAL */}
+            <div className="w-full lg:w-56 shrink-0">
+              <Select value={sellerFilter} onValueChange={setSellerFilter}>
+                <SelectTrigger
+                  data-header-filter="true"
+                  className="h-10 rounded-xl bg-white/10 border-white/20 text-white text-xs font-semibold uppercase truncate"
+                >
+                  <SelectValue placeholder="TODOS OS VENDEDORES" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144] max-h-60">
+                  <SelectItem value="all" className="text-xs font-semibold uppercase">
+                    TODOS OS VENDEDORES
+                  </SelectItem>
+                  {sellers.map((s) => (
+                    <SelectItem
+                      key={s.id}
+                      value={s.name}
+                      className="text-xs font-semibold uppercase"
+                    >
+                      {s.name.toUpperCase()}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 4. FILTRO POR DATA E PERÍODO */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white/10 dark:bg-black/20 p-1.5 rounded-xl border border-white/20 shrink-0">
+              <div className="flex items-center gap-1 px-1.5 text-white shrink-0">
+                <Calendar className="h-4 w-4" />
+                <span className="text-[11px] font-bold uppercase tracking-wider hidden xl:inline">
+                  PERÍODO:
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
+                <span className="text-[10px] font-bold text-white/80 uppercase shrink-0">DE</span>
+                <Input
+                  type="date"
+                  value={startDateFilter}
+                  onChange={(e) => setStartDateFilter(e.target.value)}
+                  title="DATA INICIAL DO PERÍODO"
+                  className="h-8 px-2 rounded-lg border-0 bg-transparent text-xs text-white uppercase font-mono focus-visible:ring-0"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
+                <span className="text-[10px] font-bold text-white/80 uppercase shrink-0">ATÉ</span>
+                <Input
+                  type="date"
+                  value={endDateFilter}
+                  onChange={(e) => setEndDateFilter(e.target.value)}
+                  title="DATA FINAL DO PERÍODO"
+                  className="h-8 px-2 rounded-lg border-0 bg-transparent text-xs text-white uppercase font-mono focus-visible:ring-0"
+                />
+              </div>
+
+              {(startDateFilter || endDateFilter) && (
                 <button
                   type="button"
                   onClick={() => {
                     setStartDateFilter('')
                     setEndDateFilter('')
                   }}
-                  className="text-[10px] font-bold text-amber-200 hover:text-white hover:underline uppercase"
+                  className="h-8 px-2.5 rounded-lg text-[10px] font-bold text-amber-200 hover:text-white transition-colors uppercase flex items-center gap-1 shrink-0"
+                  title="LIMPAR PERÍODO DE DATAS"
                 >
-                  REMOVER FILTRO DE DATA
+                  <X className="h-3 w-3" />
+                  LIMPAR
                 </button>
+              )}
+            </div>
+          </div>
+
+          {/* Indicador de Filtro de Período Ativo */}
+          {(startDateFilter || endDateFilter) && (
+            <div className="flex items-center justify-between px-3 py-1.5 bg-white/10 rounded-xl border border-white/20 text-[11px] text-white">
+              <div className="flex items-center gap-2">
+                <Calendar className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  FILTRO POR DATA ATIVO:{' '}
+                  <strong>
+                    {startDateFilter && endDateFilter
+                      ? `${formatDate2Digits(startDateFilter)} ATÉ ${formatDate2Digits(endDateFilter)}`
+                      : startDateFilter
+                        ? `A PARTIR DE ${formatDate2Digits(startDateFilter)}`
+                        : `ATÉ ${formatDate2Digits(endDateFilter)}`}
+                  </strong>
+                  {orders.length > 0 && ` (${orders.length} ORDEM(NS) ENCONTRADA(S))`}
+                </span>
               </div>
-            )}
+              <button
+                type="button"
+                onClick={() => {
+                  setStartDateFilter('')
+                  setEndDateFilter('')
+                }}
+                className="text-[10px] font-bold text-amber-200 hover:text-white hover:underline uppercase"
+              >
+                REMOVER FILTRO DE DATA
+              </button>
+            </div>
+          )}
 
-            {/* BLOCO: TOTAL DE VENDAS (Apenas visível se canViewTotals && !isProductionRole && canViewValues) */}
-            {!isProductionRole &&
-              canonicalRole !== 'PRODUÇÃO' &&
-              canViewValues &&
-              (isAdmin || canViewTotals) && (
-                <div className="bg-gradient-to-r from-[#F0F7FB] via-white to-[#F0F7FB] rounded-2xl border-2 border-[#2070A0]/25 p-4 shadow-sm">
-                  {/* Cabeçalho do Bloco: Título, Seleção de Período e Navegação */}
-                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-[#2070A0]/15">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-[#2070A0] text-white flex items-center justify-center shrink-0 shadow-sm">
-                        <TrendingUp className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          {/* Style inline: as regras !important de main.css p/ cabeçalhos azuis forçam h3/p/span a branco */}
-                          <h3
-                            className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#2070A0]"
-                            style={{ color: '#2070A0' }}
-                          >
-                            TOTAL DE VENDAS
-                          </h3>
-                          <span
-                            className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#2070A0]/10 text-[#2070A0] font-bold uppercase"
-                            style={{ color: '#2070A0' }}
-                          >
-                            {periodLabel}
-                          </span>
-                        </div>
-                        <p
-                          className="text-[10px] text-[#5A6D80] uppercase mt-0.5"
-                          style={{ color: '#5A6D80' }}
-                        >
-                          TOTAIS CALCULADOS CONFORME A BUSCA E FILTROS ATIVOS NA LISTA
-                        </p>
-                      </div>
+          {/* BLOCO: TOTAL DE VENDAS (Apenas visível se canViewTotals && !isProductionRole && canViewValues) */}
+          {!isProductionRole &&
+            canonicalRole !== 'PRODUÇÃO' &&
+            canViewValues &&
+            (isAdmin || canViewTotals) && (
+              <div className="bg-gradient-to-r from-[#F0F7FB] via-white to-[#F0F7FB] rounded-2xl border-2 border-[#2070A0]/25 p-4 shadow-sm">
+                {/* [0.0.1304] Cabeçalho do Bloco agora é BOTÃO de alternar (abre/fecha o quadro inteiro).
+                      Período e navegação: os controles ficam DENTRO do conteúdo (só aparecem abertos);
+                      fechado, o quadro mostra só o cabeçalho — padrão dos cards colapsáveis de /envios. */}
+                <button
+                  type="button"
+                  onClick={() => setSalesTotalsOpen((v) => !v)}
+                  aria-expanded={salesTotalsOpen}
+                  title={
+                    salesTotalsOpen ? 'MINIMIZAR TOTAL DE VENDAS' : 'MAXIMIZAR TOTAL DE VENDAS'
+                  }
+                  className="w-full text-left flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-[#2070A0]/15 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2070A0]"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-[#2070A0] text-white flex items-center justify-center shrink-0 shadow-sm">
+                      <TrendingUp className="h-4 w-4" />
                     </div>
-
-                    {/* Controles de Período e Navegação */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      {/* Seletor de Modo: DIA / SEMANA / QUINZENA / MÊS */}
-                      <div className="inline-flex rounded-xl bg-white p-1 border border-[#2070A0]/30 shadow-xs">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSalesPeriodMode('dia')
-                            setSalesPeriodOffset(0)
-                          }}
-                          className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
-                            salesPeriodMode === 'dia'
-                              ? 'bg-[#2070A0] text-white shadow-xs'
-                              : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
-                          }`}
-                        >
-                          DIA
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSalesPeriodMode('semana')
-                            setSalesPeriodOffset(0)
-                          }}
-                          className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
-                            salesPeriodMode === 'semana'
-                              ? 'bg-[#2070A0] text-white shadow-xs'
-                              : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
-                          }`}
-                        >
-                          SEMANA
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSalesPeriodMode('quinzena')
-                            setSalesPeriodOffset(0)
-                          }}
-                          className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
-                            salesPeriodMode === 'quinzena'
-                              ? 'bg-[#2070A0] text-white shadow-xs'
-                              : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
-                          }`}
-                        >
-                          QUINZENA
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSalesPeriodMode('mes')
-                            setSalesPeriodOffset(0)
-                          }}
-                          className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
-                            salesPeriodMode === 'mes'
-                              ? 'bg-[#2070A0] text-white shadow-xs'
-                              : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
-                          }`}
-                        >
-                          MÊS
-                        </button>
-                      </div>
-
-                      {/* Navegação entre períodos (Anterior / Atual / Próximo) */}
-                      <div className="inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-[#2070A0]/30 shadow-xs">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSalesPeriodOffset((prev) => prev - 1)}
-                          className="h-7 w-7 p-0 text-[#2070A0] hover:bg-[#F0F7FB] rounded-lg"
-                          title="PERÍODO ANTERIOR"
-                          aria-label="PERÍODO ANTERIOR"
-                        >
-                          <ChevronLeft className="h-4 w-4" />
-                        </Button>
-                        {salesPeriodOffset !== 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setSalesPeriodOffset(0)}
-                            className="px-2 py-0.5 text-[10px] font-bold uppercase text-[#2070A0] hover:bg-[#F0F7FB] rounded-md transition-colors"
-                            title="VOLTAR AO PERÍODO ATUAL"
-                          >
-                            ATUAL
-                          </button>
-                        )}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSalesPeriodOffset((prev) => prev + 1)}
-                          className="h-7 w-7 p-0 text-[#2070A0] hover:bg-[#F0F7FB] rounded-lg"
-                          title="PRÓXIMO PERÍODO"
-                          aria-label="PRÓXIMO PERÍODO"
-                        >
-                          <ChevronRight className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Conteúdo: Total de Todos (Destaque) e Totais por Vendedor */}
-                  <div className="mt-3 grid grid-cols-1 md:grid-cols-4 gap-3">
-                    {/* Card Destaque: VENDA DE TODOS (Total Geral do Período) */}
-                    <div className="md:col-span-1 bg-white rounded-xl border-2 border-[#2070A0] p-3 shadow-xs flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center justify-between text-[#2070A0]">
-                          <span
-                            className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5"
-                            style={{ color: '#2070A0' }}
-                          >
-                            <Users className="h-3.5 w-3.5" />
-                            TOTAL DE TODOS
-                          </span>
-                          <span
-                            className="text-[10px] font-mono font-bold bg-[#2070A0]/10 px-1.5 py-0.5 rounded text-[#2070A0]"
-                            style={{ color: '#2070A0' }}
-                          >
-                            {periodRangeOrders.length} OS
-                          </span>
-                        </div>
-                        <div
-                          className="mt-2 text-xl sm:text-2xl font-black font-mono text-[#2070A0] tracking-tight"
+                    <div>
+                      <div className="flex items-center gap-2">
+                        {/* Style inline: as regras !important de main.css p/ cabeçalhos azuis forçam h3/p/span a branco */}
+                        <h3
+                          className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#2070A0]"
                           style={{ color: '#2070A0' }}
                         >
-                          {formatBRL(salesGrandTotal)}
-                        </div>
+                          TOTAL DE VENDAS
+                        </h3>
+                        <span
+                          className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#2070A0]/10 text-[#2070A0] font-bold uppercase"
+                          style={{ color: '#2070A0' }}
+                        >
+                          {periodLabel}
+                        </span>
                       </div>
-                      <div
-                        className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between text-[10px] uppercase"
-                        style={{ color: '#6E7A68' }}
+                      <p
+                        className="text-[10px] text-[#5A6D80] uppercase mt-0.5"
+                        style={{ color: '#5A6D80' }}
                       >
-                        <span>VENDAS CONSOLIDADAS</span>
-                        <span className="font-bold" style={{ color: '#22301E' }}>
-                          {salesTotalsBySeller.length} VENDEDOR(ES)
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Lista / Cards de Totais Por Vendedor */}
-                    <div className="md:col-span-3 bg-white rounded-xl border border-[#2070A0]/20 p-3 shadow-xs">
-                      <div className="flex items-center justify-between mb-2">
-                        <span
-                          className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5"
-                          style={{ color: '#22301E' }}
-                        >
-                          <UserCheck className="h-3.5 w-3.5" style={{ color: '#2070A0' }} />
-                          TOTAL POR VENDEDOR NO PERÍODO
-                        </span>
-                        <span
-                          className="text-[10px] font-bold uppercase"
-                          style={{ color: '#9AA8B5' }}
-                        >
-                          ORDENADO POR VALOR
-                        </span>
-                      </div>
-
-                      {salesTotalsBySeller.length === 0 ? (
-                        <div
-                          className="py-4 text-center text-xs uppercase font-semibold"
-                          style={{ color: '#9AA8B5' }}
-                        >
-                          NENHUMA VENDA ENCONTRADA PARA ESTE PERÍODO
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[160px] overflow-y-auto pr-1">
-                          {salesTotalsBySeller.map((s) => {
-                            const sharePercent =
-                              salesGrandTotal > 0 ? (s.total / salesGrandTotal) * 100 : 0
-                            return (
-                              <div
-                                key={s.sellerName}
-                                className="bg-[#F8FAF7] border border-[#DCE8D6] hover:border-[#2070A0]/40 rounded-lg p-2 transition-all flex flex-col justify-between"
-                              >
-                                <div className="flex items-start justify-between gap-1">
-                                  <span
-                                    className="text-[11px] font-bold text-[#22301E] uppercase truncate max-w-[140px]"
-                                    title={s.sellerName}
-                                  >
-                                    {s.sellerName}
-                                  </span>
-                                  <span className="text-[9px] font-mono font-bold text-gray-500 bg-white px-1.5 py-0.5 rounded border border-gray-200 shrink-0">
-                                    {s.count} OS
-                                  </span>
-                                </div>
-                                <div className="mt-1 flex items-baseline justify-between">
-                                  <span className="font-mono font-bold text-xs text-[#2070A0]">
-                                    {formatBRL(s.total)}
-                                  </span>
-                                  <span className="text-[9px] font-mono text-gray-400">
-                                    {sharePercent.toFixed(1)}%
-                                  </span>
-                                </div>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      )}
+                        TOTAIS CALCULADOS CONFORME A BUSCA E FILTROS ATIVOS NA LISTA
+                      </p>
                     </div>
                   </div>
-                </div>
-              )}
-          </div>
-        )}
+                  {/* [0.0.1304] Indicador de aberto/fechado no cabeçalho (padrão /envios) */}
+                  <span
+                    aria-hidden="true"
+                    className="hidden lg:flex p-1.5 rounded-lg text-[#5A6D80] shrink-0"
+                    style={{ color: '#5A6D80' }}
+                  >
+                    {salesTotalsOpen ? (
+                      <ChevronUp className="h-5 w-5" />
+                    ) : (
+                      <ChevronDown className="h-5 w-5" />
+                    )}
+                  </span>
+
+                  {/* Controles de Período e Navegação — não propagam o clique p/ o toggle */}
+                  <div
+                    className="flex flex-wrap items-center gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* Seletor de Modo: DIA / SEMANA / QUINZENA / MÊS */}
+                    <div className="inline-flex rounded-xl bg-white p-1 border border-[#2070A0]/30 shadow-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSalesPeriodMode('dia')
+                          setSalesPeriodOffset(0)
+                        }}
+                        className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                          salesPeriodMode === 'dia'
+                            ? 'bg-[#2070A0] text-white shadow-xs'
+                            : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
+                        }`}
+                      >
+                        DIA
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSalesPeriodMode('semana')
+                          setSalesPeriodOffset(0)
+                        }}
+                        className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                          salesPeriodMode === 'semana'
+                            ? 'bg-[#2070A0] text-white shadow-xs'
+                            : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
+                        }`}
+                      >
+                        SEMANA
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSalesPeriodMode('quinzena')
+                          setSalesPeriodOffset(0)
+                        }}
+                        className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                          salesPeriodMode === 'quinzena'
+                            ? 'bg-[#2070A0] text-white shadow-xs'
+                            : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
+                        }`}
+                      >
+                        QUINZENA
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSalesPeriodMode('mes')
+                          setSalesPeriodOffset(0)
+                        }}
+                        className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                          salesPeriodMode === 'mes'
+                            ? 'bg-[#2070A0] text-white shadow-xs'
+                            : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
+                        }`}
+                      >
+                        MÊS
+                      </button>
+                    </div>
+
+                    {/* Navegação entre períodos (Anterior / Atual / Próximo) */}
+                    <div className="inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-[#2070A0]/30 shadow-xs">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSalesPeriodOffset((prev) => prev - 1)}
+                        className="h-7 w-7 p-0 text-[#2070A0] hover:bg-[#F0F7FB] rounded-lg"
+                        title="PERÍODO ANTERIOR"
+                        aria-label="PERÍODO ANTERIOR"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </Button>
+                      {salesPeriodOffset !== 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSalesPeriodOffset(0)}
+                          className="px-2 py-0.5 text-[10px] font-bold uppercase text-[#2070A0] hover:bg-[#F0F7FB] rounded-md transition-colors"
+                          title="VOLTAR AO PERÍODO ATUAL"
+                        >
+                          ATUAL
+                        </button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSalesPeriodOffset((prev) => prev + 1)}
+                        className="h-7 w-7 p-0 text-[#2070A0] hover:bg-[#F0F7FB] rounded-lg"
+                        title="PRÓXIMO PERÍODO"
+                        aria-label="PRÓXIMO PERÍODO"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </button>
+
+                {/* [0.0.1304] Conteúdo do quadro — só quando ABERTO (nasce minimizado) */}
+                {salesTotalsOpen && (
+                  <>
+                    {/* Conteúdo: Total de Todos (Destaque) e Totais por Vendedor */}
+                    <div className="mt-3 grid grid-cols-1 md:grid-cols-4 gap-3">
+                      {/* Card Destaque: VENDA DE TODOS (Total Geral do Período) */}
+                      <div className="md:col-span-1 bg-white rounded-xl border-2 border-[#2070A0] p-3 shadow-xs flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between text-[#2070A0]">
+                            <span
+                              className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5"
+                              style={{ color: '#2070A0' }}
+                            >
+                              <Users className="h-3.5 w-3.5" />
+                              TOTAL DE TODOS
+                            </span>
+                            <span
+                              className="text-[10px] font-mono font-bold bg-[#2070A0]/10 px-1.5 py-0.5 rounded text-[#2070A0]"
+                              style={{ color: '#2070A0' }}
+                            >
+                              {periodRangeOrders.length} OS
+                            </span>
+                          </div>
+                          <div
+                            className="mt-2 text-xl sm:text-2xl font-black font-mono text-[#2070A0] tracking-tight"
+                            style={{ color: '#2070A0' }}
+                          >
+                            {formatBRL(salesGrandTotal)}
+                          </div>
+                        </div>
+                        <div
+                          className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between text-[10px] uppercase"
+                          style={{ color: '#6E7A68' }}
+                        >
+                          <span>VENDAS CONSOLIDADAS</span>
+                          <span className="font-bold" style={{ color: '#22301E' }}>
+                            {salesTotalsBySeller.length} VENDEDOR(ES)
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Lista / Cards de Totais Por Vendedor */}
+                      <div className="md:col-span-3 bg-white rounded-xl border border-[#2070A0]/20 p-3 shadow-xs">
+                        <div className="flex items-center justify-between mb-2">
+                          <span
+                            className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5"
+                            style={{ color: '#22301E' }}
+                          >
+                            <UserCheck className="h-3.5 w-3.5" style={{ color: '#2070A0' }} />
+                            TOTAL POR VENDEDOR NO PERÍODO
+                          </span>
+                          <span
+                            className="text-[10px] font-bold uppercase"
+                            style={{ color: '#9AA8B5' }}
+                          >
+                            ORDENADO POR VALOR
+                          </span>
+                        </div>
+
+                        {salesTotalsBySeller.length === 0 ? (
+                          <div
+                            className="py-4 text-center text-xs uppercase font-semibold"
+                            style={{ color: '#9AA8B5' }}
+                          >
+                            NENHUMA VENDA ENCONTRADA PARA ESTE PERÍODO
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[160px] overflow-y-auto pr-1">
+                            {salesTotalsBySeller.map((s) => {
+                              const sharePercent =
+                                salesGrandTotal > 0 ? (s.total / salesGrandTotal) * 100 : 0
+                              return (
+                                <div
+                                  key={s.sellerName}
+                                  className="bg-[#F8FAF7] border border-[#DCE8D6] hover:border-[#2070A0]/40 rounded-lg p-2 transition-all flex flex-col justify-between"
+                                >
+                                  <div className="flex items-start justify-between gap-1">
+                                    <span
+                                      className="text-[11px] font-bold text-[#22301E] uppercase truncate max-w-[140px]"
+                                      title={s.sellerName}
+                                    >
+                                      {s.sellerName}
+                                    </span>
+                                    <span className="text-[9px] font-mono font-bold text-gray-500 bg-white px-1.5 py-0.5 rounded border border-gray-200 shrink-0">
+                                      {s.count} OS
+                                    </span>
+                                  </div>
+                                  <div className="mt-1 flex items-baseline justify-between">
+                                    <span className="font-mono font-bold text-xs text-[#2070A0]">
+                                      {formatBRL(s.total)}
+                                    </span>
+                                    <span className="text-[9px] font-mono text-gray-400">
+                                      {sharePercent.toFixed(1)}%
+                                    </span>
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+        </div>
       </div>
 
       {/* Lista / Tabela */}

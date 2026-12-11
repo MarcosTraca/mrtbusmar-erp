@@ -189,6 +189,11 @@ export const RelatorioPropostas: React.FC = () => {
     rows: filteredProposals,
     columns: printColumns,
     rowKey: (p: ServiceProposalModel, i: number) => p.id || String(i),
+    // [0.0.1304] somatório TOTAL CONSOLIDADO no rodapé da folha (PDF + impressão) —
+    // mesmo valor do tfoot/badge da tela (só no modo COM valores)
+    summaryRows: shouldShowValues
+      ? [{ label: 'TOTAL CONSOLIDADO:', value: formatCurrency(totalAmount) }]
+      : undefined,
   }
 
   const handlePrint = () => void printReport(printOptions)
@@ -202,6 +207,8 @@ export const RelatorioPropostas: React.FC = () => {
       ...printOptions,
       filename: `RELATORIO_PROPOSTAS_SEM_VALORES_${new Date().toISOString().slice(0, 10)}`,
       columns: printColumns.filter((c) => !c.header.includes('R$')),
+      // modo SEM VALORES: coluna e somatório de valores ocultos
+      summaryRows: undefined,
     }),
     [printOptions, printColumns],
   )
