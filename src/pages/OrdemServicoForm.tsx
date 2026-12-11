@@ -4777,6 +4777,23 @@ export function OrdemServicoForm() {
       return
     }
 
+    // [0.0.1299] Ajuste 3: INCLUIR LINK PÚBLICO marcado no modal — grava o
+    // histórico do envio com canal, destinatário e o link público da OS
+    // (mesmo padrão recordOrderHistory do cartão MATERIAL FINALIZADO em /envios).
+    if (extras?.includePublicLink === true) {
+      try {
+        await recordOrderHistory({
+          order_id: currentOrder.id,
+          usuario: user?.name || user?.email || 'Equipe MRT Busmar',
+          acao: channel === 'whatsapp' ? 'ENVIO DA OS POR WHATSAPP' : 'ENVIO DA OS POR E-MAIL',
+          detalhe: `OS ENVIADA AO DESTINATÁRIO ${recipient} INCLUINDO O LINK PÚBLICO DA OS.`,
+        })
+        if (currentOrder.id) loadHistory(currentOrder.id)
+      } catch (histLinkErr) {
+        console.warn('Erro ao gravar histórico do envio com link público:', histLinkErr)
+      }
+    }
+
     if (channel === 'whatsapp') {
       const base = await buildOrderFinishedWhatsAppUrl(
         currentOrder,

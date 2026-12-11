@@ -10,7 +10,11 @@ import {
   getCompanyLogoUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
-import { registerServiceOrderViewPublic, confirmOrderReceiptPublic } from '@/services/serviceOrders'
+import {
+  registerServiceOrderViewPublic,
+  registerOrderLinkVisitedPublic,
+  confirmOrderReceiptPublic,
+} from '@/services/serviceOrders'
 import { setOgMetaTags } from '@/lib/ogMetaTags'
 import { getCompanyAtendimentoLink } from '@/lib/companyContact'
 import { toUnifiedOrderStatus } from '@/lib/executionUnitStatus'
@@ -83,6 +87,11 @@ export default function VisualizacaoOSPublica() {
           sessionStorage.setItem(sessionKey, 'true')
           registerServiceOrderViewPublic(token).catch(() => null)
         }
+
+        // [0.0.1299] Ajuste 2: abertura do link público muda o status da OS para
+        // CLIENTE AVISADO server-side (hook os-visited) — silenciosa, uma vez
+        // por sessão de navegador, nunca bloqueia a renderização da página.
+        registerOrderLinkVisitedPublic(token).catch(() => null)
       })
       .catch((err) => {
         console.error('Erro ao carregar OS pública:', err)

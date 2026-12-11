@@ -1734,6 +1734,23 @@ export async function registerServiceOrderViewPublic(token: string): Promise<voi
 }
 
 /**
+ * [0.0.1299] Ajuste 2: liga a abertura do link público à rota os-visited do
+ * hook server-side (POST /backend/v1/mrt/os-visited/:token) — o hook normaliza
+ * o status para 'cliente_avisado' (nunca rebaixa entregue/retirado/cancelada),
+ * grava o histórico 'ABERTURA DO LINK' e notifica o criador. Silenciosa.
+ */
+export async function registerOrderLinkVisitedPublic(token: string): Promise<void> {
+  try {
+    await pb.send('/backend/v1/mrt/os-visited/' + encodeURIComponent(token), {
+      method: 'POST',
+      body: {},
+    })
+  } catch (err) {
+    console.warn('Falha ao registrar abertura do link público da OS:', err)
+  }
+}
+
+/**
  * [0.0.1294] Confirmação de recebimento do MATERIAL FINALIZADO pelo cliente na
  * página pública (POST /backend/v1/mrt/os-confirm/:token) — o updateRule de
  * service_orders permanece fechado; o hook server-side grava 'cliente_avisado'
