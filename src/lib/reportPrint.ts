@@ -22,6 +22,13 @@ export interface ReportPrintColumn<T> {
   align?: 'left' | 'right'
 }
 
+export interface ReportPrintSummaryRow {
+  label: string
+  value: string
+  /** Índice da coluna onde o valor é desenhado no PDF (alinhado à coluna monetária) */
+  colIndex?: number
+}
+
 export interface ReportPrintOptions<T> {
   title: string
   subtitle?: string
@@ -29,6 +36,8 @@ export interface ReportPrintOptions<T> {
   rows: T[]
   columns: ReportPrintColumn<T>[]
   rowKey: (row: T, index: number) => string
+  /** [0.0.1303] Linhas de somatório (TOTAL CONSOLIDADO) no PDF e na impressão */
+  summaryRows?: ReportPrintSummaryRow[]
 }
 
 /** PDF da lista filtrada (mesma engine da Avaliação por Atendimento). */
@@ -44,6 +53,13 @@ export async function exportReportToPdf<T>(opts: ReportPrintOptions<T>): Promise
       width: Math.max(40, c.header.length * 6 + (c.align === 'right' ? 40 : 90)),
       align: c.align,
       value: c.value,
+    })),
+    // [0.0.1303] somatório (TOTAL CONSOLIDADO) — mesmo total da tela
+    summaryRows: opts.summaryRows?.map((s, i) => ({
+      label: s.label,
+      value: s.value,
+      colIndex: s.colIndex ?? opts.columns.length - 1,
+      align: opts.columns[s.colIndex ?? opts.columns.length - 1]?.align,
     })),
   })
 }
@@ -108,7 +124,17 @@ export async function printReport<T>(opts: ReportPrintOptions<T>): Promise<void>
   </div>
   ${
     bodyHtml
-      ? `<table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table>`
+      ? `<table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody>${
+          opts.summaryRows && opts.summaryRows.length > 0
+            ? `<tfoot>${opts.summaryRows
+                .map(
+                  (s) =>
+                    `<tr><td colspan="${opts.columns.length - 1}" style="text-align:right;background:#EBF3F8;font-weight:bold;border-top:2px solid #2070A0;">${escHtml(s.label)}</td>` +
+                    `<td style="text-align:right;background:#EBF3F8;font-weight:bold;border-top:2px solid #2070A0;">${escHtml(s.value)}</td></tr>`,
+                )
+                .join('')}</tfoot>`
+            : ''
+        }</table>`
       : '<div class="empty">NENHUM REGISTRO ENCONTRADO PELOS FILTROS ATIVOS</div>'
   }
 </body></html>`)

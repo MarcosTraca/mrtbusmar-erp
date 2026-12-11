@@ -207,6 +207,11 @@ export const RelatorioOrdensServico: React.FC = () => {
     rows: filteredOrders,
     columns: printColumns,
     rowKey: (o: ServiceOrderModel, i: number) => o.id || String(i),
+    // [0.0.1303] somatório TOTAL CONSOLIDADO no rodapé da folha — mesmo valor
+    // do badge VALOR TOTAL / tfoot da tela (só no modo COM valores)
+    summaryRows: shouldShowValues
+      ? [{ label: 'TOTAL CONSOLIDADO:', value: formatCurrency(totalAmount) }]
+      : undefined,
   }
 
   const handlePrint = () => void printReport(printOptions)
@@ -219,6 +224,8 @@ export const RelatorioOrdensServico: React.FC = () => {
       ...printOptions,
       filename: `RELATORIO_ORDENS_SERVICO_SEM_VALORES_${new Date().toISOString().slice(0, 10)}`,
       columns: printColumns.filter((c) => !c.header.includes('R$')),
+      // modo SEM VALORES: coluna e somatório de valores ocultos
+      summaryRows: undefined,
     }),
     [printOptions, printColumns],
   )

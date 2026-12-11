@@ -33,6 +33,14 @@ interface ListColumn<T> {
   subValue?: (row: T) => string | null | undefined
 }
 
+interface ListPdfSummaryRow {
+  label: string
+  value: string
+  /** Índice da coluna onde o valor é desenhado (alinhado à coluna monetária) */
+  colIndex: number
+  align?: 'left' | 'right'
+}
+
 interface ListPdfOptions<T> {
   title: string
   subtitle?: string
@@ -42,6 +50,8 @@ interface ListPdfOptions<T> {
   rowKey: (row: T, index: number) => string
   /** Acessório opcional desenhado sob o número (ex.: NF na lista da PS) */
   subValue?: (row: T) => string
+  /** [0.0.1303] Linhas de somatório (TOTAL CONSOLIDADO) desenhadas após a tabela */
+  summaryRows?: ListPdfSummaryRow[]
 }
 
 function triggerDownload(pdfBytes: Uint8Array, filename: string): void {
@@ -59,6 +69,7 @@ function triggerDownload(pdfBytes: Uint8Array, filename: string): void {
 /**
  * Gera o PDF tabular da lista filtrada. Colunas com soma numérica detectável
  * recebem totalizador no rodapé da tabela (padrão dos relatórios do app).
+ * [0.0.1303] summaryRows: linhas de somatório (TOTAL CONSOLIDADO) após a tabela.
  */
 export async function exportFilteredListToPdf<T>(opts: ListPdfOptions<T>): Promise<void> {
   const doc = new SimplePdfDocument('landscape')
@@ -285,9 +296,53 @@ export async function exportFilteredListToPdf<T>(opts: ListPdfOptions<T>): Promi
     currentY += opts.subValue ? 24 : 17
   })
 
-  // Rodapé de cada página: paginação simples e fonte
-  const pageCount = Math.max(1, opts.rows.length > 0 ? 1 : 1)
-  void pageCount
+  // [0.0.1303] Somatório (TOTAL CONSOLIDADO): linha destacada após a tabela,
+  // mesmo padrão do <tfoot> da tela. Quebra página antes se não couber.
+  if (opts.summaryRows && opts.summaryRows.length > 0) {
+    if (currentY + 22 > bottomLimit) {
+      doc.addPage()
+      currentY = 36
+    }
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: 20,
+      fillColor: COLOR_BG_LIGHT,
+      strokeColor: COLOR_BLUE,
+      lineWidth: 1,
+    })
+    doc.drawLine({
+      x1: marginX,
+      y1: currentY + 20,
+      x2: marginX + contentWidth,
+      y2: currentY + 20,
+      color: COLOR_BLUE,
+      lineWidth: 1.5,
+    })
+    for (const s of opts.summaryRows) {
+      const col = colX[Math.min(s.colIndex, colX.length - 1)]
+      const isRight = (s.align || 'right') === 'right'
+      const labelX = isRight ? marginX + 6 : col.x + 4
+      doc.drawText({
+        text: s.label.slice(0, 60),
+        x: labelX,
+        y: currentY + 13,
+        fontSize: 8.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+      doc.drawText({
+        text: s.value.slice(0, 40),
+        x: isRight ? col.x + col.w - 6 - s.value.length * 4.2 : col.x + 4,
+        y: currentY + 13,
+        fontSize: 9,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+    }
+    currentY += 20
+  }
 
   triggerDownload(doc.buildPdf(), opts.filename)
 }
@@ -297,6 +352,7 @@ export async function exportFilteredListToPdf<T>(opts: ListPdfOptions<T>): Promi
  * mesmo estilo dos impressos do app (azul #2070A0, caixa alta, zebra).
  * [0.0.841] agora imprime com a LOGO da empresa (mesma do PDF), vinda do
  * company_profile — aguarda o carregamento da imagem antes do window.print.
+ * [0.0.1303] summaryRows: linha de somatório (TOTAL CONSOLIDADO) após a tabela.
  */
 export function printFilteredList<T>(opts: {
   title: string
@@ -305,6 +361,13 @@ export function printFilteredList<T>(opts: {
   columns: ListColumn<T>[]
   rowKey: (row: T, index: number) => string
   subValue?: (row: T) => string
+  summaryRows?: {
+    label: string
+    value: string
+    colSpan?: number
+    colSpan2?: number
+    colIndex?: number
+  }[]
 }): void {
   const esc = (s: string) =>
     String(s || '')
@@ -374,6 +437,7 @@ export function printFilteredList<T>(opts: {
     td { border: 1px solid #DCE8D6; padding: 5px 6px; vertical-align: top; text-transform: uppercase; }
     tr.zebra td { background: #F6F9FC; }
     td .sub { color: #2070A0; font-weight: bold; font-size: 8.5px; margin-top: 2px; }
+    tfoot td { background: #F8FAF7; font-weight: bold; border-top: 2px solid #2070A0; color: #1B2A38; }
   </style>
 </head>
 <body>
@@ -389,6 +453,19 @@ export function printFilteredList<T>(opts: {
   <table>
     <thead><tr>${headHtml}</tr></thead>
     <tbody>${bodyHtml || '<tr><td colspan="99">NENHUM REGISTRO ENCONTRADO PELOS FILTROS ATIVOS</td></tr>'}</tbody>
+    ${
+      opts.summaryRows && opts.summaryRows.length > 0
+        ? `<tfoot>${opts.summaryRows
+            .map(
+              (s) => `
+          <tr class="total-row">
+            <td colspan="${s.colSpan ?? Math.max(1, opts.columns.length - 1)}" style="text-align:right">${esc(s.label)}</td>
+            <td colspan="${s.colSpan2 ?? 1}" style="text-align:right">${esc(s.value)}</td>
+          </tr>`,
+            )
+            .join('')}</tfoot>`
+        : ''
+    }
   </table>
 </body>
 </html>`)
