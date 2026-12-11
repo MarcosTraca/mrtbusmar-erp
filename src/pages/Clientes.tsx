@@ -128,6 +128,10 @@ export default function Clientes() {
       header: 'VENDEDOR',
       formatter: (c) => c.expand?.seller?.name || c.responsible_name || 'NÃO ATRIBUÍDO',
     },
+    {
+      header: 'VEND. CADASTRADOR',
+      formatter: (c) => c.expand?.registering_salesperson?.name || '—',
+    },
     { header: 'CIDADE', key: 'city' },
     { header: 'ESTADO', key: 'state' },
     { header: 'TELEFONE', key: 'phone' },
@@ -862,6 +866,24 @@ export default function Clientes() {
                                   </TooltipContent>
                                 </Tooltip>
                               )}
+                              {canMigrateClients && (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={(e) => handleOpenMigrationModal(client, e)}
+                                      className="h-8 w-8 rounded-lg text-[#D97706] hover:bg-[#D97706]/10"
+                                    >
+                                      <ArrowRightLeft className="h-4 w-4" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="text-[10px] font-bold uppercase">
+                                    MIGRAR VENDEDOR
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
                               {isAllowedToDelete && (
                                 <Tooltip>
                                   <TooltipTrigger asChild>
@@ -932,7 +954,10 @@ export default function Clientes() {
                       )}
                       {/* VENDEDOR EM DESTAQUE NO CARD MOBILE */}
                       <div className="mt-1 flex flex-wrap gap-1">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E5EFF6] text-[#1B2A38] border border-[#D6E3EE] uppercase shrink-0">
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E5EFF6] text-[#1B2A38] border border-[#D6E3EE] uppercase shrink-0"
+                          title="Vendedor cadastrador (comissão da conquista)"
+                        >
                           <UserCheck className="h-3 w-3 text-[#2070A0] shrink-0" />
                           <span className="truncate max-w-[190px]">
                             Vendedor:{' '}
@@ -941,6 +966,14 @@ export default function Clientes() {
                               'NÃO ATRIBUÍDO'}
                           </span>
                         </span>
+                        {client.expand?.registering_salesperson?.name && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#F8FAF7] text-[#5A6D80] border border-[#DCE8D6] uppercase shrink-0"
+                            title="Vendedor cadastrador (comissão da conquista)"
+                          >
+                            Cadastrador: {client.expand.registering_salesperson.name}
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs font-mono text-[#5A6D80] dark:text-[#8EABC0] truncate mt-0.5">
                         {client.cnpj
@@ -1048,6 +1081,24 @@ export default function Clientes() {
                               </TooltipTrigger>
                               <TooltipContent className="text-[10px] font-bold uppercase">
                                 EDITAR
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
+                          {canMigrateClients && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={(e) => handleOpenMigrationModal(client, e)}
+                                  className="h-7 w-7 rounded-lg text-[#D97706] hover:bg-[#D97706]/10"
+                                >
+                                  <ArrowRightLeft className="h-3.5 w-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent className="text-[10px] font-bold uppercase">
+                                MIGRAR VENDEDOR
                               </TooltipContent>
                             </Tooltip>
                           )}

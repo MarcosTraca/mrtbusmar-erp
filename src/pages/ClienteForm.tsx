@@ -1713,6 +1713,10 @@ export default function ClienteForm() {
     window.print()
   }
 
+  // [0.0.1308] VENDEDOR CADASTRADOR (só de leitura): quem cadastrou o cliente —
+  // vem do relation registering_salesperson expandido por getClientById.
+  const registeringSalespersonName = clientRecord?.expand?.registering_salesperson?.name || ''
+
   if (loading) {
     return (
       <div className="py-20 text-center">
@@ -2260,6 +2264,34 @@ export default function ClienteForm() {
                     <p className="text-[11px] text-[#6E7A68] uppercase">
                       PREENCHIDO COM O USUÁRIO LOGADO NO CADASTRO, COM POSSIBILIDADE DE EDIÇÃO OU
                       VÍNCULO COM A EQUIPE.
+                    </p>
+                  </div>
+
+                  {/* [0.0.1308] VENDEDOR CADASTRADOR: campo somente de leitura (consulta).
+                      Nunca muda depois do cadastro — regra da comissão da conquista. */}
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="registeringSalespersonDisplay"
+                      className="text-xs font-semibold text-[#22301E] uppercase"
+                    >
+                      Vendedor Cadastrador (Somente Leitura)
+                    </Label>
+                    <Input
+                      id="registeringSalespersonDisplay"
+                      type="text"
+                      readOnly
+                      tabIndex={-1}
+                      value={
+                        isEditing
+                          ? registeringSalespersonName || '—'
+                          : currentLoggedUserName.toUpperCase()
+                      }
+                      className="h-11 rounded-xl bg-[#F8FAF7] border-[#DCE8D6] text-xs sm:text-sm font-semibold text-[#5A6D80] uppercase cursor-not-allowed"
+                    />
+                    <p className="text-[11px] text-[#6E7A68] uppercase">
+                      {isEditing
+                        ? 'QUEM CADASTROU O CLIENTE — COMISSÃO DA CONQUISTA. NUNCA MUDA; A MIGRAÇÃO DE CARTEIRA TRANSFERE APENAS O VENDEDOR RESPONSÁVEL.'
+                        : 'SERÁ GRAVADO COM O USUÁRIO LOGADO NO MOMENTO EM QUE O CLIENTE FOR SALVO.'}
                     </p>
                   </div>
 
