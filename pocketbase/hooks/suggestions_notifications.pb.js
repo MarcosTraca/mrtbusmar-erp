@@ -1,20 +1,26 @@
 /// <reference path="../pb_data/types.d.ts" />
 /**
- * 0.0.670 / 0.0.819 (regra do criador 0.0.1154) — Notificações do sino para
- * SUGESTÕES E IDEIAS (suggestions).
+ * 0.0.670 / 0.0.819 / 0.0.1333 — Notificações do sino para SUGESTÕES E IDEIAS.
  *
  * onCreate:
  * - [0.0.819] MENSAGEM AUTOMÁTICA de confirmação para o AUTOR
  *   ("SUGESTÃO RECEBIDA — ESTAREMOS ANALISANDO") — mantida.
- * - [0.0.1154] REGRA DO CRIADOR: a notificação de "NOVA SUGESTÃO" vai SOMENTE
- *   para o criador/autor da sugestão (author_user; fallback author_email →
- *   users, em consulta FILTRADA). Quem executou a ação não recebe
- *   (anti-auto-notificação). NENHUM broadcast para todos os usuários.
+ * - [0.0.1333] RESTAURAÇÃO do comportamento anterior (como antes da 0.0.1154):
+ *   a notificação "NOVA SUGESTÃO E IDEIA" volta a ser criada PARA CADA USUÁRIO
+ *   (uma cópia por usuário, mesmo padrão dos registros de 2026-12-03), para que
+ *   a gerência/administração volte a VER as sugestões enviadas pelos colegas no
+ *   sino e no badge do menu. A 0.0.1154 restringira a cópia ao próprio autor —
+ *   que já recebia a confirmação — e a sugestão nova parou de aparecer para
+ *   quem acompanhava o fluxo.
  *
  * onUpdate (0.0.819):
  * - Quando o ADMIN/GERÊNCIA responde a sugestão (status/admin_notes/reviewed_at
- *   mudam), cria notificação de RESPOSTA para o AUTOR da sugestão — já no
- *   padrão destinatário único.
+ *   mudam), cria notificação de RESPOSTA para o AUTOR da sugestão — mantida.
+ *
+ * [0.0.1333] TODOS os findRecordsByFilter passam a INTERPOLAR o valor direto no
+ * filtro (escapando aspas simples): bind params ({:em} + objeto) NÃO resolvem no
+ * Goja de hooks — a cascata author_email → users / author_name → sellers nunca
+ * encontrava nada por causa disso.
  *
  * type='suggestion' (select de notifications ampliado na migração 1741900101).
  * Frontend: NotificationBell renderiza kind='suggestion_confirmation',
@@ -35,21 +41,12 @@ onRecordCreate((e) => {
     const autorEmail = String(record.get('author_email') || '')
       .trim()
       .toLowerCase()
-    const autorUsuarioId = String(record.get('author_user') || '').trim()
+    let autorUsuarioId = String(record.get('author_user') || '').trim()
     const sugestaoId = String(record.get('id') || '')
 
     if (!titulo) {
       e.next()
       return
-    }
-
-    // Ator (quem executou a ação) — não recebe a própria notificação
-    let actorId = ''
-    try {
-      const auth = e.requestInfo().auth
-      if (auth && auth.get) actorId = String(auth.get('id') || '')
-    } catch (errAuth) {
-      /* sem token — segue vazio */
     }
 
     const notifCol = $app.findCollectionByNameOrId('notifications')
@@ -64,6 +61,48 @@ onRecordCreate((e) => {
       notif.set('metadata', metadata)
       notif.set('target_user', targetUserId)
       $app.save(notif)
+    }
+
+    // Resolve o autor quando não há author_user: author_email → users (consulta
+    // FILTRADA, com valor INTERPOLADO — bind params não resolvem no Goja);
+    // sem e-mail, author_name → sellers → user_account/email.
+    if (!autorUsuarioId) {
+      const escEmail = autorEmail.replace(/'/g, "\\'")
+      if (autorEmail) {
+        try {
+          const users = $app.findRecordsByFilter('users', "email = '" + escEmail + "'", '', 1, 0)
+          if (users.length > 0) autorUsuarioId = String(users[0].get('id') || '')
+        } catch (errUser) {
+          console.log('[SUGESTAO_NOTIFY] erro ao resolver autor por e-mail:', errUser)
+        }
+      } else if (autorNome) {
+        const escNome = autorNome.toLowerCase().replace(/'/g, "\\'")
+        try {
+          const sellers = $app.findRecordsByFilter('sellers', "name = '" + escNome + "'", '', 1, 0)
+          if (sellers.length > 0) {
+            autorUsuarioId = String(sellers[0].get('user_account') || '').trim()
+            if (!autorUsuarioId) {
+              const sellerEmail = String(sellers[0].get('email') || '')
+                .trim()
+                .toLowerCase()
+              if (sellerEmail) {
+                try {
+                  const users = $app.findRecordsByFilter(
+                    'users',
+                    "email = '" + sellerEmail.replace(/'/g, "\\'") + "'",
+                    '',
+                    1,
+                    0,
+                  )
+                  if (users.length > 0) autorUsuarioId = String(users[0].get('id') || '')
+                } catch (_) {}
+              }
+            }
+          }
+        } catch (errSeller) {
+          console.log('[SUGESTAO_NOTIFY] erro ao resolver autor via sellers:', errSeller)
+        }
+      }
     }
 
     // ---------- [0.0.819] MENSAGEM AUTOMÁTICA de confirmação para o AUTOR ----------
@@ -87,47 +126,11 @@ onRecordCreate((e) => {
       console.log('[SUGESTAO_NOTIFY] erro na confirmação ao autor:', errConfirm)
     }
 
-    // ---------- [0.0.1154] REGRA DO CRIADOR: destinatário único = autor ----------
-    // Resolve o autor quando não há author_user: author_email → users (consulta
-    // FILTRADA); sem e-mail, author_name → sellers → user_account/email.
-    if (!autorUsuarioId) {
-      if (autorEmail) {
-        try {
-          const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
-            em: autorEmail,
-          })
-          if (users.length > 0) autorUsuarioId = String(users[0].get('id') || '')
-        } catch (errUser) {
-          console.log('[SUGESTAO_NOTIFY] erro ao resolver autor por e-mail:', errUser)
-        }
-      } else if (autorNome) {
-        try {
-          const sellers = $app.findRecordsByFilter('sellers', "name = '{:nm}'", '', 1, 0, {
-            nm: autorNome.toLowerCase(),
-          })
-          if (sellers.length > 0) {
-            autorUsuarioId = String(sellers[0].get('user_account') || '').trim()
-            if (!autorUsuarioId) {
-              const sellerEmail = String(sellers[0].get('email') || '')
-                .trim()
-                .toLowerCase()
-              if (sellerEmail) {
-                try {
-                  const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
-                    em: sellerEmail,
-                  })
-                  if (users.length > 0) autorUsuarioId = String(users[0].get('id') || '')
-                } catch (_) {}
-              }
-            }
-          }
-        } catch (errSeller) {
-          console.log('[SUGESTAO_NOTIFY] erro ao resolver autor via sellers:', errSeller)
-        }
-      }
-    }
-
-    if (autorUsuarioId && autorUsuarioId !== actorId) {
+    // ---------- [0.0.1333] NOVA SUGESTÃO: restaurado o BROADCAST por usuário ----------
+    // Uma notificação por usuário (mesmo padrão observado nos registros anteriores
+    // à 0.0.1154), para que a sugestão volte a aparecer para todos — inclusive a
+    // gerência/administração — no sino e no badge do menu lateral.
+    try {
       const msg =
         'NOVA SUGESTÃO REGISTRADA POR ' +
         (autorNome || 'USUÁRIO').toUpperCase() +
@@ -144,7 +147,18 @@ onRecordCreate((e) => {
         author_email: autorEmail,
       }
 
-      saveNotif(autorUsuarioId, 'NOVA SUGESTÃO E IDEIA', msg, metadata)
+      const todosUsuarios = $app.findRecordsByFilter('users', "id != ''", '-created', 500, 0)
+      for (const u of todosUsuarios) {
+        const uid = String(u.get('id') || '')
+        if (!uid) continue
+        try {
+          saveNotif(uid, 'NOVA SUGESTÃO E IDEIA', msg, metadata)
+        } catch (errOne) {
+          console.log('[SUGESTAO_NOTIFY] erro ao notificar usuário ' + uid + ':', errOne)
+        }
+      }
+    } catch (errBroadcast) {
+      console.log('[SUGESTAO_NOTIFY] erro no broadcast da nova sugestão:', errBroadcast)
     }
   } catch (err) {
     console.log('[SUGESTAO_NOTIFY] erro no onCreate:', err)
@@ -188,14 +202,19 @@ onRecordUpdate((e) => {
       return
     }
 
-    // Resolve o autor quando não há author_user (mesma cascata do onCreate)
+    // Resolve o autor quando não há author_user (mesma cascata do onCreate,
+    // com valores INTERPOLADOS — bind params não resolvem no Goja)
     let targetUserId = autorUsuarioId
     if (!targetUserId) {
       if (autorEmail) {
         try {
-          const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
-            em: autorEmail,
-          })
+          const users = $app.findRecordsByFilter(
+            'users',
+            "email = '" + autorEmail.replace(/'/g, "\\'") + "'",
+            '',
+            1,
+            0,
+          )
           if (users.length > 0) targetUserId = String(users[0].get('id') || '')
         } catch (errUser) {
           console.log('[SUGESTAO_NOTIFY] erro ao resolver autor por e-mail:', errUser)
@@ -204,9 +223,13 @@ onRecordUpdate((e) => {
         const autorNome = String(record.get('author_name') || '').trim()
         if (autorNome) {
           try {
-            const sellers = $app.findRecordsByFilter('sellers', "name = '{:nm}'", '', 1, 0, {
-              nm: autorNome.toLowerCase(),
-            })
+            const sellers = $app.findRecordsByFilter(
+              'sellers',
+              "name = '" + autorNome.toLowerCase().replace(/'/g, "\\'") + "'",
+              '',
+              1,
+              0,
+            )
             if (sellers.length > 0) {
               targetUserId = String(sellers[0].get('user_account') || '').trim()
               if (!targetUserId) {
@@ -215,9 +238,13 @@ onRecordUpdate((e) => {
                   .toLowerCase()
                 if (sellerEmail) {
                   try {
-                    const users = $app.findRecordsByFilter('users', "email = '{:em}'", '', 1, 0, {
-                      em: sellerEmail,
-                    })
+                    const users = $app.findRecordsByFilter(
+                      'users',
+                      "email = '" + sellerEmail.replace(/'/g, "\\'") + "'",
+                      '',
+                      1,
+                      0,
+                    )
                     if (users.length > 0) targetUserId = String(users[0].get('id') || '')
                   } catch (_) {}
                 }
