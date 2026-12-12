@@ -324,6 +324,59 @@ export async function ensureClientWithContacts(
   return client || null
 }
 
+/** Extrai mensagem legível de erro de validação do PocketBase (mapa response.data). */
+function extractPbFieldErrors(err: any): string | null {
+  const data = err?.response?.data
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const parts: string[] = []
+    for (const [field, msg] of Object.entries(data)) {
+      const m = typeof msg === 'string' ? msg : (msg as any)?.message
+      if (m) parts.push(`${String(field).toUpperCase()}: ${String(m)}`)
+    }
+    if (parts.length > 0) return parts.join(' | ')
+  }
+  return null
+}
+
+/** true quando a falha foi de autenticação/autorização (sessão expirada, token inválido). */
+export function isSessionExpiredError(err: any): boolean {
+  const status = err?.status || err?.response?.status || err?.originalError?.status
+  if (status === 401 || status === 403) return true
+  const msg = String(err?.message || err?.response?.message || '').toLowerCase()
+  return (
+    msg.includes('authenticate') ||
+    msg.includes('authentication') ||
+    msg.includes('authorization') ||
+    msg.includes('autentic') ||
+    msg.includes('sessão expirou') ||
+    (msg.includes('token') && msg.includes('invalid'))
+  )
+}
+
+/**
+ * Converte qualquer erro de save de cliente em mensagem CLARA para o usuário.
+ * [0.0.1334] Correção do falso "cliente cadastrado com sucesso": a falha de
+ * gravação (401 de sessão expirada, validação, rede) agora produz mensagem
+ * explícita de que o registro NÃO foi gravado — nunca um toast de sucesso.
+ */
+export function describeClientSaveError(err: any, action: 'criar' | 'atualizar' = 'criar'): string {
+  const verbo = action === 'criar' ? 'CADASTRAR' : 'SALVAR'
+  if (isSessionExpiredError(err)) {
+    return 'SUA SESSÃO EXPIROU. FAÇA LOGIN NOVAMENTE E REPITA A OPERAÇÃO — O CLIENTE NÃO FOI GRAVADO NO SISTEMA. OS DADOS DO FORMULÁRIO FORAM MANTIDOS.'
+  }
+  const detail = extractPbFieldErrors(err)
+  const respMsg = err?.response?.message
+  const known =
+    detail ||
+    (respMsg && respMsg !== 'Failed to create record.' && respMsg !== 'Failed to update record.'
+      ? respMsg
+      : null)
+  if (known) {
+    return `FALHA AO ${verbo} O CLIENTE: ${String(known).toUpperCase()}. O REGISTRO NÃO FOI GRAVADO.`
+  }
+  return `FALHA AO ${verbo} O CLIENTE NO SISTEMA. VERIFIQUE SUA CONEXÃO E TENTE NOVAMENTE — O REGISTRO NÃO FOI GRAVADO.`
+}
+
 export async function createClient(
   data: Partial<ClientModel>,
   files?: File[],
@@ -346,19 +399,40 @@ export async function createClient(
     payload.finance_contacts = JSON.stringify(payload.finance_contacts)
   }
 
-  if (files && files.length > 0) {
-    const formData = new FormData()
-    Object.entries(payload).forEach(([key, val]) => {
-      if (val !== undefined && val !== null && key !== 'attachments') {
-        formData.append(key, String(val))
-      }
-    })
-    for (const f of files) {
-      formData.append('attachments', f)
-    }
-    return await pb.collection('clients').create<ClientModel>(formData, { expand: 'seller' })
+  // [0.0.1334] Sessão expirada localmente: falha ANTES do request, sem gravar
+  // nada e sem deixar o formulário acreditar em sucesso.
+  if (!pb.authStore.isValid) {
+    throw Object.assign(new Error('The request requires valid authentication.'), { status: 401 })
   }
-  return await pb.collection('clients').create<ClientModel>(payload, { expand: 'seller' })
+
+  let record: ClientModel
+  try {
+    if (files && files.length > 0) {
+      const formData = new FormData()
+      Object.entries(payload).forEach(([key, val]) => {
+        if (val !== undefined && val !== null && key !== 'attachments') {
+          formData.append(key, String(val))
+        }
+      })
+      for (const f of files) {
+        formData.append('attachments', f)
+      }
+      record = await pb.collection('clients').create<ClientModel>(formData, { expand: 'seller' })
+    } else {
+      record = await pb.collection('clients').create<ClientModel>(payload, { expand: 'seller' })
+    }
+  } catch (err) {
+    throw new Error(describeClientSaveError(err, 'criar'))
+  }
+
+  // Só considera salvo se o servidor devolveu o registro com id. Qualquer
+  // resposta sem registro é tratada como FALHA (nunca como sucesso).
+  if (!record || !record.id) {
+    throw new Error(
+      'FALHA AO CADASTRAR O CLIENTE: O SERVIDOR NÃO CONFIRMOU A GRAVAÇÃO. TENTE NOVAMENTE.',
+    )
+  }
+  return record
 }
 
 export async function updateClient(
