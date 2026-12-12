@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -67,6 +67,8 @@ import {
   getClientAttachmentUrl,
   normalizeAttachmentCategory,
   checkClientDuplicate,
+  isSessionExpiredError,
+  describeClientSaveError,
   type ClientModel,
   type AttachmentCategory,
   type AttachmentMeta,
@@ -458,6 +460,20 @@ export default function ClienteForm() {
     })
   }, [user])
 
+  // [0.0.1335] Vendedor (registro da coleção sellers) correspondente ao usuário
+  // logado — match por user_account/e-mail/nome. Usado para pré-selecionar o
+  // responsável e para alimentar registering_salesperson no create (relation →
+  // sellers; enviar user.id quebrava o cadastro).
+  const matchingSeller = useMemo(() => {
+    if (!user) return undefined
+    return sellersList.find(
+      (s) =>
+        (user.id && s.user_account === user.id) ||
+        (user.email && s.email && s.email.toLowerCase() === user.email.toLowerCase()) ||
+        (user.name && s.name && s.name.toLowerCase() === user.name.toLowerCase()),
+    )
+  }, [user, sellersList])
+
   // Ao criar novo cliente, preenche o Responsável automaticamente com o usuário logado (editável)
   useEffect(() => {
     if (!isEditing) {
@@ -466,20 +482,12 @@ export default function ClienteForm() {
         setResponsibleUserId(user.id)
       }
       // Se encontrar vendedor correspondente ao usuário logado na lista de sellers, vincula o sellerId
-      if (sellersList.length > 0) {
-        const matchingSeller = sellersList.find(
-          (s) =>
-            (user?.id && s.user_account === user.id) ||
-            (user?.email && s.email && s.email.toLowerCase() === user.email.toLowerCase()) ||
-            (user?.name && s.name && s.name.toLowerCase() === user.name.toLowerCase()),
-        )
-        if (matchingSeller) {
-          setSelectedSellerId(matchingSeller.id)
-          setResponsibleName(matchingSeller.name)
-        }
+      if (matchingSeller) {
+        setSelectedSellerId(matchingSeller.id)
+        setResponsibleName(matchingSeller.name)
       }
     }
-  }, [isEditing, user, currentLoggedUserName, sellersList])
+  }, [isEditing, user, currentLoggedUserName, sellersList, matchingSeller])
 
   // Carregar formas de pagamento disponíveis e dados da empresa
   useEffect(() => {
@@ -1510,9 +1518,13 @@ export default function ClienteForm() {
       responsible_user: finalResponsibleUserId,
 
       // [0.0.1307] VENDEDOR CADASTRADOR: quem está logado no momento do cadastro.
-      // Só vai no payload de CRIAÇÃO — updateClient nunca altera este campo
-      // (nunca muda depois, regra de comissão da conquista).
-      registering_salesperson: user?.id || undefined,
+      // [0.0.1335] CORREÇÃO: registering_salesperson é relation → sellers (NÃO users).
+      // Enviar user.id fazia o create falhar com 400 no servidor ("Failed to find
+      // all relation records with the provided ids") e o cliente nunca era gravado.
+      // Enviamos o id do registro de SELLER correspondente ao usuário logado
+      // (match por user_account/e-mail/nome, já computado acima); sem match, o
+      // campo fica undefined (não é required).
+      registering_salesperson: matchingSeller?.id || undefined,
 
       // Endereço
       postal_code: postalCode.trim(),
@@ -1629,7 +1641,15 @@ export default function ClienteForm() {
         })
       } else {
         const createdRec = await createClient(payload, newRawFiles)
-        savedClientId = createdRec?.id
+        // [0.0.1335] Reforço: resposta SEM id real = falha de gravação — nunca
+        // toast de sucesso. O createClient já lança nesse caso; validamos de novo
+        // aqui para blindar qualquer caminho futuro.
+        if (!createdRec?.id) {
+          throw new Error(
+            'FALHA AO CADASTRAR O CLIENTE: O SERVIDOR NÃO CONFIRMOU A GRAVAÇÃO. TENTE NOVAMENTE.',
+          )
+        }
+        savedClientId = createdRec.id
 
         // Se foi criado com faturamento liberado (ou foi explicitamente definido), registra no histórico
         if (createdRec?.id && billingReleased) {
@@ -1667,10 +1687,22 @@ export default function ClienteForm() {
       }
       navigate('/clientes')
     } catch (err: any) {
+      // [0.0.1335] Falha de gravação NUNCA mostra toast de sucesso: mensagem
+      // clara (sessão expirada / erro por campo do PocketBase) e o formulário
+      // permanece preenchido (sem navegar de tela) para nova tentativa.
       console.error('Erro ao salvar cliente:', err)
+      let titulo = 'Erro ao salvar'
+      let descricao: string
+      if (isSessionExpiredError(err)) {
+        titulo = 'SESSÃO EXPIRADA'
+        descricao =
+          'SUA SESSÃO EXPIROU. FAÇA LOGIN NOVAMENTE E REPITA O CADASTRO — O CLIENTE NÃO FOI GRAVADO NO SISTEMA E OS DADOS DO FORMULÁRIO FORAM MANTIDOS.'
+      } else {
+        descricao = describeClientSaveError(err, isEditing ? 'atualizar' : 'criar')
+      }
       toast({
-        title: 'Erro ao salvar',
-        description: err?.message || 'Ocorreu uma falha ao persistir os dados.',
+        title: titulo,
+        description: descricao,
         variant: 'destructive',
       })
     } finally {
