@@ -18,6 +18,7 @@ import {
 } from '@/lib/reportPrint'
 import type { CompraRecord, CompraItem } from '@/services/compras'
 import { getCompanyProfile } from '@/services/companyProfile'
+import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 
 export const formatBRL = (v?: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v) || 0)
@@ -198,7 +199,8 @@ export function extractPhoneFromContact(contact: string): string {
 export async function openCompraWhatsApp(record: CompraRecord, phone: string): Promise<boolean> {
   const tel = normalizeWhatsPhone(phone)
   if (!tel) return false
-  const body = await buildCompraWhatsAppBody(record)
+  // 0.0.1337: mesmo sanitizador dos envios de PS/OS — nunca deixa URL de logo/backend solta no corpo
+  const body = sanitizeWhatsAppBody(await buildCompraWhatsAppBody(record))
   window.open(`https://wa.me/${tel}?text=${encodeURIComponent(body)}`, '_blank', 'noopener')
   return true
 }

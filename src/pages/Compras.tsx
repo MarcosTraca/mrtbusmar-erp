@@ -29,6 +29,18 @@ import {
   type PatrimonioTipo,
 } from '@/services/patrimonio'
 import { getMaintenanceRecords, type MaintenanceRecord } from '@/services/manutencao'
+import {
+  printCompraFicha,
+  pdfCompraFicha,
+  openCompraWhatsApp,
+  extractPhoneFromContact,
+  getCompraTotals,
+  formatBRL,
+  itemIpiValor,
+  buildCompraWhatsAppBody,
+} from '@/lib/comprasPrint'
+import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+import { Printer, FileDown, MessageCircle } from 'lucide-react'
 
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -179,6 +191,7 @@ export default function Compras() {
   const [itemQtd, setItemQtd] = useState('1')
   const [itemUnidade, setItemUnidade] = useState('UN')
   const [itemValorUnit, setItemValorUnit] = useState('')
+  const [itemIpi, setItemIpi] = useState('')
 
   // Anexos
   const [existingFiles, setExistingFiles] = useState<string[]>([])
@@ -291,6 +304,20 @@ export default function Compras() {
     return itens.reduce((acc, it) => acc + (Number(it.valor_total) || 0), 0)
   }, [itens])
 
+  // [0.0.1337] Totais completos (produtos / IPI / geral) da ficha em edição
+  const totalsCalculados = useMemo(
+    () =>
+      getCompraTotals({
+        itens: itens.map((it) => ({
+          ...it,
+          valor_total:
+            Number(it.valor_total) ||
+            Math.round((Number(it.quantidade) || 0) * (Number(it.valor_unitario) || 0) * 100) / 100,
+        })),
+      }),
+    [itens],
+  )
+
   // Abrir modal para nova solicitação / compra
   const handleOpenNew = () => {
     setEditingId(null)
@@ -322,6 +349,7 @@ export default function Compras() {
     setItemQtd('1')
     setItemUnidade('UN')
     setItemValorUnit('')
+    setItemIpi('')
 
     setExistingFiles([])
     setNewFiles([])
@@ -374,6 +402,7 @@ export default function Compras() {
     setItemQtd('1')
     setItemUnidade('UN')
     setItemValorUnit('')
+    setItemIpi('')
 
     setExistingFiles(record.anexos || [])
     setNewFiles([])
@@ -395,6 +424,8 @@ export default function Compras() {
     const qtd = Math.max(0.01, parseFloat(itemQtd.replace(',', '.')) || 1)
     const valUnit = Math.max(0, parseFloat(itemValorUnit.replace(',', '.')) || 0)
     const valTotal = Math.round(qtd * valUnit * 100) / 100
+    const ipiPct = Math.max(0, parseFloat(itemIpi.replace(',', '.')) || 0)
+    const ipiValor = ipiPct > 0 ? Math.round(((valTotal * ipiPct) / 100) * 100) / 100 : 0
 
     const novoItem: CompraItem = {
       id: `it_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
@@ -403,6 +434,7 @@ export default function Compras() {
       unidade_medida: itemUnidade.trim().toUpperCase() || 'UN',
       valor_unitario: valUnit,
       valor_total: valTotal,
+      ...(ipiPct > 0 ? { ipi: ipiPct, ipi_valor: ipiValor } : {}),
     }
 
     setItens((prev) => [...prev, novoItem])
@@ -410,6 +442,7 @@ export default function Compras() {
     setItemQtd('1')
     setItemUnidade('UN')
     setItemValorUnit('')
+    setItemIpi('')
   }
 
   // Remover item repetível
@@ -649,6 +682,68 @@ export default function Compras() {
       toast({
         title: 'ERRO AO ATUALIZAR',
         description: 'FALHA NA ALTERAÇÃO DO STATUS.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // [0.0.1337] IMPRIMIR ficha da compra (cabeçalho padrão MRT Busmar)
+  const handlePrintCompra = async (record: CompraRecord) => {
+    try {
+      await printCompraFicha(record)
+    } catch (e) {
+      console.error('Erro ao imprimir compra:', e)
+      toast({
+        title: 'ERRO AO IMPRIMIR',
+        description: 'NÃO FOI POSSÍVEL GERAR A IMPRESSÃO DA COMPRA.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // [0.0.1337] GERAR PDF da ficha da compra (cabeçalho padrão MRT Busmar)
+  const handlePdfCompra = async (record: CompraRecord) => {
+    try {
+      await pdfCompraFicha(record)
+      toast({
+        title: 'PDF GERADO',
+        description: 'O PDF DA FICHA DE COMPRA FOI BAIXADO.',
+      })
+    } catch (e) {
+      console.error('Erro ao gerar PDF da compra:', e)
+      toast({
+        title: 'ERRO AO GERAR PDF',
+        description: 'NÃO FOI POSSÍVEL GERAR O PDF DA COMPRA.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // [0.0.1337] WHATSAPP da compra: wa.me do contato do fornecedor com cabeçalho MRT
+  const handleWhatsAppCompra = async (record: CompraRecord) => {
+    try {
+      const sup = record.fornecedor ? suppliers.find((s) => s.id === record.fornecedor) : undefined
+      // Prioridade: contato do registro -> telefone/whatsapp do fornecedor cadastrado
+      const contato =
+        record.fornecedor_contato || sup?.whatsapp || sup?.phone || sup?.contact_person || ''
+      const phone = extractPhoneFromContact(contato) || contato
+
+      const sent = await openCompraWhatsApp(record, phone)
+      if (!sent) {
+        // Sem telefone válido: abre WhatsApp sem destinatário com a mensagem pronta
+        const body = sanitizeWhatsAppBody(await buildCompraWhatsAppBody(record))
+        window.open(`https://wa.me/?text=${encodeURIComponent(body)}`, '_blank', 'noopener')
+        toast({
+          title: 'TELEFONE DO FORNECEDOR NÃO ENCONTRADO',
+          description:
+            'A MENSAGEM FOI MONTADA — SELECIONE O CONTATO DO FORNECEDOR NO WHATSAPP PARA ENVIAR.',
+        })
+      }
+    } catch (e) {
+      console.error('Erro ao abrir WhatsApp da compra:', e)
+      toast({
+        title: 'ERRO NO WHATSAPP',
+        description: 'NÃO FOI POSSÍVEL MONTAR A MENSAGEM DA COMPRA.',
         variant: 'destructive',
       })
     }
@@ -1067,10 +1162,19 @@ export default function Compras() {
                     <div className="text-[11px] text-slate-600 line-clamp-2">
                       {Array.isArray(r.itens) && r.itens.length > 0
                         ? r.itens
-                            .map(
-                              (it) =>
+                            .map((it) => {
+                              // [0.0.1337] VALOR TOTAL e IPI do item ao lado do unitário
+                              const base = `${it.quantidade} ${it.unidade_medida || 'UN'} ${it.descricao}`
+                              if (isProducao || !perm.canViewValues) return base
+                              const ipiV = itemIpiValor(it)
+                              const parts = [
                                 `${it.quantidade} ${it.unidade_medida || 'UN'} ${it.descricao}`,
-                            )
+                                `UNIT: ${formatBRL(it.valor_unitario)}`,
+                                `TOTAL: ${formatBRL(it.valor_total)}`,
+                              ]
+                              if (ipiV > 0) parts.push(`IPI: ${it.ipi}% (${formatBRL(ipiV)})`)
+                              return parts.join(' · ')
+                            })
                             .join(' • ')
                         : 'NENHUM ITEM DETALHADO'}
                     </div>
@@ -1187,6 +1291,42 @@ export default function Compras() {
                     >
                       <Eye className="h-4 w-4" />
                     </Button>
+
+                    {/* [0.0.1337] IMPRIMIR / GERAR PDF / WHATSAPP da ficha da compra */}
+                    {!isProducao && perm.canViewValues && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handlePrintCompra(r)}
+                          className="h-9 w-9 p-0 rounded-xl border-[#2070A0]/40 text-[#2070A0] hover:bg-sky-50"
+                          title="IMPRIMIR FICHA DA COMPRA"
+                          aria-label="IMPRIMIR FICHA DA COMPRA"
+                        >
+                          <Printer className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handlePdfCompra(r)}
+                          className="h-9 w-9 p-0 rounded-xl border-[#2070A0]/40 text-[#2070A0] hover:bg-sky-50"
+                          title="GERAR PDF DA FICHA DA COMPRA"
+                          aria-label="GERAR PDF DA FICHA DA COMPRA"
+                        >
+                          <FileDown className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleWhatsAppCompra(r)}
+                          className="h-9 w-9 p-0 rounded-xl border-emerald-300 text-emerald-600 hover:bg-emerald-50"
+                          title="ENVIAR COMPRA PELO WHATSAPP"
+                          aria-label="ENVIAR COMPRA PELO WHATSAPP"
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                        </Button>
+                      </>
+                    )}
 
                     {/* Editar */}
                     {perm.canEdit && (
@@ -1419,6 +1559,18 @@ export default function Compras() {
                     />
                   </div>
 
+                  {/* [0.0.1337] IPI por item (alíquota em %) — valor em R$ calculado no handleAddItem */}
+                  <div className="sm:col-span-1 space-y-1">
+                    <Label className="text-[10px] font-bold text-slate-500">IPI (%)</Label>
+                    <Input
+                      value={itemIpi}
+                      onChange={(e) => setItemIpi(e.target.value)}
+                      placeholder="0"
+                      inputMode="decimal"
+                      className="h-10 rounded-xl border-slate-300 font-bold text-xs uppercase text-center"
+                    />
+                  </div>
+
                   <div className="sm:col-span-1 flex items-end">
                     <Button
                       type="button"
@@ -1453,15 +1605,29 @@ export default function Compras() {
                             currency: 'BRL',
                           }).format(it.valor_unitario)}
                         </div>
+                        {/* [0.0.1337] IPI do item (% e R$) quando preenchido */}
+                        {(Number(it.ipi) || 0) > 0 && (
+                          <div className="text-[11px] text-slate-500">
+                            IPI {it.ipi}% ({formatBRL(itemIpiValor(it))})
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-3">
-                        <span className="font-bold text-[#1B5E86]">
-                          {new Intl.NumberFormat('pt-BR', {
-                            style: 'currency',
-                            currency: 'BRL',
-                          }).format(it.valor_total)}
-                        </span>
+                        <div className="text-right">
+                          {/* [0.0.1337] VALOR TOTAL do item (qtd × unitário) ao lado do unitário */}
+                          <div className="font-bold text-[#1B5E86]">
+                            {new Intl.NumberFormat('pt-BR', {
+                              style: 'currency',
+                              currency: 'BRL',
+                            }).format(it.valor_total)}
+                          </div>
+                          {itemIpiValor(it) > 0 && (
+                            <div className="text-[11px] text-slate-500 font-semibold">
+                              + IPI {formatBRL(itemIpiValor(it))}
+                            </div>
+                          )}
+                        </div>
                         {!isViewingOnly && (
                           <Button
                             type="button"
@@ -1476,6 +1642,12 @@ export default function Compras() {
                       </div>
                     </div>
                   ))}
+                  {/* [0.0.1337] Somatório no final da listagem de itens */}
+                  <div className="flex items-center justify-end gap-4 p-2.5 bg-[#E3EEF6] rounded-xl border border-[#D6E3EE] text-xs font-extrabold text-[#1B5E86]">
+                    <span>TOTAL PRODUTOS: {formatBRL(totalsCalculados.produtos)}</span>
+                    <span>TOTAL IPI: {formatBRL(totalsCalculados.ipi)}</span>
+                    <span>TOTAL GERAL: {formatBRL(totalsCalculados.geral)}</span>
+                  </div>
                 </div>
               )}
             </div>

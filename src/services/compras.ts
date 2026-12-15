@@ -20,6 +20,10 @@ export interface CompraItem {
   unidade_medida?: string
   valor_unitario: number
   valor_total: number
+  /** [0.0.1337] IPI por item: alíquota em % (gravada no JSON do campo `itens`) */
+  ipi?: number
+  /** [0.0.1337] Valor do IPI em R$ (calculado no handleAddItem sobre valor_total) */
+  ipi_valor?: number
   patrimonio_id?: string
   patrimonio_nome?: string
   manutencao_id?: string
