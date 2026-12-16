@@ -42,15 +42,24 @@ import {
   // que só exporta buildWhatsAppHref) — era a causa do build quebrado da 0.0.1342.
   normalizeWhatsPhone,
 } from '@/lib/comprasPrint'
-import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import { compraDateToInput } from '@/services/compras'
+// [0.0.1344] Limpa caracteres problemáticos do WhatsApp (aspas tipográficas)
+// da mensagem curta que acompanha o PDF anexado.
+import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+// [0.0.1344] Envio do modal vai como PDF da ficha (anexo) + mensagem curta —
+// mesmo mecanismo dos envios com PDF da PS/OS (withdrawalHistorySend).
+import {
+  buildCompraFichaPdf,
+  buildCompraSendShortMessage,
+  deliverCompraPdfWhatsApp,
+  deliverCompraPdfEmail,
+} from '@/lib/compraSendPdf'
 import type { ClientRecipientOption } from '@/lib/clientRecipients'
 import {
   SendRecipientModal,
   type SendChannel,
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
-import { getPreferredEmailClient, openEmailComposer } from '@/components/EmailClientChoiceModal'
 import { Bold, Pencil } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 
@@ -935,6 +944,13 @@ export default function Compras() {
 
   // [0.0.1339] onSend do SendRecipientModal: WhatsApp (wa.me) ou e-mail (composer
   // preferido do usuário), com cópias marcadas — mesmo padrão dos envios de PS/OS.
+  // [0.0.1344] onSend do SendRecipientModal: WhatsApp e e-mail levam o PDF da
+  // ficha de compra (o MESMO documento do botão GERAR PDF da listagem) anexado,
+  // com mensagem CURTA de acompanhamento — nunca mais o corpo longo em texto.
+  // Mecanismo idêntico aos envios com PDF da PS/OS (withdrawalHistorySend):
+  //  - WhatsApp: Web Share nível 2 (mensagem + arquivo juntos); sem suporte,
+  //    wa.me com o texto + PDF baixado para anexo manual.
+  //  - E-mail: composer preferido do usuário + PDF baixado para anexo.
   const handleCompraSend = async (
     channel: SendChannel,
     recipient: string,
@@ -943,7 +959,9 @@ export default function Compras() {
     try {
       const record = buildCompraFromForm()
       const codigo = (record.codigo_sequencial || 'NOVA COMPRA').trim()
-      const body = sanitizeWhatsAppBody(await buildCompraWhatsAppBody(record))
+      const { bytes, filename } = await buildCompraFichaPdf(record)
+      const shortMessage = sanitizeWhatsAppBody(buildCompraSendShortMessage(record))
+      const subject = `FICHA DE COMPRA ${codigo}`
 
       if (channel === 'whatsapp') {
         const tel = normalizeWhatsPhone(recipient)
@@ -955,17 +973,23 @@ export default function Compras() {
           })
           return
         }
-        window.open(`https://wa.me/${tel}?text=${encodeURIComponent(body)}`, '_blank', 'noopener')
+        // Destinatário principal: mensagem + PDF JUNTOS (com cópia da folha de
+        // compartilhamento para os destinatários marcados).
+        await deliverCompraPdfWhatsApp(bytes, filename, shortMessage, tel)
         const copies = (extras?.copyRecipients || [])
           .map((c) => normalizeWhatsPhone(c.whatsapp || ''))
           .filter(Boolean)
           .filter((t) => t !== tel)
-        copies.forEach((t) =>
-          window.open(`https://wa.me/${t}?text=${encodeURIComponent(body)}`, '_blank', 'noopener'),
-        )
+        for (const copyTel of copies) {
+          try {
+            await deliverCompraPdfWhatsApp(bytes, filename, shortMessage, copyTel)
+          } catch {
+            /* cópia falhou — envio principal segue */
+          }
+        }
         toast({
           title: 'WHATSAPP ABERTO',
-          description: `FICHA DE COMPRA ${codigo} CARREGADA NO WHATSAPP.`,
+          description: `FICHA DE COMPRA ${codigo} EM PDF PREPARADA NO WHATSAPP (ANEXO ${filename}).`,
         })
       } else {
         if (!recipient) {
@@ -981,16 +1005,16 @@ export default function Compras() {
           .filter(Boolean)
           .filter((e) => e.toLowerCase() !== recipient.toLowerCase())
           .join(',')
-        const preferred = getPreferredEmailClient()
-        openEmailComposer(
-          preferred || 'desktop',
+        deliverCompraPdfEmail(
+          bytes,
+          filename,
+          subject,
+          shortMessage,
           ccList ? `${recipient},${ccList}` : recipient,
-          `FICHA DE COMPRA ${codigo}`,
-          body.replace(/\*/g, ''),
         )
         toast({
           title: 'E-MAIL PREPARADO',
-          description: `FICHA DE COMPRA ${codigo} CARREGADA NO E-MAIL.`,
+          description: `FICHA DE COMPRA ${codigo} CARREGADA NO E-MAIL — PDF ${filename} BAIXADO PARA ANEXAR.`,
         })
       }
       setSendModalOpen(false)
@@ -998,7 +1022,7 @@ export default function Compras() {
       console.error('Erro no envio da compra:', e)
       toast({
         title: 'ERRO NO ENVIO',
-        description: 'NÃO FOI POSSÍVEL MONTAR A MENSAGEM DA COMPRA.',
+        description: 'NÃO FOI POSSÍVEL GERAR O PDF DA FICHA DE COMPRA.',
         variant: 'destructive',
       })
     }
@@ -2222,10 +2246,10 @@ export default function Compras() {
         </DialogContent>
       </Dialog>
 
-      {/* [0.0.1343] MODAL DE ENVIO DA COMPRA — mesmo componente dos fluxos de PS e OS:
+      {/* [0.0.1344] MODAL DE ENVIO DA COMPRA — mesmo componente dos fluxos de PS e OS:
           escolha de canal (WhatsApp/E-mail), destinatário do fornecedor e cópias.
-          O corpo sai do MESMO builder do botão WhatsApp da listagem
-          (buildCompraWhatsAppBody, com itens/valores/IPI/totais e padrão MRT). */}
+          O envio sai como PDF DA FICHA DE COMPRA (o mesmo documento do botão
+          GERAR PDF da listagem) anexado + mensagem CURTA de acompanhamento. */}
       <SendRecipientModal
         open={sendModalOpen}
         onOpenChange={setSendModalOpen}
