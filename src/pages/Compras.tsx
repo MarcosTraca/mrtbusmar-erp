@@ -415,6 +415,8 @@ export default function Compras() {
     setMaintenanceRecordId(record.maintenance_record || '')
 
     setItens(Array.isArray(record.itens) ? record.itens : [])
+    // [0.0.1338] Sempre abre o formulário de itens em modo ADICIONAR
+    setEditingItemId(null)
     setItemDescricao('')
     setItemQtd('1')
     setItemUnidade('UN')
