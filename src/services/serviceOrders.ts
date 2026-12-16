@@ -1380,8 +1380,20 @@ export function buildOrderFinishedMessageBody(
   // [0.0.1331] {numero_ps}: o MESMO número da proposta vinculada, já rotulado "PS nº ..." —
   // usado pelo dizeres (os_finalizada_notificacao) na linha "Proposta de serviço:", para não
   // herdar o rótulo "OS nº" do {numero} puro (que continua sendo sempre o número da OS).
-  const refProposalRaw = String(order.ref_proposal_number || '').trim()
-  const refProposalMatch = refProposalRaw.match(/(\d+)\s*\/\s*(\d+)/)
+  let refProposalRaw = String(order.ref_proposal_number || '').trim()
+  // [0.0.1351] Fallback: nem toda OS gravada tem ref_proposal_number (ex.: OS 1181/26
+  // estava vazia e a notificação saía sem a linha da proposta). O espelho PS→OS
+  // (createMirrorServiceOrder) grava description = "MRT BUSMAR - Prop. Serv nº PS nº X/YY";
+  // o número extraído daí é usado quando o campo dedicado está vazio.
+  if (!refProposalRaw) {
+    const descMatch = String(order.description || '').match(
+      /Prop\.?\s*Serv\.?\s*n?[ºo°]?\s*(\d+\s*\/\s*\d{2,4})/i,
+    )
+    if (descMatch) {
+      refProposalRaw = descMatch[1].replace(/\s+/g, '')
+    }
+  }
+  const refProposalMatch = refProposalRaw.match(/(\d+)\s*\/\s*(\d{2,4})/)
   const proposalRefLabel = refProposalMatch
     ? `PS nº ${refProposalMatch[1]}/${refProposalMatch[2]}`
     : refProposalRaw

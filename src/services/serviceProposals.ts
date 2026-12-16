@@ -3609,8 +3609,22 @@ export function buildProposalMessageBody(
     : `Proposta de Serviço ${officialNum} - MRT Busmar`
 
   let body = ''
-  if (customTemplate) {
-    let tpl = customTemplate
+  // [0.0.1351] Blindagem do reenvio da PS: se o template injetado for o aviso de
+  // MATERIAL FINALIZADO (os_finalizada_notificacao — texto de OS concluída, marcador
+  // {numero_ps}), ele é DESCARTADO e o corpo volta ao padrão da proposta (status da
+  // proposta + link de confirmação de recebimento embaixo). O reenvio da PS NUNCA
+  // sai com o texto de material finalizado, venha o template de onde vier.
+  let proposalTemplate = customTemplate
+  if (
+    proposalTemplate &&
+    (/\{numero_ps\}/i.test(proposalTemplate) ||
+      /FINALIZADA/i.test(proposalTemplate) ||
+      /material está disponível para ser retirado/i.test(proposalTemplate))
+  ) {
+    proposalTemplate = ''
+  }
+  if (proposalTemplate) {
+    let tpl = proposalTemplate
       .replace(/valor do material/gi, '')
       .replace(/material fornecido com certificado de qualidade de usina\.?/gi, '')
       .replace(/material fornecido com certificado de qualidade\.?/gi, '')
