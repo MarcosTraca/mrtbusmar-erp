@@ -28,6 +28,8 @@ export interface CompanyProfileModel extends RecordModel {
   operating_hours?: string
   /** 0.0.1086 — Link de avaliação do Google usado pelo botão "Avalie no Google" da PS/OS pública */
   google_review_url?: string
+  /** Horário de entrega/retirada de mercadoria (texto livre) — usado nos envios de PS/OS e material finalizado */
+  pickup_hours?: string
 }
 
 /** Link fixo usado como fallback quando o campo da empresa está vazio (0.0.1086) */
