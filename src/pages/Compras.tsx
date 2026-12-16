@@ -38,6 +38,9 @@ import {
   formatBRL,
   itemIpiValor,
   buildCompraWhatsAppBody,
+  // [0.0.1343] normalizeWhatsPhone vive em comprasPrint (não em whatsappPhoneLink,
+  // que só exporta buildWhatsAppHref) — era a causa do build quebrado da 0.0.1342.
+  normalizeWhatsPhone,
 } from '@/lib/comprasPrint'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import { compraDateToInput } from '@/services/compras'
@@ -48,7 +51,6 @@ import {
   type SendExtrasPayload,
 } from '@/components/SendRecipientModal'
 import { getPreferredEmailClient, openEmailComposer } from '@/components/EmailClientChoiceModal'
-import { normalizeWhatsPhone } from '@/lib/whatsappPhoneLink'
 import { Bold, Pencil } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 
@@ -955,7 +957,7 @@ export default function Compras() {
         }
         window.open(`https://wa.me/${tel}?text=${encodeURIComponent(body)}`, '_blank', 'noopener')
         const copies = (extras?.copyRecipients || [])
-          .map((c) => normalizeWhatsPhone(c.whatsapp || c.phone || ''))
+          .map((c) => normalizeWhatsPhone(c.whatsapp || ''))
           .filter(Boolean)
           .filter((t) => t !== tel)
         copies.forEach((t) =>
@@ -2219,6 +2221,24 @@ export default function Compras() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* [0.0.1343] MODAL DE ENVIO DA COMPRA — mesmo componente dos fluxos de PS e OS:
+          escolha de canal (WhatsApp/E-mail), destinatário do fornecedor e cópias.
+          O corpo sai do MESMO builder do botão WhatsApp da listagem
+          (buildCompraWhatsAppBody, com itens/valores/IPI/totais e padrão MRT). */}
+      <SendRecipientModal
+        open={sendModalOpen}
+        onOpenChange={setSendModalOpen}
+        title={`ENVIAR COMPRA ${(codigoSequencial || '').toUpperCase()}`}
+        description="ESCOLHA O CANAL E O DESTINATÁRIO — CAMPOS EDITÁVEIS"
+        enableExtras={false}
+        docFormat="link"
+        clientRecipients={fornecedorRecipientOptions}
+        copyRecipients={fornecedorRecipientOptions}
+        defaultPhone={fornecedorDefaultPhone}
+        defaultEmail={fornecedorDefaultEmail}
+        onSend={handleCompraSend}
+      />
 
       {/* MODAL DECISÃO (APROVAR / RECUSAR) */}
       <Dialog open={decisionModalOpen} onOpenChange={setDecisionModalOpen}>
