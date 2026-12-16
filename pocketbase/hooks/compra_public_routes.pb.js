@@ -73,15 +73,13 @@ const registerCompraPublicRoutes = () => {
             logo_url: (() => {
               const logo = pick(company, 'logo')
               if (!logo) return ''
+              // Mesmo padrão dos hooks existentes: $app.settings().meta.appURL
+              // (company.baseUrl() NÃO existe na VM Goja — 0.0.1347).
               try {
+                const appUrl = String($app.settings().meta.appURL || '').replace(/\/+$/, '')
+                if (!appUrl) return ''
                 return (
-                  company.baseUrl() +
-                  '/api/files/' +
-                  company.collectionId +
-                  '/' +
-                  company.id +
-                  '/' +
-                  logo
+                  appUrl + '/api/files/' + company.collection().id + '/' + company.id + '/' + logo
                 )
               } catch (_) {
                 return ''
