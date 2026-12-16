@@ -84,6 +84,7 @@ import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import VisualizacaoPropostaPublica from '@/pages/VisualizacaoPropostaPublica'
 import VisualizacaoOSPublica from '@/pages/VisualizacaoOSPublica'
 import VisualizacaoNotaPublica from '@/pages/VisualizacaoNotaPublica'
+import VisualizacaoCompraPublica from '@/pages/VisualizacaoCompraPublica'
 import ShortLinkRedirect from '@/pages/ShortLinkRedirect'
 import Busca from '@/pages/Busca'
 import PontoKiosk from '@/pages/PontoKiosk'
@@ -163,6 +164,9 @@ function AppRoutes() {
 
         {/* Rota pública de visualização + confirmação de recebimento da NOTA FISCAL (0.0.950, Etapa 3) */}
         <Route path="/nota/:token" element={<VisualizacaoNotaPublica />} />
+
+        {/* Rota pública de visualização da FICHA DE COMPRA via link compartilhável (0.0.1346) */}
+        <Route path="/compra/:token" element={<VisualizacaoCompraPublica />} />
 
         {/* Rotas públicas CURTAS de confirmação por WhatsApp (0.0.733):
             /a/<token> → /p/<token>?acao=aprovar&canal=whatsapp

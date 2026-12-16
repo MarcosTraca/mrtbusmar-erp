@@ -70,6 +70,8 @@ export interface CompraRecord {
   observacoes?: string
   /** [0.0.1338] Observações em NEGrito (escolha gravada; impressão em negrito é a parte 2) */
   observacoes_negrito?: boolean
+  /** [0.0.1346] Token do LINK PÚBLICO da ficha (página /compra/:token, sem login) */
+  share_token?: string
   numero_nf?: string
   anexos?: string[]
 

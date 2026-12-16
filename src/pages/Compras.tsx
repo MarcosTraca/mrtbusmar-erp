@@ -46,14 +46,11 @@ import { compraDateToInput } from '@/services/compras'
 // [0.0.1344] Limpa caracteres problemáticos do WhatsApp (aspas tipográficas)
 // da mensagem curta que acompanha o PDF anexado.
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
-// [0.0.1344] Envio do modal vai como PDF da ficha (anexo) + mensagem curta —
-// mesmo mecanismo dos envios com PDF da PS/OS (withdrawalHistorySend).
-import {
-  buildCompraFichaPdf,
-  buildCompraSendShortMessage,
-  deliverCompraPdfWhatsApp,
-  deliverCompraPdfEmail,
-} from '@/lib/compraSendPdf'
+// [0.0.1346] Envio do modal vai como LINK PÚBLICO da ficha (página /compra/:token,
+// sem login) na mensagem — mesma mecânica da OS concluída (0.0.1161) e do material
+// finalizado (0.0.1294). O PDF continua existindo apenas nos botões IMPRIMIR/GERAR PDF.
+import { ensureCompraShareToken } from '@/lib/compraPublicLink'
+import { buildCompraLinkMessage } from '@/lib/compraLinkMessage'
 import type { ClientRecipientOption } from '@/lib/clientRecipients'
 import {
   SendRecipientModal,
@@ -942,15 +939,12 @@ export default function Compras() {
     return sup?.email || ''
   }, [fornecedorContato, fornecedorId, suppliers])
 
-  // [0.0.1339] onSend do SendRecipientModal: WhatsApp (wa.me) ou e-mail (composer
-  // preferido do usuário), com cópias marcadas — mesmo padrão dos envios de PS/OS.
-  // [0.0.1344] onSend do SendRecipientModal: WhatsApp e e-mail levam o PDF da
-  // ficha de compra (o MESMO documento do botão GERAR PDF da listagem) anexado,
-  // com mensagem CURTA de acompanhamento — nunca mais o corpo longo em texto.
-  // Mecanismo idêntico aos envios com PDF da PS/OS (withdrawalHistorySend):
-  //  - WhatsApp: Web Share nível 2 (mensagem + arquivo juntos); sem suporte,
-  //    wa.me com o texto + PDF baixado para anexo manual.
-  //  - E-mail: composer preferido do usuário + PDF baixado para anexo.
+  // [0.0.1346] onSend do SendRecipientModal: WhatsApp (wa.me) e e-mail levam a
+  // MENSAGEM com o LINK PÚBLICO da ficha de compra (página /compra/:token, sem
+  // login) — mesma mecânica do envio da OS concluída (0.0.1161) e do material
+  // finalizado (0.0.1294). O token é gerado uma vez e persistido na compra
+  // (ensureCompraShareToken), então o link continua abrindo após recarregar.
+  // IMPRIMIR e GERAR PDF da listagem/modal seguem gerando o PDF como estavam.
   const handleCompraSend = async (
     channel: SendChannel,
     recipient: string,
@@ -959,8 +953,16 @@ export default function Compras() {
     try {
       const record = buildCompraFromForm()
       const codigo = (record.codigo_sequencial || 'NOVA COMPRA').trim()
-      const { bytes, filename } = await buildCompraFichaPdf(record)
-      const shortMessage = sanitizeWhatsAppBody(buildCompraSendShortMessage(record))
+      if (!editingId) {
+        toast({
+          title: 'SALVE A COMPRA ANTES DE ENVIAR',
+          description: 'O LINK PÚBLICO DA FICHA EXIGE O REGISTRO JÁ GRAVADO NO SISTEMA.',
+          variant: 'destructive',
+        })
+        return
+      }
+      const token = await ensureCompraShareToken(editingId)
+      const message = sanitizeWhatsAppBody(buildCompraLinkMessage(record, token))
       const subject = `FICHA DE COMPRA ${codigo}`
 
       if (channel === 'whatsapp') {
@@ -973,23 +975,31 @@ export default function Compras() {
           })
           return
         }
-        // Destinatário principal: mensagem + PDF JUNTOS (com cópia da folha de
-        // compartilhamento para os destinatários marcados).
-        await deliverCompraPdfWhatsApp(bytes, filename, shortMessage, tel)
+        window.open(
+          `https://wa.me/${tel}?text=${encodeURIComponent(message)}`,
+          '_blank',
+          'noopener',
+        )
+        // Cópias marcadas recebem a MESMA mensagem com o link (cada número abre
+        // sua própria aba — mesmo comportamento das cópias da PS/OS).
         const copies = (extras?.copyRecipients || [])
           .map((c) => normalizeWhatsPhone(c.whatsapp || ''))
           .filter(Boolean)
           .filter((t) => t !== tel)
         for (const copyTel of copies) {
           try {
-            await deliverCompraPdfWhatsApp(bytes, filename, shortMessage, copyTel)
+            window.open(
+              `https://wa.me/${copyTel}?text=${encodeURIComponent(message)}`,
+              '_blank',
+              'noopener',
+            )
           } catch {
             /* cópia falhou — envio principal segue */
           }
         }
         toast({
           title: 'WHATSAPP ABERTO',
-          description: `FICHA DE COMPRA ${codigo} EM PDF PREPARADA NO WHATSAPP (ANEXO ${filename}).`,
+          description: `FICHA DE COMPRA ${codigo} COM O LINK PÚBLICO PREPARADA NO WHATSAPP.`,
         })
       } else {
         if (!recipient) {
@@ -1005,16 +1015,13 @@ export default function Compras() {
           .filter(Boolean)
           .filter((e) => e.toLowerCase() !== recipient.toLowerCase())
           .join(',')
-        deliverCompraPdfEmail(
-          bytes,
-          filename,
-          subject,
-          shortMessage,
-          ccList ? `${recipient},${ccList}` : recipient,
-        )
+        const mailtoUrl = `mailto:${encodeURIComponent(recipient)}${
+          ccList ? `?cc=${encodeURIComponent(ccList)}` : ''
+        }&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`
+        window.location.href = mailtoUrl
         toast({
           title: 'E-MAIL PREPARADO',
-          description: `FICHA DE COMPRA ${codigo} CARREGADA NO E-MAIL — PDF ${filename} BAIXADO PARA ANEXAR.`,
+          description: `FICHA DE COMPRA ${codigo} CARREGADA NO E-MAIL COM O LINK PÚBLICO.`,
         })
       }
       setSendModalOpen(false)
@@ -1022,7 +1029,7 @@ export default function Compras() {
       console.error('Erro no envio da compra:', e)
       toast({
         title: 'ERRO NO ENVIO',
-        description: 'NÃO FOI POSSÍVEL GERAR O PDF DA FICHA DE COMPRA.',
+        description: 'NÃO FOI POSSÍVEL PREPARAR O ENVIO COM O LINK PÚBLICO DA FICHA DE COMPRA.',
         variant: 'destructive',
       })
     }
@@ -2246,10 +2253,10 @@ export default function Compras() {
         </DialogContent>
       </Dialog>
 
-      {/* [0.0.1344] MODAL DE ENVIO DA COMPRA — mesmo componente dos fluxos de PS e OS:
+      {/* [0.0.1346] MODAL DE ENVIO DA COMPRA — mesmo componente dos fluxos de PS e OS:
           escolha de canal (WhatsApp/E-mail), destinatário do fornecedor e cópias.
-          O envio sai como PDF DA FICHA DE COMPRA (o mesmo documento do botão
-          GERAR PDF da listagem) anexado + mensagem CURTA de acompanhamento. */}
+          O envio sai como LINK PÚBLICO da ficha de compra na mensagem (página
+          /compra/:token, sem login) — IMPRIMIR/GERAR PDF seguem com o PDF. */}
       <SendRecipientModal
         open={sendModalOpen}
         onOpenChange={setSendModalOpen}
