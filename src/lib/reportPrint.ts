@@ -5,7 +5,7 @@
  *  - Imprimir: janela nova com cabeçalho azul institucional (#2070A0, letra branca),
  *    título do relatório, período filtrado e a tabela como exibida.
  */
-import { exportFilteredListToPdf } from '@/lib/listPdfExport'
+import { exportFilteredListToPdf, buildFilteredListPdfBytes } from '@/lib/listPdfExport'
 import { getCompanyProfile, getCompanyLogoUrl } from '@/services/companyProfile'
 import { formatDate2Digits } from '@/lib/formatters'
 
@@ -68,6 +68,32 @@ export async function exportReportToPdf<T>(opts: ReportPrintOptions<T>): Promise
       align: opts.columns[s.colIndex ?? opts.columns.length - 1]?.align,
     })),
     // [0.0.1329] nota de rodapé (ex.: legenda "M = MATRIZ · F = FILIAL")
+    footerNote: opts.footerNote,
+  })
+}
+
+/** [0.0.1345] Mesma engine do exportReportToPdf, mas devolve os BYTES puros +
+ * nome de arquivo em vez de baixar — usado pelo envio da ficha de compra
+ * (compraSendPdf) para anexar EXATAMENTE o mesmo documento do GERAR PDF. */
+export async function buildReportPdfBytes<T>(opts: ReportPrintOptions<T>): Promise<Uint8Array> {
+  return buildFilteredListPdfBytes<T>({
+    title: opts.title,
+    subtitle: opts.subtitle,
+    filename: opts.filename,
+    rows: opts.rows,
+    rowKey: opts.rowKey,
+    columns: opts.columns.map((c) => ({
+      header: c.header,
+      width: c.width ?? Math.max(40, c.header.length * 6 + (c.align === 'right' ? 40 : 90)),
+      align: c.align,
+      value: c.value,
+    })),
+    summaryRows: opts.summaryRows?.map((s) => ({
+      label: s.label,
+      value: s.value,
+      colIndex: s.colIndex ?? opts.columns.length - 1,
+      align: opts.columns[s.colIndex ?? opts.columns.length - 1]?.align,
+    })),
     footerNote: opts.footerNote,
   })
 }

@@ -45,7 +45,8 @@ interface ListPdfSummaryRow {
 interface ListPdfOptions<T> {
   title: string
   subtitle?: string
-  filename: string
+  /** [0.0.1345] Opcional no modo BYTES: quem só gera os bytes pode nomear depois */
+  filename?: string
   rows: T[]
   columns: ListColumn<T>[]
   rowKey: (row: T, index: number) => string
@@ -75,6 +76,16 @@ function triggerDownload(pdfBytes: Uint8Array, filename: string): void {
  * [0.0.1303] summaryRows: linhas de somatório (TOTAL CONSOLIDADO) após a tabela.
  */
 export async function exportFilteredListToPdf<T>(opts: ListPdfOptions<T>): Promise<void> {
+  const pdfBytes = await buildFilteredListPdfBytes(opts)
+  triggerDownload(pdfBytes, opts.filename!)
+}
+
+/**
+ * [0.0.1345] Mesma engine do exportFilteredListToPdf, mas devolve os BYTES puros
+ * + nome de arquivo em vez de baixar — usado pelo envio da ficha de compra
+ * (compraSendPdf) para anexar EXATAMENTE o mesmo documento do GERAR PDF.
+ */
+export async function buildFilteredListPdfBytes<T>(opts: ListPdfOptions<T>): Promise<Uint8Array> {
   const doc = new SimplePdfDocument('landscape')
   const marginX = 32
   const contentWidth = doc.pageWidth - marginX * 2
@@ -308,31 +319,34 @@ export async function exportFilteredListToPdf<T>(opts: ListPdfOptions<T>): Promi
     currentY += opts.subValue ? 24 : 17
   })
 
-  // [0.0.1303] Somatório (TOTAL CONSOLIDADO): linha destacada após a tabela,
+  // [0.0.1303] Somatório (TOTAL CONSOLIDADO): linhas destacadas após a tabela,
   // mesmo padrão do <tfoot> da tela. Quebra página antes se não couber.
+  // [0.0.1345] CADA linha de somatório em sua PRÓPRIA faixa de 20pt — antes,
+  // todas eram desenhadas na MESMA coordenada Y (uma faixa única de 20pt) e os
+  // textos de TOTAL PRODUTOS / TOTAL IPI / TOTAL GERAL ficavam sobrepostos.
   if (opts.summaryRows && opts.summaryRows.length > 0) {
-    if (currentY + 22 > bottomLimit) {
-      doc.addPage()
-      currentY = 36
-    }
-    doc.drawRect({
-      x: marginX,
-      y: currentY,
-      width: contentWidth,
-      height: 20,
-      fillColor: COLOR_BG_LIGHT,
-      strokeColor: COLOR_BLUE,
-      lineWidth: 1,
-    })
-    doc.drawLine({
-      x1: marginX,
-      y1: currentY + 20,
-      x2: marginX + contentWidth,
-      y2: currentY + 20,
-      color: COLOR_BLUE,
-      lineWidth: 1.5,
-    })
     for (const s of opts.summaryRows) {
+      if (currentY + 22 > bottomLimit) {
+        doc.addPage()
+        currentY = 36
+      }
+      doc.drawRect({
+        x: marginX,
+        y: currentY,
+        width: contentWidth,
+        height: 20,
+        fillColor: COLOR_BG_LIGHT,
+        strokeColor: COLOR_BLUE,
+        lineWidth: 1,
+      })
+      doc.drawLine({
+        x1: marginX,
+        y1: currentY + 20,
+        x2: marginX + contentWidth,
+        y2: currentY + 20,
+        color: COLOR_BLUE,
+        lineWidth: 1.5,
+      })
       const col = colX[Math.min(s.colIndex, colX.length - 1)]
       const isRight = (s.align || 'right') === 'right'
       const labelX = isRight ? marginX + 6 : col.x + 4
@@ -352,8 +366,8 @@ export async function exportFilteredListToPdf<T>(opts: ListPdfOptions<T>): Promi
         font: 'F2',
         color: COLOR_DARK,
       })
+      currentY += 20
     }
-    currentY += 20
   }
 
   // [0.0.1329] Nota de rodapé (legenda, ex.: "M = MATRIZ · F = FILIAL")
@@ -373,7 +387,7 @@ export async function exportFilteredListToPdf<T>(opts: ListPdfOptions<T>): Promi
     currentY += 14
   }
 
-  triggerDownload(doc.buildPdf(), opts.filename)
+  return doc.buildPdf()
 }
 
 /**

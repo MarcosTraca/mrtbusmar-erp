@@ -13,6 +13,7 @@
 import {
   printReport,
   exportReportToPdf,
+  buildReportPdfBytes,
   type ReportPrintColumn,
   type ReportPrintSummaryRow,
 } from '@/lib/reportPrint'
@@ -103,30 +104,38 @@ function compraFooterNote(r: CompraRecord): string {
 
 /** Imprime a ficha da compra (janela de impressão, cabeçalho padrão MRT Busmar). */
 export async function printCompraFicha(record: CompraRecord): Promise<void> {
-  await printReport<CompraItem>({
+  await printReport<CompraItem>(compraFichaPrintOptions(record))
+}
+
+/** [0.0.1345] Opções do impresso/PDF da FICHA — ÚNICA fonte dos 3 consumidores
+ * (IMPRIMIR e GERAR PDF da listagem/cards e o PDF anexado no envio do modal de
+ * edição, via compraSendPdf): o documento do envio é EXATAMENTE o do GERAR PDF. */
+export function compraFichaPrintOptions(record: CompraRecord) {
+  return {
     title: `FICHA DE COMPRA — ${record.codigo_sequencial || 'CMP'}`,
     subtitle: compraSubtitle(record),
     filename: `COMPRA_${(record.codigo_sequencial || 'CMP').replace(/[^\w-]/g, '')}`,
     rows: Array.isArray(record.itens) ? record.itens : [],
-    rowKey: (it, i) => it.id || String(i),
+    rowKey: (it: CompraItem, i: number) => it.id || String(i),
     columns: FICHA_COLUMNS,
     summaryRows: compraSummaryRows(record),
     footerNote: compraFooterNote(record),
-  })
+  }
 }
 
 /** Gera o PDF da ficha da compra (mesma engine do cabeçalho azul institucional). */
 export async function pdfCompraFicha(record: CompraRecord): Promise<void> {
-  await exportReportToPdf<CompraItem>({
-    title: `FICHA DE COMPRA — ${record.codigo_sequencial || 'CMP'}`,
-    subtitle: compraSubtitle(record),
-    filename: `COMPRA_${(record.codigo_sequencial || 'CMP').replace(/[^\w-]/g, '')}`,
-    rows: Array.isArray(record.itens) ? record.itens : [],
-    rowKey: (it, i) => it.id || String(i),
-    columns: FICHA_COLUMNS,
-    summaryRows: compraSummaryRows(record),
-    footerNote: compraFooterNote(record),
-  })
+  await exportReportToPdf<CompraItem>(compraFichaPrintOptions(record))
+}
+
+/** [0.0.1345] PDF da ficha da compra como BYTES + nome de arquivo (para anexo
+ * no envio do modal de edição) — MESMO documento do GERAR PDF da listagem. */
+export async function buildCompraFichaPdfBytes(
+  record: CompraRecord,
+): Promise<{ bytes: Uint8Array; filename: string }> {
+  const opts = compraFichaPrintOptions(record)
+  const bytes = await buildReportPdfBytes<CompraItem>(opts)
+  return { bytes, filename: `${opts.filename}.pdf` }
 }
 
 /** Corpo da mensagem de WhatsApp da compra, com o cabeçalho padrão MRT Busmar. */
