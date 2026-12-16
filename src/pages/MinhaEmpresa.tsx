@@ -49,6 +49,8 @@ export function MinhaEmpresa() {
   const [email, setEmail] = useState('')
   const [website, setWebsite] = useState('')
   const [operatingHours, setOperatingHours] = useState('')
+  // 0.0.1354 — Horário de entrega/retirada de mercadoria (campo pickup_hours)
+  const [pickupHours, setPickupHours] = useState('')
   // 0.0.1086 — Link de avaliação do Google (botão "Avalie no Google" da PS/OS pública)
   const [googleReviewUrl, setGoogleReviewUrl] = useState('')
 
@@ -83,6 +85,7 @@ export function MinhaEmpresa() {
           setEmail(p.email || '')
           setWebsite(p.website || '')
           setOperatingHours(p.operating_hours || '')
+          setPickupHours(p.pickup_hours || '')
           setGoogleReviewUrl(p.google_review_url || '')
 
           const currentLogo = getCompanyLogoUrl(p)
@@ -259,6 +262,7 @@ export function MinhaEmpresa() {
         email: email.trim().toLowerCase(),
         website: website.trim(),
         operating_hours: operatingHours.trim(),
+        pickup_hours: pickupHours.trim(),
         google_review_url: googleReviewUrl.trim(),
       }
 
@@ -773,6 +777,25 @@ export function MinhaEmpresa() {
               <p className="text-[10px] text-[#6E7A68]">
                 Texto opcional exibido no envio da proposta/OS (quando marcado em ENVIAR). Se ficar
                 vazio, o bloco não é enviado.
+              </p>
+            </div>
+
+            {/* 0.0.1354 — Horário de entrega/retirada de mercadoria (pickup_hours) */}
+            <div className="md:col-span-12 space-y-1.5">
+              <Label htmlFor="comp_pickup_hours" className="text-xs font-semibold text-[#22301E]">
+                Horário de Entrega/Retirada de Mercadoria
+              </Label>
+              <Input
+                id="comp_pickup_hours"
+                type="text"
+                placeholder="Ex.: SEGUNDA A SEXTA — DAS 08:10 ÀS 11:30 E DAS 12:10 ÀS 17H"
+                value={pickupHours}
+                onChange={(e) => setPickupHours(e.target.value)}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs uppercase"
+              />
+              <p className="text-[10px] text-[#6E7A68]">
+                Texto exibido no bloco de entrega/retirada dos envios (PS/OS). Se ficar vazio, é
+                usado o padrão da empresa.
               </p>
             </div>
           </div>
