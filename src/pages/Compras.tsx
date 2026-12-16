@@ -37,20 +37,21 @@ import {
   getCompraTotals,
   formatBRL,
   itemIpiValor,
-  buildCompraWhatsAppBody,
   // [0.0.1343] normalizeWhatsPhone vive em comprasPrint (não em whatsappPhoneLink,
   // que só exporta buildWhatsAppHref) — era a causa do build quebrado da 0.0.1342.
   normalizeWhatsPhone,
 } from '@/lib/comprasPrint'
 import { compraDateToInput } from '@/services/compras'
-// [0.0.1344] Limpa caracteres problemáticos do WhatsApp (aspas tipográficas)
-// da mensagem curta que acompanha o PDF anexado.
-import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
-// [0.0.1346] Envio do modal vai como LINK PÚBLICO da ficha (página /compra/:token,
-// sem login) na mensagem — mesma mecânica da OS concluída (0.0.1161) e do material
-// finalizado (0.0.1294). O PDF continua existindo apenas nos botões IMPRIMIR/GERAR PDF.
+// [0.0.1349] Envio da ficha por WhatsApp/e-mail (LISTAGEM e MODAL) usa o MESMO
+// MODELO CURTO COM LINK da PS/OS: buildCompraLinkMessage (fonte única, em
+// compraLinkMessage.ts) monta a mensagem com o link público /compra/:token.
+// O PDF continua existindo apenas nos botões IMPRIMIR/GERAR PDF.
 import { ensureCompraShareToken } from '@/lib/compraPublicLink'
-import { buildCompraLinkMessage } from '@/lib/compraLinkMessage'
+import {
+  buildCompraLinkMessage,
+  getCompraColaboradorAssinatura,
+  type CompraColaboradorAssinatura,
+} from '@/lib/compraLinkMessage'
 import type { ClientRecipientOption } from '@/lib/clientRecipients'
 import {
   SendRecipientModal,
@@ -835,11 +836,16 @@ export default function Compras() {
         record.fornecedor_contato || sup?.whatsapp || sup?.phone || sup?.contact_person || ''
       const phone = extractPhoneFromContact(contato) || contato
 
-      const sent = await openCompraWhatsApp(record, phone)
-      if (!sent) {
-        // Sem telefone válido: abre WhatsApp sem destinatário com a mensagem pronta
-        const body = sanitizeWhatsAppBody(await buildCompraWhatsAppBody(record))
-        window.open(`https://wa.me/?text=${encodeURIComponent(body)}`, '_blank', 'noopener')
+      // [0.0.1349] Mesma mensagem curta com link do modal (fonte única).
+      const assinatura = await getCompraColaboradorAssinatura(user)
+      const token = record.share_token || record.id
+      const message = await buildCompraLinkMessage(record, token, 'whatsapp', assinatura)
+
+      if (normalizeWhatsPhone(phone)) {
+        const sent = await openCompraWhatsApp(record, phone, assinatura)
+        if (!sent) throw new Error('telefone inválido')
+      } else {
+        window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener')
         toast({
           title: 'TELEFONE DO FORNECEDOR NÃO ENCONTRADO',
           description:
@@ -962,7 +968,11 @@ export default function Compras() {
         return
       }
       const token = await ensureCompraShareToken(editingId)
-      const message = sanitizeWhatsAppBody(buildCompraLinkMessage(record, token))
+      // [0.0.1349] Fonte única: buildCompraLinkMessage (async) — WhatsApp sai
+      // com negrito *...* e o e-mail sem asteriscos; assinatura do colaborador
+      // logado (sellers + fallback na empresa).
+      const assinatura = await getCompraColaboradorAssinatura(user)
+      const message = await buildCompraLinkMessage(record, token, channel, assinatura)
       const subject = `FICHA DE COMPRA ${codigo}`
 
       if (channel === 'whatsapp') {

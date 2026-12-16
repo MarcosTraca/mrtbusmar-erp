@@ -7,8 +7,9 @@
  *   somatório final em três linhas: TOTAL PRODUTOS / TOTAL IPI / TOTAL GERAL.
  *   O campo `valor_total` da compra continua sendo a soma dos produtos
  *   (sem IPI) para não alterar financeiro/patrimônio existentes.
- * - WhatsApp monta o texto com o mesmo cabeçalho e abre o wa.me do contato
- *   do fornecedor (fluxo client-side, mesmo caminho dos envios de PS/OS).
+ * - [0.0.1349] WhatsApp/e-mail da LISTAGEM usam o MESMO MODELO CURTO COM LINK
+ *   do modal (buildCompraLinkMessage, em compraLinkMessage.ts) — sem texto
+ *   corrido de itens/totais.
  */
 import {
   printReport,
@@ -20,6 +21,9 @@ import {
 import type { CompraRecord, CompraItem } from '@/services/compras'
 import { getCompanyProfile } from '@/services/companyProfile'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+import { formatDate2Digits } from '@/lib/formatters'
+import { buildCompraLinkMessage, type CompraColaboradorAssinatura } from '@/lib/compraLinkMessage'
+import pb from '@/lib/pocketbase/client'
 
 export const formatBRL = (v?: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v) || 0)
@@ -135,7 +139,9 @@ export async function buildCompraFichaPdfBytes(
   return { bytes, filename: `${opts.filename}.pdf` }
 }
 
-/** Corpo da mensagem de WhatsApp da compra, com o cabeçalho padrão MRT Busmar. */
+/** [0.0.1349] Fallback LEGADO (só usado se a montagem do link falhar): corpo
+ * longo com itens/totais. Datas com formatDate2Digits — o PocketBase grava
+ * "2026-12-15 00:00:00.000Z" com ESPAÇO e split('T') não recorta. */
 export async function buildCompraWhatsAppBody(record: CompraRecord): Promise<string> {
   let header = 'MRT BUSMAR'
   try {
@@ -161,9 +167,7 @@ export async function buildCompraWhatsAppBody(record: CompraRecord): Promise<str
   lines.push(`*STATUS:* ${record.status} · *PRIORIDADE:* ${record.prioridade}`)
   lines.push(
     `*SOLICITANTE:* ${record.solicitante_nome || '—'}${
-      record.data_solicitacao
-        ? ` · *DATA:* ${record.data_solicitacao.split('T')[0].split('-').reverse().join('/')}`
-        : ''
+      record.data_solicitacao ? ` · *DATA:* ${formatDate2Digits(record.data_solicitacao)}` : ''
     }`,
   )
   if (record.forma_pagamento) lines.push(`*FORMA DE PAGAMENTO:* ${record.forma_pagamento}`)
@@ -201,12 +205,35 @@ export function extractPhoneFromContact(contact: string): string {
   return m ? m[0] : ''
 }
 
-/** Abre o WhatsApp (wa.me) com o corpo da ficha da compra. Retorna false se não houver telefone válido. */
-export async function openCompraWhatsApp(record: CompraRecord, phone: string): Promise<boolean> {
+/**
+ * [0.0.1349] Abre o WhatsApp (wa.me) da LISTAGEM com a MESMA mensagem curta
+ * com link do modal (fonte única: buildCompraLinkMessage). Se a montagem do
+ * link falhar (ex.: compra sem id gravado), cai no corpo legado completo.
+ */
+export async function openCompraWhatsApp(
+  record: CompraRecord,
+  phone: string,
+  assinatura?: CompraColaboradorAssinatura,
+): Promise<boolean> {
   const tel = normalizeWhatsPhone(phone)
   if (!tel) return false
-  // 0.0.1337: mesmo sanitizador dos envios de PS/OS — nunca deixa URL de logo/backend solta no corpo
-  const body = sanitizeWhatsAppBody(await buildCompraWhatsAppBody(record))
+  let body = ''
+  try {
+    const token = record.share_token || record.id
+    body = await buildCompraLinkMessage(record, token, 'whatsapp', assinatura)
+  } catch {
+    // 0.0.1337: mesmo sanitizador dos envios de PS/OS — nunca deixa URL de logo/backend solta no corpo
+    body = sanitizeWhatsAppBody(await buildCompraWhatsAppBody(record))
+  }
   window.open(`https://wa.me/${tel}?text=${encodeURIComponent(body)}`, '_blank', 'noopener')
   return true
+}
+
+/** [0.0.1349] Assinatura (nome + WhatsApp) do colaborador logado pelo authStore. */
+export async function getCompraAssinaturaLogado(): Promise<CompraColaboradorAssinatura> {
+  const user = pb.authStore?.isValid
+    ? (pb.authStore.record as { id?: string; email?: string; name?: string } | null)
+    : null
+  const { getCompraColaboradorAssinatura } = await import('@/lib/compraLinkMessage')
+  return getCompraColaboradorAssinatura(user)
 }

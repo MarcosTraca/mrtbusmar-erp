@@ -11,6 +11,7 @@ import { extractPhoneFromContact } from '@/lib/comprasPrint'
 import type { CompraRecord } from '@/services/compras'
 import type { SendChannel } from '@/components/SendRecipientModal'
 import { buildCompraPublicLink } from '@/lib/compraPublicLink'
+import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 
 export interface CompraColaboradorAssinatura {
   nome: string
@@ -110,6 +111,36 @@ export function buildCompraShortMessage(
   const zapLine = linhaWhatsapp(assinatura.whatsapp)
   if (zapLine) lines.push(zapLine)
   return lines.join('\n')
+}
+
+/**
+ * [0.0.1349] FONTE ÚNICA da mensagem de envio da ficha de compra (listagem e
+ * modal): monta a mensagem CURTA com o link público no modelo da PS/OS.
+ * - `channel` 'whatsapp' aplica negrito *...* e sanitiza o corpo;
+ * - 'email' devolve o texto sem asteriscos.
+ * - `assinatura` é opcional: sem ela, resolve o colaborador logado pelo
+ *   authStore do PocketBase (nome + WhatsApp, com fallback na empresa).
+ */
+export async function buildCompraLinkMessage(
+  record: Pick<CompraRecord, 'codigo_sequencial' | 'fornecedor_nome'>,
+  token: string,
+  channel: 'whatsapp' | 'email' = 'whatsapp',
+  assinatura?: CompraColaboradorAssinatura,
+): Promise<string> {
+  const sig =
+    assinatura ??
+    (await getCompraColaboradorAssinatura(
+      pb.authStore?.isValid
+        ? (pb.authStore.record as { id?: string; email?: string; name?: string })
+        : null,
+    ))
+  const message = buildCompraShortMessage(
+    record,
+    buildCompraPublicLink(token),
+    sig,
+    channel as SendChannel,
+  )
+  return channel === 'whatsapp' ? sanitizeWhatsAppBody(message) : message
 }
 
 /** Mensagem do WhatsApp (com negrito) — link absoluto da ficha incluso. */
