@@ -68,6 +68,8 @@ export interface CompraRecord {
   maintenance_descricao?: string
 
   observacoes?: string
+  /** [0.0.1338] Observações em NEGrito (escolha gravada; impressão em negrito é a parte 2) */
+  observacoes_negrito?: boolean
   numero_nf?: string
   anexos?: string[]
 
@@ -79,6 +81,21 @@ export interface CompraRecord {
     patrimonio_asset?: PatrimonioAsset
     maintenance_record?: MaintenanceRecord
   }
+}
+
+/**
+ * [0.0.1338] PocketBase devolve datas como "2026-12-15 00:00:00.000Z" (espaço, não "T").
+ * split('T') não recorta e o input type="date" fica vazio — por isso as datas da
+ * solicitação e da previsão de entrega "não ficavam gravadas" no modal.
+ */
+export function compraDateToInput(value?: string | null): string {
+  if (!value) return ''
+  const raw = String(value).trim()
+  if (!raw) return ''
+  const isoLike = raw.includes('T') ? raw : raw.replace(' ', 'T')
+  const date = new Date(isoLike)
+  if (isNaN(date.getTime())) return raw.slice(0, 10)
+  return date.toISOString().slice(0, 10)
 }
 
 export interface CompraFilterOptions {

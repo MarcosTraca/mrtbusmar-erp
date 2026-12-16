@@ -40,7 +40,10 @@ import {
   buildCompraWhatsAppBody,
 } from '@/lib/comprasPrint'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+import { compraDateToInput } from '@/services/compras'
 import { Printer, FileDown, MessageCircle } from 'lucide-react'
+import { Bold, Pencil } from 'lucide-react'
+import { Checkbox } from '@/components/ui/checkbox'
 
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -82,6 +85,7 @@ import {
   XCircle,
   Clock,
   Check,
+  X,
   Building,
   RefreshCw,
   FileText,
@@ -178,6 +182,10 @@ export default function Compras() {
   const [formaPagamento, setFormaPagamento] = useState('BOLETO 30 DIAS')
   const [numeroNF, setNumeroNF] = useState('')
   const [observacoes, setObservacoes] = useState('')
+  // [0.0.1338] Observações em negrito (toggle gravado no campo observacoes_negrito)
+  const [observacoesNegrito, setObservacoesNegrito] = useState(false)
+  // [0.0.1338] Item em edição no formulário de itens (null = modo ADICIONAR)
+  const [editingItemId, setEditingItemId] = useState<string | null>(null)
 
   // Vínculos diretos com setores
   const [patrimonioAssetId, setPatrimonioAssetId] = useState('')
@@ -340,6 +348,7 @@ export default function Compras() {
     setFormaPagamento('BOLETO 30 DIAS')
     setNumeroNF('')
     setObservacoes('')
+    setObservacoesNegrito(false)
 
     setPatrimonioAssetId('')
     setMaintenanceRecordId('')
@@ -384,15 +393,23 @@ export default function Compras() {
 
     setPrioridade(record.prioridade || 'MÉDIA')
     setStatus(record.status || 'SOLICITADA')
+    // [0.0.1338] Datas: normaliza o formato do PocketBase ("2026-12-15 00:00:00.000Z")
+    // para AAAA-MM-DD — split('T') não recortava e o input date ficava vazio.
     setDataSolicitacao(
-      record.data_solicitacao
-        ? record.data_solicitacao.split('T')[0]
-        : new Date().toISOString().split('T')[0],
+      compraDateToInput(record.data_solicitacao) || new Date().toISOString().slice(0, 10),
     )
-    setDataPrevista(record.data_prevista ? record.data_prevista.split('T')[0] : '')
+    setDataPrevista(compraDateToInput(record.data_prevista))
     setFormaPagamento(record.forma_pagamento || '')
     setNumeroNF(record.numero_nf || '')
     setObservacoes(record.observacoes || '')
+    // [0.0.1338] Datas: normaliza o formato do PocketBase ("2026-12-15 00:00:00.000Z")
+    // para AAAA-MM-DD — split('T') não recortava e o input date ficava vazio.
+    setDataSolicitacao(
+      compraDateToInput(record.data_solicitacao) || new Date().toISOString().slice(0, 10),
+    )
+    setDataPrevista(compraDateToInput(record.data_prevista))
+    // [0.0.1338] Carrega a escolha de negrito das observações
+    setObservacoesNegrito(Boolean(record.observacoes_negrito))
 
     setPatrimonioAssetId(record.patrimonio_asset || '')
     setMaintenanceRecordId(record.maintenance_record || '')
@@ -448,6 +465,70 @@ export default function Compras() {
   // Remover item repetível
   const handleRemoveItem = (id: string) => {
     setItens((prev) => prev.filter((it) => it.id !== id))
+    // [0.0.1338] Se o item removido era o que estava em edição, volta ao modo ADICIONAR
+    setEditingItemId((cur) => (cur === id ? null : cur))
+  }
+
+  // [0.0.1338] Carregar item existente no formulário para edição (botão EDITAR)
+  const handleEditItem = (it: CompraItem) => {
+    setEditingItemId(it.id)
+    setItemDescricao(it.descricao || '')
+    setItemQtd(String(it.quantidade ?? '1'))
+    setItemUnidade(it.unidade_medida || 'UN')
+    setItemValorUnit(
+      it.valor_unitario === undefined || it.valor_unitario === null
+        ? ''
+        : String(it.valor_unitario).replace('.', ','),
+    )
+    setItemIpi(it.ipi === undefined || it.ipi === null ? '' : String(it.ipi).replace('.', ','))
+  }
+
+  // [0.0.1338] Descarta a edição em andamento e volta ao modo ADICIONAR
+  const cancelItemEdit = () => {
+    setEditingItemId(null)
+    setItemDescricao('')
+    setItemQtd('1')
+    setItemUnidade('UN')
+    setItemValorUnit('')
+    setItemIpi('')
+  }
+
+  // [0.0.1338] Salva a edição do item ATUALIZANDO o existente (sem duplicar)
+  const handleUpdateItem = () => {
+    if (!editingItemId) return
+    if (!itemDescricao.trim()) {
+      toast({
+        title: 'DESCRIÇÃO OBRIGATÓRIA',
+        description: 'INFORME O NOME OU DESCRIÇÃO DO ITEM A COMPRAR.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const qtd = Math.max(0.01, parseFloat(itemQtd.replace(',', '.')) || 1)
+    const valUnit = Math.max(0, parseFloat(itemValorUnit.replace(',', '.')) || 0)
+    const valTotal = Math.round(qtd * valUnit * 100) / 100
+    const ipiPct = Math.max(0, parseFloat(itemIpi.replace(',', '.')) || 0)
+    const ipiValor = ipiPct > 0 ? Math.round(((valTotal * ipiPct) / 100) * 100) / 100 : 0
+
+    setItens((prev) =>
+      prev.map((it) =>
+        it.id === editingItemId
+          ? {
+              ...it,
+              descricao: itemDescricao.trim().toUpperCase(),
+              quantidade: qtd,
+              unidade_medida: itemUnidade.trim().toUpperCase() || 'UN',
+              valor_unitario: valUnit,
+              valor_total: valTotal,
+              ...(ipiPct > 0
+                ? { ipi: ipiPct, ipi_valor: ipiValor }
+                : { ipi: undefined, ipi_valor: undefined }),
+            }
+          : it,
+      ),
+    )
+    cancelItemEdit()
   }
 
   // Seleção de fornecedor da lista existente
@@ -531,6 +612,8 @@ export default function Compras() {
         forma_pagamento: formaPagamento.trim().toUpperCase(),
         numero_nf: numeroNF.trim().toUpperCase(),
         observacoes: observacoes.trim().toUpperCase(),
+        // [0.0.1338] Escolha de negrito das observações gravada de verdade
+        observacoes_negrito: observacoesNegrito,
 
         itens,
         valor_total: totalCalculadoItens,
@@ -1363,7 +1446,8 @@ export default function Compras() {
 
       {/* MODAL FICHA DE COMPRA (CRIAR / EDITAR) */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl p-6 uppercase">
+        {/* [0.0.1338] Modal mais largo (padrão de modais grandes do sistema, ex. Vendedores) */}
+        <DialogContent className="w-[96vw] max-w-5xl max-h-[94vh] overflow-y-auto rounded-3xl p-4 sm:p-6 uppercase">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
               <ShoppingCart className="h-5 w-5 text-[#2070A0]" />
@@ -1572,14 +1656,40 @@ export default function Compras() {
                   </div>
 
                   <div className="sm:col-span-1 flex items-end">
-                    <Button
-                      type="button"
-                      onClick={handleAddItem}
-                      className="h-10 w-full rounded-xl bg-[#2070A0] hover:bg-[#1a5b82] text-white p-0"
-                      title="ADICIONAR ITEM"
-                    >
-                      <Plus className="h-5 w-5" />
-                    </Button>
+                    {/* [0.0.1338] No modo EDIÇÃO o botão vira CONFIRMAR (atualiza o item) */}
+                    {editingItemId ? (
+                      <div className="flex w-full items-center gap-1">
+                        <Button
+                          type="button"
+                          onClick={handleUpdateItem}
+                          className="h-10 flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white p-0"
+                          title="SALVAR ALTERAÇÕES DO ITEM"
+                          aria-label="SALVAR ALTERAÇÕES DO ITEM"
+                        >
+                          <Check className="h-5 w-5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={cancelItemEdit}
+                          className="h-10 rounded-xl border-slate-300 text-slate-600 p-0 w-10"
+                          title="CANCELAR EDIÇÃO DO ITEM"
+                          aria-label="CANCELAR EDIÇÃO DO ITEM"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        onClick={handleAddItem}
+                        className="h-10 w-full rounded-xl bg-[#2070A0] hover:bg-[#1a5b82] text-white p-0"
+                        title="ADICIONAR ITEM"
+                        aria-label="ADICIONAR ITEM"
+                      >
+                        <Plus className="h-5 w-5" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               )}
@@ -1628,6 +1738,24 @@ export default function Compras() {
                             </div>
                           )}
                         </div>
+                        {/* [0.0.1338] Botão EDITAR do item já cadastrado (carrega no formulário acima) */}
+                        {!isViewingOnly && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleEditItem(it)}
+                            className={`h-8 w-8 p-0 ${
+                              editingItemId === it.id
+                                ? 'bg-[#2070A0] text-white hover:bg-[#1a5b82]'
+                                : 'text-[#2070A0] hover:bg-sky-50'
+                            }`}
+                            title="EDITAR ITEM"
+                            aria-label={`EDITAR ITEM ${it.descricao || ''}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        )}
                         {!isViewingOnly && (
                           <Button
                             type="button"
@@ -1749,16 +1877,36 @@ export default function Compras() {
               </div>
 
               <div className="space-y-1.5 sm:col-span-3">
-                <Label className="text-xs font-bold text-slate-600">
-                  OBSERVAÇÕES E INSTRUÇÕES DE ENTREGA
-                </Label>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <Label className="text-xs font-bold text-slate-600">
+                    OBSERVAÇÕES E INSTRUÇÕES DE ENTREGA
+                  </Label>
+                  {/* [0.0.1338] Toggle de NEGrito das observações — gravado em observacoes_negrito */}
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <Checkbox
+                      checked={observacoesNegrito}
+                      disabled={isViewingOnly}
+                      onCheckedChange={(v) => setObservacoesNegrito(v === true)}
+                      aria-label="EXIBIR OBSERVAÇÕES EM NEGRITO"
+                    />
+                    <span
+                      className={`text-xs font-bold flex items-center gap-1 ${
+                        observacoesNegrito ? 'text-[#2070A0]' : 'text-slate-500'
+                      }`}
+                    >
+                      <Bold className="h-3.5 w-3.5" />
+                      EM NEGRITO
+                    </span>
+                  </label>
+                </div>
+                {/* [0.0.1338] Fonte maior (base → sm) no texto das observações */}
                 <Textarea
                   value={observacoes}
                   disabled={isViewingOnly}
                   onChange={(e) => setObservacoes(e.target.value)}
                   placeholder="DETALHES DA COMPRA, MOTIVO, COTAÇÃO OU OBSERVAÇÕES..."
-                  rows={2}
-                  className="rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase"
+                  rows={3}
+                  className="rounded-2xl border-slate-300 bg-white font-bold text-sm uppercase"
                 />
               </div>
             </div>
