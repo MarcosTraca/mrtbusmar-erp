@@ -41,7 +41,14 @@ import {
 } from '@/lib/comprasPrint'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import { compraDateToInput } from '@/services/compras'
-import { Printer, FileDown, MessageCircle } from 'lucide-react'
+import type { ClientRecipientOption } from '@/lib/clientRecipients'
+import {
+  SendRecipientModal,
+  type SendChannel,
+  type SendExtrasPayload,
+} from '@/components/SendRecipientModal'
+import { getPreferredEmailClient, openEmailComposer } from '@/components/EmailClientChoiceModal'
+import { normalizeWhatsPhone } from '@/lib/whatsappPhoneLink'
 import { Bold, Pencil } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 
@@ -102,6 +109,10 @@ import {
   Store,
   DollarSign,
   Download,
+  Printer,
+  FileDown,
+  MessageCircle,
+  Mail,
 } from 'lucide-react'
 
 export default function Compras() {
@@ -204,6 +215,9 @@ export default function Compras() {
   // Anexos
   const [existingFiles, setExistingFiles] = useState<string[]>([])
   const [newFiles, setNewFiles] = useState<File[]>([])
+
+  // [0.0.1339] Envio WhatsApp/E-mail no rodapé do modal (mesmo fluxo de PS/OS)
+  const [sendModalOpen, setSendModalOpen] = useState(false)
 
   // Carrega dados iniciais
   const loadData = async () => {
@@ -828,6 +842,160 @@ export default function Compras() {
       console.error('Erro ao abrir WhatsApp da compra:', e)
       toast({
         title: 'ERRO NO WHATSAPP',
+        description: 'NÃO FOI POSSÍVEL MONTAR A MENSAGEM DA COMPRA.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // [0.0.1339] Monta um pseudo-registro a partir do formulário atual — permite
+  // enviar por WhatsApp/E-mail até com alterações ainda não salvas.
+  const buildCompraFromForm = (): CompraRecord => {
+    let nomeFornecedorFinal = fornecedorNomeManual.trim().toUpperCase()
+    if (fornecedorId && fornecedorId !== 'MANUAL') {
+      const sup = suppliers.find((s) => s.id === fornecedorId)
+      if (sup) nomeFornecedorFinal = (sup.name || sup.trade_name || '').toUpperCase()
+    }
+    return {
+      id: editingId || 'novo',
+      codigo_sequencial: codigoSequencial,
+      solicitante_nome: solicitanteNome,
+      unidade_destino: unidadeDestino,
+      setor_destino: setorDestino,
+      fornecedor: fornecedorId && fornecedorId !== 'MANUAL' ? fornecedorId : undefined,
+      fornecedor_nome: nomeFornecedorFinal,
+      fornecedor_cnpj: fornecedorCnpj,
+      fornecedor_contato: fornecedorContato,
+      prioridade,
+      status,
+      data_solicitacao: dataSolicitacao,
+      data_prevista: dataPrevista || undefined,
+      forma_pagamento: formaPagamento,
+      numero_nf: numeroNF,
+      observacoes: observacoes,
+      itens,
+      valor_total: totalCalculadoItens,
+    }
+  }
+
+  // [0.0.1339] Destinatários do envio: contato do registro/fornecedor cadastrado
+  const fornecedorRecipientOptions = useMemo<ClientRecipientOption[]>(() => {
+    const sup =
+      fornecedorId && fornecedorId !== 'MANUAL'
+        ? suppliers.find((s) => s.id === fornecedorId)
+        : undefined
+    const opts: ClientRecipientOption[] = []
+    const emailInContato = (fornecedorContato || '').match(/[\w.+-]+@[\w-]+\.[\w.-]+/)?.[0] || ''
+    const phoneInContato = extractPhoneFromContact(fornecedorContato || '')
+
+    if (sup) {
+      opts.push({
+        key: `sup_${sup.id}`,
+        name: (sup.name || sup.trade_name || 'FORNECEDOR').toUpperCase(),
+        role: 'FORNECEDOR CADASTRADO',
+        whatsapp: sup.whatsapp || sup.phone || '',
+        phone: sup.phone || '',
+        email: sup.email || '',
+      })
+    }
+    if (phoneInContato || emailInContato) {
+      opts.push({
+        key: 'contato_registro',
+        name: (fornecedorNomeManual || fornecedorContato || 'CONTATO').trim().toUpperCase(),
+        role: 'CONTATO / TELEFONE',
+        whatsapp: phoneInContato,
+        phone: phoneInContato,
+        email: emailInContato,
+      })
+    }
+    return opts
+  }, [fornecedorId, fornecedorContato, fornecedorNomeManual, suppliers])
+
+  const fornecedorDefaultPhone = useMemo(() => {
+    const fromContato = extractPhoneFromContact(fornecedorContato || '')
+    if (fromContato) return fromContato
+    const sup =
+      fornecedorId && fornecedorId !== 'MANUAL'
+        ? suppliers.find((s) => s.id === fornecedorId)
+        : undefined
+    return sup?.whatsapp || sup?.phone || ''
+  }, [fornecedorContato, fornecedorId, suppliers])
+
+  const fornecedorDefaultEmail = useMemo(() => {
+    const fromContato = (fornecedorContato || '').match(/[\w.+-]+@[\w-]+\.[\w.-]+/)?.[0] || ''
+    if (fromContato) return fromContato
+    const sup =
+      fornecedorId && fornecedorId !== 'MANUAL'
+        ? suppliers.find((s) => s.id === fornecedorId)
+        : undefined
+    return sup?.email || ''
+  }, [fornecedorContato, fornecedorId, suppliers])
+
+  // [0.0.1339] onSend do SendRecipientModal: WhatsApp (wa.me) ou e-mail (composer
+  // preferido do usuário), com cópias marcadas — mesmo padrão dos envios de PS/OS.
+  const handleCompraSend = async (
+    channel: SendChannel,
+    recipient: string,
+    extras?: SendExtrasPayload,
+  ) => {
+    try {
+      const record = buildCompraFromForm()
+      const codigo = (record.codigo_sequencial || 'NOVA COMPRA').trim()
+      const body = sanitizeWhatsAppBody(await buildCompraWhatsAppBody(record))
+
+      if (channel === 'whatsapp') {
+        const tel = normalizeWhatsPhone(recipient)
+        if (!tel) {
+          toast({
+            title: 'TELEFONE NÃO INFORMADO',
+            description: 'INFORME O NÚMERO DE WHATSAPP DO DESTINATÁRIO.',
+            variant: 'destructive',
+          })
+          return
+        }
+        window.open(`https://wa.me/${tel}?text=${encodeURIComponent(body)}`, '_blank', 'noopener')
+        const copies = (extras?.copyRecipients || [])
+          .map((c) => normalizeWhatsPhone(c.whatsapp || c.phone || ''))
+          .filter(Boolean)
+          .filter((t) => t !== tel)
+        copies.forEach((t) =>
+          window.open(`https://wa.me/${t}?text=${encodeURIComponent(body)}`, '_blank', 'noopener'),
+        )
+        toast({
+          title: 'WHATSAPP ABERTO',
+          description: `FICHA DE COMPRA ${codigo} CARREGADA NO WHATSAPP.`,
+        })
+      } else {
+        if (!recipient) {
+          toast({
+            title: 'E-MAIL NÃO INFORMADO',
+            description: 'INFORME O E-MAIL DO DESTINATÁRIO.',
+            variant: 'destructive',
+          })
+          return
+        }
+        const ccList = (extras?.copyRecipients || [])
+          .map((c) => (c.email || '').trim())
+          .filter(Boolean)
+          .filter((e) => e.toLowerCase() !== recipient.toLowerCase())
+          .join(',')
+        const preferred = getPreferredEmailClient()
+        openEmailComposer(
+          preferred || 'desktop',
+          ccList ? `${recipient},${ccList}` : recipient,
+          `FICHA DE COMPRA ${codigo}`,
+          body.replace(/\*/g, ''),
+        )
+        toast({
+          title: 'E-MAIL PREPARADO',
+          description: `FICHA DE COMPRA ${codigo} CARREGADA NO E-MAIL.`,
+        })
+      }
+      setSendModalOpen(false)
+    } catch (e) {
+      console.error('Erro no envio da compra:', e)
+      toast({
+        title: 'ERRO NO ENVIO',
         description: 'NÃO FOI POSSÍVEL MONTAR A MENSAGEM DA COMPRA.',
         variant: 'destructive',
       })
@@ -1635,7 +1803,7 @@ export default function Compras() {
                     />
                   </div>
 
-                  <div className="sm:col-span-2 space-y-1">
+                  <div className="sm:col-span-3 space-y-1">
                     <Label className="text-[10px] font-bold text-slate-500">VALOR UNIT (R$)</Label>
                     <Input
                       value={itemValorUnit}
@@ -1646,52 +1814,52 @@ export default function Compras() {
                   </div>
 
                   {/* [0.0.1337] IPI por item (alíquota em %) — valor em R$ calculado no handleAddItem */}
-                  <div className="sm:col-span-1 space-y-1">
+                  {/* [0.0.1339] Sinal de inclusão (+) AO LADO do IPI — pedido do usuário */}
+                  <div className="sm:col-span-2 space-y-1">
                     <Label className="text-[10px] font-bold text-slate-500">IPI (%)</Label>
-                    <Input
-                      value={itemIpi}
-                      onChange={(e) => setItemIpi(e.target.value)}
-                      placeholder="0"
-                      inputMode="decimal"
-                      className="h-10 rounded-xl border-slate-300 font-bold text-xs uppercase text-center"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-1 flex items-end">
-                    {/* [0.0.1338] No modo EDIÇÃO o botão vira CONFIRMAR (atualiza o item) */}
-                    {editingItemId ? (
-                      <div className="flex w-full items-center gap-1">
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        value={itemIpi}
+                        onChange={(e) => setItemIpi(e.target.value)}
+                        placeholder="0"
+                        inputMode="decimal"
+                        className="h-10 rounded-xl border-slate-300 font-bold text-xs uppercase text-center"
+                      />
+                      {/* Botão de inclusão do item: em modo edição vira CONFIRMAR/CANCELAR */}
+                      {editingItemId ? (
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            onClick={handleUpdateItem}
+                            className="h-10 w-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white p-0"
+                            title="SALVAR ALTERAÇÕES DO ITEM"
+                            aria-label="SALVAR ALTERAÇÕES DO ITEM"
+                          >
+                            <Check className="h-5 w-5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={cancelItemEdit}
+                            className="h-10 w-10 rounded-xl border-slate-300 text-slate-600 p-0"
+                            title="CANCELAR EDIÇÃO DO ITEM"
+                            aria-label="CANCELAR EDIÇÃO DO ITEM"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ) : (
                         <Button
                           type="button"
-                          onClick={handleUpdateItem}
-                          className="h-10 flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white p-0"
-                          title="SALVAR ALTERAÇÕES DO ITEM"
-                          aria-label="SALVAR ALTERAÇÕES DO ITEM"
+                          onClick={handleAddItem}
+                          className="h-10 w-10 rounded-xl bg-[#2070A0] hover:bg-[#1a5b82] text-white p-0 shrink-0"
+                          title="ADICIONAR ITEM"
+                          aria-label="ADICIONAR ITEM"
                         >
-                          <Check className="h-5 w-5" />
+                          <Plus className="h-5 w-5" />
                         </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={cancelItemEdit}
-                          className="h-10 rounded-xl border-slate-300 text-slate-600 p-0 w-10"
-                          title="CANCELAR EDIÇÃO DO ITEM"
-                          aria-label="CANCELAR EDIÇÃO DO ITEM"
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        type="button"
-                        onClick={handleAddItem}
-                        className="h-10 w-full rounded-xl bg-[#2070A0] hover:bg-[#1a5b82] text-white p-0"
-                        title="ADICIONAR ITEM"
-                        aria-label="ADICIONAR ITEM"
-                      >
-                        <Plus className="h-5 w-5" />
-                      </Button>
-                    )}
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
@@ -2003,6 +2171,35 @@ export default function Compras() {
               >
                 {isViewingOnly ? 'FECHAR' : 'CANCELAR'}
               </Button>
+
+              {/* [0.0.1339] Envio por WhatsApp/E-mail ENTRE CANCELAR e SALVAR —
+                  mesmo modal/fluxo de destinatários das telas de PS e OS */}
+              {!isViewingOnly && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setSendModalOpen(true)}
+                    className="h-11 px-4 rounded-2xl border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-bold text-xs uppercase gap-2"
+                    title="ENVIAR COMPRA PELO WHATSAPP"
+                    aria-label="ENVIAR COMPRA PELO WHATSAPP"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    WHATSAPP
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setSendModalOpen(true)}
+                    className="h-11 px-4 rounded-2xl border-sky-300 text-sky-700 hover:bg-sky-50 font-bold text-xs uppercase gap-2"
+                    title="ENVIAR COMPRA POR E-MAIL"
+                    aria-label="ENVIAR COMPRA POR E-MAIL"
+                  >
+                    <Mail className="h-4 w-4" />
+                    E-MAIL
+                  </Button>
+                </>
+              )}
 
               {!isViewingOnly && (
                 <Button
