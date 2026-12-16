@@ -50,7 +50,7 @@ export interface CompraLinkSendResult {
 /**
  * Resolve o texto da mensagem: WhatsApp com negrito (*...*), e-mail sem os
  * asteriscos. O token é resolvido por ensureCompraShareToken (idempotente —
- * o MESMO link a cada envio, nunca regenerado).
+ * o MESMO link a cada envio, nunca regenerado). Recebe o ID do registro.
  */
 export function compraShortMessageForChannel(
   record: Pick<CompraRecord, 'codigo_sequencial' | 'fornecedor_nome'>,
@@ -87,12 +87,14 @@ export function openCompraEmailLink(message: string, email: string, subject: str
  * destinatários (principal e cópias) recebem a MESMA mensagem com o MESMO link.
  * O canal só é aberto uma vez (destinatário principal); as cópias ficam
  * registradas no resultado para o consumidor exibir/entregar em sequência.
+ * `recordId` é o ID da compra JÁ GRAVADA (exigido por ensureCompraShareToken).
  */
 export async function deliverCompraLink(
   record: CompraRecord,
+  recordId: string,
   options: CompraLinkSendOptions,
 ): Promise<CompraLinkSendResult> {
-  const token = await ensureCompraShareToken(record)
+  const token = await ensureCompraShareToken(recordId)
   const message = compraShortMessageForChannel(record, token, options.assinatura, options.channel)
 
   let channelOpened = false
