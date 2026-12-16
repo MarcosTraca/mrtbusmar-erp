@@ -1,85 +1,116 @@
 /**
- * [0.0.1344/0.0.1345] PDF da FICHA DE COMPRA para ANEXO no envio do modal EDITAR
- * REGISTRO DE COMPRA (/compras). WhatsApp e e-mail levam o MESMO documento do
- * botão GERAR PDF da listagem (comprasPrint.ts → reportPrint.ts →
- * listPdfExport.ts, A4 PAISAGEM, cabeçalho azul institucional) — 0.0.1345
- * removeu o gerador próprio em RETRATO que sobrepunha texto (TOTAL PRODUTOS/IPI
- * e OBSERVAÇÕES trepando), substituindo-o pelo gerador compartilhado.
+ * [0.0.1348] ENVIO DA FICHA DE COMPRA como LINK PÚBLICO (WhatsApp/e-mail) —
+ * MESMO modelo da PS/OS: mensagem CURTA com saudação ao fornecedor, código
+ * CMP-XXXX, ◆ link público da ficha e assinatura do colaborador logado.
+ * SEM itens, SEM totais, SEM bloco de dados da ficha no texto — a ficha
+ * completa fica na página /compra/:token (abre sem login). Sem PDF anexado:
+ * o documento da ficha continua disponível em IMPRIMIR/GERAR PDF da listagem.
  *
- * Entrega, no mesmo mecanismo dos envios com PDF da PS/OS (0.0.1273/0.0.1275,
- * withdrawalHistorySend.ts):
- *  - WhatsApp: Web Share nível 2 (mensagem + arquivo na MESMA folha); sem
- *    suporte, wa.me com o texto curto + PDF baixado para anexo manual.
- *  - E-mail: nenhum canal web anexa arquivo — composer preferido do usuário
- *    (EmailClientChoiceModal) com a mensagem curta + PDF baixado para anexo.
+ * Entrega reutiliza withdrawalHistorySend.ts (mesmo mecanismo dos envios da
+ * PS/OS): WhatsApp via wa.me com o texto na URL; e-mail via composer
+ * preferido (EmailClientChoiceModal) com o texto no corpo.
  */
 import { openEmailComposer, getPreferredEmailClient } from '@/components/EmailClientChoiceModal'
-import { formatDate2Digits } from '@/lib/formatters'
 import type { CompraRecord } from '@/services/compras'
-import { buildCompraFichaPdfBytes, getCompraTotals, formatBRL } from '@/lib/comprasPrint'
+import { ensureCompraShareToken } from '@/lib/compraPublicLink'
+import {
+  buildCompraWhatsAppLinkMessage,
+  buildCompraEmailLinkMessage,
+  type CompraColaboradorAssinatura,
+} from '@/lib/compraLinkMessage'
+import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import {
   deliverWithdrawalHistoryWhatsApp,
-  downloadWithdrawalHistoryPdfBytes,
   type WithdrawalHistorySendResult,
 } from '@/lib/withdrawalHistorySend'
 
-/**
- * Gera o PDF da FICHA DE COMPRA (mesmo documento do GERAR PDF da listagem —
- * PAISAGEM) e devolve os BYTES puros + nome de arquivo — o consumidor
- * anexa/compartilha/baixa. Erros sobem para o consumidor tratar (toast).
- */
-export async function buildCompraFichaPdf(
-  record: CompraRecord,
-): Promise<{ bytes: Uint8Array; filename: string }> {
-  return buildCompraFichaPdfBytes(record)
+export interface CompraSendCopy {
+  phone?: string
+  email?: string
 }
 
-/** Mensagem CURTA de acompanhamento do PDF (sem asteriscos de negrito). */
-export function buildCompraSendShortMessage(record: CompraRecord): string {
-  const codigo = String(record.codigo_sequencial || '').trim() || 'NOVA COMPRA'
-  const destino = `${record.unidade_destino}${record.setor_destino ? ` / ${record.setor_destino}` : ''}`
-  const t = getCompraTotals(record)
-  return [
-    `Segue ficha de compra ${codigo} em anexo (PDF).`,
-    `Fornecedor: ${record.fornecedor_nome || 'NÃO DEFINIDO / COTAÇÃO'}`,
-    `Destino: ${destino}`,
-    `Data: ${formatDate2Digits(record.data_solicitacao)}`,
-    `Total geral: ${formatBRL(t.geral)}`,
-  ].join('\n')
+export interface CompraLinkSendOptions {
+  channel: 'whatsapp' | 'email'
+  phone?: string
+  email?: string
+  /** Cópias: cada destinatário recebe a MESMA mensagem curta com o MESMO link. */
+  copies?: CompraSendCopy[]
+  /** Assinatura do colaborador logado (nome + WhatsApp). */
+  assinatura: CompraColaboradorAssinatura
 }
 
-/**
- * Entrega WhatsApp do PDF da ficha: mensagem + arquivo JUNTOS (Web Share nível
- * 2); fallback = wa.me com o texto curto + PDF baixado para anexo manual. Mesmo
- * mecanismo do HISTÓRICO DE RETIRADA dos envios de PS/OS.
- */
-export function deliverCompraPdfWhatsApp(
-  pdfBytes: Uint8Array,
-  filename: string,
-  message: string,
-  recipient: string,
-): Promise<WithdrawalHistorySendResult> {
-  return deliverWithdrawalHistoryWhatsApp(pdfBytes, filename, message, recipient)
+export interface CompraLinkSendResult {
+  channel: 'whatsapp' | 'email'
+  token: string
+  message: string
+  delivery: WithdrawalHistorySendResult['delivery']
+  channelOpened: boolean
 }
 
 /**
- * Entrega e-mail do PDF da ficha: composer preferido do usuário com a mensagem
- * curta + PDF baixado para anexo manual (nenhum canal web anexa arquivo).
+ * Resolve o texto da mensagem: WhatsApp com negrito (*...*), e-mail sem os
+ * asteriscos. O token é resolvido por ensureCompraShareToken (idempotente —
+ * o MESMO link a cada envio, nunca regenerado).
  */
-export function deliverCompraPdfEmail(
-  pdfBytes: Uint8Array,
-  filename: string,
-  subject: string,
-  message: string,
-  recipient: string,
-): WithdrawalHistorySendResult {
+export function compraShortMessageForChannel(
+  record: Pick<CompraRecord, 'codigo_sequencial' | 'fornecedor_nome'>,
+  token: string,
+  assinatura: CompraColaboradorAssinatura,
+  channel: 'whatsapp' | 'email',
+): string {
+  const message =
+    channel === 'whatsapp'
+      ? buildCompraWhatsAppLinkMessage(record, token, assinatura)
+      : buildCompraEmailLinkMessage(record, token, assinatura)
+  return channel === 'whatsapp' ? sanitizeWhatsAppBody(message) : message
+}
+
+/** Abre o WhatsApp com a mensagem curta do link (wa.me). */
+export function openCompraWhatsAppLink(message: string, phone: string): boolean {
+  const tel = String(phone || '').replace(/\D/g, '')
+  if (!tel) return false
+  window.open(`https://wa.me/${tel}?text=${encodeURIComponent(message)}`, '_blank', 'noopener')
+  return true
+}
+
+/** Abre o composer de e-mail preferido com a mensagem curta no corpo. */
+export function openCompraEmailLink(message: string, email: string, subject: string): boolean {
+  const to = String(email || '').trim()
+  if (!to) return false
   const preferred = getPreferredEmailClient()
-  openEmailComposer(preferred || 'desktop', recipient, subject, message)
-  downloadCompraFichaPdfBytes(pdfBytes, filename)
-  return { delivery: 'downloaded', channelOpened: true }
+  openEmailComposer(preferred || 'desktop', to, subject, message)
+  return true
 }
 
-/** Baixa o PDF da ficha (anexo manual na conversa/janela do e-mail). */
-export function downloadCompraFichaPdfBytes(pdfBytes: Uint8Array, filename: string) {
-  downloadWithdrawalHistoryPdfBytes(pdfBytes, filename)
+/**
+ * Envia a ficha de compra por WhatsApp ou e-mail como LINK PÚBLICO — TODOS os
+ * destinatários (principal e cópias) recebem a MESMA mensagem com o MESMO link.
+ * O canal só é aberto uma vez (destinatário principal); as cópias ficam
+ * registradas no resultado para o consumidor exibir/entregar em sequência.
+ */
+export async function deliverCompraLink(
+  record: CompraRecord,
+  options: CompraLinkSendOptions,
+): Promise<CompraLinkSendResult> {
+  const token = await ensureCompraShareToken(record)
+  const message = compraShortMessageForChannel(record, token, options.assinatura, options.channel)
+
+  let channelOpened = false
+  if (options.channel === 'whatsapp') {
+    channelOpened = openCompraWhatsAppLink(message, options.phone || '')
+  } else {
+    channelOpened = openCompraEmailLink(
+      message,
+      options.email || '',
+      `Ficha de Compra ${record.codigo_sequencial || ''} — MRT Busmar`,
+    )
+  }
+
+  return {
+    channel: options.channel,
+    token,
+    message,
+    delivery: channelOpened ? 'shared' : 'downloaded',
+    channelOpened,
+  }
 }

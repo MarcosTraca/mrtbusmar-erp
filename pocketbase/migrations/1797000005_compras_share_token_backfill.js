@@ -6,15 +6,18 @@
  * que o link público funcione imediatamente. No-op em banco vazio e em
  * execuções repetidas (filtra share_token = '').
  */
-migrate((app) => {
-  const compras = app.findRecordsByFilter('compras', "share_token = ''", '', 0, 0)
-  let count = 0
-  compras.forEach((compra) => {
-    compra.set('share_token', 'cmp_' + $security.randomString(32))
-    app.save(compra)
-    count++
-  })
-  console.log('[COMPRA_TOKEN_BACKFILL] tokens gerados:', count)
-}, (app) => {
-  // down: nada — tokens são inofensivos e a página pública depende deles.
-})
+migrate(
+  (app) => {
+    const compras = app.findRecordsByFilter('compras', "share_token = ''", '', 0, 0)
+    let count = 0
+    compras.forEach((compra) => {
+      compra.set('share_token', 'cmp_' + $security.randomString(32))
+      app.save(compra)
+      count++
+    })
+    console.log('[COMPRA_TOKEN_BACKFILL] tokens gerados:', count)
+  },
+  (app) => {
+    // down: nada — tokens são inofensivos e a página pública depende deles.
+  },
+)

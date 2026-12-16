@@ -94,10 +94,7 @@ function compraSummaryRows(record: CompraRecord): ReportPrintSummaryRow[] {
 function compraFooterNote(r: CompraRecord): string {
   const parts: string[] = []
   if (r.forma_pagamento) parts.push(`FORMA DE PAGAMENTO: ${r.forma_pagamento}`)
-  if (r.data_prevista)
-    parts.push(
-      `PREVISÃO DE ENTREGA: ${r.data_prevista.split('T')[0].split('-').reverse().join('/')}`,
-    )
+  if (r.data_prevista) parts.push(`PREVISÃO DE ENTREGA: ${formatDate2Digits(r.data_prevista)}`)
   if (r.observacoes) parts.push(`OBSERVAÇÕES: ${r.observacoes.slice(0, 300)}`)
   return parts.join('  ·  ')
 }
