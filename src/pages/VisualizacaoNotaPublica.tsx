@@ -279,8 +279,12 @@ export default function VisualizacaoNotaPublica() {
               <p className="text-[10px] font-bold uppercase text-[#6E7A68] tracking-wide">
                 Ordem de Serviço
               </p>
+              {/* [0.0.1362] order_number já pode vir com o prefixo "OS nº" gravado no
+                  lançamento — remove antes de montar o rótulo para não sair "OS nº OS nº". */}
               <p className="font-semibold text-[#22301E] mt-0.5">
-                {entry.order_number ? `OS nº ${entry.order_number}` : '—'}
+                {entry.order_number
+                  ? `OS nº ${String(entry.order_number).replace(/^OS\s*n[º°]?\s*/i, '')}`
+                  : '—'}
               </p>
             </div>
             <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#EDF4E9]">
