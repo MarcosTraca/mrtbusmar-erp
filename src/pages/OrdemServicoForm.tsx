@@ -4453,8 +4453,33 @@ export function OrdemServicoForm() {
     const totalFormatted = formatCurrencyBRL(Number(order.total) || 0)
     const firstItem =
       Array.isArray(order.items) && order.items.length > 0 ? order.items[0]?.name || '' : ''
+    const formattedDeadline = (order as any).execution_deadline
+      ? String((order as any).execution_deadline)
+      : (order as any).due_date
+        ? new Date((order as any).due_date).toLocaleDateString('pt-BR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          })
+        : 'Disponível imediatamente'
 
     const publicLink = await resolveOrderPublicLink(order)
+
+    // [0.0.1358] {numero_ps}: nº da proposta vinculada já rotulado "PS nº X/YY"
+    // (mesma fonte/regra do builder compartilhado em serviceOrders.ts — campo
+    // ref_proposal_number com fallback no description do espelho PS→OS). Sem
+    // proposta, a linha/valor sai vazio em vez de marcador cru.
+    let refProposalRaw = String((order as any).ref_proposal_number || '').trim()
+    if (!refProposalRaw) {
+      const descMatch = String((order as any).description || '').match(
+        /Prop\.?\s*Serv\.?\s*n?[ºo°]?\s*(\d+\s*\/\s*\d{2,4})/i,
+      )
+      if (descMatch) refProposalRaw = descMatch[1].replace(/\s+/g, '')
+    }
+    const refProposalMatch = refProposalRaw.match(/(\d+)\s*\/\s*(\d{2,4})/)
+    const proposalRefLabel = refProposalMatch
+      ? `PS nº ${refProposalMatch[1]}/${refProposalMatch[2]}`
+      : refProposalRaw
 
     // [0.0.1161] Mensagem de WhatsApp da OS concluída SEM a lista de itens:
     // o cliente acompanha tudo pelo link público. Itens só entram quando o
@@ -4481,13 +4506,24 @@ export function OrdemServicoForm() {
     let message = ''
     if (customTemplate && customTemplate.trim()) {
       message = customTemplate
+        // [0.0.1358] {numero_ps} ANTES de {numero} (mesma regra do builder
+        // compartilhado); {colaborador} e {prazo} também resolvidos — o dizeres
+        // do banco usa os três e saíam CRUS como "{numero_ps}"/"{colaborador}".
+        .replace(/\{numero_ps\}/g, proposalRefLabel)
         .replace(/\{numero\}/g, orderNum)
         .replace(/\{cliente\}/g, clientName)
         .replace(/\{total\}/g, totalFormatted)
         .replace(/\{vendedor\}/g, sellerName)
+        .replace(/\{colaborador\}/g, sellerName)
+        .replace(/\{prazo\}/g, formattedDeadline)
         .replace(/\{item\}/g, firstItem)
         .replace(/\{itens\}/g, itemsText.trim())
         .replace(/\{link\}/g, publicLink)
+      // [0.0.1358] Link público no rodapé também com template personalizado —
+      // antes só o caminho padrão o anexava e a OS saía sem link.
+      if (publicLink && !message.includes(publicLink)) {
+        message += `\n\n🔗 Acompanhe sua OS: ${publicLink}`
+      }
     } else {
       const term = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
       message =
@@ -4521,6 +4557,15 @@ export function OrdemServicoForm() {
     const orderNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
     const clientName = client?.trade_name || client?.name || 'Prezado(a) Cliente'
     const totalFormatted = formatCurrencyBRL(Number(order.total) || 0)
+    const formattedDeadline = (order as any).execution_deadline
+      ? String((order as any).execution_deadline)
+      : (order as any).due_date
+        ? new Date((order as any).due_date).toLocaleDateString('pt-BR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          })
+        : 'Disponível imediatamente'
 
     const publicLink = await resolveOrderPublicLink(order)
 
@@ -4548,10 +4593,15 @@ export function OrdemServicoForm() {
     let body = `Olá, ${clientName},\n\nSua Ordem de Serviço ${orderNum} foi concluída com sucesso na MRT Busmar Corte e Dobra RJ.\n\nResumo da Ordem de Serviço:\n- Número: ${orderNum}\n- Valor Total: ${totalFormatted}\n- Condição de Pagamento: ${term}\n- Status: Pronta / Finalizada\n${mailItemsText}\nSeus materiais estão liberados para faturamento e expedição.`
     if (customTemplate && customTemplate.trim()) {
       body = customTemplate
+        // [0.0.1358] Mesmos marcadores do WhatsApp: {numero_ps} antes de
+        // {numero}, {colaborador} e {prazo} resolvidos (saiam crus no e-mail).
+        .replace(/\{numero_ps\}/g, proposalRefLabel)
         .replace(/\{numero\}/g, orderNum)
         .replace(/\{cliente\}/g, clientName)
         .replace(/\{total\}/g, totalFormatted)
         .replace(/\{vendedor\}/g, sellerName)
+        .replace(/\{colaborador\}/g, sellerName)
+        .replace(/\{prazo\}/g, formattedDeadline)
         .replace(/\{itens\}/gi, mailItemsText.trim())
         .replace(/\{link\}/g, publicLink)
     }

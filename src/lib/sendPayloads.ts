@@ -199,48 +199,55 @@ export function buildLocationExtrasMessage(
   return msg
 }
 
-/** Mensagem do bloco HORÁRIO DE FUNCIONAMENTO (texto cadastrado em /minha-empresa). */
+/**
+ * Mensagem do bloco HORÁRIO DE FUNCIONAMENTO (texto cadastrado em /minha-empresa).
+ * [0.0.1358] SEM saudação e SEM assinatura próprias: o bloco entra como texto
+ * único dentro da mensagem composta (composeFinalMessage) — era a causa do
+ * segundo texto com "Olá, ...!" repetido no final da mensagem de envio. Em pé
+ * sozinho (proposta/OS desmarcada), composeFinalMessage prefixa a saudação.
+ */
 export function buildOperatingHoursExtrasMessage(
   operatingHoursText: string,
-  client: ClientModel | null | undefined,
+  _client: ClientModel | null | undefined,
   channel: 'whatsapp' | 'email',
-  signature: string,
-  contactName?: string | null,
+  _signature: string,
+  _contactName?: string | null,
 ): string {
   const text = String(operatingHoursText || '').trim()
 
   let msg = ''
-  msg += channel === 'whatsapp' ? '*HORÁRIO DE FUNCIONAMENTO*\n\n' : 'HORÁRIO DE FUNCIONAMENTO\n\n'
-  msg += `${buildGreeting(client, contactName)}\n\n`
-  msg += `Nosso horário de funcionamento:\n\n${text}\n`
-  msg += `\nQualquer dúvida, estamos à disposição.\n\nAtenciosamente,\n${signature}`
+  msg += channel === 'whatsapp' ? '*HORÁRIO DE FUNCIONAMENTO*\n' : 'HORÁRIO DE FUNCIONAMENTO\n'
+  msg += `${text}\n`
   return channel === 'whatsapp' ? msg : msg.replace(/\*/g, '')
 }
 
 /**
- * [0.0.1356] Mensagem do bloco HORÁRIOS PARA ENTREGA E RETIRADA — o texto sai
- * de Minha Empresa (company_profile.pickup_hours, helper companyPickupHours) e
- * NÃO mais do turno do colaborador. Quem chama resolve o texto (assíncrono,
- * via getCompanyPickupHoursTextAsync) e passa em extras.pickupHoursText; vazio
- * cai no padrão dentro do helper (mesma regra do fallback do material finalizado).
+ * [0.0.1356/0.0.1358] Mensagem do bloco HORÁRIOS PARA ENTREGA E RETIRADA — o
+ * texto sai de Minha Empresa (company_profile.pickup_hours, helper
+ * companyPickupHours) e NÃO mais do turno do colaborador. Quem chama resolve o
+ * texto (assíncrono, via getCompanyPickupHoursTextAsync) e passa em
+ * extras.pickupHoursText; vazio cai no padrão dentro do helper (mesma regra do
+ * fallback do material finalizado).
+ * [0.0.1358] SEM saudação e SEM assinatura próprias: o bloco entra como texto
+ * único dentro da mensagem composta (composeFinalMessage) — era a causa do
+ * segundo texto com "Olá, ...!" repetido no final da mensagem de envio. Em pé
+ * sozinho (proposta/OS desmarcada), composeFinalMessage prefixa a saudação.
  */
 export function buildPickupHoursExtrasMessage(
   pickupHoursText: string,
-  client: ClientModel | null | undefined,
+  _client: ClientModel | null | undefined,
   channel: 'whatsapp' | 'email',
-  signature: string,
-  contactName?: string | null,
+  _signature: string,
+  _contactName?: string | null,
 ): string {
   const text = String(pickupHoursText || '').trim()
 
   let msg = ''
   msg +=
     channel === 'whatsapp'
-      ? '*HORÁRIOS PARA ENTREGA E RETIRADA*\n\n'
-      : 'HORÁRIOS PARA ENTREGA E RETIRADA\n\n'
-  msg += `${buildGreeting(client, contactName)}\n\n`
-  msg += `Horários para entrega e retirada de mercadoria:\n\n${text}\n`
-  msg += `\nQualquer dúvida, estamos à disposição.\n\nAtenciosamente,\n${signature}`
+      ? '⏰ *HORÁRIOS PARA ENTREGA E RETIRADA DE MERCADORIA*\n'
+      : 'HORÁRIOS PARA ENTREGA E RETIRADA DE MERCADORIA\n'
+  msg += `${text}\n`
   return channel === 'whatsapp' ? msg : msg.replace(/\*/g, '')
 }
 
@@ -276,10 +283,25 @@ export function composeFinalMessage(
     const block = buildLocationExtrasMessage(extras.unit, client, signature, contactName)
     final = final ? `${final}\n\n${block}` : block
   }
-  // [0.0.1356] HORÁRIOS PARA ENTREGA E RETIRADA: texto de Minha Empresa
+  // [0.0.1358] HORÁRIO DE FUNCIONAMENTO: bloco SEM saudação/assinatura própria
+  // (era a causa do segundo texto com "Olá, ...!" repetido no final). Em pé
+  // sozinho (proposta/OS desmarcada), recebe a saudação canônica do cliente.
+  if (extras.operatingHoursText && String(extras.operatingHoursText).trim()) {
+    blocks.push('HORÁRIO DE FUNCIONAMENTO')
+    const block = buildOperatingHoursExtrasMessage(
+      String(extras.operatingHoursText).trim(),
+      client,
+      channel,
+      signature,
+      contactName,
+    )
+    final = final ? `${final}\n\n${block}` : `${buildGreeting(client, contactName)}\n\n${block}`
+  }
+  // [0.0.1356/0.0.1358] HORÁRIOS PARA ENTREGA E RETIRADA: texto de Minha Empresa
   // (extras.pickupHoursText, resolvido pelo formulário ANTES de montar o envio
   // via getCompanyPickupHoursTextAsync). O turno do colaborador não alimenta
-  // mais este bloco.
+  // mais este bloco. Bloco SEM saudação/assinatura própria — entra como texto
+  // único dentro da mensagem; em pé sozinho, recebe a saudação canônica.
   if (extras.pickupHoursText && String(extras.pickupHoursText).trim()) {
     blocks.push('HORÁRIOS DE ENTREGA/RETIRADA')
     const block = buildPickupHoursExtrasMessage(
@@ -289,7 +311,7 @@ export function composeFinalMessage(
       signature,
       contactName,
     )
-    final = final ? `${final}\n\n${block}` : block
+    final = final ? `${final}\n\n${block}` : `${buildGreeting(client, contactName)}\n\n${block}`
   }
   if (extras.includeWithdrawalHistory) {
     blocks.push('HISTÓRICO DE RETIRADA')
