@@ -20,6 +20,8 @@ export interface NfPublicData {
   payment_method: string
   nf_confirmed_at: string
   nf_confirmed_by: string
+  // [0.0.1363] nomes dos arquivos anexados à nota (PDF/XML) vindos do hook público
+  attachments?: string[]
 }
 
 export interface NfSendHistoryItem {
@@ -27,6 +29,8 @@ export interface NfSendHistoryItem {
   channel: 'whatsapp' | 'email'
   recipient: string
   user: string
+  // [0.0.1363] arquivos da NF marcados/baixados no ato do envio (quando houver)
+  files?: string[]
 }
 
 export function parseNfSendHistory(raw: any): NfSendHistoryItem[] {
@@ -118,6 +122,20 @@ export async function ensureNfShareToken(
     console.warn('Erro ao persistir nf_share_token:', err)
     return ''
   }
+}
+
+/**
+ * [0.0.1363] URL pública (sem login) do arquivo da NF, servido pelo hook
+ * GET /backend/v1/mrt/nf-file/{token}[/{filename}] com o MESMO nf_share_token
+ * do link /nota/. download=true adiciona ?dl=1 (Content-Disposition attachment).
+ */
+export function buildNfFileUrl(token: string, fileName?: string, download?: boolean): string {
+  const cleanToken = encodeURIComponent((token || '').trim())
+  const cleanName = (fileName || '').trim()
+  let url = '/backend/v1/mrt/nf-file/' + cleanToken
+  if (cleanName) url += '/' + encodeURIComponent(cleanName)
+  if (download) url += '?dl=1'
+  return pb.buildURL(url)
 }
 
 /** Busca pública dos dados da NF pelo token (hook GET /backend/v1/mrt/nf-public/:token) */

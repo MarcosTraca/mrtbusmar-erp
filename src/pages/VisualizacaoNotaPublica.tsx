@@ -10,7 +10,8 @@ import { setOgMetaTags } from '@/lib/ogMetaTags'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { Loader2, FileText, CheckCircle2 } from 'lucide-react'
+import { Loader2, FileText, CheckCircle2, Download, ExternalLink } from 'lucide-react'
+import { buildNfFileUrl, type NfPublicData as NfPublicDataType } from '@/services/nfPublic'
 
 /**
  * 0.0.950 — Etapa 3: página pública da Nota Fiscal pelo link /nota/<token>.
@@ -311,6 +312,52 @@ export default function VisualizacaoNotaPublica() {
               <p className="font-semibold text-[#22301E] mt-0.5">{entry.payment_method}</p>
             </div>
           )}
+
+          {/* [0.0.1363] Arquivos da nota (PDF/XML) — ABRIR inline / BAIXAR attachment,
+              servidos pelo hook público nf-file com o mesmo token do link /nota/. */}
+          {Array.isArray((entry as NfPublicDataType).attachments) &&
+            (entry as NfPublicDataType).attachments!.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[10px] font-bold uppercase text-[#6E7A68] tracking-wide">
+                  ARQUIVOS DA NOTA
+                </p>
+                {(entry as NfPublicDataType).attachments!.map((f) => {
+                  const name = String(f || '')
+                  if (!name) return null
+                  const fileUrl = buildNfFileUrl(token || '', name)
+                  const downloadUrl = buildNfFileUrl(token || '', name, true)
+                  return (
+                    <div
+                      key={name}
+                      className="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-[#F8FAF7] border border-[#EDF4E9]"
+                    >
+                      <FileText className="h-4 w-4 shrink-0" style={{ color: AZUL }} />
+                      <span className="text-xs font-semibold text-[#22301E] break-all flex-1 min-w-[8rem]">
+                        {name}
+                      </span>
+                      <a
+                        href={fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 h-8 px-3 rounded-lg border text-[11px] font-bold uppercase hover:bg-white transition-colors"
+                        style={{ color: AZUL, borderColor: AZUL + '55' }}
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        ABRIR
+                      </a>
+                      <a
+                        href={downloadUrl}
+                        className="inline-flex items-center gap-1 h-8 px-3 rounded-lg text-[11px] font-bold uppercase text-white hover:opacity-90 transition-opacity"
+                        style={{ backgroundColor: AZUL }}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        BAIXAR
+                      </a>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
 
           {/* Confirmação de recebimento */}
           {confirmed ? (

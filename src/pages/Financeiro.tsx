@@ -54,6 +54,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { SimplePdfDocument, loadImageAsRgbBytes } from '@/lib/simplePdfEngine'
 import {
@@ -1306,6 +1307,23 @@ export default function Financeiro() {
   // ===== [0.0.954] Etapa 3 — pergunta de envio da NF ao salvar no contas a receber =====
   const [nfPromptOpen, setNfPromptOpen] = useState(false)
   const [nfPromptEntry, setNfPromptEntry] = useState<FinanceEntryModel | null>(null)
+  // [0.0.1363] arquivos da NF (PDF/XML) marcados para anexar no envio (WhatsApp/e-mail):
+  // guarda os nomes dos arquivos de entry.attachments escolhidos no modal.
+  const [nfSelectedFiles, setNfSelectedFiles] = useState<string[]>([])
+  const toggleNfSelectedFile = (fileName: string, checked: boolean) => {
+    setNfSelectedFiles((prev) =>
+      checked ? [...prev, fileName] : prev.filter((f) => f !== fileName),
+    )
+  }
+  const nfPromptAttachments = nfPromptEntry?.attachments || []
+  const nfPromptAttachmentsMeta = parseFinanceAttachmentsMeta(
+    nfPromptEntry?.attachments_meta as FinanceAttachmentMeta[] | string | undefined,
+  )
+  const findNfAttachmentMeta = (fileName: string): FinanceAttachmentMeta | undefined =>
+    nfPromptAttachmentsMeta.find((m) => m.fileName === fileName)
+  const toggleAllNfSelectedFiles = (checked: boolean) => {
+    setNfSelectedFiles(checked ? nfPromptAttachments.slice() : [])
+  }
 
   // Enviar mensagens é permitido a Comercial/Financeiro/Administrativo/Admin
   // (cargo canônico — nunca 'GERÊNCIA', que não existe em sellers)
@@ -1317,6 +1335,7 @@ export default function Financeiro() {
       const role = await getUserCanonicalRole(pb.authStore.record as any)
       if (canSendNfMessages(String(role))) {
         setNfPromptEntry(entry)
+        setNfSelectedFiles([])
         setNfPromptOpen(true)
       }
     } catch (err) {
@@ -1343,7 +1362,26 @@ export default function Financeiro() {
           channel,
           recipient,
           user: userName,
+          ...(nfSelectedFiles.length > 0 ? { files: nfSelectedFiles.slice() } : {}),
         })
+
+      // [0.0.1363] Baixa no dispositivo cada arquivo da NF marcado no modal —
+      // wa.me e mailto: não permitem anexar por URL; o usuário anexa os arquivos
+      // baixados no WhatsApp/e-mail junto da mensagem já preparada (mesmo padrão
+      // do FiscalDocsSendModal). Nenhum arquivo marcado: envio sai como hoje.
+      if (nfSelectedFiles.length > 0) {
+        for (const f of nfSelectedFiles) {
+          try {
+            await downloadFinanceAttachment(entry, f, findNfAttachmentMeta(f))
+          } catch (errDl) {
+            console.warn('Erro ao baixar arquivo da NF para anexo:', f, errDl)
+          }
+        }
+        toast({
+          title: 'ARQUIVOS DA NOTA BAIXADOS',
+          description: 'ANEXE OS ARQUIVOS BAIXADOS NO WHATSAPP/E-MAIL JUNTO DA MENSAGEM PREPARADA.',
+        })
+      }
 
       // "Não enviar agora" (ou cancelar/fechar): registra a decisão, nada é aberto
       if (choice === 'skip') {
@@ -5552,7 +5590,7 @@ export default function Financeiro() {
           if (!v) void handleNfSendChoice('skip')
         }}
       >
-        <DialogContent className="w-[95vw] sm:max-w-3xl rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6 overflow-x-hidden">
+        <DialogContent className="w-[95vw] sm:max-w-5xl rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6 overflow-x-hidden">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-lg text-[#2D5A27] dark:text-[#8FC982] flex items-center gap-2">
               <Receipt className="h-5 w-5" />
@@ -5591,6 +5629,51 @@ export default function Financeiro() {
                 <span className="break-all font-mono text-[#2070A0]">
                   /nota/{nfPromptEntry.nf_share_token || ''}
                 </span>
+              </div>
+            </div>
+          )}
+
+          {/* [0.0.1363] Arquivos da NF (PDF/XML) com caixa para marcar — os marcados
+              são baixados no ato do envio para anexar no WhatsApp/e-mail. */}
+          {nfPromptEntry && nfPromptAttachments.length > 0 && (
+            <div className="p-3 rounded-xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#6E7A68] dark:text-[#9AAB96]">
+                  ARQUIVOS DA NOTA (ANEXAR NO ENVIO)
+                </p>
+                <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#2070A0] cursor-pointer">
+                  <Checkbox
+                    checked={
+                      nfSelectedFiles.length === nfPromptAttachments.length &&
+                      nfPromptAttachments.length > 0
+                    }
+                    onCheckedChange={(v) => toggleAllNfSelectedFiles(v === true)}
+                    aria-label="Marcar todos os arquivos da nota"
+                  />
+                  TODOS
+                </label>
+              </div>
+              <div className="space-y-1.5">
+                {nfPromptAttachments.map((f) => {
+                  const meta = findNfAttachmentMeta(f)
+                  const label = meta?.category ? `${meta.category} · ${f}` : f
+                  return (
+                    <label
+                      key={f}
+                      className="flex items-center gap-2 text-xs text-[#22301E] dark:text-white cursor-pointer"
+                    >
+                      <Checkbox
+                        checked={nfSelectedFiles.includes(f)}
+                        onCheckedChange={(v) => toggleNfSelectedFile(f, v === true)}
+                      />
+                      <span className="break-all">{label}</span>
+                    </label>
+                  )
+                })}
+                <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] leading-relaxed">
+                  O WhatsApp e o e-mail do dispositivo não recebem anexo pelo link — ao confirmar,
+                  os arquivos marcados são baixados para você anexá-los na conversa/e-mail.
+                </p>
               </div>
             </div>
           )}

@@ -78,6 +78,9 @@ routerAdd('GET', '/backend/v1/mrt/nf-public/{token}', (e) => {
       payment_method: paymentMethodLabel,
       nf_confirmed_at: confirmedAt,
       nf_confirmed_by: String(entry.get('nf_confirmed_by') || ''),
+      // [0.0.1363] nomes dos arquivos anexados à nota — a página pública usa
+      // para montar os botões ABRIR/BAIXAR (rotas nf-file abaixo).
+      attachments: entry.getStringSlice('attachments') || [],
     })
   } catch (err) {
     console.log('[NF_PUBLIC] erro na rota pública:', err)
@@ -165,5 +168,81 @@ routerAdd('POST', '/backend/v1/mrt/nf-confirm/{token}', (e) => {
   } catch (err) {
     console.log('[NF_CONFIRM] erro na rota pública:', err)
     return e.json(500, { error: 'falha ao confirmar recebimento' })
+  }
+})
+
+// ===== 0.0.1363 — Arquivos da NF servidos pelo MESMO token de compartilhamento =====
+// Sem login: valida o nf_share_token e redireciona para o arquivo do campo
+// 'attachments' de finance_entries (campo não-protected — o gate de acesso é o
+// token). Sem token válido, sem anexo ou nome inexistente → 404.
+// ?dl=1 força download (?download=1 do PocketBase); sem dl, abre inline (PDF).
+
+routerAdd('GET', '/backend/v1/mrt/nf-file/{token}', (e) => {
+  try {
+    const token = String(e.request.pathValue('token') || '')
+      .trim()
+      .replace(/'/g, "''")
+    if (!token) return e.json(400, { error: 'token ausente' })
+
+    // [0.0.964] filtro por interpolação direta (params {:t} não resolvem no Goja)
+    let entry = null
+    try {
+      entry = $app.findFirstRecordByFilter('finance_entries', "nf_share_token = '" + token + "'")
+    } catch (errFind) {
+      entry = null
+    }
+    if (!entry) return e.json(404, { error: 'Nota fiscal não encontrada' })
+
+    const files = entry.getStringSlice('attachments') || []
+    if (files.length === 0) return e.json(404, { error: 'Nenhum arquivo anexado à nota' })
+
+    // sem {filename} na rota: serve o primeiro anexo (comportamento "ABRIR NOTA")
+    return e.redirect(
+      302,
+      '/api/files/finance_entries/' +
+        String(entry.get('id')) +
+        '/' +
+        encodeURIComponent(String(files[0])),
+    )
+  } catch (err) {
+    console.log('[NF_FILE] erro na rota pública (primeiro anexo):', err)
+    return e.json(500, { error: 'falha ao abrir o arquivo da nota' })
+  }
+})
+
+routerAdd('GET', '/backend/v1/mrt/nf-file/{token}/{filename}', (e) => {
+  try {
+    const token = String(e.request.pathValue('token') || '')
+      .trim()
+      .replace(/'/g, "''")
+    const filename = String(e.request.pathValue('filename') || '').trim()
+    if (!token) return e.json(400, { error: 'token ausente' })
+    if (!filename) return e.json(400, { error: 'arquivo não informado' })
+
+    let entry = null
+    try {
+      entry = $app.findFirstRecordByFilter('finance_entries', "nf_share_token = '" + token + "'")
+    } catch (errFind) {
+      entry = null
+    }
+    if (!entry) return e.json(404, { error: 'Nota fiscal não encontrada' })
+
+    const files = entry.getStringSlice('attachments') || []
+    let found = ''
+    for (let i = 0; i < files.length; i++) {
+      if (String(files[i]) === filename) {
+        found = String(files[i])
+        break
+      }
+    }
+    if (!found) return e.json(404, { error: 'Arquivo não encontrado na nota' })
+
+    let url =
+      '/api/files/finance_entries/' + String(entry.get('id')) + '/' + encodeURIComponent(found)
+    if (String(e.request.url.query().get('dl') || '') === '1') url += '?download=1'
+    return e.redirect(302, url)
+  } catch (err) {
+    console.log('[NF_FILE] erro na rota pública (arquivo):', err)
+    return e.json(500, { error: 'falha ao abrir o arquivo da nota' })
   }
 })
