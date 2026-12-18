@@ -223,11 +223,9 @@ import {
 } from '@/lib/sendPayloads'
 import { collectClientRecipients } from '@/lib/clientRecipients'
 import { getActiveBanks, type BankModel } from '@/services/banks'
-import {
-  computePickupWindows,
-  extractCompanyOperatingHours,
-  fetchCurrentUserWorkShift,
-} from '@/lib/sendingSchedule'
+import { extractCompanyOperatingHours } from '@/lib/sendingSchedule'
+// [0.0.1356] horário de entrega/retirada vem de Minha Empresa (company_profile.pickup_hours)
+import { getCompanyPickupHoursTextAsync, resolvePickupHoursText } from '@/lib/companyPickupHours'
 import { getProductionUnits, type ProductionUnitModel } from '@/services/production'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE, HEADER_ICON_BTN_CLASS } from '@/lib/headerActionStyles'
 import {
@@ -1343,15 +1341,14 @@ export default function PropostaForm() {
     () => quickSendUnits.find((u) => u.tipo === 'MATRIZ')?.id || quickSendUnits[0]?.id || '',
     [quickSendUnits],
   )
-  // Horário de funcionamento (cadastro /minha-empresa) e janelas de entrega/retirada
-  // (turno do colaborador logado) para os blocos do ENVIAR
+  // Horário de funcionamento (cadastro /minha-empresa) para os blocos do ENVIAR
   const quickSendOperatingHoursText = useMemo(
     () => extractCompanyOperatingHours(companyProfile)?.text || '',
     [companyProfile],
   )
-  const [quickSendPickupWindows, setQuickSendPickupWindows] = useState<
-    ReturnType<typeof computePickupWindows>
-  >([])
+  // [0.0.1356] Janelas do turno do colaborador REMOVIDAS: o bloco de entrega/
+  // retirada agora usa o texto de Minha Empresa (company_profile.pickup_hours),
+  // resolvido no ato do envio via getCompanyPickupHoursTextAsync().
   useEffect(() => {
     if (!quickSendModalOpen) return
     getActiveBanks()
@@ -1360,14 +1357,7 @@ export default function PropostaForm() {
     getProductionUnits()
       .then((rows) => setQuickSendUnits(rows))
       .catch(() => null)
-    if (user?.id) {
-      fetchCurrentUserWorkShift(user.id)
-        .then((shift) => setQuickSendPickupWindows(computePickupWindows(shift)))
-        .catch(() => null)
-    } else {
-      setQuickSendPickupWindows([])
-    }
-  }, [quickSendModalOpen, user?.id])
+  }, [quickSendModalOpen])
 
   // Alerta de OS vinculada no modal de exclusão da proposta
   const [linkedOsInfo, setLinkedOsInfo] = useState<{ id: string; number: string } | null>(null)
@@ -5246,11 +5236,13 @@ export default function PropostaForm() {
       bank: extraBank,
       unit: extraUnit,
       operatingHoursText: extras?.includeOperatingHours ? quickSendOperatingHoursText : null,
-      pickupWindows: extras?.includePickupWindows ? quickSendPickupWindows : null,
+      pickupHoursText: extras?.includePickupHoursText
+        ? await getCompanyPickupHoursTextAsync()
+        : null,
       includeProposal,
     }
     const hasExtras = Boolean(
-      extraBank || extraUnit || sendExtras.operatingHoursText || sendExtras.pickupWindows?.length,
+      extraBank || extraUnit || sendExtras.operatingHoursText || sendExtras.pickupHoursText,
     )
 
     if (channel === 'whatsapp') {
@@ -11666,9 +11658,7 @@ export default function PropostaForm() {
         units={quickSendUnits}
         defaultUnitId={quickSendDefaultUnitId}
         operatingHoursText={quickSendOperatingHoursText}
-        pickupWindowsText={quickSendPickupWindows.map(
-          (w) => `${w.label}: das ${w.start} às ${w.end}`,
-        )}
+        pickupHoursText={resolvePickupHoursText(companyProfile)}
         clientRecipients={quickSendClientRecipients}
         copyRecipients={quickSendClientRecipients}
         docFormat="link"

@@ -56,8 +56,8 @@ export const DEFAULT_SEND_DOC_FORMAT: SendDocFormat = 'link'
  * - unit: localização MATRIZ/FILIAL (links Waze/Maps)
  * - includeProposal: proposta/OS (LINK ou PDF) — marcado por padrão
  * - includeOperatingHours: horário de funcionamento do cadastro da empresa
- * - includePickupWindows: horário de entrega e retirada calculado do turno (flag; as janelas em si
- *   vêm de pickupWindowsText e viram extras.pickupWindows no formulário)
+ * - includePickupHoursText: horário de entrega/retirada de Minha Empresa (flag; o texto em si
+ *   vem de pickupHoursText e vira extras.pickupHoursText no formulário)
  *
  * Autopreenchimento (0.0.826, revisto na 0.0.1048): WhatsApp/e-mail nascem VAZIOS
  * e só vêm preenchidos automaticamente quando o cliente tem APENAS UM contato
@@ -76,8 +76,8 @@ export interface SendExtrasPayload {
   includeProposal?: boolean
   /** Horário de funcionamento (texto do cadastro /minha-empresa) */
   includeOperatingHours?: boolean
-  /** Horário de entrega/retirada do turno marcado no modal (flag; janelas via pickupWindowsText) */
-  includePickupWindows?: boolean
+  /** Horário de entrega/retirada de Minha Empresa marcado no modal (flag; texto via pickupHoursText) */
+  includePickupHoursText?: boolean
   /**
    * Contato selecionado na lista suspensa (0.0.835): nome+cargo do contato do
    * cadastro do cliente, para a mensagem saudar pelo nome ("Olá, {nome},").
@@ -134,8 +134,12 @@ interface SendRecipientModalProps {
   defaultHidePrices?: boolean
   /** Texto do horário de funcionamento (company_profile.operating_hours). Vazio = bloco indisponível */
   operatingHoursText?: string
-  /** Janelas de entrega/retirada calculadas do turno do colaborador (["DAS 08:10 ÀS 11:30", ...]) */
-  pickupWindowsText?: string[]
+  /**
+   * [0.0.1356] Texto de entrega/retirada de Minha Empresa (company_profile.pickup_hours
+   * via resolvePickupHoursText, que cai no padrão quando o campo está vazio).
+   * Vazio = bloco indisponível.
+   */
+  pickupHoursText?: string
   /**
    * [0.0.1266] Contexto OS: habilita o bloco INCLUIR HISTÓRICO DE RETIRADA
    * (PDF com as retiradas registradas da OS). Só os consumidores da OS passam true.
@@ -183,7 +187,7 @@ export function SendRecipientModal({
   defaultHidePrices = true,
   docFormat: docFormatProp,
   operatingHoursText = '',
-  pickupWindowsText = [],
+  pickupHoursText = '',
   enableWithdrawalHistory = false,
   withdrawalHistoryCount = 0,
   dedicatedWithdrawalHistory = false,
@@ -211,7 +215,7 @@ export function SendRecipientModal({
   const [includeBank, setIncludeBank] = useState(false)
   const [includeLocation, setIncludeLocation] = useState(false)
   const [includeOperatingHours, setIncludeOperatingHours] = useState(false)
-  const [includePickupWindows, setIncludePickupWindows] = useState(false)
+  const [includePickupHoursText, setIncludePickupHoursText] = useState(false)
   // [0.0.1266] Histórico de retirada da OS (bloco só exibido em contexto OS)
   const [includeWithdrawalHistory, setIncludeWithdrawalHistory] = useState(false)
   // [0.0.1297] Link público da OS no rodapé da mensagem
@@ -355,7 +359,7 @@ export function SendRecipientModal({
       setIncludeBank(false)
       setIncludeLocation(false)
       setIncludeOperatingHours(false)
-      setIncludePickupWindows(false)
+      setIncludePickupHoursText(false)
       setIncludeWithdrawalHistory(dedicatedWithdrawalHistory)
       setIncludePublicLink(false)
       setSelectedBankId(defaultBankId)
@@ -458,7 +462,7 @@ export function SendRecipientModal({
   const bankHasPix = Boolean(selectedBank && (selectedBank.pix_key || selectedBank.pix_qrcode))
   const unitHasAddress = Boolean(selectedUnit)
   const hasOperatingHours = Boolean(operatingHoursText.trim())
-  const hasPickupWindows = pickupWindowsText.length > 0
+  const hasPickupHours = Boolean(pickupHoursText.trim())
   // [0.0.1266] Histórico de retirada: só existe em contexto OS e com retiradas registradas
   const hasWithdrawalHistory = enableWithdrawalHistory && withdrawalHistoryCount > 0
 
@@ -471,7 +475,7 @@ export function SendRecipientModal({
         includeBank ||
         includeLocation ||
         includeOperatingHours ||
-        includePickupWindows ||
+        includePickupHoursText ||
         (includeWithdrawalHistory && hasWithdrawalHistory)
       : true
 
@@ -483,14 +487,14 @@ export function SendRecipientModal({
           ((!includeBank || bankHasPix) &&
             (!includeLocation || unitHasAddress) &&
             (!includeOperatingHours || hasOperatingHours) &&
-            (!includePickupWindows || hasPickupWindows) &&
+            (!includePickupHoursText || hasPickupHours) &&
             (!includeWithdrawalHistory || hasWithdrawalHistory)))
       : isValidRecipientEmail(email.trim()) &&
         (dedicatedWithdrawalHistory ||
           ((!includeBank || bankHasPix) &&
             (!includeLocation || unitHasAddress) &&
             (!includeOperatingHours || hasOperatingHours) &&
-            (!includePickupWindows || hasPickupWindows) &&
+            (!includePickupHoursText || hasPickupHours) &&
             (!includeWithdrawalHistory || hasWithdrawalHistory))))
 
   const handleSubmit = async () => {
@@ -505,7 +509,8 @@ export function SendRecipientModal({
       includeProposal: dedicatedWithdrawalHistory ? false : enableExtras ? includeProposal : true,
       includeOperatingHours:
         !dedicatedWithdrawalHistory && includeOperatingHours && hasOperatingHours,
-      includePickupWindows: !dedicatedWithdrawalHistory && includePickupWindows && hasPickupWindows,
+      includePickupHoursText:
+        !dedicatedWithdrawalHistory && includePickupHoursText && hasPickupHours,
       includeWithdrawalHistory:
         (dedicatedWithdrawalHistory || includeWithdrawalHistory) && hasWithdrawalHistory,
       includePublicLink: !dedicatedWithdrawalHistory && includePublicLink,
@@ -971,33 +976,33 @@ export function SendRecipientModal({
                 </p>
               )}
 
-              {/* BLOCO: HORÁRIO DE ENTREGA/RETIRADA (turno do colaborador) */}
+              {/* BLOCO: HORÁRIO DE ENTREGA/RETIRADA (Minha Empresa — pickup_hours) */}
               <div className="flex items-start gap-2">
                 <Checkbox
-                  id="send-include-pickup-windows"
-                  checked={includePickupWindows}
-                  disabled={!hasPickupWindows}
-                  onCheckedChange={(v) => setIncludePickupWindows(v === true)}
+                  id="send-include-pickup-hours"
+                  checked={includePickupHoursText}
+                  disabled={!hasPickupHours}
+                  onCheckedChange={(v) => setIncludePickupHoursText(v === true)}
                   className="mt-0.5"
                 />
                 <label
-                  htmlFor="send-include-pickup-windows"
+                  htmlFor="send-include-pickup-hours"
                   className={`flex items-center gap-1.5 text-xs font-bold uppercase ${
-                    hasPickupWindows ? 'cursor-pointer text-[#22301E]' : 'text-[#94A3B8]'
+                    hasPickupHours ? 'cursor-pointer text-[#22301E]' : 'text-[#94A3B8]'
                   }`}
                 >
                   <PackageCheck className="h-3.5 w-3.5 text-[#2070A0]" />
                   Horário de entrega / retirada
                 </label>
               </div>
-              {includePickupWindows && hasPickupWindows && (
+              {includePickupHoursText && hasPickupHours && (
                 <p className="ml-6 whitespace-pre-line text-[10px] text-[#64748B]">
-                  {pickupWindowsText.join('\n')}
+                  {pickupHoursText}
                 </p>
               )}
-              {!hasPickupWindows && (
+              {!hasPickupHours && (
                 <p className="ml-6 text-[10px] text-[#64748B]">
-                  Sem turno cadastrado para o colaborador (/vendedores).
+                  Sem horário cadastrado — preencha em /minha-empresa.
                 </p>
               )}
 

@@ -231,11 +231,9 @@ import { collectClientRecipients } from '@/lib/clientRecipients'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import { normalizeWaNumber, isValidRecipientEmail } from '@/lib/recipientUtils'
 import { getActiveBanks, type BankModel } from '@/services/banks'
-import {
-  computePickupWindows,
-  extractCompanyOperatingHours,
-  fetchCurrentUserWorkShift,
-} from '@/lib/sendingSchedule'
+import { extractCompanyOperatingHours } from '@/lib/sendingSchedule'
+// [0.0.1356] horário de entrega/retirada vem de Minha Empresa (company_profile.pickup_hours)
+import { getCompanyPickupHoursTextAsync, resolvePickupHoursText } from '@/lib/companyPickupHours'
 import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
 import { getDocumentTextByKey, getLoggedCollaboratorSignature } from '@/services/documentTexts'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
@@ -577,18 +575,9 @@ export function OrdemServicoForm() {
     () => extractCompanyOperatingHours(companyProfile)?.text || '',
     [companyProfile],
   )
-  const [sendPickupWindows, setSendPickupWindows] = useState<
-    ReturnType<typeof computePickupWindows>
-  >([])
-  useEffect(() => {
-    if (!user?.id) {
-      setSendPickupWindows([])
-      return
-    }
-    fetchCurrentUserWorkShift(user.id)
-      .then((shift) => setSendPickupWindows(computePickupWindows(shift)))
-      .catch(() => null)
-  }, [user?.id])
+  // [0.0.1356] Janelas do turno do colaborador REMOVIDAS: o bloco de entrega/
+  // retirada agora usa o texto de Minha Empresa (company_profile.pickup_hours),
+  // resolvido no ato do envio via getCompanyPickupHoursTextAsync().
 
   // Alocações de Produção por item da OS
   const [orderAllocations, setOrderAllocations] = useState<
@@ -4774,7 +4763,9 @@ export function OrdemServicoForm() {
       bank: extraBank,
       unit: extraUnit,
       operatingHoursText: extras?.includeOperatingHours ? sendOperatingHoursText : null,
-      pickupWindows: extras?.includePickupWindows ? sendPickupWindows : null,
+      pickupHoursText: extras?.includePickupHoursText
+        ? await getCompanyPickupHoursTextAsync()
+        : null,
       includeWithdrawalHistory,
       includeProposal,
     }
@@ -4782,7 +4773,7 @@ export function OrdemServicoForm() {
       extraBank ||
       extraUnit ||
       sendExtras.operatingHoursText ||
-      sendExtras.pickupWindows?.length ||
+      sendExtras.pickupHoursText ||
       includeWithdrawalHistory,
     )
 
@@ -11986,7 +11977,7 @@ export function OrdemServicoForm() {
           units={sendUnits}
           defaultUnitId={sendDefaultUnitId}
           operatingHoursText={sendOperatingHoursText}
-          pickupWindowsText={sendPickupWindows.map((w) => `${w.label}: das ${w.start} às ${w.end}`)}
+          pickupHoursText={resolvePickupHoursText(companyProfile)}
           // [0.0.1267] HISTÓRICO DE RETIRADA: bloco do modal com retiradas registradas da OS
           enableWithdrawalHistory
           withdrawalHistoryCount={withdrawalPrintRows.length}
