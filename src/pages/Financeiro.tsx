@@ -82,6 +82,7 @@ import {
   type FinanceAttachmentCategory,
   type FinanceAttachmentMeta,
   downloadFinanceAttachment,
+  parseFinanceAttachmentsMeta,
 } from '@/services/finance'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getSuppliers, type SupplierModel } from '@/services/suppliers'
