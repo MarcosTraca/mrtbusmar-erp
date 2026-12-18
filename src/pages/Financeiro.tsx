@@ -5552,7 +5552,7 @@ export default function Financeiro() {
           if (!v) void handleNfSendChoice('skip')
         }}
       >
-        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6">
+        <DialogContent className="w-[95vw] sm:max-w-3xl rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6 overflow-x-hidden">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-lg text-[#2D5A27] dark:text-[#8FC982] flex items-center gap-2">
               <Receipt className="h-5 w-5" />
@@ -5566,27 +5566,27 @@ export default function Financeiro() {
 
           {nfPromptEntry && (
             <div className="p-3 rounded-xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] text-xs space-y-1">
-              <div className="flex justify-between gap-2">
+              <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
                 <span className="text-[#6E7A68] dark:text-[#9AAB96]">NF Nº:</span>
                 <strong className="font-mono text-[#22301E] dark:text-white">
                   {nfPromptEntry.invoice_number || '—'}
                 </strong>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
                 <span className="text-[#6E7A68] dark:text-[#9AAB96]">Cliente:</span>
-                <strong className="truncate text-[#22301E] dark:text-white">
+                <strong className="break-all text-[#22301E] dark:text-white">
                   {nfPromptEntry.expand?.client?.name ||
                     clients.find((c) => c.id === nfPromptEntry.client)?.name ||
                     '—'}
                 </strong>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
                 <span className="text-[#6E7A68] dark:text-[#9AAB96]">Valor:</span>
                 <strong className="text-[#22301E] dark:text-white">
                   {formatBRL(nfPromptEntry.amount)}
                 </strong>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
                 <span className="text-[#6E7A68] dark:text-[#9AAB96]">Link público:</span>
                 <span className="break-all font-mono text-[#2070A0]">
                   /nota/{nfPromptEntry.nf_share_token || ''}
