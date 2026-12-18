@@ -4590,6 +4590,22 @@ export function OrdemServicoForm() {
           '\n'
         : ''
 
+    // [0.0.1358] {numero_ps} no e-mail: mesma fonte/regra do builder compartilhado
+    // (serviceOrders.ts) e do builder do WhatsApp acima — ref_proposal_number com
+    // fallback no description do espelho PS→OS; sem proposta, sai vazio (a linha do
+    // template some) em vez de marcador cru.
+    let refProposalRaw = String((order as any).ref_proposal_number || '').trim()
+    if (!refProposalRaw) {
+      const descMatch = String((order as any).description || '').match(
+        /Prop\.?\s*Serv\.?\s*n?[ºo°]?\s*(\d+\s*\/\s*\d{2,4})/i,
+      )
+      if (descMatch) refProposalRaw = descMatch[1].replace(/\s+/g, '')
+    }
+    const refProposalMatch = refProposalRaw.match(/(\d+)\s*\/\s*(\d{2,4})/)
+    const proposalRefLabel = refProposalMatch
+      ? `PS nº ${refProposalMatch[1]}/${refProposalMatch[2]}`
+      : refProposalRaw
+
     let body = `Olá, ${clientName},\n\nSua Ordem de Serviço ${orderNum} foi concluída com sucesso na MRT Busmar Corte e Dobra RJ.\n\nResumo da Ordem de Serviço:\n- Número: ${orderNum}\n- Valor Total: ${totalFormatted}\n- Condição de Pagamento: ${term}\n- Status: Pronta / Finalizada\n${mailItemsText}\nSeus materiais estão liberados para faturamento e expedição.`
     if (customTemplate && customTemplate.trim()) {
       body = customTemplate
