@@ -216,6 +216,13 @@ export default function VisualizacaoOSPublica() {
   // quando o status de execução da mercadoria é PRONTA/PRONTO (canônico 'pronta',
   // legados 'finalizada'/'finalizado' normalizados por toUnifiedOrderStatus).
   const isStatusPronta = toUnifiedOrderStatus(statusProducao) === 'pronta'
+  // [0.0.1360] Status em que o material JÁ SAIU da produção (PRONTA, CLIENTE
+  // AVISADO, ENTREGUE): o aviso "Seu material ainda está em produção" NÃO pode
+  // aparecer — só fica visível enquanto a OS realmente está em produção.
+  const isMaterialConcluded =
+    isStatusPronta ||
+    toUnifiedOrderStatus(statusProducao) === 'cliente_avisado' ||
+    toUnifiedOrderStatus(statusProducao) === 'entregue'
   // [0.0.1294] PARTE D — Já confirmado (ou além)? Nunca reoferece o botão.
   const isAlreadyConfirmed =
     toUnifiedOrderStatus(statusProducao) === 'cliente_avisado' ||
@@ -613,11 +620,11 @@ export default function VisualizacaoOSPublica() {
               </div>
             </div>
           </div>
-        ) : (
+        ) : !isMaterialConcluded ? (
           <div className="px-6 py-4 bg-[#F0F6FA] border-t border-[#EDF4E9] text-center text-[11px] text-[#6E7A68]">
             Seu material ainda está em produção — assim que ficar pronto, avisaremos por aqui.
           </div>
-        )}
+        ) : null}
 
         {/* [0.0.1294] PARTE D — Confirmação de recebimento: muda a OS para CLIENTE AVISADO */}
         {isStatusPronta && (

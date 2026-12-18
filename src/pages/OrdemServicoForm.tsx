@@ -1147,6 +1147,9 @@ export function OrdemServicoForm() {
   const [withdrawalColaboradorFilial, setWithdrawalColaboradorFilial] = useState('')
   const [withdrawalObservacao, setWithdrawalObservacao] = useState('')
   const [withdrawing, setWithdrawing] = useState(false)
+  // [0.0.1360] ATALHO — checkbox do topo do modal: registra a retirada para
+  // TODOS os itens da OS de uma vez (campos repetidos em cada item).
+  const [withdrawalAllItems, setWithdrawalAllItems] = useState(false)
   const withdrawalModalItem: OsItemWithStatus | null =
     withdrawalModalIndex !== null && items[withdrawalModalIndex]
       ? (items[withdrawalModalIndex] as OsItemWithStatus)
@@ -1166,6 +1169,7 @@ export function OrdemServicoForm() {
     setWithdrawalPickedPlaca('')
     setWithdrawalColaboradorFilial('')
     setWithdrawalObservacao('')
+    setWithdrawalAllItems(false)
   }
   const closeWithdrawalModal = () => {
     setWithdrawalModalIndex(null)
@@ -1175,6 +1179,7 @@ export function OrdemServicoForm() {
     setWithdrawalPickedPlaca('')
     setWithdrawalColaboradorFilial('')
     setWithdrawalObservacao('')
+    setWithdrawalAllItems(false)
   }
 
   // [0.0.1319] formatador local dd/mm/aaaa hh:mm da autorização de retirada na filial
@@ -1377,6 +1382,116 @@ export function OrdemServicoForm() {
         variant: 'destructive',
       })
       // Mantém o modal aberto para retry — nada foi perdido (estado local intacto)
+    } finally {
+      setWithdrawing(false)
+    }
+  }
+
+  // [0.0.1360] RETIRADA DE TODOS OS ITENS — atalho do checkbox no topo do modal:
+  // grava, de uma vez, a retirada de TODAS as peças restantes de cada item da OS,
+  // repetindo em cada item os campos preenchidos (RESPONSÁVEL PELA RETIRADA, CPF,
+  // PLACA, RESP. PELA ENTREGA AO CLIENTE/PORTADOR e OBSERVAÇÃO). O fluxo item a
+  // item (handleConfirmWithdrawal) permanece intacto — isto é um atalho adicional.
+  const handleConfirmWithdrawalAll = async () => {
+    const who = withdrawalPickedBy.trim().toUpperCase()
+    if (!who) {
+      toast({
+        title: 'Aviso',
+        description: 'Informe o RESPONSÁVEL PELA RETIRADA.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const targets = items
+      .map((raw, i) => ({ it: raw as OsItemWithStatus, i }))
+      .filter(({ it }) => getRemainingQuantity(it) > 0)
+    if (targets.length === 0) {
+      toast({
+        title: 'Aviso',
+        description: 'Nenhum item da OS tem peças restantes para retirar.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const markedBy = user?.name || user?.email || 'Comercial'
+    const markedAt = new Date().toISOString()
+    const cpf = withdrawalPickedCpf.trim().toUpperCase()
+    const placa = withdrawalPickedPlaca.trim().toUpperCase()
+    const colaboradorFilial = withdrawalColaboradorFilial.trim().toUpperCase()
+    const observacao = withdrawalObservacao.trim()
+    const nextItems: ServiceOrderItem[] = items.map((x, i) => {
+      const it = x as OsItemWithStatus
+      const remaining = getRemainingQuantity(it)
+      if (remaining <= 0) return x
+      const record: OsItemWithdrawal = {
+        id: `wd_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        quantity: remaining,
+        picked_up_by: who,
+        picked_up_cpf: cpf,
+        picked_up_placa: placa,
+        colaborador_filial: colaboradorFilial,
+        // mesma regra do fluxo item a item: observação só grava em item com descrição
+        observacao: (it.description || '').trim() ? observacao : '',
+        entrega_autorizacao: orderAllocations[i]?.entrega_autorizacao || undefined,
+        marked_by: user?.email || markedBy,
+        marked_by_name: markedBy,
+        marked_at: markedAt,
+      }
+      return appendWithdrawal(it, record) as ServiceOrderItem
+    })
+
+    setWithdrawing(true)
+    try {
+      if (isEditing && id) {
+        // Persiste o array de itens completo de uma vez (um único update na OS)
+        const updated = await updateServiceOrder(id, { items: nextItems } as any)
+        setOrderRecord((prev) => (prev ? { ...prev, ...updated } : updated))
+        setInitialOrderState((prev: any) =>
+          prev ? { ...prev, items: JSON.parse(JSON.stringify(updated.items || [])) } : prev,
+        )
+        try {
+          await recordOrderHistory({
+            order_id: id,
+            usuario: markedBy,
+            acao: 'RETIRADA',
+            detalhe: (() => {
+              const parts = [
+                `RETIRADA DE TODOS OS ITENS (${targets.length} ITEM(NS))`,
+                ...targets.map(({ it }) => {
+                  const nome = (it.name || it.description || 'ITEM').toUpperCase()
+                  return `${getRemainingQuantity(it)} PEÇA(S) DE "${nome}"`
+                }),
+                `RESPONSÁVEL: ${who}`,
+              ]
+              if (colaboradorFilial) {
+                parts.push(`COLABORADOR FILIAL: ${colaboradorFilial}`)
+              }
+              if (observacao) {
+                parts.push(`OBS: ${observacao}`)
+              }
+              return parts.join(' — ')
+            })(),
+          })
+          loadHistory(id)
+        } catch (hErr) {
+          console.warn('Erro ao gravar histórico de retirada (todos os itens):', hErr)
+        }
+      }
+      setItems(nextItems)
+      toast({
+        title: isEditing ? 'Retirada registrada e gravada' : 'Retirada registrada',
+        description: isEditing
+          ? `Retirada registrada em ${targets.length} item(ns) — responsável: ${who}.`
+          : `Retirada registrada em ${targets.length} item(ns) — responsável: ${who}. Salve a OS para gravar no histórico permanente.`,
+      })
+      closeWithdrawalModal()
+    } catch (err: any) {
+      console.error('Erro ao persistir retirada (todos os itens):', err)
+      toast({
+        title: 'Falha ao gravar retirada',
+        description: err?.message || 'Não foi possível gravar a retirada. Tente novamente.',
+        variant: 'destructive',
+      })
     } finally {
       setWithdrawing(false)
     }
@@ -11834,18 +11949,45 @@ export function OrdemServicoForm() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="space-y-1">
-              <Label className="text-xs font-semibold text-[#22301E]">
-                QTD (PEÇAS) <span className="text-[#C76A5A]">*</span>
-              </Label>
-              <Input
-                type="number"
-                min={1}
-                value={withdrawalQty}
-                onChange={(e) => setWithdrawalQty(e.target.value)}
-                className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center font-mono"
+            {/* [0.0.1360] ATALHO — REGISTRAR RETIRADA PARA TODOS OS ITENS DA OS:
+                marca a retirada de todas as peças restantes de cada item de uma
+                vez, repetindo os campos abaixo em todos os registros */}
+            <div className="rounded-xl border border-[#2070A0]/40 bg-[#F0F6FA] p-3 flex items-start gap-2.5">
+              <Checkbox
+                id="withdrawal-all-items"
+                checked={withdrawalAllItems}
+                onCheckedChange={(v) => setWithdrawalAllItems(v === true)}
+                className="mt-0.5"
               />
+              <Label
+                htmlFor="withdrawal-all-items"
+                className="text-xs font-bold uppercase text-[#1B2A38] leading-snug cursor-pointer"
+              >
+                REGISTRAR RETIRADA PARA TODOS OS ITENS DA OS
+                <span className="block text-[10px] font-medium text-[#6E7A68] normal-case mt-0.5">
+                  Registra, de uma vez, a retirada de todas as peças restantes de cada item — os
+                  campos abaixo são repetidos em todos os registros.
+                </span>
+              </Label>
             </div>
+            {!withdrawalAllItems ? (
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-[#22301E]">
+                  QTD (PEÇAS) <span className="text-[#C76A5A]">*</span>
+                </Label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={withdrawalQty}
+                  onChange={(e) => setWithdrawalQty(e.target.value)}
+                  className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center font-mono"
+                />
+              </div>
+            ) : (
+              <div className="px-2.5 py-1.5 rounded-lg bg-[#E8F5E9] border border-[#A5D6A7] text-[10px] font-semibold uppercase text-[#2E7D32]">
+                SERÁ REGISTRADA A RETIRADA DE TODAS AS PEÇAS RESTANTES DE CADA ITEM DA OS
+              </div>
+            )}
             <div className="space-y-1">
               <Label className="text-xs font-semibold text-[#22301E]">
                 RESPONSÁVEL PELA RETIRADA <span className="text-[#C76A5A]">*</span>
@@ -11899,8 +12041,9 @@ export function OrdemServicoForm() {
               />
             </div>
             {/* [0.0.1316] FATIA B — OBSERVAÇÃO: campo só abre quando o item tem
-                descrição (pedido literal do usuário) */}
-            {withdrawalShowObservacao && (
+                descrição (pedido literal do usuário). No modo TODOS OS ITENS o
+                campo fica sempre visível e grava apenas nos itens com descrição. */}
+            {(withdrawalAllItems || withdrawalShowObservacao) && (
               <div className="space-y-1">
                 <Label
                   className="text-xs font-semibold text-[#22301E]"
@@ -11919,28 +12062,29 @@ export function OrdemServicoForm() {
             )}
             {/* [0.0.1319] FATIA B — aviso de que o item está com a retirada na
                 filial autorizada (dados do autorizador entram no registro) */}
-            {hasEntregaAutorizada(
-              withdrawalModalIndex !== null
-                ? orderAllocations[withdrawalModalIndex]?.entrega_autorizacao
-                : undefined,
-            ) && (
-              <div className="px-2.5 py-1.5 rounded-lg bg-[#E8F5E9] border border-[#A5D6A7] text-[10px] font-semibold uppercase text-[#2E7D32]">
-                RETIRADA NA FILIAL AUTORIZADA POR{' '}
-                {String(
-                  withdrawalModalIndex !== null
-                    ? orderAllocations[withdrawalModalIndex]?.entrega_autorizacao
-                        ?.autorizador_nome || ''
-                    : '',
-                ).toUpperCase()}{' '}
-                EM{' '}
-                {fmtEntregaAutorizadoEm(
-                  withdrawalModalIndex !== null
-                    ? orderAllocations[withdrawalModalIndex]?.entrega_autorizacao?.autorizado_em ||
-                        ''
-                    : '',
-                )}
-              </div>
-            )}
+            {!withdrawalAllItems &&
+              hasEntregaAutorizada(
+                withdrawalModalIndex !== null
+                  ? orderAllocations[withdrawalModalIndex]?.entrega_autorizacao
+                  : undefined,
+              ) && (
+                <div className="px-2.5 py-1.5 rounded-lg bg-[#E8F5E9] border border-[#A5D6A7] text-[10px] font-semibold uppercase text-[#2E7D32]">
+                  RETIRADA NA FILIAL AUTORIZADA POR{' '}
+                  {String(
+                    withdrawalModalIndex !== null
+                      ? orderAllocations[withdrawalModalIndex]?.entrega_autorizacao
+                          ?.autorizador_nome || ''
+                      : '',
+                  ).toUpperCase()}{' '}
+                  EM{' '}
+                  {fmtEntregaAutorizadoEm(
+                    withdrawalModalIndex !== null
+                      ? orderAllocations[withdrawalModalIndex]?.entrega_autorizacao
+                          ?.autorizado_em || ''
+                      : '',
+                  )}
+                </div>
+              )}
           </div>
           <DialogFooter className="gap-2 sm:gap-0 mt-4">
             <Button
@@ -11954,7 +12098,7 @@ export function OrdemServicoForm() {
             <Button
               type="button"
               disabled={withdrawing}
-              onClick={handleConfirmWithdrawal}
+              onClick={withdrawalAllItems ? handleConfirmWithdrawalAll : handleConfirmWithdrawal}
               className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white font-semibold"
             >
               {withdrawing ? 'GRAVANDO...' : 'CONFIRMAR RETIRADA'}
