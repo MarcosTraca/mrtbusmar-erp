@@ -72,6 +72,7 @@ import {
   createServiceOrder,
   type ServiceOrderModel,
   type ServiceOrderStatus,
+  preloadCompanyPickupHours,
 } from '@/services/serviceOrders'
 import {
   getServiceProposals,
@@ -772,6 +773,12 @@ export default function OrdensServico() {
     } catch {
       /* intentionally ignored */
     }
+    // [0.0.1355] horários de Minha Empresa no corpo da mensagem (pickup/operating)
+    try {
+      await preloadCompanyPickupHours()
+    } catch {
+      /* intentionally ignored — builder cai nos textos padrão */
+    }
     // [0.0.1291] link público da OS no rodapé da mensagem da LISTAGEM
     let publicLink = ''
     try {
@@ -1376,6 +1383,12 @@ export default function OrdensServico() {
       }
     } catch {
       /* intentionally ignored */
+    }
+    // [0.0.1355] horários de Minha Empresa no corpo do e-mail (pickup/operating)
+    try {
+      await preloadCompanyPickupHours()
+    } catch {
+      /* intentionally ignored — builder cai nos textos padrão */
     }
     // [0.0.1291] link público da OS injetado no rodapé do corpo do e-mail
     try {

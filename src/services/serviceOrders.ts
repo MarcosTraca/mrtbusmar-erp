@@ -13,6 +13,9 @@ import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import type { AttachmentRecordRef } from '@/lib/attachmentFileResolve'
 import { enrichAttachmentsWithResolvedFiles } from '@/lib/attachmentFileResolve'
 import type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
+// [0.0.1355] Horários de Minha Empresa (pickup_hours/operating_hours) nos envios
+import { resolvePickupHoursText, resolveOperatingHoursText } from '@/lib/companyPickupHours'
+import { getCompanyProfile, type CompanyProfileModel } from './companyProfile'
 
 export type ServiceOrderStatus =
   | 'Enviado a Produção'
@@ -1357,6 +1360,34 @@ export async function cancelServiceOrder(id: string, reason?: string): Promise<S
   } as any
 }
 
+// =====================================================================
+// [0.0.1355] HORÁRIOS DE MINHA EMPRESA no envio de MATERIAL FINALIZADO (e da
+// OS pela listagem): interpola pickup_hours (entrega/retirada) e operating_hours
+// (funcionamento, rodapé) do cadastro company_profile via helper companyPickupHours
+// (fallback para os padrões quando o campo estiver vazio). O template
+// 'os_finalizada_notificacao' em /dizeres NÃO é alterado — o bloco de horários é
+// acrescentado ao corpo pelo builder, em qualquer canal (WhatsApp/e-mail).
+// =====================================================================
+
+let companyHoursProfile: CompanyProfileModel | null = null
+let companyHoursPreloaded = false
+
+/**
+ * Pré-carrega (uma vez por sessão, cache do getCompanyProfile) o perfil da
+ * empresa ANTES de montar a mensagem — chamado pelos pontos de envio async
+ * (cartão MATERIAL FINALIZADO, listagem de OS). Sem a chamada, o builder usa
+ * os textos padrão do helper.
+ */
+export async function preloadCompanyPickupHours(): Promise<void> {
+  if (companyHoursPreloaded) return
+  companyHoursPreloaded = true
+  try {
+    companyHoursProfile = await getCompanyProfile()
+  } catch {
+    companyHoursProfile = null
+  }
+}
+
 /**
  * Monta o corpo de mensagem de conclusão/finalização da OS
  */
@@ -1375,6 +1406,12 @@ export function buildOrderFinishedMessageBody(
   const clientName = c?.trade_name || c?.name || 'Cliente'
   const officialNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
   const normalizedItems = parseOrderItems(order.items)
+
+  // [0.0.1355] Horários de Minha Empresa interpolados no corpo (pickup_hours =
+  // entrega/retirada, operating_hours = funcionamento/rodapé) — helper
+  // companyPickupHours com fallback para os padrões quando o campo estiver vazio
+  const pickupHoursText = resolvePickupHoursText(companyHoursProfile)
+  const operatingHoursText = resolveOperatingHoursText(companyHoursProfile)
 
   // 0.0.735: linha "Proposta: PS nº X/26" acima do número da OS (só quando houver proposta vinculada)
   // [0.0.1331] {numero_ps}: o MESMO número da proposta vinculada, já rotulado "PS nº ..." —
@@ -1512,6 +1549,17 @@ export function buildOrderFinishedMessageBody(
       `${readinessLine}\n\n` +
       `Agradecemos pela parceria!\n\n` +
       `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Vendas/Comercial: (21) 97993-0116`
+  }
+
+  // [0.0.1355] Bloco dos horários de Minha Empresa, interpolado no FINAL do corpo
+  // (antes da linha extra/histórico e do link público) em qualquer canal — o
+  // template em /dizeres não é alterado. pickup_hours = horário de entrega e
+  // retirada de mercadoria; operating_hours = horário de funcionamento (rodapé).
+  if (pickupHoursText) {
+    body +=
+      `\n\n⏰ *HORÁRIOS PARA ENTREGA E RETIRADA DE MERCADORIA*\n` +
+      `${pickupHoursText}\n` +
+      (operatingHoursText ? `\n🕘 *HORÁRIO DE FUNCIONAMENTO*\n${operatingHoursText}` : '')
   }
 
   if (extraBodyLine && extraBodyLine.trim()) {

@@ -38,6 +38,7 @@ import {
   getCadastroEmail,
 } from '@/lib/clientRecipients'
 import { recordOrderHistory } from '@/services/orderHistory'
+import { preloadCompanyPickupHours } from '@/services/serviceOrders'
 
 interface EnvioMaterialFinalizadoCardProps {
   className?: string
@@ -200,6 +201,9 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
     setSending(true)
     try {
       const client = (selectedOrder as any)?.expand?.client || undefined
+      // [0.0.1355] Garante o perfil da empresa carregado ANTES do builder — o
+      // horário de entrega/retirada sai do cadastro de Minha Empresa
+      await preloadCompanyPickupHours()
       const publicLink = await getOrderPublicUrl(selectedOrder.id)
       const message = (template || '')
         .replace(/{cliente}/g, client?.trade_name || client?.name || 'Cliente')
