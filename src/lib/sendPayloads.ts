@@ -1,8 +1,8 @@
 /**
  * Utilitários de payload para o seletor "O QUE ENVIAR" do SendRecipientModal
  * (proposta e OS): dados bancários/PIX, localização MATRIZ/FILIAL,
- * horário de funcionamento (cadastro da empresa) e horários de entrega/retirada
- * (turno do colaborador, calculados em sendingSchedule.ts).
+ * horário de funcionamento e horários de entrega/retirada do cadastro da
+ * empresa (Minha Empresa → company_profile, helper companyPickupHours).
  *
  * Padrões reaproveitados:
  * - Mensagem de dados bancários igual à usada no envio de /bancos (0.0.624)
@@ -13,7 +13,6 @@ import pb from '@/lib/pocketbase/client'
 import type { BankModel } from '@/services/banks'
 import type { ProductionUnitModel } from '@/services/production'
 import type { ClientModel } from '@/services/clients'
-import type { PickupWindow } from '@/lib/sendingSchedule'
 
 export type SendWhat = 'proposta' | 'bancos' | 'localizacao'
 
@@ -35,8 +34,13 @@ export interface SendExtras {
   unit?: ProductionUnitModel | null
   /** Texto do horário de funcionamento cadastrado em /minha-empresa */
   operatingHoursText?: string | null
-  /** Janelas de entrega/retirada calculadas do turno do colaborador */
-  pickupWindows?: PickupWindow[] | null
+  /**
+   * [0.0.1356] Texto de entrega/retirada de mercadoria de Minha Empresa
+   * (company_profile.pickup_hours via companyPickupHours, que cai no padrão MRT
+   * quando o campo está vazio ou o perfil não carregou). Fonte do bloco
+   * HORÁRIOS PARA ENTREGA E RETIRADA — antes saía do turno do colaborador.
+   */
+  pickupHoursText?: string | null
   /** Proposta/OS (link público ou PDF) faz parte do envio? (padrão: true) */
   includeProposal?: boolean
   /**
@@ -214,17 +218,20 @@ export function buildOperatingHoursExtrasMessage(
 }
 
 /**
- * Mensagem do bloco HORÁRIOS DE ENTREGA/RETIRADA — janelas calculadas do turno
- * do colaborador (entrada+10min até almoço−30min; retorno+10min até saída−30min).
+ * [0.0.1356] Mensagem do bloco HORÁRIOS PARA ENTREGA E RETIRADA — o texto sai
+ * de Minha Empresa (company_profile.pickup_hours, helper companyPickupHours) e
+ * NÃO mais do turno do colaborador. Quem chama resolve o texto (assíncrono,
+ * via getCompanyPickupHoursTextAsync) e passa em extras.pickupHoursText; vazio
+ * cai no padrão dentro do helper (mesma regra do fallback do material finalizado).
  */
-export function buildPickupWindowsExtrasMessage(
-  windows: PickupWindow[] | null | undefined,
+export function buildPickupHoursExtrasMessage(
+  pickupHoursText: string,
   client: ClientModel | null | undefined,
   channel: 'whatsapp' | 'email',
   signature: string,
   contactName?: string | null,
 ): string {
-  const list = (windows || []).filter((w) => w && w.start && w.end)
+  const text = String(pickupHoursText || '').trim()
 
   let msg = ''
   msg +=
@@ -232,14 +239,7 @@ export function buildPickupWindowsExtrasMessage(
       ? '*HORÁRIOS PARA ENTREGA E RETIRADA*\n\n'
       : 'HORÁRIOS PARA ENTREGA E RETIRADA\n\n'
   msg += `${buildGreeting(client, contactName)}\n\n`
-  msg += `Horários disponíveis para entrega e retirada de materiais:\n\n`
-  if (list.length > 0) {
-    for (const w of list) {
-      msg += `*${w.label}:* das ${w.start} às ${w.end}\n`
-    }
-  } else {
-    msg += 'A combinar com o setor de expedição.\n'
-  }
+  msg += `Horários para entrega e retirada de mercadoria:\n\n${text}\n`
   msg += `\nQualquer dúvida, estamos à disposição.\n\nAtenciosamente,\n${signature}`
   return channel === 'whatsapp' ? msg : msg.replace(/\*/g, '')
 }
@@ -276,21 +276,14 @@ export function composeFinalMessage(
     const block = buildLocationExtrasMessage(extras.unit, client, signature, contactName)
     final = final ? `${final}\n\n${block}` : block
   }
-  if (extras.operatingHoursText && String(extras.operatingHoursText).trim()) {
-    blocks.push('HORÁRIO DE FUNCIONAMENTO')
-    const block = buildOperatingHoursExtrasMessage(
-      String(extras.operatingHoursText).trim(),
-      client,
-      channel,
-      signature,
-      contactName,
-    )
-    final = final ? `${final}\n\n${block}` : block
-  }
-  if (extras.pickupWindows && extras.pickupWindows.length > 0) {
+  // [0.0.1356] HORÁRIOS PARA ENTREGA E RETIRADA: texto de Minha Empresa
+  // (extras.pickupHoursText, resolvido pelo formulário ANTES de montar o envio
+  // via getCompanyPickupHoursTextAsync). O turno do colaborador não alimenta
+  // mais este bloco.
+  if (extras.pickupHoursText && String(extras.pickupHoursText).trim()) {
     blocks.push('HORÁRIOS DE ENTREGA/RETIRADA')
-    const block = buildPickupWindowsExtrasMessage(
-      extras.pickupWindows,
+    const block = buildPickupHoursExtrasMessage(
+      String(extras.pickupHoursText).trim(),
       client,
       channel,
       signature,
