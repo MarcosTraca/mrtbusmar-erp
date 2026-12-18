@@ -35,7 +35,7 @@
     <!-- [0.0.858] Detector de build obsoleto: versão publicada exposta no HTML
          (estático — sempre fresco na rede). O bundle em execução compara com a
          própria versão (src/version.ts) e recarrega UMA vez se estiver velho. -->
-    <meta name="app-version" content="0.0.1364" />
+    <meta name="app-version" content="0.0.1365" />
     <!-- [0.0.859] version.txt estático (mesma versão) — é a fonte principal do
          detector de build obsoleto (src/lib/buildVersion.ts), lida com
          cache:'no-store' para sempre refletir o deploy publicado. -->
@@ -52,14 +52,22 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://mrt-busmar-app-344b9.goskip.app/" />
-    <!-- 0.0.714: URL ABSOLUTA — WhatsApp não resolve og:image relativa; thumbnail ~600×600 -->
-    <meta property="og:image" content="/og-image.jpeg" />
+    <!-- 0.0.1365: og:image = LOGO REAL da MRT (registro fixo do company_profile,
+         rlbma1hgosgeh39) em miniatura QUADRADA 600×600 (fit=contain) gerada pelo
+         próprio PocketBase — logo INTEIRA no quadro do cartão do WhatsApp. -->
+    <meta
+      property="og:image"
+      content="https://mrt-busmar-app-344b9.goskip.app/api/files/pbc_3477691722/rlbma1hgosgeh39/logo_mrt_0w93c87omy.jpg?thumb=600x600f"
+    />
     <meta property="og:image:width" content="600" />
     <meta property="og:image:height" content="600" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:alt" content="MRT Busmar — Corte e Dobra de Chapas" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://mrt-busmar-app-344b9.goskip.app/og-image.jpeg" />
+    <meta
+      name="twitter:image"
+      content="https://mrt-busmar-app-344b9.goskip.app/api/files/pbc_3477691722/rlbma1hgosgeh39/logo_mrt_0w93c87omy.jpg?thumb=600x600f"
+    />
     <script>
       /* [0.0.862/0.0.883] Auto-refresh INLINE (fora do bundle): roda mesmo quando o
          index.html/bundle em cache é antigo — a "ratoeira" que mantinha o usuário
