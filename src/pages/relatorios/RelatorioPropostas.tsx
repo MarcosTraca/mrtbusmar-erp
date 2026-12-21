@@ -16,8 +16,17 @@ import {
 } from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
 import { exportReportToPdf, printReport, type ReportPrintColumn } from '@/lib/reportPrint'
+import {
+  PS_REPORT_COLUMN_IDS,
+  PS_REPORT_COLUMN_LABELS,
+  loadPsReportColumnSelection,
+  savePsReportColumnSelection,
+  type PsReportColumnId,
+} from '@/lib/psReportColumns'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, AlertCircle, FileText, Printer, FileDown } from 'lucide-react'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
+import { Loader2, AlertCircle, FileText, Printer, FileDown, Sliders } from 'lucide-react'
 
 // [0.0.1089] Valor real da proposta — mesmo critério da listagem de PS (PropostasServico.getProposalTotal)
 const getProposalTotal = (p: ServiceProposalModel): number => {
@@ -89,6 +98,11 @@ export const RelatorioPropostas: React.FC = () => {
   const [error, setError] = useState<string | null>(null)
   const [proposals, setProposals] = useState<ServiceProposalModel[]>([])
 
+  // [0.0.1369] Seletor de colunas: padrão TODAS marcadas, seleção persistida.
+  const [selectedCols, setSelectedCols] = useState<Set<PsReportColumnId>>(() =>
+    loadPsReportColumnSelection(),
+  )
+
   const period = useReportPeriod('mes')
   const [statusFilter, setStatusFilter] = useState<string>('TODOS')
   const [sellerFilter, setSellerFilter] = useState<string>('TODOS')
@@ -149,26 +163,69 @@ export const RelatorioPropostas: React.FC = () => {
 
   const shouldShowValues = !isProductionRole && canViewValues
 
-  const printColumns: ReportPrintColumn<ServiceProposalModel>[] = useMemo(() => {
-    const cols: ReportPrintColumn<ServiceProposalModel>[] = [
-      { header: 'CÓDIGO PS', value: getProposalCodeWithOrder },
+  // [0.0.1369] Colunas efetivamente visíveis (seletor) — valem para TELA, IMPRESSÃO,
+  // PDF e EXPORTAÇÃO. A coluna VALOR (R$) também depende da permissão de valores.
+  const colVisible = (id: PsReportColumnId): boolean => {
+    if (id === 'valor' && !shouldShowValues) return false
+    return selectedCols.has(id)
+  }
+
+  const toggleColumn = (id: PsReportColumnId) => {
+    setSelectedCols((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        // guarda: nunca deixa o relatório sem nenhuma coluna
+        if (next.size <= 1) return prev
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      savePsReportColumnSelection(next)
+      return next
+    })
+  }
+
+  const handleSelectAllColumns = () => {
+    const all = new Set(PS_REPORT_COLUMN_IDS)
+    if (!shouldShowValues) all.delete('valor')
+    setSelectedCols(all)
+    savePsReportColumnSelection(all)
+  }
+
+  // [0.0.1369] Colunas da folha = colunas visíveis na tela (o que se vê é o que sai)
+  type PsPrintColumn = ReportPrintColumn<ServiceProposalModel> & { id: PsReportColumnId }
+
+  const printColumns: PsPrintColumn[] = useMemo(() => {
+    const defs: PsPrintColumn[] = [
+      {
+        id: 'codigo_ps',
+        header: 'CÓDIGO PS',
+        width: 140,
+        // com a coluna OS própria não existindo aqui, o código sai com "· OS nº X" quando houver
+        value: getProposalCodeWithOrder,
+      },
       // [0.0.1366] Nº da OC (Ordem de Compra / Pedido de Compra)
-      { header: 'OC', value: (p) => getProposalPurchaseOrder(p) || '—' },
-      { header: 'DATA', value: (p) => formatDate(p.issue_date || p.created) },
-      { header: 'CLIENTE', value: getProposalClientName },
-      { header: 'VENDEDOR', value: getProposalSellerName },
-      { header: 'STATUS', value: getProposalStatus },
-    ]
-    if (shouldShowValues) {
-      cols.push({
+      { id: 'oc', header: 'OC', width: 100, value: (p) => getProposalPurchaseOrder(p) || '—' },
+      {
+        id: 'data',
+        header: 'DATA',
+        width: 70,
+        value: (p) => formatDate(p.issue_date || p.created),
+      },
+      { id: 'cliente', header: 'CLIENTE', width: 220, value: getProposalClientName },
+      { id: 'vendedor', header: 'VENDEDOR', width: 150, value: getProposalSellerName },
+      { id: 'status', header: 'STATUS', width: 120, value: getProposalStatus },
+      {
+        id: 'valor',
         header: 'VALOR (R$)',
-        align: 'right',
+        align: 'right' as const,
+        width: 90,
         value: (p) => getProposalTotal(p).toFixed(2).replace('.', ','),
-      })
-    }
-    return cols
+      },
+    ]
+    return defs.filter((c) => colVisible(c.id))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shouldShowValues])
+  }, [shouldShowValues, selectedCols])
 
   const exportColumns: ExportColumn<ServiceProposalModel>[] = useMemo(
     () => printColumns.map((c) => ({ header: c.header, formatter: c.value })),
@@ -193,6 +250,9 @@ export const RelatorioPropostas: React.FC = () => {
 
   const subtitle = `PERÍODO: ${formatDate(period.startDate)} A ${formatDate(period.endDate)}`
 
+  // [0.0.1369] TOTAL CONSOLIDADO só sai quando a coluna VALOR está visível
+  const showSummary = shouldShowValues && colVisible('valor')
+
   const printOptions = {
     title: 'RELATÓRIO DE PROPOSTAS DE SERVIÇO',
     subtitle,
@@ -202,7 +262,7 @@ export const RelatorioPropostas: React.FC = () => {
     rowKey: (p: ServiceProposalModel, i: number) => p.id || String(i),
     // [0.0.1304] somatório TOTAL CONSOLIDADO no rodapé da folha (PDF + impressão) —
     // mesmo valor do tfoot/badge da tela (só no modo COM valores)
-    summaryRows: shouldShowValues
+    summaryRows: showSummary
       ? [{ label: 'TOTAL CONSOLIDADO:', value: formatCurrency(totalAmount) }]
       : undefined,
   }
@@ -217,10 +277,11 @@ export const RelatorioPropostas: React.FC = () => {
     () => ({
       ...printOptions,
       filename: `RELATORIO_PROPOSTAS_SEM_VALORES_${new Date().toISOString().slice(0, 10)}`,
-      columns: printColumns.filter((c) => !c.header.includes('R$')),
+      columns: printColumns.filter((c) => c.id !== 'valor'),
       // modo SEM VALORES: coluna e somatório de valores ocultos
       summaryRows: undefined,
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [printOptions, printColumns],
   )
 
@@ -241,6 +302,57 @@ export const RelatorioPropostas: React.FC = () => {
     { label: 'NÃO APROVADA', value: 'NÃO APROVADA' },
     { label: 'CANCELADA', value: 'CANCELADA' },
   ]
+
+  const columnsSelector = (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded uppercase border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+          aria-label="Escolher colunas do relatório"
+        >
+          <Sliders className="h-3.5 w-3.5" /> COLUNAS
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72 p-3">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#1B2A38] dark:text-white">
+            COLUNAS DO RELATÓRIO
+          </span>
+          <button
+            type="button"
+            onClick={handleSelectAllColumns}
+            className="text-[10px] font-bold uppercase text-[#2070A0] hover:underline"
+          >
+            MARCAR TODAS
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-y-auto">
+          {PS_REPORT_COLUMN_IDS.map((id) => {
+            if (id === 'valor' && !shouldShowValues) return null
+            const checked = selectedCols.has(id)
+            return (
+              <label
+                key={id}
+                htmlFor={`col-toggle-${id}`}
+                className="flex items-center gap-2 rounded px-1.5 py-1 text-[11px] font-semibold uppercase text-[#1B2A38] dark:text-[#E2E8F0] hover:bg-[#F1F6FA] dark:hover:bg-[#0F172A] cursor-pointer"
+              >
+                <Checkbox
+                  id={`col-toggle-${id}`}
+                  checked={checked}
+                  onCheckedChange={() => toggleColumn(id)}
+                />
+                {PS_REPORT_COLUMN_LABELS[id]}
+              </label>
+            )
+          })}
+        </div>
+        <p className="mt-2 text-[10px] text-[#5A6D80] dark:text-[#94A3B8] uppercase">
+          A SELEÇÃO VALE PARA A TELA, IMPRESSÃO E PDF.
+        </p>
+      </PopoverContent>
+    </Popover>
+  )
 
   if (!canView) {
     return (
@@ -276,6 +388,7 @@ export const RelatorioPropostas: React.FC = () => {
         canExport={canExport}
         extraActions={
           <div className="flex items-center gap-1.5">
+            {columnsSelector}
             <button
               type="button"
               onClick={handlePrint}
@@ -340,76 +453,112 @@ export const RelatorioPropostas: React.FC = () => {
         <div className="bg-white dark:bg-[#1E293B] border border-[#D6E3EE] dark:border-[#334155] rounded-xl overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs uppercase border-collapse">
+              {/* [0.0.1369] mesmas larguras relativas do PDF/impressão — proporção
+                  idêntica entre tela e folha (a tabela da tela é w-full) */}
+              <colgroup>
+                {printColumns.map((c, i) => (
+                  <col
+                    key={c.id + i}
+                    style={{
+                      width: `${((c.width ?? 100) / printColumns.reduce((a, x) => a + (x.width ?? 100), 0)) * 100}%`,
+                    }}
+                  />
+                ))}
+              </colgroup>
               <thead>
                 <tr className="bg-[#2070A0] text-white font-bold tracking-wider text-[11px]">
-                  <th className="p-3">CÓDIGO PS</th>
-                  <th className="p-3">OC</th>
-                  <th className="p-3">DATA</th>
-                  <th className="p-3">CLIENTE</th>
-                  <th className="p-3">VENDEDOR</th>
-                  <th className="p-3">STATUS</th>
-                  {shouldShowValues && <th className="p-3 text-right">VALOR (R$)</th>}
+                  {printColumns.map((c) => (
+                    <th key={c.id} className={`p-3 ${c.align === 'right' ? 'text-right' : ''}`}>
+                      {c.header}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#334155]">
-                {filteredProposals.map((p) => (
-                  <tr
-                    key={p.id}
-                    className="hover:bg-[#F1F6FA] dark:hover:bg-[#0F172A] transition-colors font-medium text-[#1B2A38] dark:text-[#E2E8F0]"
-                  >
-                    <td className="p-3 font-bold text-[#2070A0]">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Link to={`/propostas-servico/${p.id}`} className="hover:underline">
-                          {getProposalCode(p)}
-                        </Link>
-                        {getProposalRefOrder(p) && (
+                {filteredProposals.map((p) => {
+                  const hasValor = printColumns.some((c) => c.id === 'valor')
+                  return (
+                    <tr
+                      key={p.id}
+                      className="hover:bg-[#F1F6FA] dark:hover:bg-[#0F172A] transition-colors font-medium text-[#1B2A38] dark:text-[#E2E8F0]"
+                    >
+                      {printColumns.some((c) => c.id === 'codigo_ps') && (
+                        <td className="p-3 font-bold text-[#2070A0]">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <Link to={`/propostas-servico/${p.id}`} className="hover:underline">
+                              {getProposalCode(p)}
+                            </Link>
+                            {getProposalRefOrder(p) && (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] font-mono font-bold uppercase bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30"
+                                title={`OS gerada a partir desta proposta: ${getProposalOrderCode(p)}`}
+                              >
+                                {getProposalOrderCode(p)}
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                      {printColumns.some((c) => c.id === 'oc') && (
+                        <td className="p-3 font-mono text-[#5A6D80] dark:text-[#94A3B8]">
+                          {getProposalPurchaseOrder(p) || '—'}
+                        </td>
+                      )}
+                      {printColumns.some((c) => c.id === 'data') && (
+                        <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
+                          {formatDate(p.issue_date || p.created)}
+                        </td>
+                      )}
+                      {printColumns.some((c) => c.id === 'cliente') && (
+                        <td className="p-3 font-semibold truncate max-w-xs">
+                          {getProposalClientName(p)}
+                        </td>
+                      )}
+                      {printColumns.some((c) => c.id === 'vendedor') && (
+                        <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8] truncate max-w-[160px]">
+                          {getProposalSellerName(p)}
+                        </td>
+                      )}
+                      {printColumns.some((c) => c.id === 'status') && (
+                        <td className="p-3">
                           <Badge
                             variant="outline"
-                            className="text-[10px] font-mono font-bold uppercase bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30"
-                            title={`OS gerada a partir desta proposta: ${getProposalOrderCode(p)}`}
+                            className="text-[10px] uppercase font-bold bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30"
                           >
-                            {getProposalOrderCode(p)}
+                            {getProposalStatus(p)}
                           </Badge>
-                        )}
-                      </div>
-                    </td>
-                    <td className="p-3 font-mono text-[#5A6D80] dark:text-[#94A3B8]">
-                      {getProposalPurchaseOrder(p) || '—'}
-                    </td>
-                    <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
-                      {formatDate(p.issue_date || p.created)}
-                    </td>
-                    <td className="p-3 font-semibold truncate max-w-xs">
-                      {getProposalClientName(p)}
-                    </td>
-                    <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8] truncate max-w-[160px]">
-                      {getProposalSellerName(p)}
-                    </td>
-                    <td className="p-3">
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] uppercase font-bold bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30"
-                      >
-                        {getProposalStatus(p)}
-                      </Badge>
-                    </td>
-                    {shouldShowValues && (
-                      <td className="p-3 text-right font-bold text-emerald-700 dark:text-emerald-400">
-                        {formatCurrency(getProposalTotal(p))}
-                      </td>
-                    )}
-                  </tr>
-                ))}
+                        </td>
+                      )}
+                      {hasValor && (
+                        <td className="p-3 text-right font-bold text-emerald-700 dark:text-emerald-400">
+                          {formatCurrency(getProposalTotal(p))}
+                        </td>
+                      )}
+                    </tr>
+                  )
+                })}
               </tbody>
-              {shouldShowValues && (
+              {showSummary && (
                 <tfoot>
                   <tr className="bg-[#EBF3F8] dark:bg-[#0F172A] font-bold text-[#1B2A38] dark:text-white border-t-2 border-[#2070A0]">
-                    <td colSpan={6} className="p-3 text-right uppercase text-xs">
-                      TOTAL CONSOLIDADO:
-                    </td>
-                    <td className="p-3 text-right text-emerald-700 dark:text-emerald-400 text-sm">
-                      {formatCurrency(totalAmount)}
-                    </td>
+                    {printColumns.length >= 2 ? (
+                      <>
+                        <td
+                          colSpan={printColumns.length - 1}
+                          className="p-3 text-right uppercase text-xs"
+                        >
+                          TOTAL CONSOLIDADO:
+                        </td>
+                        <td className="p-3 text-right text-emerald-700 dark:text-emerald-400 text-sm">
+                          {formatCurrency(totalAmount)}
+                        </td>
+                      </>
+                    ) : (
+                      <td className="p-3 text-right uppercase text-xs">
+                        TOTAL CONSOLIDADO: {formatCurrency(totalAmount)}
+                      </td>
+                    )}
                   </tr>
                 </tfoot>
               )}
