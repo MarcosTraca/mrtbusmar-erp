@@ -55,6 +55,20 @@ const getOrderClientName = (o: ServiceOrderModel): string => {
 const getOrderRefProposal = (o: ServiceOrderModel): string =>
   String((o as any).ref_proposal_number || '').trim()
 
+// [0.0.1366] Nº da OC (Ordem de Compra / Pedido de Compra) da OS
+const getOrderPurchaseOrder = (o: ServiceOrderModel): string =>
+  String((o as any).purchase_order_number || '')
+    .trim()
+    .toUpperCase()
+
+// [0.0.1366] O ref_proposal_number é gravado JÁ com prefixo ("PS nº 2545/26") —
+// prefixar de novo saía "PS PS nº 2545/26" no relatório. Sai o prefixo uma única vez.
+const formatProposalRefLabel = (ref: string): string => {
+  const clean = ref.trim()
+  if (!clean) return ''
+  return /^PS\b/i.test(clean) ? clean : `PS ${clean}`
+}
+
 // [0.0.1330] unidade abreviada: M = Matriz / F = Filial (legenda no rodapé do PDF).
 // Qualquer valor que contenha "FILIAL" vira F; caso contrário M (padrão MATRIZ).
 const formatUnidadeShort = (unidade: string): string => {
@@ -68,8 +82,8 @@ const formatUnidadeShort = (unidade: string): string => {
 // [0.0.1326] PS de origem ao lado do código da OS — mesmo modelo do relatório de PS
 // ("CÓDIGO PS · OS nº X"): aqui sai "1202/26 · PS 2442/26". Sem PS vinculada, só o código.
 const getOrderCodeWithProposal = (o: ServiceOrderModel): string => {
-  const ps = getOrderRefProposal(o)
-  return ps ? `${getOrderCode(o)} · PS ${ps}` : getOrderCode(o)
+  const ps = formatProposalRefLabel(getOrderRefProposal(o))
+  return ps ? `${getOrderCode(o)} · ${ps}` : getOrderCode(o)
 }
 
 // [0.0.1326] Dados de retirada da OS (histórico item_withdrawals — card 10 da ficha).
@@ -168,12 +182,16 @@ export const RelatorioOrdensServico: React.FC = () => {
       // Busca rápida
       if (searchTerm.trim()) {
         const term = searchTerm.trim().toUpperCase()
-        const matchCode = getOrderCode(o).toUpperCase().includes(term)
+        const matchCode =
+          getOrderCode(o).toUpperCase().includes(term) ||
+          formatProposalRefLabel(getOrderRefProposal(o)).toUpperCase().includes(term)
         const matchClient = getOrderClientName(o).includes(term)
         const matchDesc = String(o.description || '')
           .toUpperCase()
           .includes(term)
-        if (!matchCode && !matchClient && !matchDesc) {
+        // [0.0.1366] busca também pelo nº da OC (Ordem de Compra / Pedido de Compra)
+        const matchOC = getOrderPurchaseOrder(o).includes(term)
+        if (!matchCode && !matchClient && !matchDesc && !matchOC) {
           return false
         }
       }
@@ -195,6 +213,8 @@ export const RelatorioOrdensServico: React.FC = () => {
       // [0.0.1330] larguras explícitas por coluna (width?): CÓDIGO OS e CLIENTE
       // mais largas; STATUS e UNIDADE com espaço próprio — nada trepa na vizinha
       { header: 'CÓDIGO OS', width: 130, value: getOrderCodeWithProposal },
+      // [0.0.1366] Nº da OC (Ordem de Compra / Pedido de Compra)
+      { header: 'OC', width: 70, value: (o) => getOrderPurchaseOrder(o) || '—' },
       {
         header: 'DATA',
         width: 65,
@@ -349,7 +369,7 @@ export const RelatorioOrdensServico: React.FC = () => {
         statusOptions={statusOptions}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
-        searchPlaceholder="BUSCAR POR CÓDIGO, CLIENTE OU DESCRIÇÃO..."
+        searchPlaceholder="BUSCAR POR CÓDIGO, PS, OC, CLIENTE OU DESCRIÇÃO..."
         onReset={handleReset}
         onExportCSV={handleExportCSV}
         onExportXLSX={handleExportXLSX}
@@ -438,6 +458,7 @@ export const RelatorioOrdensServico: React.FC = () => {
               <thead>
                 <tr className="bg-[#2070A0] text-white font-bold tracking-wider text-[11px]">
                   <th className="p-3">CÓDIGO OS</th>
+                  <th className="p-3">OC</th>
                   <th className="p-3">DATA</th>
                   <th className="p-3">CLIENTE</th>
                   <th className="p-3">STATUS</th>
@@ -464,12 +485,15 @@ export const RelatorioOrdensServico: React.FC = () => {
                           <Badge
                             variant="outline"
                             className="text-[10px] font-mono font-bold uppercase bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30"
-                            title={`Proposta de Serviço de origem: PS ${getOrderRefProposal(ord)}`}
+                            title={`Proposta de Serviço de origem: ${formatProposalRefLabel(getOrderRefProposal(ord))}`}
                           >
-                            {`PS ${getOrderRefProposal(ord)}`}
+                            {formatProposalRefLabel(getOrderRefProposal(ord))}
                           </Badge>
                         )}
                       </div>
+                    </td>
+                    <td className="p-3 font-mono text-[#5A6D80] dark:text-[#94A3B8]">
+                      {getOrderPurchaseOrder(ord) || '—'}
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
                       {formatDate(ord.created || ord.updated)}
@@ -513,7 +537,7 @@ export const RelatorioOrdensServico: React.FC = () => {
               {shouldShowValues && (
                 <tfoot>
                   <tr className="bg-[#EBF3F8] dark:bg-[#0F172A] font-bold text-[#1B2A38] dark:text-white border-t-2 border-[#2070A0]">
-                    <td colSpan={9} className="p-3 text-right uppercase text-xs">
+                    <td colSpan={10} className="p-3 text-right uppercase text-xs">
                       TOTAL CONSOLIDADO:
                     </td>
                     <td className="p-3 text-right text-emerald-700 dark:text-emerald-400 text-sm">

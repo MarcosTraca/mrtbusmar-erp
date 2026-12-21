@@ -57,6 +57,13 @@ const getProposalOrderCode = (p: ServiceProposalModel): string => {
   return refOrd ? formatOrderOfficialNumber(refOrd) : ''
 }
 
+// [0.0.1366] Nº da OC (Ordem de Compra / Pedido de Compra) da PS — campo
+// purchase_order_number, editável no formulário da PS (card do nº do pedido)
+const getProposalPurchaseOrder = (p: ServiceProposalModel): string =>
+  String((p as any).purchase_order_number || '')
+    .trim()
+    .toUpperCase()
+
 // Mesma célula do CÓDIGO PS para impressão/PDF (inclusive variantes SEM VALORES):
 // ex. "PS nº 2476/26 · OS nº 1180/26". Coluna de identificação, não de valor.
 const getProposalCodeWithOrder = (p: ServiceProposalModel): string => {
@@ -127,7 +134,9 @@ export const RelatorioPropostas: React.FC = () => {
         const term = searchTerm.trim().toUpperCase()
         const matchCode = getProposalCode(p).toUpperCase().includes(term)
         const matchClient = getProposalClientName(p).includes(term)
-        if (!matchCode && !matchClient) return false
+        // [0.0.1366] busca também pelo nº da OC (Ordem de Compra / Pedido de Compra)
+        const matchOC = getProposalPurchaseOrder(p).includes(term)
+        if (!matchCode && !matchClient && !matchOC) return false
       }
       return true
     })
@@ -143,6 +152,8 @@ export const RelatorioPropostas: React.FC = () => {
   const printColumns: ReportPrintColumn<ServiceProposalModel>[] = useMemo(() => {
     const cols: ReportPrintColumn<ServiceProposalModel>[] = [
       { header: 'CÓDIGO PS', value: getProposalCodeWithOrder },
+      // [0.0.1366] Nº da OC (Ordem de Compra / Pedido de Compra)
+      { header: 'OC', value: (p) => getProposalPurchaseOrder(p) || '—' },
       { header: 'DATA', value: (p) => formatDate(p.issue_date || p.created) },
       { header: 'CLIENTE', value: getProposalClientName },
       { header: 'VENDEDOR', value: getProposalSellerName },
@@ -255,7 +266,7 @@ export const RelatorioPropostas: React.FC = () => {
         statusOptions={statusOptions}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
-        searchPlaceholder="BUSCAR POR CÓDIGO PS OU CLIENTE..."
+        searchPlaceholder="BUSCAR POR CÓDIGO PS, OC OU CLIENTE..."
         onReset={handleReset}
         onExportCSV={handleExportCSV}
         onExportXLSX={handleExportXLSX}
@@ -332,6 +343,7 @@ export const RelatorioPropostas: React.FC = () => {
               <thead>
                 <tr className="bg-[#2070A0] text-white font-bold tracking-wider text-[11px]">
                   <th className="p-3">CÓDIGO PS</th>
+                  <th className="p-3">OC</th>
                   <th className="p-3">DATA</th>
                   <th className="p-3">CLIENTE</th>
                   <th className="p-3">VENDEDOR</th>
@@ -361,6 +373,9 @@ export const RelatorioPropostas: React.FC = () => {
                         )}
                       </div>
                     </td>
+                    <td className="p-3 font-mono text-[#5A6D80] dark:text-[#94A3B8]">
+                      {getProposalPurchaseOrder(p) || '—'}
+                    </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
                       {formatDate(p.issue_date || p.created)}
                     </td>
@@ -389,7 +404,7 @@ export const RelatorioPropostas: React.FC = () => {
               {shouldShowValues && (
                 <tfoot>
                   <tr className="bg-[#EBF3F8] dark:bg-[#0F172A] font-bold text-[#1B2A38] dark:text-white border-t-2 border-[#2070A0]">
-                    <td colSpan={5} className="p-3 text-right uppercase text-xs">
+                    <td colSpan={6} className="p-3 text-right uppercase text-xs">
                       TOTAL CONSOLIDADO:
                     </td>
                     <td className="p-3 text-right text-emerald-700 dark:text-emerald-400 text-sm">
