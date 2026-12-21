@@ -3147,7 +3147,15 @@ export function OrdemServicoForm() {
         setStatus(toCanonicalOrderStatus(ord.status))
         setCommercialStatus(ord.commercial_status || 'Aprovada')
         setAuthorizationStatus(ord.authorization_status || '')
-        setIssueDate(ord.issue_date ? ord.issue_date.split('T')[0] : '')
+        // [0.0.1367] DATA DE EMISSÃO: OS sem issue_date gravada (gerações antigas)
+        // abre com a data de criação/hoje — o próximo save persiste automaticamente
+        setIssueDate(
+          ord.issue_date
+            ? ord.issue_date.split('T')[0]
+            : ord.created
+              ? ord.created.split('T')[0]
+              : new Date().toISOString().split('T')[0],
+        )
         setExecutionDeadline(ord.execution_deadline || '')
         setServiceType(ord.service_type || 'Corte e Dobra')
         setRefProposalNumber(ord.ref_proposal_number || '')
@@ -3207,7 +3215,13 @@ export function OrdemServicoForm() {
         let loadedTerm = (ord.payment_term || '').trim()
         let loadedModality = ord.payment_modality || ''
         let loadedCardBrand = ord.card_brand || ''
-        if (!loadedTerm && ord.ref_proposal_number && ord.ref_proposal_number.trim()) {
+        // [0.0.1367] também busca a proposta quando a OS veio SEM o nº da OC/PC
+        // herdado — herda o purchase_order_number da PS de origem
+        if (
+          (!loadedTerm || !(ord.purchase_order_number || '').trim()) &&
+          ord.ref_proposal_number &&
+          ord.ref_proposal_number.trim()
+        ) {
           try {
             // [0.0.863] timeout finito nas duas buscas da proposta (herança de condição)
             const linked = await Promise.race([
@@ -3233,6 +3247,14 @@ export function OrdemServicoForm() {
                 loadedTerm = (linkedProp.payment_term || '').trim()
                 loadedModality = loadedModality || linkedProp?.payment_modality || ''
                 loadedCardBrand = loadedCardBrand || linkedProp?.card_brand || ''
+              }
+              // [0.0.1367] herda o nº da ORDEM DE COMPRA (OC/PC) da PS quando a OS
+              // veio sem ele (gerações antigas não copiavam o campo)
+              if (
+                !(ord.purchase_order_number || '').trim() &&
+                (linkedProp?.purchase_order_number || '').trim()
+              ) {
+                setPurchaseOrderNumber((linkedProp.purchase_order_number || '').trim())
               }
             }
           } catch (propTermErr) {
@@ -5455,7 +5477,7 @@ export function OrdemServicoForm() {
       }
       if (initialOrderState.purchase_order_number !== purchaseOrderNumber.trim()) {
         diffChanges.push(
-          `Pedido de compra (OC) alterado: "${initialOrderState.purchase_order_number || 'vazio'}" → "${purchaseOrderNumber.trim() || 'vazio'}"`,
+          `Ordem de compra (OC/PC) alterado: "${initialOrderState.purchase_order_number || 'vazio'}" → "${purchaseOrderNumber.trim() || 'vazio'}"`,
         )
       }
       if (initialOrderState.ref_proposal_number !== refProposalNumber.trim()) {
@@ -5531,6 +5553,10 @@ export function OrdemServicoForm() {
         service_type: serviceType,
         execution_deadline: executionDeadline.trim(),
         issue_date: issueDate || new Date().toISOString(),
+        // [0.0.1367] OC/PC agora é gravado no save — faltava no payload e o nº
+        // herdado da PS (ou digitado) era perdido ao editar/salvar a OS
+        purchase_order_number: purchaseOrderNumber.trim(),
+        ref_proposal_number: refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
         order_responsible: finalResponsible,
         responsible: finalResponsible,
         invoice_number: invoiceNumber.trim(),
@@ -7240,17 +7266,17 @@ export function OrdemServicoForm() {
                           </div>
                         </div>
 
-                        {/* Pedido de Compra (OC) */}
+                        {/* Ordem de Compra Nº (OC/PC) — mesmo rótulo da PS */}
                         <div className="space-y-1.5">
                           <Label
                             htmlFor="purchase_order_number"
                             className="text-xs font-semibold text-[#22301E] uppercase"
                           >
-                            PEDIDO DE COMPRA (OC)
+                            ORDEM DE COMPRA Nº (OC/PC)
                           </Label>
                           <Input
                             id="purchase_order_number"
-                            placeholder="Nº DO PEDIDO ENVIADO PELO CLIENTE"
+                            placeholder="Nº DA ORDEM DE COMPRA (OC/PC)"
                             value={purchaseOrderNumber}
                             onChange={(e) => setPurchaseOrderNumber(e.target.value.toUpperCase())}
                             className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"

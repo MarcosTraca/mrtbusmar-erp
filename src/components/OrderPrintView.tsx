@@ -471,7 +471,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 )}
                 {order.purchase_order_number && (
                   <p className="text-[10px] text-gray-700 leading-tight uppercase">
-                    <strong className="text-gray-900">ORDEM DE COMPRA:</strong>{' '}
+                    <strong className="text-gray-900">ORDEM DE COMPRA Nº (OC/PC):</strong>{' '}
                     {order.purchase_order_number.toUpperCase()}
                   </p>
                 )}

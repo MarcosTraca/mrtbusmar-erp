@@ -1706,6 +1706,11 @@ export async function createMirrorServiceOrder(
       ),
     })),
     total: proposal.total,
+    // [0.0.1367] DATA DE EMISSÃO: a OS espelho nasce com a data de hoje gravada —
+    // o usuário relatou que a OS gerada ficava sem emissão automática
+    issue_date:
+      (proposal.issue_date ? String(proposal.issue_date).split('T')[0] : '') ||
+      new Date().toISOString().split('T')[0],
     installments_data: installments,
     attachments_data: attachments,
     // [0.0.790] repassa comentários internos e toggles de impressão para a OS espelhada
