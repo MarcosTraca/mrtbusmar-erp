@@ -4990,6 +4990,24 @@ export default function PropostaForm() {
       hidePrices,
       predeterminedNotes,
     })
+    // ASSINATURA + MENSAGEM CONFIGURÁVEL DO WHATSAPP (0.0.1403)
+    let waUrlFinal = waUrl
+    if (waUrl) {
+      try {
+        const { loadEmailSignatureData, replaceBodyClosing, buildSignatureWhatsAppMessage } =
+          await import('@/lib/emailSignature')
+        const sig = await loadEmailSignatureData(user)
+        const waText = buildSignatureWhatsAppMessage(sig.company, sig.collab, {
+          cliente: selectedClient?.name || '',
+          numero: officialNumber,
+        })
+        const current = decodeURIComponent(waUrl.split('?text=')[1] || '')
+        const next = replaceBodyClosing(current, `${waText}\n\n${sig.text}`)
+        waUrlFinal = `${waUrl.split('?text=')[0]}?text=${encodeURIComponent(next)}`
+      } catch {
+        /* sem assinatura carregada, a mensagem segue com o encerramento padrão */
+      }
+    }
 
     // Registra envio/impressão com atualização para "Enviada aguardando aprovação" (se não for final)
     if (id && id !== 'nova' && id !== 'novo') {
@@ -5029,8 +5047,8 @@ export default function PropostaForm() {
       }).catch(() => null)
     }
 
-    if (waUrl) {
-      window.open(waUrl, '_blank', 'noopener,noreferrer')
+    if (waUrlFinal) {
+      window.open(waUrlFinal, '_blank', 'noopener,noreferrer')
       toast({
         title: 'WHATSAPP ABERTO',
         description: 'MENSAGEM DA PROPOSTA CARREGADA NO WHATSAPP.',
@@ -5269,6 +5287,24 @@ export default function PropostaForm() {
         )
         waUrl = `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`
       }
+      // ASSINATURA + MENSAGEM CONFIGURÁVEL DO WHATSAPP (0.0.1403): fecha a mensagem com
+      // sig_whatsapp_message (Minha Empresa) e a assinatura completa, como no e-mail.
+      if (waUrl) {
+        try {
+          const { loadEmailSignatureData, replaceBodyClosing, buildSignatureWhatsAppMessage } =
+            await import('@/lib/emailSignature')
+          const sig = await loadEmailSignatureData(user)
+          const waText = buildSignatureWhatsAppMessage(sig.company, sig.collab, {
+            cliente: clientName,
+            numero: officialNumber,
+          })
+          const current = decodeURIComponent(waUrl.split('?text=')[1] || '')
+          const next = replaceBodyClosing(current, `${waText}\n\n${sig.text}`)
+          waUrl = `${waUrl.split('?text=')[0]}?text=${encodeURIComponent(next)}`
+        } catch {
+          /* sem assinatura carregada, a mensagem segue com o encerramento padrão */
+        }
+      }
       if (waUrl) {
         window.open(waUrl, '_blank', 'noopener,noreferrer')
         toast({
@@ -5346,6 +5382,11 @@ export default function PropostaForm() {
         metadata: { proposalNumber: officialNumber, clientName },
       }).catch(() => null)
     }
+    // ASSINATURA COMPLETA (0.0.1403): nome, ramal e celular do colaborador logado +
+    // dados da empresa e rodapés de Minha Empresa, no FIM do corpo (mesmo padrão da OS).
+    // Substitui o encerramento fixo "Atenciosamente, …" que veio do builder.
+    const { signEmailText } = await import('@/lib/emailSignature')
+    emailBody = await signEmailText(emailBody, user)
     const ccList = copyTargets.map((c) => c.email).join(',')
     openEmailComposer(
       getPreferredEmailClient() || 'desktop',

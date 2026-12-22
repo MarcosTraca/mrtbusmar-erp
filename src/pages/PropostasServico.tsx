@@ -109,6 +109,7 @@ import { resolveProposalPrintContact, type ProposalPrintContact } from '@/lib/pr
 import { parseFlexibleDateToISO } from '@/lib/formatters'
 // [0.0.979] Reenvio do link de aprovação: saudação canônica + sanitização do corpo
 import { applyCanonicalGreeting } from '@/lib/sendPayloads'
+import { signEmailText, signWhatsAppText, signWhatsAppUrl } from '@/lib/emailSignature'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import {
   getDocumentTextByKey,
@@ -638,17 +639,29 @@ export default function PropostasServico() {
       /* intentionally ignored */
     }
 
-    const buildWa = (phone?: string) =>
-      buildProposalWhatsAppUrl(proposal, client, {
-        customCollaborator: collaboratorSignature,
-        customTemplate,
-        attachedFiles,
-        hidePrices,
-        predeterminedNotes,
-        overridePhone: phone,
-      })
+    // ASSINATURA + MENSAGEM CONFIGURÁVEL DO WHATSAPP (0.0.1403)
+    const buildWa = async (phone?: string) =>
+      signWhatsAppUrl(
+        buildProposalWhatsAppUrl(proposal, client, {
+          customCollaborator: collaboratorSignature,
+          customTemplate,
+          attachedFiles,
+          hidePrices,
+          predeterminedNotes,
+          overridePhone: phone,
+        }),
+        user,
+        {
+          cliente: client?.name || '',
+          numero: formatProposalOfficialNumber(
+            proposal.number,
+            proposal.proposal_seq,
+            proposal.proposal_year,
+          ),
+        },
+      )
 
-    const waUrl = buildWa(recipientOverride)
+    const waUrl = await buildWa(recipientOverride)
 
     if (waUrl) {
       window.open(waUrl, '_blank', 'noopener,noreferrer')
@@ -660,7 +673,7 @@ export default function PropostasServico() {
       for (const c of copyRecipients || []) {
         const copyNumber = normalizeWaNumber(c.whatsapp || '')
         if (!copyNumber || copyNumber === normalizeWaNumber(recipientOverride || '')) continue
-        const copyUrl = buildWa(copyNumber)
+        const copyUrl = await buildWa(copyNumber)
         if (copyUrl) window.open(copyUrl, '_blank', 'noopener,noreferrer')
       }
     }
@@ -1063,7 +1076,8 @@ export default function PropostasServico() {
       client?.email ||
       ''
 
-    const emailBody = body.replace(/\*/g, '')
+    // ASSINATURA COMPLETA NO E-MAIL (0.0.1403)
+    const emailBody = await signEmailText(body.replace(/\*/g, ''), user)
     openEmailComposer(
       clientOption,
       ccList && ccList.length ? `${targetEmail},${ccList.join(',')}` : targetEmail,
@@ -1319,7 +1333,12 @@ export default function PropostasServico() {
           predeterminedNotes,
         })
         // Padrão do projeto: saudação canônica única no topo + corpo sem URLs de imagem/logo
-        const withGreeting = applyCanonicalGreeting(body, client, contactName || null)
+        // ASSINATURA + MENSAGEM CONFIGURÁVEL DO WHATSAPP (0.0.1403)
+        const signedWaBody = await signWhatsAppText(body, user, {
+          cliente: client?.name || '',
+          numero: officialNum,
+        })
+        const withGreeting = applyCanonicalGreeting(signedWaBody, client, contactName || null)
         const cleanBody = sanitizeWhatsAppBody(withGreeting)
         const waUrl = `https://wa.me/${finalRecipient}?text=${encodeURIComponent(cleanBody)}`
 
@@ -1360,7 +1379,7 @@ export default function PropostasServico() {
           predeterminedNotes,
         })
         const withGreeting = applyCanonicalGreeting(
-          body.replace(/\*/g, ''),
+          await signEmailText(body.replace(/\*/g, ''), user),
           client,
           contactName || null,
         )

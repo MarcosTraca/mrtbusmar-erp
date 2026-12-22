@@ -197,6 +197,17 @@ export function buildSignatureWhatsAppMessage(
     .trim()
 }
 
+/**
+ * Troca o encerramento padrão do corpo ("Atenciosamente, …", gerado pelos builders
+ * da PS) pelo encerramento completo: `closing` (texto da assinatura ou mensagem
+ * configurável + assinatura). Sem "Atenciosamente," no corpo, anexa ao fim.
+ */
+export function replaceBodyClosing(body: string, closing: string): string {
+  const idx = body.lastIndexOf('Atenciosamente,')
+  const head = idx > 0 ? body.slice(0, idx) : `${body.trimEnd()}\n\n`
+  return `${head}${closing}`
+}
+
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -316,4 +327,56 @@ export async function loadEmailSignatureData(
     text: buildSignatureTextBlock(company, collab),
     html: buildEmailSignatureHtml(company, collab),
   }
+}
+
+/**
+ * Fecha o corpo de um e-mail da PS/OS com a assinatura completa: nome, ramal e
+ * celular do colaborador logado + empresa, e os dois rodapés de Minha Empresa.
+ * Sem assinatura carregada, devolve o corpo como veio.
+ */
+export async function signEmailText(
+  body: string,
+  user: { id?: string; email?: string } | null | undefined,
+): Promise<string> {
+  try {
+    const sig = await loadEmailSignatureData(user)
+    if (!sig.text) return body
+    const footers = [sig.company.footerEnvironmental, sig.company.footerConfidential]
+      .filter(Boolean)
+      .join('\n')
+    return replaceBodyClosing(body, `Atenciosamente,\n${sig.text}\n\n${footers}`)
+  } catch {
+    return body
+  }
+}
+
+/**
+ * Fecha a mensagem do WhatsApp com a mensagem configurável (sig_whatsapp_message)
+ * e a assinatura completa. Sem assinatura carregada, devolve o texto como veio.
+ */
+export async function signWhatsAppText(
+  text: string,
+  user: { id?: string; email?: string } | null | undefined,
+  vars?: { numero?: string; cliente?: string; total?: string },
+): Promise<string> {
+  try {
+    const sig = await loadEmailSignatureData(user)
+    const waText = buildSignatureWhatsAppMessage(sig.company, sig.collab, vars)
+    return replaceBodyClosing(text, `${waText}\n\n${sig.text}`)
+  } catch {
+    return text
+  }
+}
+
+/** Mesmo fechamento do WhatsApp aplicado a uma URL wa.me?text=… já montada */
+export async function signWhatsAppUrl(
+  url: string,
+  user: { id?: string; email?: string } | null | undefined,
+  vars?: { numero?: string; cliente?: string; total?: string },
+): Promise<string> {
+  if (!url || !url.includes('?text=')) return url
+  const base = url.split('?text=')[0]
+  const current = decodeURIComponent(url.split('?text=')[1] || '')
+  const next = await signWhatsAppText(current, user, vars)
+  return `${base}?text=${encodeURIComponent(next)}`
 }
