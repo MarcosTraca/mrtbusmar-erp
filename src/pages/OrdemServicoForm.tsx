@@ -447,9 +447,185 @@ export function OrdemServicoForm() {
         description: 'Você não tem permissão para acessar Ordens de Serviço.',
         variant: 'destructive',
       })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
       navigate('/ordens-servico')
     }
   }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
 
   const [loading, setLoading] = useState(isEditing)
   const [saving, setSaving] = useState(false)
@@ -4950,31 +5126,137 @@ export function OrdemServicoForm() {
       ref_proposal_number: refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
       expand: { client },
     } as any
-    Promise.all([
-      buildOrderFinishedWhatsAppUrl(
-        currentOrder,
-        client,
-        user?.name || 'Equipe MRT Busmar',
-        customNotificationTemplate,
-      ),
-      buildOrderFinishedMailtoUrl(
-        currentOrder,
-        client,
-        user?.name || 'Equipe MRT Busmar',
-        customNotificationTemplate,
-      ),
-    ])
-      .then(([wa, mail]) => {
-        if (cancelled) return
-        setPostSaveWhatsAppUrl(wa ?? null)
-        setPostSaveMailtoUrl(mail ?? null)
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setPostSaveWhatsAppUrl(null)
-          setPostSaveMailtoUrl(null)
-        }
-      })
+    // 0.0.1378: cada URL calculada INDEPENDENTEMENTE — erro no mailto (ou no
+    // WhatsApp) não zera mais a outra; sem Promise.all que engole tudo no catch.
+    const computeWhatsAppUrl = () =>
+      Promise.resolve()
+        .then(() =>
+          buildOrderFinishedWhatsAppUrl(
+            currentOrder,
+            client,
+            user?.name || 'Equipe MRT Busmar',
+            customNotificationTemplate,
+          ),
+        )
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
     return () => {
       cancelled = true
     }
