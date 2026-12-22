@@ -1,6 +1,10 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
-import { getCompanyProfile, getCompanyLogoUrl, type CompanyProfileModel } from './companyProfile'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
 import type { SellerModel } from '@/services/sellers'
 
 /**
