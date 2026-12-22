@@ -45,6 +45,7 @@ import {
   getClients,
   getClientAttachmentUrl,
   updateClient,
+  syncProposalsBillingStatusOnRelease,
 } from '@/services/clients'
 import {
   CREDIT_STATUS_LABELS,
@@ -415,6 +416,23 @@ export default function AnaliseCredito() {
         historyNotes += ` CONDIÇÃO DE FATURAMENTO APROVADA: [${approvedCond}].`
       }
       await updateClient(actionClient.id, clientUpdatePayload)
+
+      // [0.0.1376] Sincroniza o status de FATURAMENTO das PS à vista do cliente:
+      // LIBEROU -> 'Faturamento Liberado'; REVOGOU -> volta para 'Autorizado à Vista'.
+      // Apenas authorization_status muda — status/commercial_status intocados.
+      try {
+        const synced = await syncProposalsBillingStatusOnRelease(
+          actionClient.id,
+          newBillingReleased,
+        )
+        if (synced > 0) {
+          console.info(
+            `[0.0.1376] Faturamento sincronizado em ${synced} PS à vista do cliente ${actionClient.name}.`,
+          )
+        }
+      } catch (syncErr) {
+        console.warn('[0.0.1376] Falha ao sincronizar faturamento das PS:', syncErr)
+      }
 
       // 2. Grava registro formal na coleção billing_release_history em CAIXA ALTA
       await createBillingReleaseHistory({

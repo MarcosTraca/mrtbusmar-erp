@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 import type { SellerModel } from './sellers'
+import { isCashOrDividedCash } from './serviceProposals'
 
 export type AttachmentCategory =
   | 'Contrato Social'
@@ -499,6 +500,61 @@ export interface ClientDuplicateCheckResult {
   duplicated: boolean
   field?: 'name' | 'cnpj' | 'cpf'
   message?: string
+}
+
+/**
+ * [0.0.1376] Sincroniza o status de FATURAMENTO das PS à vista do cliente com a
+ * liberação de crédito no cadastro dele. Quando o Financeiro LIBERA o faturamento,
+ * as propostas de serviço do cliente cuja condição de pagamento é da família
+ * "à vista" (À VISTA ou SINAL + RETIRADA) passam de 'Autorizado à Vista' para
+ * 'Faturamento Liberado'; quando a liberação é REVOGADA, voltam para
+ * 'Autorizado à Vista'. NUNCA toca em status/commercial_status — o par
+ * status+commercial_status segue sendo alterado apenas pelos fluxos próprios
+ * (updateServiceProposal), conforme regra da 0.0.1056.
+ */
+export async function syncProposalsBillingStatusOnRelease(
+  clientId: string,
+  billingReleased: boolean,
+): Promise<number> {
+  if (!clientId) return 0
+  let proposals: any[] = []
+  try {
+    proposals = (await pb.collection('service_proposals').getFullList({
+      filter: `client = '${clientId}'`,
+      fields: 'id,payment_term,authorization_status,status,commercial_status',
+      requestKey: null,
+    })) as any[]
+  } catch (err) {
+    console.warn('[0.0.1376] Erro ao buscar PS do cliente p/ sync de faturamento:', err)
+    return 0
+  }
+
+  const target = billingReleased ? 'Faturamento Liberado' : 'Autorizado à Vista'
+  let updated = 0
+  for (const prop of proposals) {
+    const rawStatus = String(prop.status || '').toLowerCase()
+    const commStatus = String(prop.commercial_status || '').toLowerCase()
+    // Proteções: não mexer em PS canceladas ou recusadas
+    const isCancelled = rawStatus === 'cancelada' || commStatus.includes('cancelad')
+    const isRefused = rawStatus === 'recusada' || commStatus.includes('recusad')
+    if (isCancelled || isRefused) continue
+
+    // Só PS da família "à vista" (À VISTA / SINAL + RETIRADA / SINAL + NA RETIRADA)
+    if (!isCashOrDividedCash(prop.payment_term)) continue
+
+    // Idempotência: já está na condição alvo
+    if (prop.authorization_status === target) continue
+
+    try {
+      await pb
+        .collection('service_proposals')
+        .update(prop.id, { authorization_status: target }, { requestKey: null })
+      updated++
+    } catch (err) {
+      console.warn(`[0.0.1376] Falha ao sincronizar faturamento da PS ${prop.id}:`, err)
+    }
+  }
+  return updated
 }
 
 /** Normaliza documento (só dígitos) — espelho do hook client_duplicity_validation.pb.js */

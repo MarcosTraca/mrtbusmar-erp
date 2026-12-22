@@ -118,7 +118,14 @@ export async function downloadAttachmentSafely(
   if (record) {
     const { resolveAttachmentFileUrl } = await import('@/lib/attachmentFileResolve')
     const url = resolveAttachmentFileUrl(att, record as any)
-    if (url) effectiveAtt = { ...att, file_url: url, file_data: url }
+    if (url) {
+      // [0.0.1376] NUNCA sobrescreve um data-URL legítimo que já existe no anexo —
+      // a URL reconstruída do campo 'files' só entra quando o anexo NÃO tem
+      // conteúdo embutido (file_data vazio ou apenas referência quebrada).
+      const existingData = (att.file_data || '').trim()
+      const hasEmbeddedData = existingData.startsWith('data:')
+      effectiveAtt = hasEmbeddedData ? att : { ...att, file_url: url, file_data: url }
+    }
   }
   const filename = effectiveAtt.name?.trim() || 'anexo'
   const source = (effectiveAtt.file_data || effectiveAtt.file_url || '').trim()
@@ -189,14 +196,20 @@ export async function downloadAttachmentSafely(
     }
   }
 
-  // Caso 3: Fallback caso não haja conteúdo binário associado
+  // Caso 3: Fallback caso não haja conteúdo binário associado.
+  // [0.0.1376] O fallback é SEMPRE um arquivo .TXT — nunca salva com a extensão
+  // original (.pdf/.dwg): o usuário recebia um arquivo corrompido e o sistema
+  // acusava "não é possível abrir este arquivo". Com .txt, o aviso abre sempre.
+  const baseName = filename.replace(/\.[^.]+$/, '') || filename
+  const fallbackName = `${baseName}_conteudo_indisponivel.txt`
   const fallbackBlob = new Blob(
     [
       `ARQUIVO: ${filename}\nCATEGORIA: ${att.category || 'GERAL'}\nDATA DE ENVIO: ${
         att.uploadedAt || new Date().toISOString()
-      }\nSTATUS: Conteúdo binário não disponível no registro.`,
+      }\nSTATUS: Não foi possível obter o conteúdo binário deste anexo.\n` +
+        `O arquivo original não está disponível no registro — procure o remetente ou reenvie o anexo.`,
     ],
     { type: 'text/plain;charset=utf-8' },
   )
-  triggerBlobDownload(fallbackBlob, filename.includes('.') ? filename : `${filename}.txt`)
+  triggerBlobDownload(fallbackBlob, fallbackName)
 }

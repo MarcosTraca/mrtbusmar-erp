@@ -63,10 +63,17 @@ function filenameMatchesAttachment(filename: string, attId: string, recordId: st
   // Qualquer segmento do nome (anexo_1796427892233_0_att1796412078671j281 / legado_{recId}_{attId})
   // carrega o id do anexo sem hífens.
   if (parts.some((p) => p !== '' && onlyAlnum(p) === normAtt)) return true
-  // legado_{recordId}_{attIdSemHifens} pode ter o recId colado no segmento? Não — recId é
-  // alfanumérico também, mas nunca IGUAL ao attId; comparação por segmento já cobre.
+  // [0.0.1376] Casamento parcial: o id do anexo pode ter sido TRUNCADO no nome do
+  // arquivo (nomes com sufixo aleatório do PocketBase) ou gravado junto a prefixos
+  // no mesmo segmento. Compara por inclusão — o segmento contém o id, ou o id
+  // contém o segmento — só para segmentos longos (>=6), para 'anexo'/'legado'
+  // e fragmentos curtos nunca casarem por engano.
   void recordId
-  return false
+  return parts.some((p) => {
+    const norm = onlyAlnum(p)
+    if (norm.length < 6) return false
+    return norm.includes(normAtt) || normAtt.includes(norm)
+  })
 }
 
 function getStoredFilenameFromUrl(url: string): string {

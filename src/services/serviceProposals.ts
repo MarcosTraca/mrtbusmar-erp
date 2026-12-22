@@ -1712,7 +1712,12 @@ export async function createMirrorServiceOrder(
       (proposal.issue_date ? String(proposal.issue_date).split('T')[0] : '') ||
       new Date().toISOString().split('T')[0],
     installments_data: installments,
-    attachments_data: attachments,
+    // [0.0.1376] Os anexos do card 6 (Desenhos e Projetos, categoria 'drawings') NÃO
+    // entram no payload do espelho: eles são copiados uma única vez, logo abaixo,
+    // por copyProposalDrawingsToOrder (idempotente por source 'ps_drawings'). Sem
+    // este filtro os desenhos iam DUPLICADOS na OS — uma cópia sem tag pelo payload
+    // e outra com tag pela cópia dedicada.
+    attachments_data: attachments.filter((a) => (a as any).category !== 'drawings'),
     // [0.0.790] repassa comentários internos e toggles de impressão para a OS espelhada
     internal_comments: internalComments,
     print_observacoes:
