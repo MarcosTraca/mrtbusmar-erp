@@ -176,7 +176,8 @@ const RelatorioProducaoDistribuicao: React.FC = () => {
       const [orders, clientRecords] = await Promise.all([
         pb.collection('service_orders').getFullList<ServiceOrderModel>({
           // 'files' entra para montar o recordRef do download (padrão 0.0.1195/0.0.1210)
-          fields: 'id,number,order_seq,order_year,client,created,issue_date,attachments_data,files',
+          fields:
+            'id,number,order_seq,order_year,client,created,issue_date,attachments_data,files,description,ref_proposal_number',
           sort: '-created',
         }),
         pb
@@ -195,7 +196,12 @@ const RelatorioProducaoDistribuicao: React.FC = () => {
       for (const order of orders) {
         try {
           // [0.0.1210] recordRef: id + campo 'files' — resolve file_url legado vazio/404
-          const record = { id: order.id, files: (order as any).files }
+          const record = {
+            id: order.id,
+            files: (order as any).files,
+            description: (order as any).description,
+            ref_proposal_number: (order as any).ref_proposal_number,
+          }
           const attachments = parseOrderAttachments((order as any).attachments_data, record as any)
           for (const att of attachments) {
             if (!isDistributionVisibleAttachment(att)) continue

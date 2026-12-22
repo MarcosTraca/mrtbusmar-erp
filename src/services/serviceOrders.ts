@@ -417,6 +417,25 @@ export async function downloadOrderAttachment(
   } | null,
 ): Promise<void> {
   const { downloadAttachmentSafely } = await import('@/lib/attachmentDownload')
+  const { tryDownloadFromLinkedProposal } = await import('@/lib/attachmentPsFallback')
+
+  // [0.0.1377] Anexo da OS sem conteúdo baixável (ex.: cópia PS→OS que gravou só
+  // a referência): busca o arquivo REAL na PS de origem ANTES do fallback .txt.
+  const source = String((att as any).file_data || (att as any).file_url || '').trim()
+  const hasEmbedded =
+    source.startsWith('data:') ||
+    source.startsWith('http://') ||
+    source.startsWith('https://') ||
+    source.startsWith('/api/')
+  if (!hasEmbedded || !record) {
+    try {
+      if (await tryDownloadFromLinkedProposal(att as any, record as any)) return
+    } catch (err) {
+      console.warn('Falha no fallback de download via PS de origem:', err)
+    }
+  }
+
+  // [0.0.1376] Fallback final: sem conteúdo nem na PS de origem → aviso .txt.
   await downloadAttachmentSafely(att, record)
 }
 

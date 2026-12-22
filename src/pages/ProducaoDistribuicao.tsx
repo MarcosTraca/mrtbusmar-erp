@@ -869,6 +869,16 @@ export default function ProducaoDistribuicao() {
           getServiceOrderById(order.id),
           getOrderAttachmentRecordRef(order.id),
         ])
+        // [0.0.1377] Fallback de download PS→OS precisa da REFERÊNCIA da PS de origem
+        // (ref_proposal_number/description) no registro passado ao download.
+        const recordRefWithProposal = {
+          ...(recordRef || {}),
+          description: (fullOrder as any).description,
+          ref_proposal_number: (fullOrder as any).ref_proposal_number,
+        } as any
+        if (recordRef) {
+          setFullOrderAttachmentRef(recordRefWithProposal)
+        }
         const fullAttachments = parseOrderAttachments(
           (fullOrder as any).attachments_data,
           (recordRef as any) || (fullOrder as any),

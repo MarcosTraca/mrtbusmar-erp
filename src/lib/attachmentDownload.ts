@@ -39,9 +39,10 @@ function getMimeType(filename: string, fallback?: string): string {
 }
 
 /**
- * Dispara o download de um Blob binário diretamente no navegador
+ * Dispara o download de um Blob binário diretamente no navegador.
+ * [0.0.1377] Exportada: reusada pelo fallback PS→OS (attachmentPsFallback.ts).
  */
-function triggerBlobDownload(blob: Blob, filename: string): void {
+export function triggerBlobDownload(blob: Blob, filename: string): void {
   const blobUrl = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = blobUrl
