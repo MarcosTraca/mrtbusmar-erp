@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T20:03:31.952Z",
+  "generatedAt": "2026-12-22T20:24:49.946Z",
   "collections": [
     {
       "name": "users",
@@ -993,6 +993,18 @@
         {
           "name": "ponto_por_pin",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "extension",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cellphone",
+          "type": "text",
           "required": false,
           "system": false
         }
@@ -2820,6 +2832,36 @@
         },
         {
           "name": "og_image",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sig_whatsapp_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sig_footer_environmental",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sig_footer_confidentiality",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sig_logo",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sig_qrcode",
           "type": "file",
           "required": false,
           "system": false
