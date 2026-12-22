@@ -5382,15 +5382,17 @@ export default function PropostaForm() {
     const { signEmailText, copySignatureEmailHtml } = await import('@/lib/emailSignature')
     emailBody = await signEmailText(emailBody, user)
     const ccList = copyTargets.map((c) => c.email).join(',')
-    // [0.0.1404] Corpo em HTML rico (logo + QR Code da assinatura) copiado para a
-    // área de transferência — o mailto sai em texto puro e não embute imagens.
+    // [0.0.1406] Corpo em HTML rico (logo + QR Code da assinatura) copiado para a
+    // área de transferência. Com o HTML na área, o mailto abre com o CORPO VAZIO
+    // (só assunto): o usuário cola UMA única vez com Ctrl+V e a mensagem não
+    // duplica no Outlook. Sem HTML copiado, mantém o comportamento antigo.
     const htmlCopied = await copySignatureEmailHtml(emailBody, user)
     toast({
       title: htmlCopied
-        ? 'CORPO DO E-MAIL COM LOGO E QR CODE COPIADO'
+        ? 'Corpo do e-mail com logo e QR Code copiado'
         : 'Corpo do e-mail copiado (sem imagens)',
       description: htmlCopied
-        ? 'A versão em HTML com a logo e o QR Code da assinatura está na área de transferência — cole no Outlook com Ctrl+V. O cliente de e-mail também abre com o corpo em texto.'
+        ? 'Abra o e-mail que abriu e dê Ctrl+V no corpo para colar a mensagem com a logo, o QR Code e a assinatura — uma única vez, sem duplicar.'
         : 'Não foi possível copiar a versão com imagens — o cliente de e-mail abre com o corpo em texto.',
       variant: htmlCopied ? 'default' : 'destructive',
     })
@@ -5398,7 +5400,7 @@ export default function PropostaForm() {
       getPreferredEmailClient() || 'desktop',
       ccList ? `${recipient},${ccList}` : recipient,
       subject,
-      emailBody,
+      htmlCopied ? '' : emailBody,
     )
   }
 
@@ -5503,20 +5505,22 @@ export default function PropostaForm() {
       }).catch(() => null)
     }
 
-    // [0.0.1404] Corpo em HTML rico (logo + QR Code da assinatura) copiado para a
-    // área de transferência — o mailto sai em texto puro e não embute imagens.
+    // [0.0.1406] Corpo em HTML rico (logo + QR Code da assinatura) copiado para a
+    // área de transferência. Com o HTML na área, o mailto abre com o CORPO VAZIO
+    // (só assunto): o usuário cola UMA única vez com Ctrl+V e a mensagem não
+    // duplica no Outlook. Sem HTML copiado, mantém o comportamento antigo.
     const { copySignatureEmailHtml } = await import('@/lib/emailSignature')
     const htmlCopied = await copySignatureEmailHtml(emailBody, user)
     toast({
       title: htmlCopied
-        ? 'CORPO DO E-MAIL COM LOGO E QR CODE COPIADO'
+        ? 'Corpo do e-mail com logo e QR Code copiado'
         : 'Corpo do e-mail copiado (sem imagens)',
       description: htmlCopied
-        ? 'A versão em HTML com a logo e o QR Code da assinatura está na área de transferência — cole no Outlook com Ctrl+V. O cliente de e-mail também abre com o corpo em texto.'
+        ? 'Abra o e-mail que abriu e dê Ctrl+V no corpo para colar a mensagem com a logo, o QR Code e a assinatura — uma única vez, sem duplicar.'
         : 'Não foi possível copiar a versão com imagens — o cliente de e-mail abre com o corpo em texto.',
       variant: htmlCopied ? 'default' : 'destructive',
     })
-    openEmailComposer(clientOption, targetEmail, subject, emailBody)
+    openEmailComposer(clientOption, targetEmail, subject, htmlCopied ? '' : emailBody)
   }
 
   // Execução do envio E-mail com suporte a anexos selecionados e preferência de cliente

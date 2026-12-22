@@ -224,15 +224,15 @@ export function buildEmailSignatureHtml(
   const email = collab?.email || company.email
 
   const logoCell = company.logoUrl
-    ? `<td style="padding:0 14px 0 0;vertical-align:top;"><img src="${company.logoUrl}" alt="Logo ${escapeHtml(
+    ? `<td style="padding:0 12px 0 0;vertical-align:top;"><img src="${company.logoUrl}" alt="Logo ${escapeHtml(
         company.companyName,
-      )}" width="170" style="display:block;max-width:170px;height:auto;border:0;" /></td>`
+      )}" width="110" style="display:block;max-width:110px;height:auto;border:0;" /></td>`
     : ''
 
   const qrCell = company.qrUrl
-    ? `<td style="padding:0 0 0 14px;vertical-align:top;text-align:center;">
-        <img src="${company.qrUrl}" alt="QR Code WhatsApp" width="96" height="96" style="display:block;border:0;" />
-        <div style="font-size:9px;color:#666;padding-top:4px;max-width:100px;">${escapeHtml(
+    ? `<td style="padding:0 0 0 12px;vertical-align:top;text-align:center;">
+        <img src="${company.qrUrl}" alt="QR Code WhatsApp" width="72" height="72" style="display:block;border:0;" />
+        <div style="font-size:9px;color:#666;padding-top:3px;max-width:78px;">${escapeHtml(
           EMAIL_SIGNATURE_DEFAULTS.qr_caption,
         )}</div>
       </td>`
@@ -272,19 +272,19 @@ export function buildEmailSignatureHtml(
     .join('')
 
   return `
-<table style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;color:#333;margin-top:18px;">
+<table style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;color:#333;margin-top:14px;">
   <tr>
     ${logoCell}
     <td style="padding:0;vertical-align:top;">
-      <div style="font-size:14px;font-weight:bold;color:#2070A0;">${escapeHtml(company.companyName)}</div>
-      <div style="border-top:2px solid #2070A0;margin:6px 0 8px 0;"></div>
+      <div style="font-size:13px;font-weight:bold;color:#2070A0;">${escapeHtml(company.companyName)}</div>
+      <div style="border-top:2px solid #2070A0;margin:4px 0 6px 0;"></div>
       ${whoHtml}
-      <div style="margin-top:8px;">${contactHtml}${emailHtml}${websiteHtml}${addressHtml}</div>
+      <div style="margin-top:6px;">${contactHtml}${emailHtml}${websiteHtml}${addressHtml}</div>
     </td>
     ${qrCell}
   </tr>
 </table>
-<div style="font-family:Arial,Helvetica,sans-serif;font-size:10px;color:#777;margin-top:12px;border-top:1px solid #ddd;padding-top:8px;">
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:10px;color:#777;margin-top:10px;border-top:1px solid #ddd;padding-top:6px;">
   ${escapeHtml(company.footerEnvironmental)}<br />
   ${escapeHtml(company.footerConfidential)}
 </div>`.trim()
@@ -383,20 +383,20 @@ export function buildSignatureImagesHtml(company: EmailSignatureCompanyData): st
   const logoImg = company.logoUrl
     ? `<img src="${company.logoUrl}" alt="Logo ${escapeHtml(
         company.companyName,
-      )}" width="170" style="display:block;max-width:170px;height:auto;border:0;" />`
+      )}" width="110" style="display:block;max-width:110px;height:auto;border:0;" />`
     : ''
   const qrImg = company.qrUrl
-    ? `<img src="${company.qrUrl}" alt="QR Code WhatsApp" width="96" height="96" style="display:block;border:0;" />`
+    ? `<img src="${company.qrUrl}" alt="QR Code WhatsApp" width="72" height="72" style="display:block;border:0;" />`
     : ''
   const qrCaption = company.qrUrl
-    ? `<div style="font-size:9px;color:#666;padding-top:4px;max-width:100px;">${escapeHtml(
+    ? `<div style="font-size:9px;color:#666;padding-top:3px;max-width:78px;">${escapeHtml(
         EMAIL_SIGNATURE_DEFAULTS.qr_caption,
       )}</div>`
     : ''
   return `
-<table style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;margin-top:14px;">
+<table style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;margin-top:12px;">
   <tr>
-    <td style="padding:0 14px 0 0;vertical-align:top;">${logoImg}</td>
+    <td style="padding:0 12px 0 0;vertical-align:top;">${logoImg}</td>
     <td style="padding:0;vertical-align:top;text-align:center;">${qrImg}${qrCaption}</td>
   </tr>
 </table>`.trim()
@@ -453,6 +453,18 @@ function copyHtmlViaExecCommand(html: string, text: string): boolean {
     /* ignore */
   }
   return false
+}
+
+/**
+ * Devolve o assunto de uma URL mailto (0.0.1406) — usado para reabrir o
+ * cliente de e-mail com corpo VAZIO quando o HTML rico foi copiado.
+ */
+export function mailtoSubject(mailtoUrl: string): string {
+  try {
+    return new URL(mailtoUrl).searchParams.get('subject') || ''
+  } catch {
+    return ''
+  }
 }
 
 /**
