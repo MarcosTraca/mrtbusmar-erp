@@ -4923,16 +4923,11 @@ export function OrdemServicoForm() {
     user?.name,
   ])
 
-  // 0.0.805: URLs do modal pós-salvar "Enviar a OS?" — também calculadas em effect.
-  useEffect(() => {
-    let cancelled = false
-    if (!postSaveSendModalOpen) {
-      setPostSaveWhatsAppUrl(null)
-      setPostSaveMailtoUrl(null)
-      return
-    }
+  // [0.0.1388] Rascunho da OS do modal pós-salvar — extraído para o clique do
+  // botão ENVIAR POR WHATSAPP poder reconstruir o link em fallback.
+  const buildPostSaveOrder = (): ServiceOrderModel => {
     const client = selectedClient || orderRecord?.expand?.client
-    const currentOrder: ServiceOrderModel = {
+    return {
       ...(orderRecord || ({} as any)),
       number: officialNumber,
       order_seq: orderSeq,
@@ -4950,30 +4945,37 @@ export function OrdemServicoForm() {
       ref_proposal_number: refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
       expand: { client },
     } as any
-    Promise.all([
-      buildOrderFinishedWhatsAppUrl(
-        currentOrder,
-        client,
-        user?.name || 'Equipe MRT Busmar',
-        customNotificationTemplate,
-      ),
-      buildOrderFinishedMailtoUrl(
-        currentOrder,
-        client,
-        user?.name || 'Equipe MRT Busmar',
-        customNotificationTemplate,
-      ),
-    ])
-      .then(([wa, mail]) => {
-        if (cancelled) return
-        setPostSaveWhatsAppUrl(wa ?? null)
-        setPostSaveMailtoUrl(mail ?? null)
+  }
+
+  // 0.0.805: URLs do modal pós-salvar "Enviar a OS?" — também calculadas em effect.
+  // [0.0.1388] WhatsApp e e-mail em PROMISES SEPARADAS: uma falha no cálculo do
+  // mailto não derruba mais o link do WhatsApp (antes o Promise.all rejeitava
+  // inteiro e o botão ENVIAR POR WHATSAPP ficava sem reação).
+  useEffect(() => {
+    let cancelled = false
+    if (!postSaveSendModalOpen) {
+      setPostSaveWhatsAppUrl(null)
+      setPostSaveMailtoUrl(null)
+      return
+    }
+    const client = selectedClient || orderRecord?.expand?.client
+    const currentOrder = buildPostSaveOrder()
+    const sellerName = user?.name || 'Equipe MRT Busmar'
+    buildOrderFinishedWhatsAppUrl(currentOrder, client, sellerName, customNotificationTemplate)
+      .then((wa) => {
+        if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
       })
-      .catch(() => {
-        if (!cancelled) {
-          setPostSaveWhatsAppUrl(null)
-          setPostSaveMailtoUrl(null)
-        }
+      .catch((err) => {
+        console.error('Erro ao montar link do WhatsApp da OS (pós-salvar):', err)
+        if (!cancelled) setPostSaveWhatsAppUrl(null)
+      })
+    buildOrderFinishedMailtoUrl(currentOrder, client, sellerName, customNotificationTemplate)
+      .then((mail) => {
+        if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+      })
+      .catch((err) => {
+        console.warn('Falha ao montar link de e-mail da OS (pós-salvar):', err)
+        if (!cancelled) setPostSaveMailtoUrl(null)
       })
     return () => {
       cancelled = true
@@ -11860,17 +11862,54 @@ export function OrdemServicoForm() {
                 </div>
 
                 <div className="flex flex-col gap-2 pt-1">
+                  {/* [0.0.1388] Clique com tratamento de erro e fallback: se o link
+                      pré-calculado não existir (falha pontual no effect), reconstrói
+                      na hora via buildPostSaveOrder — o botão NUNCA fica sem reação. */}
                   <Button
                     type="button"
                     onClick={() => {
-                      if (whatsappUrl) {
-                        window.open(whatsappUrl, '_blank')
+                      const openWhatsApp = (url: string) => {
+                        window.open(url, '_blank')
                         setPostSaveSendModalOpen(false)
                         toast({
                           title: 'WHATSAPP ABERTO',
                           description: 'MENSAGEM PRONTA PARA ENVIO COM DADOS DA OS.',
                         })
                       }
+                      if (whatsappUrl) {
+                        try {
+                          openWhatsApp(whatsappUrl)
+                        } catch (err) {
+                          console.error('Erro ao abrir WhatsApp da OS (pós-salvar):', err)
+                        }
+                        return
+                      }
+                      const client = selectedClient || orderRecord?.expand?.client
+                      buildOrderFinishedWhatsAppUrl(
+                        buildPostSaveOrder(),
+                        client,
+                        user?.name || 'Equipe MRT Busmar',
+                        customNotificationTemplate,
+                      )
+                        .then((url) => {
+                          if (url) {
+                            openWhatsApp(url)
+                          } else {
+                            toast({
+                              title: 'WHATSAPP INDISPONÍVEL',
+                              description: 'NÃO FOI POSSÍVEL MONTAR A MENSAGEM. TENTE NOVAMENTE.',
+                              variant: 'destructive',
+                            })
+                          }
+                        })
+                        .catch((err) => {
+                          console.error('Erro ao montar link do WhatsApp da OS (pós-salvar):', err)
+                          toast({
+                            title: 'ERRO NO WHATSAPP',
+                            description: 'NÃO FOI POSSÍVEL MONTAR A MENSAGEM DO WHATSAPP.',
+                            variant: 'destructive',
+                          })
+                        })
                     }}
                     className="h-10 rounded-xl bg-[#25D366] hover:bg-[#20BA5A] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm uppercase"
                   >
