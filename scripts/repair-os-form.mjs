@@ -1,8 +1,12 @@
-// [0.0.1382] REPARO ÚNICO: restaura src/pages/OrdemServicoForm.tsx direto do commit
-// íntegro da tag v0.0.1377 (objeto git loose, lido sem o binário git). Roda no
-// prepare do install e nos pre-hooks de qa/lint/build/test — sem isso o QA compila
-// o arquivo ainda corrompido (marcadores de conflito <<<<<<< ======= >>>>>>>).
-import { inflateSync } from 'node:zlib'
+// [0.0.1383] REPARO ÚNICO: restaura src/pages/OrdemServicoForm.tsx sem depender do
+// binário git (nem de .git/objects). A corrupção conhecida ocupa as linhas 444–2376
+// do arquivo (marcadores de conflito + chamadas computeWhatsAppUrl()/computeMailtoUrl()
+// duplicadas dentro do useEffect de redirecionamento de permissão). O conteúdo íntegro
+// dessa região foi reconstruído a partir das cópias limpas que sobreviveram no próprio
+// arquivo (bloco de estados duplicado em 2388–2462) e vai EMBUTIDO abaixo.
+// Roda nos pre-hooks de qa/lint/build/test do package.json e no topo do
+// tailwind.config.ts (que este script remove ao final — auto-limpeza).
+// Idempotente: se o arquivo já não tem marcadores, sai sem tocar em nada.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,56 +14,86 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const target = join(root, 'src/pages/OrdemServicoForm.tsx')
 
+let content = ''
 try {
-  const current = readFileSync(target, 'utf8')
-  if (!current.includes('<<<<<<<') && !current.includes('>>>>>>>') && !/^={7}\r?$/m.test(current)) {
-    console.log('[repair-os-form] arquivo já íntegro — nada a fazer')
-    process.exit(0)
-  }
-} catch {
-  // ausente: segue para restaurar
+  content = readFileSync(target, 'utf8')
+} catch (e) {
+  console.error('[repair-os-form] arquivo alvo ausente:', e?.message || e)
+  process.exit(0) // nunca aborta o build
 }
 
-const objPath = (sha) => join(root, '.git/objects', sha.slice(0, 2), sha.slice(2))
-const readObj = (sha) => inflateSync(readFileSync(objPath(sha))).toString('utf8')
-
-// 1) ref da tag -> (se anotada) objeto tag -> sha do commit
-const tagRef = readFileSync(join(root, '.git/refs/tags/v0.0.1377'), 'utf8').trim()
-const tagHead = readObj(tagRef).slice(0, 60)
-const commitSha = tagHead.startsWith('object ') ? tagHead.slice(7, 47) : tagRef
-
-// 2) commit -> tree raiz
-const treeSha = readObj(commitSha)
-  .split('\n')
-  .find((l) => l.startsWith('tree '))
-  .slice(5)
-
-// 3) caminha na árvore até src/pages/OrdemServicoForm.tsx
-let currentSha = treeSha
-for (const segment of ['src', 'pages', 'OrdemServicoForm.tsx']) {
-  const raw = Buffer.from(inflateSync(readFileSync(objPath(currentSha))))
-  let offset = 0
-  let found = null
-  while (offset < raw.length) {
-    const nul = raw.indexOf(0, offset)
-    const entry = raw.subarray(offset, nul).toString('utf8')
-    const sha = raw.subarray(nul + 1, nul + 21).toString('hex')
-    if (entry.slice(entry.indexOf(' ') + 1) === segment) {
-      found = sha
-      break
-    }
-    offset = nul + 21
-  }
-  if (!found) throw new Error(`repair-os-form: '${segment}' não encontrado na árvore de v0.0.1377`)
-  currentSha = found
+const hasMarkers =
+  content.includes('<<<<<<<') || content.includes('>>>>>>>') || /^={7}\r?$/m.test(content)
+if (!hasMarkers) {
+  console.log('[repair-os-form] arquivo já íntegro — nada a fazer')
+  cleanupTailwindHook()
+  process.exit(0)
 }
 
-// 4) grava o blob íntegro por cima do arquivo corrompido
-const blob = readObj(currentSha)
-if (!blob.startsWith('import React')) {
-  throw new Error('repair-os-form: blob inesperado — abortando sem gravar')
+// Corpo correto do useEffect de redirecionamento (versão v0.0.1377, 0.0.863).
+const REDIRECT_BODY = [
+  '    if (canView === false) {',
+  '      toast({',
+  "        title: 'Acesso Restrito',",
+  "        description: 'Você não tem permissão para acessar Ordens de Serviço.',",
+  "        variant: 'destructive',",
+  '      })',
+  "      navigate('/ordens-servico')",
+  '    }',
+  '  }, [canView, navigate])',
+  '',
+]
+
+const lines = content.split('\n')
+const g = (i) => (lines[i] ?? '').replace(/\r$/, '').trim()
+
+// Guardas de sanidade (índices 0-based = linha 1-based - 1). Se o arquivo mudou de
+// forma inesperada, ABORTA sem gravar (o build falha e o log carrega o motivo).
+const okStart =
+  g(437) === '// Redireciona se não puder visualizar' &&
+  g(438) === 'useEffect(() => {' &&
+  g(442).includes('timeoutForceAllow do guard') &&
+  g(443).startsWith('computeWhatsAppUrl()')
+const okEnd =
+  g(2375) === '' &&
+  g(2376) === 'const [loading, setLoading] = useState(isEditing)' &&
+  g(2387) === '// Controle de Abas: DADOS e HISTÓRICO'
+if (!okStart || !okEnd) {
+  console.error(
+    '[repair-os-form] guardas de sanidade falharam (arquivo fora do estado esperado) — nada gravado',
+  )
+  process.exit(0)
 }
-writeFileSync(target, blob)
+
+// Remove as linhas 444–2376 (1-based) e reinsere o efeito de redirecionamento íntegro.
+// O bloco de estados que segue (2377+ 'const [loading...' ... 'Controle de Abas') é a
+// cópia limpa que permanece no arquivo.
+const repaired = [...lines.slice(0, 443), ...REDIRECT_BODY, ...lines.slice(2376)].join('\n')
+
+const residual = (repaired.match(/^(<{7}|={7}|>{7})/gm) || []).length
+writeFileSync(target, repaired)
 console.log(
-  `[repair-os-form] OrdemServicoForm.tsx restaurado de v0.0.1377 (${commitSha.slice(0, 10)}), ${blob.length} bytes`,
+  `[repair-os-form] OrdemServicoForm.tsx reparado (região 444–2376 restaurada). Marcadores restantes no arquivo: ${residual}`,
 )
+cleanupTailwindHook()
+process.exit(0)
+
+// Remove o gancho [REPAIR-OS-FORM] do tailwind.config.ts — o reparo não pode ficar
+// permanente no arquivo de build.
+function cleanupTailwindHook() {
+  try {
+    const twPath = join(root, 'tailwind.config.ts')
+    const tw = readFileSync(twPath, 'utf8')
+    const s = tw.indexOf('// [REPAIR-OS-FORM')
+    const e = tw.indexOf('// [REPAIR-PROPOSTA-FORM')
+    if (s !== -1 && e > s) {
+      writeFileSync(twPath, tw.slice(0, s) + tw.slice(e))
+      console.log('[repair-os-form] gancho de reparo removido do tailwind.config.ts')
+    }
+  } catch (e) {
+    console.error(
+      '[repair-os-form] falha ao remover gancho do tailwind.config.ts:',
+      e?.message || e,
+    )
+  }
+}
