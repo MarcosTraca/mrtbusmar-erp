@@ -11,12 +11,16 @@
  * quadro do cartão é quadrado: recorte nas laterais ("MRT USMA").
  *
  * Solução (sem hook, sem imagem gerada no servidor):
- *  - og:image = miniatura QUADRADA (?thumb=600x600f) da logo real gravada em
- *    "Minha Empresa" (company_profile), servida pelo host do BACKEND
- *    (VITE_POCKETBASE_URL) — onde /api/files responde de verdade. O PocketBase
- *    gera o thumb com fit "contain": a logo ENCONTRA-SE INTEIRA no quadro
- *    quadrado, sem corte (confirmado visualmente na logo real do registro
- *    rlbma1hgosgeh39).
+ *  - og:image = miniatura da logo real gravada em "Minha Empresa"
+ *    (company_profile), servida pelo host do BACKEND (VITE_POCKETBASE_URL) —
+ *    onde /api/files responde de verdade.
+ *
+ * 0.0.1373 — o sufixo `f` do thumb do PocketBase significa CROP (recorta a
+ *    imagem para preencher o quadrado): a logo retangular da MRT saía
+ *    decepada no cartão ("MRT" grande, sem o resto). Sem o `f`
+ *    (?thumb=600x600) o PocketBase redimensiona preservando a proporção
+ *    (contain, sem corte) — logo inteira, larga e baixa, formato que o
+ *    WhatsApp aceita bem.
  *  - index.html já aponta para essa URL com o registro/campo fixos; este
  *    módulo expõe a MESMA URL como fallback runtime (setOgMetaTags), para que
  *    qualquer página pública (PS, OS, ficha de compra, NF) caia nela quando
@@ -53,10 +57,10 @@ function backendOrigin(): string {
 }
 
 /**
- * og:image padrão: miniatura quadrada 600×600 (fit "contain") da logo real de
- * "Minha Empresa", servida pelo BACKEND. Logo inteira no quadro, sem corte.
+ * og:image padrão: miniatura 600×600 SEM corte (fit "contain") da logo real de
+ * "Minha Empresa", servida pelo BACKEND. Logo inteira, proporção preservada.
  */
-export const DEFAULT_OG_IMAGE = `${backendOrigin()}/api/files/${OG_LOGO_COLLECTION_ID}/${OG_LOGO_RECORD_ID}/${OG_LOGO_FILE}?thumb=600x600f`
+export const DEFAULT_OG_IMAGE = `${backendOrigin()}/api/files/${OG_LOGO_COLLECTION_ID}/${OG_LOGO_RECORD_ID}/${OG_LOGO_FILE}?thumb=600x600`
 
 /** Canonical card title/description (institutional). */
 export const DEFAULT_OG_TITLE = 'MRT Busmar — Corte e Dobra de Chapas'
@@ -65,14 +69,14 @@ export const DEFAULT_OG_DESCRIPTION = 'ERP da MRT Busmar — Corte e Dobra de Ch
 const OG_IMAGE_WIDTH = 600
 const OG_IMAGE_HEIGHT = 600
 
-/** Converte a URL crua da logo em thumb quadrada no host do backend. */
+/** Converte a URL crua da logo em thumb sem corte (contain) no host do backend. */
 function toSquareThumb(logoUrl: string): string {
   const base = backendOrigin()
   const marker = '/api/files/'
   const idx = logoUrl.indexOf(marker)
   if (idx === -1) return DEFAULT_OG_IMAGE
   const path = logoUrl.slice(idx) // /api/files/<col>/<rec>/<file>
-  return `${base}${path}?thumb=600x600f`
+  return `${base}${path}?thumb=600x600`
 }
 
 function upsertMeta(selector: string, attrs: Record<string, string>): void {

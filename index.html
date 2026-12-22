@@ -35,7 +35,7 @@
     <!-- [0.0.858] Detector de build obsoleto: versão publicada exposta no HTML
          (estático — sempre fresco na rede). O bundle em execução compara com a
          própria versão (src/version.ts) e recarrega UMA vez se estiver velho. -->
-    <meta name="app-version" content="0.0.1372" />
+    <meta name="app-version" content="0.0.1373" />
     <!-- [0.0.859] version.txt estático (mesma versão) — é a fonte principal do
          detector de build obsoleto (src/lib/buildVersion.ts), lida com
          cache:'no-store' para sempre refletir o deploy publicado. -->
@@ -53,15 +53,18 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://mrt-busmar-app-344b9.goskip.app/" />
     <!-- 0.0.1365: og:image = LOGO REAL da MRT (registro fixo do company_profile,
-         rlbma1hgosgeh39) em miniatura QUADRADA 600×600 (fit=contain) gerada pelo
-         próprio PocketBase — logo INTEIRA no quadro do cartão do WhatsApp. -->
+         rlbma1hgosgeh39) em miniatura gerada pelo próprio PocketBase — logo
+         INTEIRA no quadro do cartão do WhatsApp. -->
     <!-- 0.0.1372: host do BACKEND (onde /api/files responde de verdade). O host do
          frontend (mrt-busmar-app-344b9.goskip.app) é estático e devolve o HTML do
          app para qualquer /api/* — o crawler do WhatsApp baixava HTML no lugar da
-         imagem e o cartão saía SEM logo. Mesma miniatura quadrada 600×600f. -->
+         imagem e o cartão saía SEM logo. -->
+    <!-- 0.0.1373: thumb SEM o sufixo `f` (crop) — 600x600f RECORTAVA a logo
+         retangular da MRT ("MRT" decepado no cartão); 600x600 (contain) preserva
+         a proporção e a logo sai inteira. -->
     <meta
       property="og:image"
-      content="https://mrt-busmar-app-344b9.shrd03-1.internal.goskip.dev/api/files/pbc_3477691722/rlbma1hgosgeh39/logo_mrt_0w93c87omy.jpg?thumb=600x600f"
+      content="https://mrt-busmar-app-344b9.shrd03-1.internal.goskip.dev/api/files/pbc_3477691722/rlbma1hgosgeh39/logo_mrt_0w93c87omy.jpg?thumb=600x600"
     />
     <meta property="og:image:width" content="600" />
     <meta property="og:image:height" content="600" />
@@ -70,7 +73,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:image"
-      content="https://mrt-busmar-app-344b9.shrd03-1.internal.goskip.dev/api/files/pbc_3477691722/rlbma1hgosgeh39/logo_mrt_0w93c87omy.jpg?thumb=600x600f"
+      content="https://mrt-busmar-app-344b9.shrd03-1.internal.goskip.dev/api/files/pbc_3477691722/rlbma1hgosgeh39/logo_mrt_0w93c87omy.jpg?thumb=600x600"
     />
     <script>
       /* [0.0.862/0.0.883] Auto-refresh INLINE (fora do bundle): roda mesmo quando o
