@@ -1706,11 +1706,11 @@ export async function createMirrorServiceOrder(
       ),
     })),
     total: proposal.total,
-    // [0.0.1367] DATA DE EMISSÃO: a OS espelho nasce com a data de hoje gravada —
-    // o usuário relatou que a OS gerada ficava sem emissão automática
-    issue_date:
-      (proposal.issue_date ? String(proposal.issue_date).split('T')[0] : '') ||
-      new Date().toISOString().split('T')[0],
+    // [0.0.1390] DATA DE EMISSÃO: pedido do usuário — a OS gerada da PS nasce SEMPRE
+    // com a DATA DO DIA (nunca vazio, nunca a data antiga da PS). Formato AAAA-MM-DD
+    // direto (slice de toISOString): sem herdar o datetime da PS, que vem do
+    // PocketBase com ESPAÇO ('2026-12-22 00:00:00.000Z') e já quebrou o campo antes.
+    issue_date: new Date().toISOString().slice(0, 10),
     installments_data: installments,
     // [0.0.1376] Os anexos do card 6 (Desenhos e Projetos, categoria 'drawings') NÃO
     // entram no payload do espelho: eles são copiados uma única vez, logo abaixo,

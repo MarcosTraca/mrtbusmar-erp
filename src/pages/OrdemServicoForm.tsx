@@ -655,7 +655,9 @@ export function OrdemServicoForm() {
   const [status, setStatus] = useState<string>('Enviado a Produção')
   const [commercialStatus, setCommercialStatus] = useState<string>('Aprovada')
   const [authorizationStatus, setAuthorizationStatus] = useState<string>('')
-  const [issueDate, setIssueDate] = useState<string>(new Date().toISOString().split('T')[0])
+  // [0.0.1390] DATA DE EMISSÃO: nasce com a data do dia (nunca vazia) — pedido do
+  // usuário ao GERAR a OS. slice(0,10) em vez de split('T') (formato do PocketBase).
+  const [issueDate, setIssueDate] = useState<string>(() => new Date().toISOString().slice(0, 10))
   const [executionDeadline, setExecutionDeadline] = useState<string>('')
   const [serviceType, setServiceType] = useState<string>('Corte e Dobra')
   const [refProposalNumber, setRefProposalNumber] = useState<string>('')
@@ -3226,14 +3228,17 @@ export function OrdemServicoForm() {
         setStatus(toCanonicalOrderStatus(ord.status))
         setCommercialStatus(ord.commercial_status || 'Aprovada')
         setAuthorizationStatus(ord.authorization_status || '')
-        // [0.0.1367] DATA DE EMISSÃO: OS sem issue_date gravada (gerações antigas)
-        // abre com a data de criação/hoje — o próximo save persiste automaticamente
+        // [0.0.1390] DATA DE EMISSÃO: leitura via slice(0, 10) — o PocketBase devolve
+        // datetime com ESPAÇO ('2026-12-22 00:00:00.000Z'), e split('T') não cortava
+        // nada: o input type="date" invalidava o valor e o campo aparecia VAZIO
+        // (parecendo "não gravada"), embora a data estivesse no banco. Zero-date
+        // ('0001-01-01') também cai no fallback. O próximo save persiste hoje.
         setIssueDate(
-          ord.issue_date
-            ? ord.issue_date.split('T')[0]
-            : ord.created
-              ? ord.created.split('T')[0]
-              : new Date().toISOString().split('T')[0],
+          (ord.issue_date && !String(ord.issue_date).startsWith('0001-01-01')
+            ? String(ord.issue_date).slice(0, 10)
+            : '') ||
+            (ord.created ? String(ord.created).slice(0, 10) : '') ||
+            new Date().toISOString().slice(0, 10),
         )
         setExecutionDeadline(ord.execution_deadline || '')
         setServiceType(ord.service_type || 'Corte e Dobra')
@@ -5662,7 +5667,10 @@ export function OrdemServicoForm() {
         commercial_status: commercialStatus,
         service_type: serviceType,
         execution_deadline: executionDeadline.trim(),
-        issue_date: issueDate || new Date().toISOString(),
+        // [0.0.1390] DATA DE EMISSÃO blindada no save: nunca grava vazio — cai na
+        // data do dia. payload issue_date já vai no formato AAAA-MM-DD (o estado
+        // vem do input type="date" ou da carga slice(0,10)).
+        issue_date: issueDate || new Date().toISOString().slice(0, 10),
         // [0.0.1367] OC/PC agora é gravado no save — faltava no payload e o nº
         // herdado da PS (ou digitado) era perdido ao editar/salvar a OS
         purchase_order_number: purchaseOrderNumber.trim(),
@@ -6219,7 +6227,7 @@ export function OrdemServicoForm() {
         status: 'Enviado a Produção',
         commercial_status: 'Aprovada',
         authorization_status: 'AUTORIZADO',
-        issue_date: new Date().toISOString().split('T')[0],
+        issue_date: new Date().toISOString().slice(0, 10),
         execution_deadline: executionDeadline.trim(),
         service_type: serviceType.trim() || 'Corte e Dobra',
         ref_proposal_number: refProposalNumber.trim(),
