@@ -39,6 +39,8 @@ import {
 } from '@/lib/clientRecipients'
 import { recordOrderHistory } from '@/services/orderHistory'
 import { preloadCompanyPickupHours } from '@/services/serviceOrders'
+// [0.0.1399] Assinatura textual do colaborador logado nos envios da OS
+import { getLoggedCollaboratorSignature } from '@/services/documentTexts'
 
 interface EnvioMaterialFinalizadoCardProps {
   className?: string
@@ -58,6 +60,10 @@ type Channel = 'whatsapp' | 'email'
  * visual dos demais cartões da central (ícone + título + descrição, dentro do
  * grid). Ao clicar, o formulário expande inline (span 2 colunas) e pode ser
  * recolhido de novo pelo cabeçalho ou pelo X. Nada do envio muda.
+ *
+ * [0.0.1399] O corpo dos envios (WhatsApp e e-mail) termina com a assinatura
+ * textual do colaborador logado (nome, ramal, celular + dados da empresa),
+ * carregada no ato do envio junto com o preload dos horários.
  */
 export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinalizadoCardProps) {
   const { toast } = useToast()
@@ -205,6 +211,16 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
       // horário de entrega/retirada sai do cadastro de Minha Empresa
       await preloadCompanyPickupHours()
       const publicLink = await getOrderPublicUrl(selectedOrder.id)
+      // [0.0.1399] Assinatura textual do colaborador logado (nome, ramal, celular,
+      // empresa) carregada no ato do envio, no mesmo padrão dos envios da PS
+      let signatureText: string | undefined
+      try {
+        const auth = (pb.authStore as any)?.model
+        const sig = await getLoggedCollaboratorSignature(auth)
+        if (sig?.trim()) signatureText = sig.trim()
+      } catch {
+        /* sem assinatura: envio segue sem o bloco */
+      }
       const message = (template || '')
         .replace(/{cliente}/g, client?.trade_name || client?.name || 'Cliente')
         .replace(
@@ -223,6 +239,7 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
           customTemplate: message || undefined,
           publicLink,
           overridePhone: effectiveRecipient,
+          signatureText,
         })
         if (!url) throw new Error('Falha ao montar a mensagem do WhatsApp')
         window.open(url, '_blank', 'noopener,noreferrer')
@@ -235,6 +252,7 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
           undefined,
           undefined,
           publicLink,
+          signatureText,
         )
         if (!url) throw new Error('Cliente sem e-mail cadastrado e nenhum e-mail digitado')
         window.location.href = url

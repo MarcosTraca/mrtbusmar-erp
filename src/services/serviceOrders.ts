@@ -1650,6 +1650,9 @@ export function buildOrderFinishedWhatsAppUrl(
   extraBodyLine?: string,
   // [0.0.1291] Link público (/os/<token>) injetado no rodapé da mensagem
   publicLink?: string,
+  // [0.0.1399] Assinatura textual do colaborador logado (também coberta pelo
+  // options object) — parâmetro declarado para o destructuring abaixo compilar
+  signatureText?: string,
 ): string | null {
   const c = client || order.expand?.client
 
