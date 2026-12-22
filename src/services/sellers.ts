@@ -65,6 +65,11 @@ export interface SellerModel extends RecordModel {
   unidade?: 'MATRIZ' | 'FILIAL'
   ponto_por_pin?: boolean
 
+  /** Ramal telefônico do colaborador (assinatura de e-mail, 0.0.1395) */
+  extension?: string
+  /** Celular particular/representante (assinatura de e-mail, 0.0.1395) */
+  cellphone?: string
+
   expand?: {
     department?: DepartmentModel
     user_account?: RecordModel
