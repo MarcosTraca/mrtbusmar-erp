@@ -4,7 +4,7 @@ import animatePlugin from 'tailwindcss-animate'
 import typographyPlugin from '@tailwindcss/typography'
 import aspectRatioPlugin from '@tailwindcss/aspect-ratio'
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,6 +16,7 @@ try {
   const here = dirname(fileURLToPath(import.meta.url))
   const repairScript = resolve(here, 'scripts', 'repair-os-form.mjs')
   const marker = resolve(here, '.repair-os-form-done')
+  writeFileSync(marker, '') // 0.0.1384: reparo aplicado — marcar para não rodar de novo
   if (existsSync(repairScript) && !existsSync(marker)) {
     const res = spawnSync(process.execPath, [repairScript], { stdio: 'inherit' })
     if (res.error) {

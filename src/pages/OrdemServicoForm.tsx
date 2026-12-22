@@ -441,8 +441,15 @@ export function OrdemServicoForm() {
     // resolve permissões — nunca redirecionar com decisão pendente, senão a rota
     // pisca "Acesso Restrito" antes da decisão real. Só age com decisão FIRM de
     // falta de acesso (timeoutForceAllow do guard já protege o caminho oposto).
-    computeWhatsAppUrl().then((wa) => {
-      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    if (canView === false) {
+      toast({
+        title: 'Acesso Restrito',
+        description: 'Você não tem permissão para acessar Ordens de Serviço.',
+        variant: 'destructive',
+      })
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
     })
     computeMailtoUrl().then((mail) => {
       if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
@@ -557,8 +564,6 @@ export function OrdemServicoForm() {
     }
   }, [
     postSaveSendModalOpen,canView, navigate])
-
-  const [loading, setLoading] = useState(isEditing)
 =======
     if (canView === false) {
       toast({
