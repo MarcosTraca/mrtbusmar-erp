@@ -1,4 +1,4 @@
-// [0.0.1386] Reparo do src/pages/OrdemServicoForm.tsx corrompido. Restaura o
+// [0.0.1387] Reparo do src/pages/OrdemServicoForm.tsx corrompido. Restaura o
 // conteúdo íntegro lendo os objetos do .git local (loose via zlib inflate e
 // packs .idx/.pack com resolução de deltas OFS/REF), a partir das tags loose
 // v0.0.1362..v0.0.1385 — usa a versão MAIS RECENTE do blob que passe nas
@@ -222,6 +222,11 @@ function readObjectAny(sha, depth = 0) {
   const loose = readLoose(sha)
   if (loose) return loose
   const want = Buffer.from(sha, 'hex')
+  const wantHex = sha.replace(/[^0-9a-f]/gi, '').toLowerCase()
+  if (wantHex.length === 40) {
+    const wbuf = Buffer.from(wantHex, 'hex')
+    void wbuf
+  }
   for (const idxName of listPackFiles()) {
     const { idx, pack } = getPack(idxName)
     const off = idxLookup(idx, want)
@@ -257,7 +262,9 @@ function walkTree(body) {
 }
 
 function findBlobForCommit(commitBody, pathParts) {
-  const treeSha = commitBody.slice(5, 45).toString('hex')
+  // O cabeçalho do commit é texto ASCII ("tree <40 hex>"): NÃO usar
+  // toString('hex') aqui — isso reencodava o SHA em hex-ASCII (bug 0.0.1386).
+  const treeSha = commitBody.slice(5, 45).toString('latin1')
   let cur = readObjectAny(treeSha)
   for (const part of pathParts) {
     if (cur.type !== 'tree') throw new Error(`não é tree: ${part}`)
