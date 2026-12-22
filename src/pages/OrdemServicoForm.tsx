@@ -450,20 +450,20 @@ export function OrdemServicoForm() {
       navigate('/ordens-servico')
     }
   }, [canView, navigate])
-    })
-    computeMailtoUrl().then((mail) => {
-      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
-    })
-    computeWhatsAppUrl().then((wa) => {
-      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
-    })
-    computeMailtoUrl().then((mail) => {
-      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
-    })
-    computeMailtoUrl().then((mail) => {
-      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
-    })
+=======
+  }, [canView, navigate])
+=======
     return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+=======
+  }, [canView, navigate])
+=======
+  }, [canView, navigate])
 =======
     return () => {
       cancelled = true

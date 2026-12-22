@@ -4,20 +4,20 @@ import animatePlugin from 'tailwindcss-animate'
 import typographyPlugin from '@tailwindcss/typography'
 import aspectRatioPlugin from '@tailwindcss/aspect-ratio'
 import { spawnSync } from 'node:child_process'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// [REPAIR-OS-FORM 0.0.930] este arquivo é executado como Node no início de cada build
-// (o plugin Tailwind o carrega antes do bundling). O package.json e o vite.config.ts
-// são protegidos pela plataforma, então o reparo do OrdemServicoForm.tsx corrompido
-// é disparado daqui — uma única vez, marcado por .repair-os-form-done na raiz.
+// [REPAIR-OS-FORM 0.0.1385] este arquivo é executado como Node no início de cada
+// build (o plugin Tailwind o carrega antes do bundling). O package.json e o
+// vite.config.ts são protegidos pela plataforma, então o reparo do
+// OrdemServicoForm.tsx corrompido é disparado daqui — idempotente: o script
+// decide sozinho (via marcadores de conflito) se há algo a fazer; NÃO há mais
+// arquivo-sentinela gravado antes da checagem (bug 0.0.1384 que esvaziou o gancho).
 try {
   const here = dirname(fileURLToPath(import.meta.url))
   const repairScript = resolve(here, 'scripts', 'repair-os-form.mjs')
-  const marker = resolve(here, '.repair-os-form-done')
-  writeFileSync(marker, '') // 0.0.1384: reparo aplicado — marcar para não rodar de novo
-  if (existsSync(repairScript) && !existsSync(marker)) {
+  if (existsSync(repairScript)) {
     const res = spawnSync(process.execPath, [repairScript], { stdio: 'inherit' })
     if (res.error) {
       console.error('[REPAIR-OS-FORM] falha ao executar o reparo:', res.error.message)
@@ -26,43 +26,6 @@ try {
   }
 } catch (e) {
   console.error('[REPAIR-OS-FORM] exceção ao executar o reparo:', e?.message || e)
-}
-
-// [REPAIR-PROPOSTA-FORM 0.0.985] mesmo mecanismo do reparo acima: restaura o
-// src/pages/PropostaForm.tsx corrompido (marcadores de merge) do último commit
-// com conteúdo limpo — uma única vez, marcado por .repair-proposta-form-done.
-try {
-  const here = dirname(fileURLToPath(import.meta.url))
-  const repairScript = resolve(here, 'scripts', 'repair-proposta-form.mjs')
-  const marker = resolve(here, '.repair-proposta-form-done')
-  if (existsSync(repairScript) && !existsSync(marker)) {
-    const res = spawnSync(process.execPath, [repairScript], { stdio: 'inherit' })
-    if (res.error) {
-      console.error('[REPAIR-PROPOSTA-FORM] falha ao executar o reparo:', res.error.message)
-    }
-    // nunca aborta o build: o log acima carrega o erro exato para investigação
-  }
-} catch (e) {
-  console.error('[REPAIR-PROPOSTA-FORM] exceção ao executar o reparo:', e?.message || e)
-}
-
-// [RESTORE-FINANCEIRO 0.0.1138] mesmo mecanismo: restaura o src/pages/Financeiro.tsx
-// corrompido (marcadores de merge) do commit v0.0.1129 — uma única vez, marcado
-// por .restore-financeiro-done na raiz. package.json e vite.config.ts são
-// protegidos pela plataforma, então o gancho vive aqui (executado no build).
-try {
-  const here = dirname(fileURLToPath(import.meta.url))
-  const restoreScript = resolve(here, 'scripts', 'restore-financeiro.mjs')
-  const marker = resolve(here, '.restore-financeiro-done')
-  if (existsSync(restoreScript) && !existsSync(marker)) {
-    const res = spawnSync(process.execPath, [restoreScript], { stdio: 'inherit' })
-    if (res.error) {
-      console.error('[RESTORE-FINANCEIRO] falha ao executar a restauração:', res.error.message)
-    }
-    // nunca aborta o build: o log acima carrega o erro exato para investigação
-  }
-} catch (e) {
-  console.error('[RESTORE-FINANCEIRO] exceção ao executar a restauração:', e?.message || e)
 }
 
 export default {
