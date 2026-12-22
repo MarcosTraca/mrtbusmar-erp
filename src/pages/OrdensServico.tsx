@@ -147,6 +147,8 @@ import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { isCashOrDividedCash } from '@/services/serviceProposals'
 import { OrderStatusQuickChange } from '@/components/OrderStatusQuickChange'
+// [0.0.1401] Assinatura de e-mail do colaborador logado nos envios da LISTAGEM
+import { loadEmailSignatureData } from '@/lib/emailSignature'
 
 // Badge verde PRONTA / FINALIZADO — mesmo padrão visual dos chips da unidade de execução
 const CHIP_READY_CLASS =
@@ -155,6 +157,21 @@ const CHIP_READY_CLASS =
 export default function OrdensServico() {
   const { user } = useAuth()
   const { toast } = useToast()
+  // [0.0.1401] Assinatura textual do colaborador logado (nome, ramal, celular,
+  // empresa) anexada ao FIM dos envios de OS da listagem — mesmo padrão do
+  // OrdemServicoForm (0.0.1400)
+  const emailSignatureTextRef = useRef('')
+  useEffect(() => {
+    let isCurrent = true
+    loadEmailSignatureData(user)
+      .then((sig) => {
+        if (isCurrent) emailSignatureTextRef.current = sig.text || ''
+      })
+      .catch(() => null)
+    return () => {
+      isCurrent = false
+    }
+  }, [user])
   const navigate = useNavigate()
   const {
     canAdd,
@@ -795,6 +812,8 @@ export default function OrdensServico() {
         overridePhone: phone,
         extraBodyLine: extraMessageLine,
         publicLink,
+        // [0.0.1401] Assinatura textual do colaborador logado no fim do corpo
+        signatureText: emailSignatureTextRef.current || undefined,
       })
 
     const waUrl = buildWa(recipientOverride)
@@ -1329,6 +1348,8 @@ export default function OrdensServico() {
       attachedFiles,
       extraMessageLine,
       (window as any).__mrt_list_os_public_link || '',
+      // [0.0.1401] Assinatura textual do colaborador logado no fim do corpo
+      emailSignatureTextRef.current || undefined,
     )
 
     if (!mailtoUrl) return

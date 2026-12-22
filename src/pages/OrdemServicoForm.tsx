@@ -4798,7 +4798,7 @@ export function OrdemServicoForm() {
   }
 
   const buildOrderFinishedMailtoUrl = async (
-    order: ServiceModel | any,
+    order: ServiceOrderModel | any,
     client: ClientModel | undefined,
     sellerName: string,
     customTemplate?: string,

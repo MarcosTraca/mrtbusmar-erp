@@ -9,8 +9,11 @@ import {
   getCompanyProfile,
   saveCompanyProfile,
   getCompanyLogoUrl,
+  getSignatureLogoUrl,
+  getSignatureQrUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
+import { EMAIL_SIGNATURE_DEFAULTS } from '@/lib/emailSignature'
 import {
   lookupCnpj,
   lookupCep,
@@ -53,6 +56,18 @@ export function MinhaEmpresa() {
   const [pickupHours, setPickupHours] = useState('')
   // 0.0.1086 — Link de avaliação do Google (botão "Avalie no Google" da PS/OS pública)
   const [googleReviewUrl, setGoogleReviewUrl] = useState('')
+  // [0.0.1401] Assinatura de e-mail — logo, QR Code, mensagem do WhatsApp e rodapés
+  const [sigLogoFile, setSigLogoFile] = useState<File | null>(null)
+  const [sigLogoPreview, setSigLogoPreview] = useState<string | null>(null)
+  const [sigQrFile, setSigQrFile] = useState<File | null>(null)
+  const [sigQrPreview, setSigQrPreview] = useState<string | null>(null)
+  const [sigRemoveLogo, setSigRemoveLogo] = useState(false)
+  const [sigRemoveQr, setSigRemoveQr] = useState(false)
+  const [sigWhatsappMessage, setSigWhatsappMessage] = useState('')
+  const [sigFooterEnvironmental, setSigFooterEnvironmental] = useState('')
+  const [sigFooterConfidential, setSigFooterConfidential] = useState('')
+  const sigLogoInputRef = useRef<HTMLInputElement>(null)
+  const sigQrInputRef = useRef<HTMLInputElement>(null)
 
   // Upload Logo
   const [logoFile, setLogoFile] = useState<File | null>(null)
@@ -87,6 +102,13 @@ export function MinhaEmpresa() {
           setOperatingHours(p.operating_hours || '')
           setPickupHours(p.pickup_hours || '')
           setGoogleReviewUrl(p.google_review_url || '')
+
+          // [0.0.1401] Assinatura de e-mail
+          setSigWhatsappMessage(p.sig_whatsapp_message || '')
+          setSigFooterEnvironmental(p.sig_footer_environmental || '')
+          setSigFooterConfidential(p.sig_footer_confidential || '')
+          setSigLogoPreview(getSignatureLogoUrl(p))
+          setSigQrPreview(getSignatureQrUrl(p))
 
           const currentLogo = getCompanyLogoUrl(p)
           if (currentLogo) setLogoPreview(currentLogo)
@@ -264,10 +286,32 @@ export function MinhaEmpresa() {
         operating_hours: operatingHours.trim(),
         pickup_hours: pickupHours.trim(),
         google_review_url: googleReviewUrl.trim(),
+        // [0.0.1401] Assinatura de e-mail
+        sig_whatsapp_message: sigWhatsappMessage.trim(),
+        sig_footer_environmental: sigFooterEnvironmental.trim(),
+        sig_footer_confidential: sigFooterConfidential.trim(),
       }
 
-      const saved = await saveCompanyProfile(payload, logoFile)
+      // Remoção de logo/QR da assinatura: PocketBase limpa o campo quando
+      // o arquivo é enviado como string vazia
+      if (sigRemoveLogo) payload.sig_logo = ''
+      if (sigRemoveQr) payload.sig_qrcode = ''
+
+      const saved = await saveCompanyProfile(
+        payload,
+        logoFile,
+        sigRemoveLogo || sigRemoveQr
+          ? { sig_logo: null, sig_qrcode: null }
+          : { sig_logo: sigLogoFile, sig_qrcode: sigQrFile },
+      )
       setProfile(saved)
+      setSigLogoFile(null)
+      setSigQrFile(null)
+      setSigRemoveLogo(false)
+      setSigRemoveQr(false)
+      // Re-põe as pré-visualizações a partir do que ficou salvo
+      setSigLogoPreview(getSignatureLogoUrl(saved))
+      setSigQrPreview(getSignatureQrUrl(saved))
       toast({
         title: 'Dados salvos com sucesso!',
         description: 'Os dados e logotipo da Minha Empresa foram atualizados.',
@@ -818,6 +862,238 @@ export function MinhaEmpresa() {
                 Link do perfil de avaliações no Google da empresa. Usado pelo botão "Avalie no
                 Google" da página pública da PS/OS (exibido para clientes que avaliam com 4 ou 5
                 estrelas). Se ficar vazio, é usado o link padrão da MRT Busmar.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* [0.0.1401] CARD 5: ASSINATURA DE E-MAIL */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+          <div className="border-b border-[#EDF4E9] pb-3">
+            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+              5. Assinatura de E-mail
+            </h2>
+            <p className="text-xs text-[#6E7A68]">
+              Logo, QR Code e textos usados na assinatura dos e-mails enviados pelo sistema
+              (Propostas e Ordens de Serviço), junto ao nome, ramal e celular do colaborador.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            {/* LOGO DA ASSINATURA */}
+            <div className="md:col-span-6 space-y-1.5">
+              <Label htmlFor="sig_logo" className="text-xs font-semibold text-[#22301E]">
+                Logo da Assinatura
+              </Label>
+              <input
+                ref={sigLogoInputRef}
+                id="sig_logo"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (!f) return
+                  if (!f.type.startsWith('image/')) {
+                    toast({
+                      title: 'Arquivo inválido',
+                      description: 'Selecione uma imagem (PNG, JPG, SVG ou WEBP).',
+                      variant: 'destructive',
+                    })
+                    return
+                  }
+                  setSigLogoFile(f)
+                  setSigRemoveLogo(false)
+                  const reader = new FileReader()
+                  reader.onload = (ev) => setSigLogoPreview((ev.target?.result as string) || null)
+                  reader.readAsDataURL(f)
+                }}
+              />
+              <div className="flex items-center gap-3">
+                <div className="h-16 w-32 flex items-center justify-center rounded-xl border border-[#DCE8D6] bg-white p-1">
+                  {sigLogoPreview ? (
+                    <img
+                      src={sigLogoPreview}
+                      alt="Logo da assinatura de e-mail"
+                      className="max-h-14 max-w-full object-contain"
+                    />
+                  ) : (
+                    <span className="text-[10px] text-[#A0ACA0]">Sem logo</span>
+                  )}
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => sigLogoInputRef.current?.click()}
+                    className="h-8 px-3 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold"
+                  >
+                    <Upload className="h-3.5 w-3.5 mr-1" /> Enviar logo
+                  </Button>
+                  {sigLogoPreview && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSigLogoFile(null)
+                        setSigLogoPreview(null)
+                        setSigRemoveLogo(true)
+                        if (sigLogoInputRef.current) sigLogoInputRef.current.value = ''
+                      }}
+                      className="h-7 px-2 text-[10px] text-[#C76A5A] hover:bg-[#FDF0EE] rounded-lg"
+                    >
+                      <Trash2 className="h-3 w-3 mr-1" /> Remover
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <p className="text-[10px] text-[#6E7A68]">
+                Opcional. Se ficar vazia, a assinatura usa o logotipo principal da empresa.
+              </p>
+            </div>
+
+            {/* QR CODE DA ASSINATURA */}
+            <div className="md:col-span-6 space-y-1.5">
+              <Label htmlFor="sig_qrcode" className="text-xs font-semibold text-[#22301E]">
+                QR Code (WhatsApp)
+              </Label>
+              <input
+                ref={sigQrInputRef}
+                id="sig_qrcode"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (!f) return
+                  if (!f.type.startsWith('image/')) {
+                    toast({
+                      title: 'Arquivo inválido',
+                      description: 'Selecione uma imagem (PNG, JPG, SVG ou WEBP).',
+                      variant: 'destructive',
+                    })
+                    return
+                  }
+                  setSigQrFile(f)
+                  setSigRemoveQr(false)
+                  const reader = new FileReader()
+                  reader.onload = (ev) => setSigQrPreview((ev.target?.result as string) || null)
+                  reader.readAsDataURL(f)
+                }}
+              />
+              <div className="flex items-center gap-3">
+                <div className="h-16 w-16 flex items-center justify-center rounded-xl border border-[#DCE8D6] bg-white p-1">
+                  {sigQrPreview ? (
+                    <img
+                      src={sigQrPreview}
+                      alt="QR Code do WhatsApp na assinatura"
+                      className="max-h-14 max-w-full object-contain"
+                    />
+                  ) : (
+                    <span className="text-[10px] text-[#A0ACA0] text-center leading-tight">
+                      Sem QR
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => sigQrInputRef.current?.click()}
+                    className="h-8 px-3 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold"
+                  >
+                    <Upload className="h-3.5 w-3.5 mr-1" /> Enviar QR Code
+                  </Button>
+                  {sigQrPreview && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSigQrFile(null)
+                        setSigQrPreview(null)
+                        setSigRemoveQr(true)
+                        if (sigQrInputRef.current) sigQrInputRef.current.value = ''
+                      }}
+                      className="h-7 px-2 text-[10px] text-[#C76A5A] hover:bg-[#FDF0EE] rounded-lg"
+                    >
+                      <Trash2 className="h-3 w-3 mr-1" /> Remover
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <p className="text-[10px] text-[#6E7A68]">
+                Opcional. Aparece à direita da assinatura nos e-mails em HTML.
+              </p>
+            </div>
+          </div>
+
+          {/* MENSAGEM DO WHATSAPP */}
+          <div className="space-y-1.5">
+            <Label htmlFor="sig_whatsapp_message" className="text-xs font-semibold text-[#22301E]">
+              Mensagem do WhatsApp da Proposta
+            </Label>
+            <textarea
+              id="sig_whatsapp_message"
+              rows={3}
+              placeholder="Ex.: Qualquer dúvida, estamos à disposição. Atenciosamente, {colaborador}"
+              value={sigWhatsappMessage}
+              onChange={(e) => setSigWhatsappMessage(e.target.value)}
+              className="w-full rounded-xl border border-[#DCE8D6] px-3 py-2 text-xs text-[#22301E] focus:outline-none focus:ring-2 focus:ring-[#5B8C51]/40"
+            />
+            <p className="text-[10px] text-[#6E7A68]">
+              Texto acrescido ao envio da proposta pelo WhatsApp. Placeholders:{' '}
+              <code className="font-mono">{'{colaborador}'}</code>,{' '}
+              <code className="font-mono">{'{empresa}'}</code>,{' '}
+              <code className="font-mono">{'{cliente}'}</code>,{' '}
+              <code className="font-mono">{'{numero}'}</code>,{' '}
+              <code className="font-mono">{'{total}'}</code>. Padrão: "
+              {EMAIL_SIGNATURE_DEFAULTS.whatsapp_message}"
+            </p>
+          </div>
+
+          {/* RODAPÉS */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="sig_footer_environmental"
+                className="text-xs font-semibold text-[#22301E]"
+              >
+                Rodapé — Meio Ambiente
+              </Label>
+              <textarea
+                id="sig_footer_environmental"
+                rows={2}
+                placeholder={EMAIL_SIGNATURE_DEFAULTS.footer_environmental}
+                value={sigFooterEnvironmental}
+                onChange={(e) => setSigFooterEnvironmental(e.target.value)}
+                className="w-full rounded-xl border border-[#DCE8D6] px-3 py-2 text-xs text-[#22301E] focus:outline-none focus:ring-2 focus:ring-[#5B8C51]/40"
+              />
+              <p className="text-[10px] text-[#6E7A68]">
+                Padrão: "{EMAIL_SIGNATURE_DEFAULTS.footer_environmental}"
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="sig_footer_confidential"
+                className="text-xs font-semibold text-[#22301E]"
+              >
+                Rodapé — Confidencialidade
+              </Label>
+              <textarea
+                id="sig_footer_confidential"
+                rows={4}
+                placeholder={EMAIL_SIGNATURE_DEFAULTS.footer_confidential}
+                value={sigFooterConfidential}
+                onChange={(e) => setSigFooterConfidential(e.target.value)}
+                className="w-full rounded-xl border border-[#DCE8D6] px-3 py-2 text-xs text-[#22301E] focus:outline-none focus:ring-2 focus:ring-[#5B8C51]/40"
+              />
+              <p className="text-[10px] text-[#6E7A68]">
+                Padrão: aviso de confidencialidade completo, usado quando este campo fica vazio.
               </p>
             </div>
           </div>

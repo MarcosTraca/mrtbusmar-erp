@@ -253,6 +253,9 @@ export default function Vendedores() {
   const [birthDate, setBirthDate] = useState('')
   const [phone, setPhone] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
+  // [0.0.1401] Ramal e celular do colaborador — usados na assinatura de e-mail
+  const [extension, setExtension] = useState('')
+  const [cellphone, setCellphone] = useState('')
   const [address, setAddress] = useState('')
   const [ctpsNumber, setCtpsNumber] = useState('')
   const [admissionDate, setAdmissionDate] = useState('')
@@ -1249,6 +1252,9 @@ export default function Vendedores() {
     setBirthDate('')
     setPhone('')
     setWhatsapp('')
+    // [0.0.1401] Ramal e celular para o default de novo colaborador
+    setExtension('')
+    setCellphone('')
     setAddress('')
     setCtpsNumber('')
     setAdmissionDate('')
@@ -1335,6 +1341,9 @@ export default function Vendedores() {
     setBirthDate(collab.birth_date ? collab.birth_date.substring(0, 10) : '')
     setPhone(collab.phone ? formatPhone(collab.phone) : '')
     setWhatsapp(collab.whatsapp ? formatPhone(collab.whatsapp) : '')
+    // [0.0.1401] Ramal e celular do colaborador (assinatura de e-mail)
+    setExtension(collab.extension || '')
+    setCellphone(collab.cellphone || '')
     setAddress(collab.address || '')
     setCtpsNumber(collab.ctps_number || '')
     setAdmissionDate(collab.admission_date ? collab.admission_date.substring(0, 10) : '')
@@ -1563,6 +1572,9 @@ export default function Vendedores() {
       birth_date: birthDate || undefined,
       phone: phone.trim(),
       whatsapp: whatsapp.trim(),
+      // [0.0.1401] Ramal e celular do colaborador (assinatura de e-mail)
+      extension: extension.trim(),
+      cellphone: cellphone.trim(),
       address: address.trim(),
       ctps_number: ctpsNumber.trim(),
       admission_date: admissionDate || undefined,
@@ -2822,6 +2834,45 @@ export default function Vendedores() {
                     placeholder="(00) 0000-0000"
                     value={phone}
                     onChange={(e) => setPhone(formatPhone(e.target.value))}
+                    className="h-10 rounded-xl border-[#DCE8D6]"
+                  />
+                </div>
+              </div>
+
+              {/* [0.0.1401] Ramal e celular — usados na assinatura de e-mail */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="abaCollabExtension"
+                    className="text-xs font-bold text-[#22301E] uppercase"
+                  >
+                    RAMAL
+                  </Label>
+                  <Input
+                    id="abaCollabExtension"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Ex.: 1234"
+                    value={extension}
+                    onChange={(e) => setExtension(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                    className="h-10 rounded-xl border-[#DCE8D6]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="abaCollabCellphone"
+                    className="text-xs font-bold text-[#22301E] uppercase"
+                  >
+                    CELULAR
+                  </Label>
+                  <Input
+                    id="abaCollabCellphone"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="(00) 00000-0000"
+                    value={cellphone}
+                    onChange={(e) => setCellphone(formatPhone(e.target.value))}
                     className="h-10 rounded-xl border-[#DCE8D6]"
                   />
                 </div>
