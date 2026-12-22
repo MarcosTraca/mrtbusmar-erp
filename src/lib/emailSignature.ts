@@ -351,18 +351,21 @@ export async function signEmailText(
 }
 
 /**
- * Fecha a mensagem do WhatsApp com a mensagem configurável (sig_whatsapp_message)
- * e a assinatura completa. Sem assinatura carregada, devolve o texto como veio.
+ * Fecha a mensagem do WhatsApp com a ASSINATURA TEXTUAL do colaborador logado
+ * (0.0.1405). A mensagem configurável sig_whatsapp_message de Minha Empresa foi
+ * DESCARTADA nesta via — o conteúdo do WhatsApp da PS vem dos templates de
+ * Notas (document_texts), que já chegam no corpo. Sem assinatura carregada,
+ * devolve o texto como veio.
  */
 export async function signWhatsAppText(
   text: string,
   user: { id?: string; email?: string } | null | undefined,
-  vars?: { numero?: string; cliente?: string; total?: string },
+  _vars?: { numero?: string; cliente?: string; total?: string },
 ): Promise<string> {
   try {
     const sig = await loadEmailSignatureData(user)
-    const waText = buildSignatureWhatsAppMessage(sig.company, sig.collab, vars)
-    return replaceBodyClosing(text, `${waText}\n\n${sig.text}`)
+    if (!sig.text) return text
+    return replaceBodyClosing(text, sig.text)
   } catch {
     return text
   }

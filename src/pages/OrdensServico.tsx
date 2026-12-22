@@ -1356,16 +1356,7 @@ export default function OrdensServico() {
     const urlObj = new URL(mailtoUrl)
     const subject = urlObj.searchParams.get('subject') || ''
     const body = (urlObj.searchParams.get('body') || '').replace(/\*/g, '')
-
-    // [0.0.1252] Destinatário confirmado no SendRecipientModal vence o e-mail padrão
-    // do mailto; cópias marcadas entram como CC (separadas por vírgula).
-    const targetEmail = (recipientOverride || '').trim() || urlObj.pathname
-    const ccSuffix =
-      ccList && ccList.length
-        ? `,${ccList.filter((e) => e.toLowerCase() !== targetEmail.toLowerCase()).join(',')}`
-        : ''
-
-    // [0.0.1404] Corpo em HTML rico (logo + QR Code da assinatura) copiado para a
+    // [0.0.1405] Corpo em HTML rico (logo + QR Code da assinatura) copiado para a
     // área de transferência — o mailto sai em texto puro e não embute imagens.
     const { copySignatureEmailHtml } = await import('@/lib/emailSignature')
     const htmlCopied = await copySignatureEmailHtml(body, user)
@@ -1378,6 +1369,11 @@ export default function OrdensServico() {
         : 'Não foi possível copiar a versão com imagens — o cliente de e-mail abre com o corpo em texto.',
       variant: htmlCopied ? 'default' : 'destructive',
     })
+    const targetEmail = (recipientOverride || '').trim() || urlObj.pathname
+    const ccSuffix =
+      ccList && ccList.length
+        ? `,${ccList.filter((e) => e.toLowerCase() !== targetEmail.toLowerCase()).join(',')}`
+        : ''
     openEmailComposer(clientOption, `${targetEmail}${ccSuffix}`, subject, body)
   }
 
