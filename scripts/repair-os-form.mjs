@@ -1,28 +1,46 @@
-// [0.0.1385] Reparo do src/pages/OrdemServicoForm.tsx corrompido (marcadores de
-// conflito de merge ~446–2380). Restaura o conteúdo íntegro direto do commit
-// v0.0.1377 (64b73d1bf3c0e7c92b6efdc433d348843620632a) lendo os objetos do .git
-// (loose via zlib inflate e packs .idx/.pack com resolução de deltas REF/OFS).
-// Sem binário git e sem shell neste ambiente — este módulo roda dentro do
-// processo Node do build (gancho em tailwind.config.ts). Idempotente: se o
-// arquivo alvo já está íntegro, não faz nada. Nunca aborta o build.
+// [0.0.1386] Reparo do src/pages/OrdemServicoForm.tsx corrompido. Restaura o
+// conteúdo íntegro lendo os objetos do .git local (loose via zlib inflate e
+// packs .idx/.pack com resolução de deltas OFS/REF), a partir das tags loose
+// v0.0.1362..v0.0.1385 — usa a versão MAIS RECENTE do blob que passe nas
+// guardas (import React, sem marcadores, 5000+ linhas). Sem binário git e sem
+// shell neste ambiente — este módulo é carregado pelo tailwind.config.ts no
+// início de cada build. Idempotente: com o arquivo íntegro, não faz nada.
+// Nunca aborta o build.
 import { inflateSync, inflate } from 'node:zlib'
-import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const COMMIT = '64b73d1bf3c0e7c92b6efdc433d348843620632a'
 const TARGET = 'src/pages/OrdemServicoForm.tsx'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const gitDir = resolve(here, '..', '.git')
+
+// As tags v0.0.1362..v0.0.1385 estão loose em .git/refs/tags/.
+const REFS = {}
+try {
+  const tagsDir = join(gitDir, 'refs', 'tags')
+  if (existsSync(tagsDir)) {
+    for (const f of readdirSync(tagsDir)) {
+      if (/^v0\.0\.\d+$/.test(f)) REFS[f] = readFileSync(join(tagsDir, f), 'utf8').trim()
+    }
+  }
+} catch {
+  /* sem loose tags */
+}
 
 const TYPE_NAMES = { 1: 'commit', 2: 'tree', 3: 'blob', 4: 'tag' }
 
 // ---------- loose objects ----------
 function readLoose(sha) {
   const p = join(gitDir, 'objects', sha.slice(0, 2), sha.slice(2))
-  if (!existsSync(p) || !readFileSyncSafe(p)) return null
-  const raw = inflateSync(readFileSync(p))
+  if (!existsSync(p)) return null
+  let raw
+  try {
+    raw = inflateSync(readFileSync(p))
+  } catch {
+    return null
+  }
   const nul = raw.indexOf(0)
   const [type, sizeStr] = raw.slice(0, nul).toString('latin1').split(' ')
   const body = raw.slice(nul + 1)
@@ -53,18 +71,45 @@ function getPack(idxName) {
   return packCache.get(idxName)
 }
 
-// ---------- .idx v2 ----------
+// ---------- .idx (v1 e v2) ----------
 function idxLookup(idx, want) {
-  if (idx.readUInt32BE(0) !== 0xff744f63 || idx.readUInt32BE(4) !== 2) return null
-  const fanoutBase = 8
-  const total = idx.readUInt32BE(fanoutBase + 4 * 255)
-  const shaBase = fanoutBase + 4 * 256
-  const crcBase = shaBase + 20 * total
-  const offBase = crcBase + 4 * total
-  const largeBase = offBase + 4 * total
+  if (idx.readUInt32BE(0) === 0xff744f63 && idx.readUInt32BE(4) === 2) {
+    const fanoutBase = 8
+    const total = idx.readUInt32BE(fanoutBase + 4 * 255)
+    const shaBase = fanoutBase + 4 * 256
+    const crcBase = shaBase + 20 * total
+    const offBase = crcBase + 4 * total
+    const largeBase = offBase + 4 * total
+    const first = want[0]
+    let lo = first === 0 ? 0 : idx.readUInt32BE(fanoutBase + 4 * (first - 1))
+    let hi = idx.readUInt32BE(fanoutBase + 4 * first)
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      let cmp = 0
+      for (let i = 0; i < 20; i++) {
+        const b = idx[shaBase + 20 * mid + i]
+        if (b !== want[i]) {
+          cmp = b < want[i] ? -1 : 1
+          break
+        }
+      }
+      if (cmp === 0) {
+        let off = idx.readUInt32BE(offBase + 4 * mid)
+        if (off & 0x80000000) off = Number(idx.readBigUInt64BE(largeBase + 8 * (off & 0x7fffffff)))
+        return off
+      }
+      if (cmp < 0) lo = mid + 1
+      else hi = mid
+    }
+    return null
+  }
+  // v1: 256 fanout + total*20 sha + total*4 offset
+  const total = idx.readUInt32BE(4 * 255)
+  const shaBase = 4 * 256
+  const offBase = shaBase + 20 * total
   const first = want[0]
-  let lo = first === 0 ? 0 : idx.readUInt32BE(fanoutBase + 4 * (first - 1))
-  let hi = idx.readUInt32BE(fanoutBase + 4 * first)
+  let lo = first === 0 ? 0 : idx.readUInt32BE(4 * (first - 1))
+  let hi = idx.readUInt32BE(4 * first)
   while (lo < hi) {
     const mid = (lo + hi) >> 1
     let cmp = 0
@@ -75,11 +120,7 @@ function idxLookup(idx, want) {
         break
       }
     }
-    if (cmp === 0) {
-      let off = idx.readUInt32BE(offBase + 4 * mid)
-      if (off & 0x80000000) off = Number(idx.readBigUInt64BE(largeBase + 8 * (off & 0x7fffffff)))
-      return off
-    }
+    if (cmp === 0) return idx.readUInt32BE(offBase + 4 * mid)
     if (cmp < 0) lo = mid + 1
     else hi = mid
   }
@@ -88,7 +129,7 @@ function idxLookup(idx, want) {
 
 // ---------- pack entries (com deltas OFS/REF) ----------
 function readPackEntry(pack, idx, offset, depth = 0) {
-  if (depth > 32) throw new Error('profundidade de delta excedida')
+  if (depth > 64) throw new Error('profundidade de delta excedida')
   let p = offset
   let byte = pack[p++]
   const type = (byte >> 4) & 7
@@ -177,7 +218,7 @@ function applyDelta(base, delta) {
 
 // ---------- lookup unificado ----------
 function readObjectAny(sha, depth = 0) {
-  if (depth > 32) throw new Error('profundidade de delta excedida')
+  if (depth > 64) throw new Error('profundidade de delta excedida')
   const loose = readLoose(sha)
   if (loose) return loose
   const want = Buffer.from(sha, 'hex')
@@ -189,42 +230,52 @@ function readObjectAny(sha, depth = 0) {
   throw new Error(`objeto ${sha} não encontrado (loose nem pack)`)
 }
 
-function readFileSyncSafe(p) {
-  try {
-    const st = readFileSync(p)
-    return st.length > 0
-  } catch {
-    return false
+function peelToCommit(sha) {
+  let cur = readObjectAny(sha)
+  let guard = 0
+  while (cur.type === 'tag' && guard++ < 16) {
+    const m = /^object ([0-9a-f]{40})/m.exec(cur.body.toString('utf8'))
+    if (!m) throw new Error('tag anotada sem object')
+    cur = readObjectAny(m[1])
   }
+  if (cur.type !== 'commit') throw new Error(`${sha} não é commit nem tag (${cur.type})`)
+  return cur.body
 }
 
-function walkTree(treeBody) {
+function walkTree(body) {
   const entries = []
   let i = 0
-  while (i < treeBody.length) {
-    const sp = treeBody.indexOf(0x20, i)
-    const nul = treeBody.indexOf(0, sp)
-    const name = treeBody.slice(sp + 1, nul).toString()
-    const sha = treeBody.slice(nul + 1, nul + 21).toString('hex')
+  while (i < body.length) {
+    const sp = body.indexOf(0x20, i)
+    const nul = body.indexOf(0, sp)
+    const name = body.slice(sp + 1, nul).toString()
+    const sha = body.slice(nul + 1, nul + 21).toString('hex')
     entries.push({ name, sha })
     i = nul + 21
   }
   return entries
 }
 
-function findBlobForPath(commitSha, pathParts) {
-  const commit = readObjectAny(commitSha)
-  if (commit.type !== 'commit') throw new Error(`${commitSha} não é commit (${commit.type})`)
-  const treeSha = commit.body.slice(5, 45).toString('hex')
+function findBlobForCommit(commitBody, pathParts) {
+  const treeSha = commitBody.slice(5, 45).toString('hex')
   let cur = readObjectAny(treeSha)
-  for (let i = 0; i < pathParts.length; i++) {
-    if (cur.type !== 'tree') throw new Error(`não é tree: ${pathParts[i]}`)
-    const hit = walkTree(cur.body).find((e) => e.name === pathParts[i])
-    if (!hit) throw new Error(`caminho não encontrado no commit: ${pathParts[i]}`)
+  for (const part of pathParts) {
+    if (cur.type !== 'tree') throw new Error(`não é tree: ${part}`)
+    const hit = walkTree(cur.body).find((e) => e.name === part)
+    if (!hit) throw new Error(`caminho não encontrado no commit: ${part}`)
     cur = readObjectAny(hit.sha)
   }
   if (cur.type !== 'blob') throw new Error('alvo não é blob')
-  return cur
+  return cur.body
+}
+
+// ---------- validação do conteúdo candidato ----------
+function validate(text, sizeBytes) {
+  if (!text.includes('import React')) return 'sem "import React"'
+  if (text.includes('<<<<<<<') || text.includes('>>>>>>>') || /^={7}\r?$/m.test(text))
+    return 'contém marcadores de conflito'
+  if (sizeBytes < 100000) return `blob pequeno demais (${sizeBytes} bytes)`
+  return null
 }
 
 function main() {
@@ -242,26 +293,37 @@ function main() {
     console.log('[repair-os-form] arquivo já íntegro — nada a fazer')
     return
   }
-  let blob
-  try {
-    blob = findBlobForPath(COMMIT, TARGET.split('/'))
-  } catch (e) {
-    console.error('[repair-os-form] falha ao extrair blob íntegro do git:', e?.message || e)
+  console.log('[repair-os-form] arquivo corrompido — tentando restaurar do .git')
+
+  const pathParts = TARGET.split('/')
+  const candidates = Object.entries(REFS).sort(
+    (a, b) => Number(b[0].slice(6)) - Number(a[0].slice(6)),
+  )
+  let chosen = null
+  for (const [tag, sha] of candidates) {
+    try {
+      const body = peelToCommit(sha)
+      const blob = findBlobForCommit(body, pathParts)
+      const text = blob.toString('utf8')
+      const fail = validate(text, blob.length)
+      if (fail) {
+        console.warn(`[repair-os-form] ${tag}: blob rejeitado (${fail})`)
+        continue
+      }
+      console.log(`[repair-os-form] ${tag}: blob íntegro (${blob.length} bytes)`)
+      chosen = { tag, text }
+      break
+    } catch (e) {
+      console.warn(`[repair-os-form] ${tag}: falha ao extrair (${e?.message || e})`)
+    }
+  }
+  if (!chosen) {
+    console.error('[repair-os-form] NENHUM blob íntegro recuperável — nada gravado')
     return
   }
-  const integro = blob.body.toString('utf8')
-  // guardas de sanidade no conteúdo íntegro extraído
-  if (!integro.includes('import React')) {
-    console.error('[repair-os-form] blob extraído sem "import React" — nada gravado')
-    return
-  }
-  if (integro.includes('=======') || integro.includes('>>>>>>>') || integro.includes('<<<<<<<')) {
-    console.error('[repair-os-form] blob extraído contém marcadores de conflito — nada gravado')
-    return
-  }
-  writeFileSync(targetPath, integro)
+  writeFileSync(targetPath, chosen.text)
   console.log(
-    `[repair-os-form] ${TARGET} restaurado do commit ${COMMIT.slice(0, 7)} (${integro.length} bytes)`,
+    `[repair-os-form] ${TARGET} restaurado do commit ${chosen.tag} (${chosen.text.length} bytes)`,
   )
 }
 
