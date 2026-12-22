@@ -5395,14 +5395,22 @@ export function OrdemServicoForm() {
       const finalMailto = ccList
         ? mailto.replace(/^mailto:([^?]*)/, (_m, addr) => `mailto:${addr},${ccList}`)
         : mailto
-      window.location.href = finalMailto
+      // [0.0.1404] Corpo em HTML rico (logo + QR Code da assinatura) copiado para a
+      // área de transferência — o mailto sai em texto puro e não embute imagens.
+      const mailtoBody = decodeURIComponent(finalMailto.split('&body=')[1] || '')
+      const { copySignatureEmailHtml } = await import('@/lib/emailSignature')
+      const htmlCopied = await copySignatureEmailHtml(mailtoBody, user)
       toast({
         title: 'E-mail preparado',
         description:
-          copyTargets.length > 0
+          (htmlCopied
+            ? 'Corpo em HTML com a logo e o QR Code da assinatura copiado — cole no Outlook com Ctrl+V. '
+            : '') +
+          (copyTargets.length > 0
             ? `Abrindo cliente de e-mail para ${recipient} + ${copyTargets.length} contato(s) em cópia...`
-            : `Abrindo cliente de e-mail para ${recipient}...`,
+            : `Abrindo cliente de e-mail para ${recipient}...`),
       })
+      window.location.href = finalMailto
     }
   }
 

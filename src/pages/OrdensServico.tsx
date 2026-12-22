@@ -1365,6 +1365,19 @@ export default function OrdensServico() {
         ? `,${ccList.filter((e) => e.toLowerCase() !== targetEmail.toLowerCase()).join(',')}`
         : ''
 
+    // [0.0.1404] Corpo em HTML rico (logo + QR Code da assinatura) copiado para a
+    // área de transferência — o mailto sai em texto puro e não embute imagens.
+    const { copySignatureEmailHtml } = await import('@/lib/emailSignature')
+    const htmlCopied = await copySignatureEmailHtml(body, user)
+    toast({
+      title: htmlCopied
+        ? 'CORPO DO E-MAIL COM LOGO E QR CODE COPIADO'
+        : 'Corpo do e-mail copiado (sem imagens)',
+      description: htmlCopied
+        ? 'A versão em HTML com a logo e o QR Code da assinatura está na área de transferência — cole no Outlook com Ctrl+V. O cliente de e-mail também abre com o corpo em texto.'
+        : 'Não foi possível copiar a versão com imagens — o cliente de e-mail abre com o corpo em texto.',
+      variant: htmlCopied ? 'default' : 'destructive',
+    })
     openEmailComposer(clientOption, `${targetEmail}${ccSuffix}`, subject, body)
   }
 

@@ -368,6 +368,123 @@ export async function signWhatsAppText(
   }
 }
 
+/**
+ * Bloco HTML com a LOGO e o QR CODE da assinatura embutidos como imagens por
+ * URL pública dos arquivos do PocketBase (pb.files.getURL → /api/files/...).
+ * Usado na versão HTML rica do corpo copiada para a área de transferência:
+ * o mailto sai em texto puro e não embute imagens, então o usuário cola no
+ * Outlook com Ctrl+V para levar a logo + QR Code junto à assinatura textual.
+ */
+export function buildSignatureImagesHtml(company: EmailSignatureCompanyData): string {
+  if (!company.logoUrl && !company.qrUrl) return ''
+  const logoImg = company.logoUrl
+    ? `<img src="${company.logoUrl}" alt="Logo ${escapeHtml(
+        company.companyName,
+      )}" width="170" style="display:block;max-width:170px;height:auto;border:0;" />`
+    : ''
+  const qrImg = company.qrUrl
+    ? `<img src="${company.qrUrl}" alt="QR Code WhatsApp" width="96" height="96" style="display:block;border:0;" />`
+    : ''
+  const qrCaption = company.qrUrl
+    ? `<div style="font-size:9px;color:#666;padding-top:4px;max-width:100px;">${escapeHtml(
+        EMAIL_SIGNATURE_DEFAULTS.qr_caption,
+      )}</div>`
+    : ''
+  return `
+<table style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;margin-top:14px;">
+  <tr>
+    <td style="padding:0 14px 0 0;vertical-align:top;">${logoImg}</td>
+    <td style="padding:0;vertical-align:top;text-align:center;">${qrImg}${qrCaption}</td>
+  </tr>
+</table>`.trim()
+}
+
+/**
+ * Corpo completo do e-mail em HTML: o MESMO texto do mailto (parágrafos com as
+ * quebras preservadas) + a logo e o QR Code da assinatura no fim. A assinatura
+ * textual continua vindo do corpo — o bloco de imagens não a duplica.
+ */
+export function buildSignatureEmailHtml(
+  bodyText: string,
+  company: EmailSignatureCompanyData,
+): string {
+  const paragraphs = bodyText
+    .split(/\n{2,}/)
+    .filter((p) => p.trim().length > 0)
+    .map(
+      (p) =>
+        `<p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#333;">${escapeHtml(
+          p,
+        ).replace(/\n/g, '<br />')}</p>`,
+    )
+    .join('')
+  return `${paragraphs}${buildSignatureImagesHtml(company)}`
+}
+
+/** Copia HTML (com fallback texto) via execCommand — navegadores sem ClipboardItem */
+function copyHtmlViaExecCommand(html: string, text: string): boolean {
+  try {
+    const container = document.createElement('div')
+    container.setAttribute('contenteditable', 'true')
+    container.style.position = 'fixed'
+    container.style.opacity = '0'
+    // Conteúdo gerado pelo próprio sistema (dados de Minha Empresa já escapados
+    // por escapeHtml) — nunca HTML de usuário/API.
+    container.innerHTML = html
+    document.body.appendChild(container)
+    const range = document.createRange()
+    range.selectNodeContents(container)
+    const sel = window.getSelection()
+    sel?.removeAllRanges()
+    sel?.addRange(range)
+    const ok = document.execCommand('copy')
+    sel?.removeAllRanges()
+    document.body.removeChild(container)
+    if (ok) return true
+  } catch {
+    /* cai no fallback texto */
+  }
+  try {
+    void navigator.clipboard?.writeText(text)
+  } catch {
+    /* ignore */
+  }
+  return false
+}
+
+/**
+ * Copia para a área de transferência a versão HTML rica do corpo do e-mail
+ * (texto + logo + QR Code da assinatura). Devolve true quando o HTML foi
+ * copiado; o chamador avisa o usuário para colar no Outlook com Ctrl+V.
+ */
+export async function copySignatureEmailHtml(
+  bodyText: string,
+  user: { id?: string; email?: string } | null | undefined,
+): Promise<boolean> {
+  try {
+    const sig = await loadEmailSignatureData(user)
+    const html = buildSignatureEmailHtml(bodyText, sig.company)
+    if (!html) return false
+    try {
+      const CI = (window as any).ClipboardItem
+      if (navigator.clipboard && CI) {
+        await navigator.clipboard.write([
+          new CI({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([bodyText], { type: 'text/plain' }),
+          }),
+        ])
+        return true
+      }
+    } catch {
+      /* cai no fallback execCommand */
+    }
+    return copyHtmlViaExecCommand(html, bodyText)
+  } catch {
+    return false
+  }
+}
+
 /** Mesmo fechamento do WhatsApp aplicado a uma URL wa.me?text=… já montada */
 export async function signWhatsAppUrl(
   url: string,

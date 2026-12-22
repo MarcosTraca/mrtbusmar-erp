@@ -4990,19 +4990,16 @@ export default function PropostaForm() {
       hidePrices,
       predeterminedNotes,
     })
-    // ASSINATURA + MENSAGEM CONFIGURÁVEL DO WHATSAPP (0.0.1403)
+    // ASSINATURA NO WHATSAPP (0.0.1404): fechamento só com a assinatura textual —
+    // a mensagem configurável saiu de Minha Empresa; o texto vem dos templates de
+    // Notas (document_texts), que já funcionam.
     let waUrlFinal = waUrl
     if (waUrl) {
       try {
-        const { loadEmailSignatureData, replaceBodyClosing, buildSignatureWhatsAppMessage } =
-          await import('@/lib/emailSignature')
+        const { loadEmailSignatureData, replaceBodyClosing } = await import('@/lib/emailSignature')
         const sig = await loadEmailSignatureData(user)
-        const waText = buildSignatureWhatsAppMessage(sig.company, sig.collab, {
-          cliente: selectedClient?.name || '',
-          numero: officialNumber,
-        })
         const current = decodeURIComponent(waUrl.split('?text=')[1] || '')
-        const next = replaceBodyClosing(current, `${waText}\n\n${sig.text}`)
+        const next = replaceBodyClosing(current, sig.text)
         waUrlFinal = `${waUrl.split('?text=')[0]}?text=${encodeURIComponent(next)}`
       } catch {
         /* sem assinatura carregada, a mensagem segue com o encerramento padrão */
@@ -5287,19 +5284,16 @@ export default function PropostaForm() {
         )
         waUrl = `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`
       }
-      // ASSINATURA + MENSAGEM CONFIGURÁVEL DO WHATSAPP (0.0.1403): fecha a mensagem com
-      // sig_whatsapp_message (Minha Empresa) e a assinatura completa, como no e-mail.
+      // ASSINATURA NO WHATSAPP (0.0.1404): fechamento só com a assinatura textual —
+      // a mensagem configurável saiu de Minha Empresa; o texto vem dos templates de
+      // Notas (document_texts), que já funcionam.
       if (waUrl) {
         try {
-          const { loadEmailSignatureData, replaceBodyClosing, buildSignatureWhatsAppMessage } =
+          const { loadEmailSignatureData, replaceBodyClosing } =
             await import('@/lib/emailSignature')
           const sig = await loadEmailSignatureData(user)
-          const waText = buildSignatureWhatsAppMessage(sig.company, sig.collab, {
-            cliente: clientName,
-            numero: officialNumber,
-          })
           const current = decodeURIComponent(waUrl.split('?text=')[1] || '')
-          const next = replaceBodyClosing(current, `${waText}\n\n${sig.text}`)
+          const next = replaceBodyClosing(current, sig.text)
           waUrl = `${waUrl.split('?text=')[0]}?text=${encodeURIComponent(next)}`
         } catch {
           /* sem assinatura carregada, a mensagem segue com o encerramento padrão */
@@ -5385,9 +5379,21 @@ export default function PropostaForm() {
     // ASSINATURA COMPLETA (0.0.1403): nome, ramal e celular do colaborador logado +
     // dados da empresa e rodapés de Minha Empresa, no FIM do corpo (mesmo padrão da OS).
     // Substitui o encerramento fixo "Atenciosamente, …" que veio do builder.
-    const { signEmailText } = await import('@/lib/emailSignature')
+    const { signEmailText, copySignatureEmailHtml } = await import('@/lib/emailSignature')
     emailBody = await signEmailText(emailBody, user)
     const ccList = copyTargets.map((c) => c.email).join(',')
+    // [0.0.1404] Corpo em HTML rico (logo + QR Code da assinatura) copiado para a
+    // área de transferência — o mailto sai em texto puro e não embute imagens.
+    const htmlCopied = await copySignatureEmailHtml(emailBody, user)
+    toast({
+      title: htmlCopied
+        ? 'CORPO DO E-MAIL COM LOGO E QR CODE COPIADO'
+        : 'Corpo do e-mail copiado (sem imagens)',
+      description: htmlCopied
+        ? 'A versão em HTML com a logo e o QR Code da assinatura está na área de transferência — cole no Outlook com Ctrl+V. O cliente de e-mail também abre com o corpo em texto.'
+        : 'Não foi possível copiar a versão com imagens — o cliente de e-mail abre com o corpo em texto.',
+      variant: htmlCopied ? 'default' : 'destructive',
+    })
     openEmailComposer(
       getPreferredEmailClient() || 'desktop',
       ccList ? `${recipient},${ccList}` : recipient,
@@ -5497,6 +5503,19 @@ export default function PropostaForm() {
       }).catch(() => null)
     }
 
+    // [0.0.1404] Corpo em HTML rico (logo + QR Code da assinatura) copiado para a
+    // área de transferência — o mailto sai em texto puro e não embute imagens.
+    const { copySignatureEmailHtml } = await import('@/lib/emailSignature')
+    const htmlCopied = await copySignatureEmailHtml(emailBody, user)
+    toast({
+      title: htmlCopied
+        ? 'CORPO DO E-MAIL COM LOGO E QR CODE COPIADO'
+        : 'Corpo do e-mail copiado (sem imagens)',
+      description: htmlCopied
+        ? 'A versão em HTML com a logo e o QR Code da assinatura está na área de transferência — cole no Outlook com Ctrl+V. O cliente de e-mail também abre com o corpo em texto.'
+        : 'Não foi possível copiar a versão com imagens — o cliente de e-mail abre com o corpo em texto.',
+      variant: htmlCopied ? 'default' : 'destructive',
+    })
     openEmailComposer(clientOption, targetEmail, subject, emailBody)
   }
 

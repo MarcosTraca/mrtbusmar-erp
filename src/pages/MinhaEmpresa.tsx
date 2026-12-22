@@ -56,14 +56,14 @@ export function MinhaEmpresa() {
   const [pickupHours, setPickupHours] = useState('')
   // 0.0.1086 — Link de avaliação do Google (botão "Avalie no Google" da PS/OS pública)
   const [googleReviewUrl, setGoogleReviewUrl] = useState('')
-  // [0.0.1401] Assinatura de e-mail — logo, QR Code, mensagem do WhatsApp e rodapés
+  // [0.0.1401] Assinatura de e-mail — logo, QR Code e rodapés
   const [sigLogoFile, setSigLogoFile] = useState<File | null>(null)
   const [sigLogoPreview, setSigLogoPreview] = useState<string | null>(null)
   const [sigQrFile, setSigQrFile] = useState<File | null>(null)
   const [sigQrPreview, setSigQrPreview] = useState<string | null>(null)
   const [sigRemoveLogo, setSigRemoveLogo] = useState(false)
   const [sigRemoveQr, setSigRemoveQr] = useState(false)
-  const [sigWhatsappMessage, setSigWhatsappMessage] = useState('')
+
   const [sigFooterEnvironmental, setSigFooterEnvironmental] = useState('')
   const [sigFooterConfidential, setSigFooterConfidential] = useState('')
   const sigLogoInputRef = useRef<HTMLInputElement>(null)
@@ -104,7 +104,6 @@ export function MinhaEmpresa() {
           setGoogleReviewUrl(p.google_review_url || '')
 
           // [0.0.1401] Assinatura de e-mail
-          setSigWhatsappMessage(p.sig_whatsapp_message || '')
           setSigFooterEnvironmental(p.sig_footer_environmental || '')
           setSigFooterConfidential(p.sig_footer_confidential || '')
           setSigLogoPreview(getSignatureLogoUrl(p))
@@ -286,8 +285,8 @@ export function MinhaEmpresa() {
         operating_hours: operatingHours.trim(),
         pickup_hours: pickupHours.trim(),
         google_review_url: googleReviewUrl.trim(),
-        // [0.0.1401] Assinatura de e-mail
-        sig_whatsapp_message: sigWhatsappMessage.trim(),
+        // [0.0.1401] Assinatura de e-mail (sig_whatsapp_message saiu da tela em 0.0.1404 —
+        // não é mais regravado aqui, preservando o valor atual do banco)
         sig_footer_environmental: sigFooterEnvironmental.trim(),
         sig_footer_confidential: sigFooterConfidential.trim(),
       }
@@ -1031,31 +1030,10 @@ export function MinhaEmpresa() {
             </div>
           </div>
 
-          {/* MENSAGEM DO WHATSAPP */}
-          <div className="space-y-1.5">
-            <Label htmlFor="sig_whatsapp_message" className="text-xs font-semibold text-[#22301E]">
-              Mensagem do WhatsApp da Proposta
-            </Label>
-            <textarea
-              id="sig_whatsapp_message"
-              rows={3}
-              placeholder="Ex.: Qualquer dúvida, estamos à disposição. Atenciosamente, {colaborador}"
-              value={sigWhatsappMessage}
-              onChange={(e) => setSigWhatsappMessage(e.target.value)}
-              className="w-full rounded-xl border border-[#DCE8D6] px-3 py-2 text-xs text-[#22301E] focus:outline-none focus:ring-2 focus:ring-[#5B8C51]/40"
-            />
-            <p className="text-[10px] text-[#6E7A68]">
-              Texto acrescido ao envio da proposta pelo WhatsApp. Placeholders:{' '}
-              <code className="font-mono">{'{colaborador}'}</code>,{' '}
-              <code className="font-mono">{'{empresa}'}</code>,{' '}
-              <code className="font-mono">{'{cliente}'}</code>,{' '}
-              <code className="font-mono">{'{numero}'}</code>,{' '}
-              <code className="font-mono">{'{total}'}</code>. Padrão: "
-              {EMAIL_SIGNATURE_DEFAULTS.whatsapp_message}"
-            </p>
-          </div>
-
           {/* RODAPÉS */}
+          {/* [0.0.1404] Campo "Mensagem do WhatsApp da Proposta" (sig_whatsapp_message)
+              removido da tela a pedido do criador: a mensagem usada é a dos templates
+              de Notas (document_texts), que já funciona. O campo segue no banco, sem uso. */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label
