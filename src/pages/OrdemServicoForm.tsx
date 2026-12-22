@@ -441,6 +441,61 @@ export function OrdemServicoForm() {
     // resolve permissões — nunca redirecionar com decisão pendente, senão a rota
     // pisca "Acesso Restrito" antes da decisão real. Só age com decisão FIRM de
     // falta de acesso (timeoutForceAllow do guard já protege o caminho oposto).
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
         .catch(() => null)
     computeWhatsAppUrl().then((wa) => {
       if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
@@ -453,6 +508,1562 @@ export function OrdemServicoForm() {
     }
   }, [
     postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+=======
+    if (canView === false) {
+      toast({
+        title: 'Acesso Restrito',
+        description: 'Você não tem permissão para acessar Ordens de Serviço.',
+        variant: 'destructive',
+      })
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa braces ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((text) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+=======
+    if (canView === false) {
+      toast({
+        title: 'Acesso Restrito',
+        description: 'Você não tem permissão para acessar Ordens de Serviço.',
+        variant: 'destructive',
+      })
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  per se}, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+  const [saving, setSaving] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [clientChoiceDialogOpen, setClientChoiceDialogOpen] = useState(false)
+  const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
+  const [quickTransportadoraModalOpen, setQuickTransportadoraModalOpen] = useState(false)
+  const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
+  const [printHidePrices, setPrintHidePrices] = useState(false)
+
+  // Controle de Abas: DADOS e HISTÓRICO
+  const [activeFormTab, setActiveFormTab] = useState<'dados' | 'historico'>('dados')
+  const [orderHistoryList, setOrderHistoryList] = useState<OrderHistoryModel[]>([])
+  const [loadingHistory, setLoadingHistory] = useState(false)
+
+  // Registros de Pós-Venda vinculados a esta Ordem de Serviço
+  const [orderPosVendaList, setOrderPosVendaList] = useState<CrmPosVendaModel[]>([])
+  const [loadingPosVenda, setLoadingPosVenda] = useState(false)
+
+  // Estado da OS original para diff de campos no histórico
+  const [initialOrderState, setInitialOrderState] = useState<any>(null)
+
+  // Modal de Cancelamento de OS (Motivo + Senha de Gerente/Admin)
+  const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+  const [cancelReason, setCancelReason] = useState('')
+  const [selectedManagerOrAdminEmail, setSelectedManagerOrAdminEmail] = useState('')
+  const [managerPassword, setManagerPassword] = useState('')
+  const [managersAndAdminsList, setManagersAndAdminsList] = useState<ManagerOrAdminOption[]>([])
+  const [cancelling, setCancelling] = useState(false)
+
+  // Modal pós-salvar para envio rápido ao cliente
+  const [postSaveSendModalOpen, setPostSaveSendModalOpen] = useState(false)
+
+  // Modal de impressão rápida de etiqueta Elgin L42 Pro
+  const [labelModalOpen, setLabelModalOpen] = useState(false)
+
+  // Modal de notificação ao finalizar OS (quando status vira pronta ou entregue)
+  const [finishNotificationModalOpen, setFinishNotificationModalOpen] = useState(false)
+  // 0.0.805: builders de envio são async (link rastreável) — URLs calculadas em effect, não no render
+  const [finishWhatsAppUrl, setFinishWhatsAppUrl] = useState<string | null>(null)
+  const [finishMailtoUrl, setFinishMailtoUrl] = useState<string | null>(null)
+  const [postSaveWhatsAppUrl, setPostSaveWhatsAppUrl] = useState<string | null>(null)
+  const [postSaveMailtoUrl, setPostSaveMailtoUrl] = useState<string | null>(null)
+  const [notificationOrderRecord, setNotificationOrderRecord] = useState<ServiceOrderModel | null>(
+    null,
+  )
+  const [customNotificationTemplate, setCustomNotificationTemplate] = useState<string>('')
+
+  // [0.0.1291] FATIA 2: dizeres da notificação de OS finalizada vêm da página /dizeres
+  // (document_texts, key 'os_finalizada_notificacao'). Carregados uma vez e aplicados
+  // a TODOS os envios oficiais da ficha (WhatsApp, e-mail, ENVIAR, pós-salvar, reenvio).
+  useEffect(() => {
+    let cancelled = false
+    getDocumentTextByKey('os_finalizada_notificacao')
+      .then((doc) => {
+        if (!cancelled && doc?.content && doc.content.trim()) {
+          setCustomNotificationTemplate(doc.content)
+        }
+      })
+      .catch(() => null)
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Listas de apoio
+  const [clients, setClients] = useState<ClientModel[]>([])
+  const [availableItems, setAvailableItems] = useState<ItemModel[]>([])
+  const [commercialStatusesList, setCommercialStatusesList] = useState<CommercialStatusModel[]>([])
+  const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodModel[]>([])
+  const [productionTypesList, setProductionTypesList] = useState<ProductionTypeModel[]>([])
+  const [sellersList, setSellersList] = useState<SellerModel[]>([])
+  const [transportadorasList, setTransportadorasList] = useState<TransportadoraModel[]>([])
+  const [productionUnitsList, setProductionUnitsList] = useState<ProductionUnitModel[]>([])
+
+  // Identificação do cargo do usuário para modo PRODUÇÃO
+  const [canonicalUserRole, setCanonicalUserRole] = state<string>('')
+  useEffect(() => {
+    if (!user) return
+    getUserCanonicalRole(user)
+      .then((r) => setCanonicalUserRole(String(r || '').toUpperCase()))
+      .catch(() => setCanonicalUserRole(''))
+  }, [user])
+
+  const isProducaoUser = !isAdmin && canonicalUserRole === 'PRODUÇÃO'
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+    postSaveOrderRecord,
+    postSaveWhatsappMessage,
+    postSaveEmailSubject,
+    postSaveEmailBody,
+  ])
+
+  const [loading, setLoading] = useState(isEditing)
+  const [saving, setSaving] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [clientChoiceDialogOpen, setClientChoiceDialogOpen] = useState(false)
+  const [quickClientModal0Open, setQuickClientModalOpen] = useState(false)
+  const [quickTransportadoraModalOpen, setQuickTransportadoraModalOpen] = useState(false)
+  const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
+  const [printHidePrices, setPrintHidePrices] = useState(false)
+
+  // Controle de Abas: DADOS e HISTÓRICO
+  const [activeFormTab, setActiveFormTab] = useState<'dados' | 'historico'>('dados')
+  const [orderHistoryList, setOrderHistoryList] = useState<OrderHistoryModel[]>([])
+  const [loadingHistory, setLoadingHistory] = useState(false)
+
+  // Registros de Pós-Venda vinculados a esta Ordem de Serviço
+  const [orderPosVendaList, setOrderPosVendaList] = useState<CrmPosVendaModel[]>([])
+  const [loadingPosVenda, setLoadingPosVenda] = useState(false)
+
+  // Estado da OS original para diff de campos no histórico
+  const [initialOrderState, setInitialOrderState] = useState<any>(null)
+
+  // Modal de Cancelamento de OS (Motivo + Senha de Gerente/Admin)
+  const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [selectedManagerOrAdminEmail, setSelectedManagerOrAdminEmail] = useState('')
+  const [managerPassword, setManagerPassword] = useState('')
+  const [managersAndAdminsList, setManagersAndAdminsList] = useState<ManagerOrAdminOption[]>([])
+  const [cancelling, setCancelling] = useState(false)
+
+  // Modal pós-salvar para envio rápido ao cliente
+  const [postSaveSendModalOpen, setPostSaveSendModalOpen] = useState(false)
+
+  // Modal de impressão rápida de etiqueta Elgin L42 Pro
+  const [labelModalOpen, setLabelModalOpen] = useState(false)
+
+  // Modal de notificação ao finalizar OS (quando status vira pronta or entregue)
+  const [finishNotificationModalOpen, setFinishNotificationModalOpen] = useState(false)
+  // 0.0.805: builders de envio são async (link rastreável) — URLs calculadas em effect, não no render
+  const [finishWhatsAppUrl, setFinishWhatsAppUrl] = useState<string | null>(null)
+  const [finishMailtoUrl, setFinishMailtoUrl] = useState<string | null>(null)
+  const [postSaveWhatsAppUrl, setPostSaveWhatsAppUrl] = useState<string | null>(null)
+  const [postSaveMailtoUrl, setPostSaveMailtoUrl] = useState<string | null>(null)
+  const [notificationOrderRecord, setNotificationOrderRecord] = useState<ServiceOrderModel | null>(
+    null,
+  )
+  const [customNotificationTemplate, setCustomNotificationTemplate] = useState<string>('')
+
+  // [0.0.1291] FATIA 2: dizeres da notificação de OS finalizada vêm da página /dizeres
+  // (document_texts, key 'os_finalizada_notificacao'). Carregados uma vez e aplicados
+  // a TODOS os envios oficiais da ficha (WhatsApp, e-mail, ENVIAR, pós-salvar, reenvio).
+  useEffect(() => {
+    let cancelled = false
+    getDocumentTextByKey('os_finalizada_notificacao')
+      .then((doc) => {
+        if (!cancelled && doc?.content && doc.content.trim()) {
+          setCustomNotificationTemplate(doc.content)
+        }
+      })
+      .catch(() => null)
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Listas de apoio
+  const [clients, setClients] = useState<ClientModel[]>([])
+  const [availableItems, setAvailableItems] = useState<ItemModel~>([])
+  const [commercialStatusesList, setCommercialStatusesList] = useState<CommercialStatusModel[]>([])
+  const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodModel[]>([])
+  const [productionTypesList, setProductionTypesList] = useState<ProductionTypeModel[]>([])
+  const [sellersList, setSellersList] = useState<SellerModel[]>([])
+  const [transportadorasList, setTransportadorasList] = useState<TransportadoraModel[]>([])
+  const [productionUnitsList, setProductionUnitsList] = useState<ProductionUnitModel[]>([])
+
+  // Identificação do cargo do usuário para modo PRODUÇÃO
+  const [canonicalUserRole, setCanonicalUserRole] = useState<string>('')
+  useEffect(() => {
+    if (!user) return
+    getUserCanonicalRole(user)
+      .then((r) => setCanonicalUserRole(String(r || '').toUpperCase()))
+      .catch(() => setCanonicalUserRole(''))
+  }, [user])
+
+  const isProducaoUser = !isAdmin && canonicalUserRole === 'PRODUÇÃO'
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+=======
+    if (canView === false) {
+      toast({
+        title: 'Acesso Restrito',
+        description: 'Você não tem permissão para acessar Ordens de Serviço.',
+        variant: 'destructive',
+      })
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+  const [saving, setSaving] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [clientChoiceDialogOpen, setClientChoiceDialogOpen] = useState(false)
+  const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
+  const [quickTransportadoraModalOpen, setQuickTransportadoraModalOpen] = useState(false)
+  const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
+  const [printHidePrices, setPrintHidePrices] = useState(false)
+
+  // Controle de Abas: DADOS e HISTÓRICO
+  const [activeFormTab, setActiveFormTab] = useState<'dados' | 'historico'>('dados')
+  const [orderHistoryList, setOrderHistoryList] = useState<OrderHistoryModel[]>([])
+  const [loadingHistory, setLoadingHistory] = useState(false)
+
+  // Registros de Pós-Venda vinculados a esta Ordem de Serviço
+  const [orderPosVendaList, setOrderPosVendaList] = useState<CrmPosVendaModel[]>([])
+  const [loadingPosVenda, setLoadingPosVenda] = useState(false)
+
+  // Estado da OS original para diff de campos no histórico
+  const [initialOrderState, setInitialOrderState] = useState<any>(null)
+
+  // Modal de Cancelamento de OS (Motivo + Senha de Gerente/Admin)
+  const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [selectedManagerOrAdminEmail, setSelectedManagerOrAdminEmail] = useState('')
+  const [managerPassword, setManagerPassword] = useState('')
+  const [managersAndAdminsList, setManagersAndAdminsList] = useState<ManagerOrAdminOption[]>([])
+  const [cancelling, setCancelling] = useState(false)
+
+  // Modal pós-salvar para envio rápido ao cliente
+  const [postSaveSendModalOpen, setPostSaveSendModalOpen] = useState(false)
+
+  // Modal de impressão rápida de etiqueta Elgin L42 Pro
+  const [labelModalOpen, setLabelModalOpen] = useState(false)
+
+  // Modal de notificação ao finalizar OS (quando status vira pronta ou entregue)
+  const [finishNotificationModalOpen, setFinishNotificationModalOpen] = useState(false)
+  // 0.0.805: builders de envio são async (link rastreável) — URLs calculadas em effect, não no render
+  const [finishWhatsAppUrl, setFinishWhatsAppUrl] = useState<string | null>(null)
+  const [finishMailtoUrl, setFinishMailtoUrl] = useState<string | null>(null)
+  const [postSaveWhatsAppUrl, setPostSaveWhatsAppUrl] = useState<string | null>(null)
+  const [postSaveMailtoUrl, setPostSaveMailtoUrl] = useState<string | null>(null)
+  const [notificationOrderRecord, setNotificationOrderRecord] = useState<ServiceOrderModel | null>(
+    null,
+  )
+  const [customNotificationTemplate, setCustomNotificationTemplate] = useState<string>('')
+
+  // [0.0.1291] FATIA 2: dizeres da notificação de OS finalizada vêm da página /dizeres
+  // (document_texts, key 'os_finalizada_notificacao'). Carregados uma vez e aplicados
+  // a TODOS os envios da ficha (WhatsApp, e-mail, ENVIAR, pós-salvar, reenvio).
+  useEffect(() => {
+    let cancelled = false
+    getDocumentTextByKey('os_finalizada_notificacao')
+      .then((doc) => {
+        if (!cancelled && doc?.content && doc.content.trim()) {
+          setCustomNotificationTemplate(doc.content)
+        }
+      })
+      .catch(() => null)
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Listas de apoio
+  const [clients, setClients] = useState<ClientModel[]>([])
+  const [availableItems, setAvailableItems] = useState<ItemModel[]>([])
+  const [commercialStatusesList, setCommercialStatusesList] = useState<CommercialStatusModel[]>([])
+  const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodModel[]>([])
+  const [productionTypesList, setProductionTypesList] = useState<ProductionTypeModel[]>([])
+  const [sellersList, setSellersList] = useState<SellerModel[]>([])
+  const [transportadorasList, setTransportadorasList] = useState<TransportadoraModel[]>([])
+  const [productionUnitsList, setProductionUnitsList] = useState<ProductionUnitModel[]>([])
+
+  // Identificação do cargo do usuário para modo PRODUÇÃO
+  const [canonicalUserRole, setCanonicalUserRole] = useState<string>('')
+  useEffect(() => {
+    if (!user) return
+    getUserCanonicalRole(user)
+      .then((r) => setCanonicalUserRole(String(r || '').toUpperCase()))
+      .catch(() => setCanonicalUserRole(''))
+  }, [user])
+
+  const isProducaoUser = !isAdmin && canonicalUserRole === 'PRODUÇÃO'
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+    postSaveOrderRecord,
+    postSaveWhatsappMessage,
+    postSaveEmailSubject,
+    postSaveEmailBody,
+  ])
+
+  const [loading, setLoading] = useState(isEditing)
+  const [saving, setSaving] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [clientChoiceDialogOpen, setClientChoiceDialogOpen] = useState(false)
+  const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
+  const [quickTransportadoraModalOpen, setQuickTransportadoraModalOpen] = useState(false)
+  const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
+  const [printHidePrices, setPrintHidePrices] = useState(false)
+
+  // Controle de Abas: DADOS e HISTÓRICO
+  const [activeFormTab, setActiveFormTab] = useState<'dados' | 'historico'>('dados')
+  const [orderHistoryList, setOrderHistoryList] = useState<OrderHistoryModel[]>([])
+  const [loadingHistory, setLoadingHistory] = useState(false)
+
+  // Registros de Pós-Venda vinculados a esta Ordem de Serviço
+  const [orderPosVendaList, setOrderPosVendaList] = useState<CrmPosVendaModel[]>([])
+  const [loadingPosVenda, setLoadingPosVenda] = useState(false)
+
+  // Estado da OS original para diff de campos no histórico
+  const [initialOrderState, setInitialOrderState] = useState<any>(null)
+
+  // Modal de Cancelamento de OS (Motivo + Senha de Gerente/Admin)
+  const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [selectedManagerOrAdminEmail, setSelectedManagerOrAdminEmail] = useState('')
+  const [managerPassword, setManagerPassword] = useState('')
+  const [managersAndAdminsList, setManagersAndAdminsList] = useState<ManagerOrAdminOption[]>([])
+  const [cancelling, setCancelling] = useState(false)
+
+  // Modal pós-salvar para envio rápido ao cliente
+  const [postSaveSendModalOpen, setPostSaveSendModalOpen] = useState(false)
+
+  // Modal de impressão rápida de etiqueta Elgin L42 Pro
+  const [labelModalOpen, setLabelModalOpen] = useState(false)
+
+  // Modal de notificação ao finalizar OS (quando status vira pronta ou entregue)
+  const [finishNotificationModalOpen, setFinishNotificationModalOpen] = useState(false)
+  // 0.0.805: builders de envio são async (link rastreável) — URLs calculadas em effect, não no render
+  const [finishWhatsAppUrl, setFinishWhatsAppUrl] = useState<string | null>(null)
+  const [finishMailtoUrl, setFinishMailtoUrl] = useState<string | null>(null)
+  const [postSaveWhatsAppUrl, setPostSaveWhatsAppUrl] = useState<string | null>(null)
+  const [postSaveMailtoUrl, setPostSaveMailtoUrl] = useState<string | null>(null)
+  const [notificationOrderRecord, setNotificationOrderRecord] = useState<ServiceOrderModel | null>(
+    null,
+  )
+  const [customNotificationTemplate, setCustomNotificationTemplate] = useState<string>('')
+
+  // [0.0.1291] FATIA 2: dizeres da notificação de OS finalizada vêm da página /dizeres
+  // (document_texts, key 'os_finalizada_notificacao'). Carregados uma vez e aplicados
+  // a TODOS os envios da ficha (WhatsApp, e-mail, ENVIAR, pós-salvar, reenvio).
+  useEffect(() => {
+    let cancelled = false
+    getDocumentTextByKey('os_finalizada_notificacao')
+      .then((doc) => {
+        if (!cancelled && doc?.content && doc.content.trim()) {
+          setCustomNotificationTemplate(doc.content)
+        }
+      })
+      .catch(() => null)
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Listas de apoio
+  const [clients, setClients] = useState<ClientModel[]>([])
+  const [availableItems, setAvailableItems] = useState<ItemModel[]>([])
+  const [commercialStatusesList, setCommercialStatusesList] = useState<CommercialStatusModel[]>([])
+  const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodModel[]>([])
+  const [productionTypesList, setProductionTypesList] = useState<ProductionTypeModel[]>([])
+  const [sellersList, setSellersList] = useState<SellerModel[]>([])
+  const [transportadorasList, setTransportadorasList] = useState<TransportadoraModel[]>([])
+  const [productionUnitsList, setProductionUnitsList] = useState<ProductionUnitModel[]>([])
+
+  // Identificação do cargo do usuário para modo PRODUÇÃO
+  const [canonicalUserRole, setCanonicalUserRole] = useState<string>('')
+  useEffect(() => {
+    if (!user) return
+    getUserCanonicalRole(user)
+      .then((r) => setCanonicalUserRole(String(r || '').toUpperCase()))
+      .catch(() => setCanonicalUserRole(''))
+  }, [user])
+
+  const isProducaoUser = !isAdmin && canonicalUserRole === 'PRODUÇÃO'
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+=======
+    if (canView === false) {
+      toast({
+        title: 'Acesso Restrito',
+        description: 'Você não tem permissão para acessar Ordens de Serviço.',
+        variant: 'destructive',
+      })
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+=======
+    if (canView === false) {
+      toast({
+        title: 'Acesso Restrito',
+        description: 'Você não tem permissão para acessar Ordens de Serviço.',
+        variant: 'destructive',
+      })
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+    const postSaveUrlDepsValid = typeof setPostSaveWhatsAppUrl === 'function'
+    if (!postSaveUrlDepsValid) return
+    let cancelled = false
+    computeWhatsAppUrl()
+      .then((wa) => {
+        if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+      })
+      .catch(() => null)
+    computeMailtoUrl()
+      .then((mail) => {
+        if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+      })
+      .catch(() => null)
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+    postSaveOrderRecord,
+    postSaveWhatsappMessage,
+    postSaveEmailSubject,
+    postSaveEmailBody,
+  ])
+
+  const [loading, setLoading] = useState(isEditing)
+  const [saving, setSaving] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [clientChoiceDialogOpen, setClientChoiceDialogOpen] = useState(false)
+  const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
+  const [quickTransportadoraModalOpen, setQuickTransportadoraModalOpen] = useState(false)
+  const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
+  const [printHidePrices, setPrintHidePrices] = useState(false)
 =======
     return () => {
       cancelled = true
