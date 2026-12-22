@@ -71,6 +71,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/hooks/use-toast'
+import { formatCpf } from '@/services/externalLookup'
 import { useAuth } from '@/hooks/use-auth'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import {
@@ -1349,6 +1350,12 @@ export function OrdemServicoForm() {
                 `RETIRADA DE ${qty} PEÇA(S) DE "${(it.name || it.description || 'ITEM').toUpperCase()}"`,
                 `RESPONSÁVEL: ${who}`,
               ]
+              if (withdrawalPickedCpf.trim()) {
+                parts.push(`CPF: ${withdrawalPickedCpf.trim().toUpperCase()}`)
+              }
+              if (withdrawalPickedPlaca.trim()) {
+                parts.push(`PLACA: ${withdrawalPickedPlaca.trim().toUpperCase()}`)
+              }
               if (withdrawalColaboradorFilial.trim()) {
                 parts.push(
                   `COLABORADOR FILIAL: ${withdrawalColaboradorFilial.trim().toUpperCase()}`,
@@ -1386,6 +1393,8 @@ export function OrdemServicoForm() {
           },
         ],
         pickedUpBy: who,
+        pickedUpCpf: withdrawalPickedCpf.trim().toUpperCase(),
+        pickedUpPlaca: withdrawalPickedPlaca.trim().toUpperCase(),
         whenISO: record.marked_at,
       })
       closeWithdrawalModal()
@@ -1478,6 +1487,12 @@ export function OrdemServicoForm() {
                 }),
                 `RESPONSÁVEL: ${who}`,
               ]
+              if (cpf) {
+                parts.push(`CPF: ${cpf}`)
+              }
+              if (placa) {
+                parts.push(`PLACA: ${placa}`)
+              }
               if (colaboradorFilial) {
                 parts.push(`COLABORADOR FILIAL: ${colaboradorFilial}`)
               }
@@ -1506,6 +1521,8 @@ export function OrdemServicoForm() {
           quantity: getRemainingQuantity(it),
         })),
         pickedUpBy: who,
+        pickedUpCpf: cpf,
+        pickedUpPlaca: placa,
         whenISO: markedAt,
       })
       closeWithdrawalModal()
@@ -1528,6 +1545,8 @@ export function OrdemServicoForm() {
   const [withdrawalNotifyPending, setWithdrawalNotifyPending] = useState<{
     entries: { name: string; quantity: number }[]
     pickedUpBy: string
+    pickedUpCpf: string
+    pickedUpPlaca: string
     whenISO: string
   } | null>(null)
 
@@ -1543,6 +1562,8 @@ export function OrdemServicoForm() {
       items,
       entries: withdrawalNotifyPending.entries,
       pickedUpBy: withdrawalNotifyPending.pickedUpBy,
+      pickedUpCpf: withdrawalNotifyPending.pickedUpCpf,
+      pickedUpPlaca: withdrawalNotifyPending.pickedUpPlaca,
       whenISO: withdrawalNotifyPending.whenISO,
       signature: user?.name || 'Equipe MRT Busmar',
     })
@@ -12219,22 +12240,37 @@ export function OrdemServicoForm() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-[#22301E]">CPF</Label>
+                <Label
+                  className="text-xs font-semibold text-[#22301E]"
+                  htmlFor="withdrawal-picked-cpf"
+                >
+                  CPF
+                </Label>
                 <Input
+                  id="withdrawal-picked-cpf"
                   type="text"
                   value={withdrawalPickedCpf}
-                  onChange={(e) => setWithdrawalPickedCpf(e.target.value)}
-                  placeholder="CPF DO RESPONSÁVEL..."
+                  onChange={(e) => setWithdrawalPickedCpf(formatCpf(e.target.value))}
+                  placeholder="000.000.000-00"
+                  inputMode="numeric"
+                  autoComplete="off"
                   className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-[#22301E]">PLACA</Label>
+                <Label
+                  className="text-xs font-semibold text-[#22301E]"
+                  htmlFor="withdrawal-picked-placa"
+                >
+                  PLACA DO CARRO
+                </Label>
                 <Input
+                  id="withdrawal-picked-placa"
                   type="text"
                   value={withdrawalPickedPlaca}
-                  onChange={(e) => setWithdrawalPickedPlaca(e.target.value)}
-                  placeholder="PLACA DO VEÍCULO..."
+                  onChange={(e) => setWithdrawalPickedPlaca(e.target.value.toUpperCase())}
+                  placeholder="ABC1D23"
+                  autoComplete="off"
                   className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
                 />
               </div>
@@ -12547,27 +12583,37 @@ export function OrdemServicoForm() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold uppercase text-[#22301E] dark:text-white">
+                <Label
+                  className="text-xs font-bold uppercase text-[#22301E] dark:text-white"
+                  htmlFor="edit-withdrawal-cpf"
+                >
                   CPF
                 </Label>
                 <Input
+                  id="edit-withdrawal-cpf"
                   type="text"
                   inputMode="numeric"
                   value={editWPickedCpf}
-                  onChange={(e) => setEditWPickedCpf(e.target.value)}
+                  onChange={(e) => setEditWPickedCpf(formatCpf(e.target.value))}
                   placeholder="000.000.000-00"
+                  autoComplete="off"
                   className="h-10 rounded-xl"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold uppercase text-[#22301E] dark:text-white">
-                  PLACA
+                <Label
+                  className="text-xs font-bold uppercase text-[#22301E] dark:text-white"
+                  htmlFor="edit-withdrawal-placa"
+                >
+                  PLACA DO CARRO
                 </Label>
                 <Input
+                  id="edit-withdrawal-placa"
                   type="text"
                   value={editWPickedPlaca}
-                  onChange={(e) => setEditWPickedPlaca(e.target.value)}
+                  onChange={(e) => setEditWPickedPlaca(e.target.value.toUpperCase())}
                   placeholder="ABC1D23"
+                  autoComplete="off"
                   className="h-10 rounded-xl uppercase"
                 />
               </div>

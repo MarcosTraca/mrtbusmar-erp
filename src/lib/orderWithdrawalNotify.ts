@@ -49,6 +49,10 @@ export interface OrderWithdrawalNotifyInput {
   entries?: OrderWithdrawalNotifyEntry[]
   /** Responsável pela retirada (campo do modal, já em caixa alta). */
   pickedUpBy?: string
+  /** CPF do responsável (opcional — linha omitida quando vazio). */
+  pickedUpCpf?: string
+  /** Placa do carro (opcional — linha omitida quando vazio). */
+  pickedUpPlaca?: string
   /** Data/hora da retirada (ISO). Padrão: agora. */
   whenISO?: string
   /** Assinatura final (nome de quem registrou / Equipe MRT Busmar). */
@@ -99,6 +103,13 @@ export function buildOrderWithdrawalMessage(input: OrderWithdrawalNotifyInput): 
   body += `📅 *Data da Retirada:* ${dateStr}\n`
   if (input.pickedUpBy && input.pickedUpBy.trim()) {
     body += `👤 *Responsável pela Retirada:* ${input.pickedUpBy.trim()}\n`
+  }
+  // [0.0.1392] CPF e placa entram na mensagem SÓ quando preenchidos (opcionais)
+  if (input.pickedUpCpf && input.pickedUpCpf.trim()) {
+    body += `🆔 *CPF:* ${input.pickedUpCpf.trim()}\n`
+  }
+  if (input.pickedUpPlaca && input.pickedUpPlaca.trim()) {
+    body += `🚗 *Placa do Carro:* ${input.pickedUpPlaca.trim().toUpperCase()}\n`
   }
   body += `\n*Material Retirado:*\n`
   if (entries.length > 0) {

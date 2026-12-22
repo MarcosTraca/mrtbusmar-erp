@@ -18,6 +18,7 @@ import { collectOrderWithdrawals, formatWithdrawalDate } from '@/lib/osItemWithd
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
 import { exportReportToPdf, printReport, type ReportPrintColumn } from '@/lib/reportPrint'
 import { extractPurchaseOrderFromNotes } from '@/lib/ocFromNotes'
+import { formatCpf } from '@/services/externalLookup'
 import {
   OS_REPORT_COLUMN_IDS,
   OS_REPORT_COLUMN_LABELS,
@@ -377,7 +378,11 @@ export const RelatorioOrdensServico: React.FC = () => {
         id: 'cpf',
         header: 'CPF',
         width: 95,
-        value: (o) => getOrderLastWithdrawal(o)?.picked_up_cpf || '—',
+        // [0.0.1392] CPF gravado puro (só dígitos) sai mascarado; já mascarado, permanece
+        value: (o) => {
+          const raw = (getOrderLastWithdrawal(o)?.picked_up_cpf || '').trim()
+          return raw ? formatCpf(raw) : '—'
+        },
       },
       {
         id: 'placa',
@@ -729,7 +734,10 @@ export const RelatorioOrdensServico: React.FC = () => {
                       )}
                       {cell(
                         'cpf',
-                        getOrderLastWithdrawal(ord)?.picked_up_cpf || '—',
+                        (() => {
+                          const raw = (getOrderLastWithdrawal(ord)?.picked_up_cpf || '').trim()
+                          return raw ? formatCpf(raw) : '—'
+                        })(),
                         'font-mono text-[#5A6D80] dark:text-[#94A3B8]',
                       )}
                       {cell(
