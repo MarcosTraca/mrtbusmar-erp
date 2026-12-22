@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T00:48:25.662Z",
+  "generatedAt": "2026-12-22T01:22:55.698Z",
   "collections": [
     {
       "name": "users",
@@ -2815,6 +2815,12 @@
         {
           "name": "pickup_hours",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "og_image",
+          "type": "file",
           "required": false,
           "system": false
         }

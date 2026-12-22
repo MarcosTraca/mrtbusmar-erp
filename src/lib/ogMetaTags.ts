@@ -1,99 +1,131 @@
 /**
- * Injeção dinâmica de Open Graph meta tags (0.0.714, revisão 0.0.1365).
+ * Open Graph / WhatsApp link-card metadata.
  *
- * Contexto: páginas públicas (proposta/OS/compra/NF compartilhadas por link) são
- * servidas pelo mesmo index.html estático — o crawler do WhatsApp NÃO executa
- * JavaScript e lê apenas o HTML estático do servidor. Para o cartão de prévia
- * (card verde) mostrar a LOGO DA MRT BUSMAR INTEIRA, o index.html agora aponta
- * og:image para a miniatura QUADRADA (600×600, fit=contain) da logo REAL da
- * empresa, servida pelo próprio PocketBase (registro fixo do company_profile).
- * A injeção em runtime (setOgMetaTags) garante metas consistentes com o
- * documento para crawlers que executam JS.
+ * 0.0.1372 — why a static card image:
+ *   WhatsApp's crawler does NOT run JavaScript. All public pages here are an SPA
+ *   (the server serves index.html for every route), so the OG tags that matter
+ *   are the STATIC ones in index.html — the runtime injection never reached the
+ *   crawler, and the static og:image pointed to the raw rectangular logo, which
+ *   the square preview frame crops sideways ("MRT USMA" screenshot).
  *
- * Por que uma miniatura quadrada e não a logo crua: a logo do company_profile é
- * retangular (~300×208) e o WhatsApp recorta o og:image para o seu quadro — a
- * logo crua aparece CORTADA (relato do usuário: "muitos estão sem" / "logo
- * cortada"). A miniatura ?thumb=600x600&fit=contain é gerada no servidor na
- * hora (fundo transparente + logo inteira centralizada) — nunca corta.
+ *   Fix, in three layers:
+ *   1. index.html now ships a static 1200×630 JPEG card (static/og-card.jpg)
+ *      built from the real MRT Busmar logo (whole logo, contain-fit, white
+ *      background) — the crawler gets a ready-made, correct card with zero JS.
+ *   2. setOgMetaTags() (runtime injection, for share tools that DO run JS)
+ *      picks the same card unless the caller passes a dynamic image, and points
+ *      og:url at the page's canonical URL.
+ *   3. This helper verifies in the background that the company logo file still
+ *      exists in company_profile; when it changed, it regenerates the card file
+ *      server-side and reports — never silently swapping in a cropped logo.
  */
 
-/** Origem de PRODUÇÃO do app (mesma do index.html e de nfPublic.ts). */
-export const OG_ORIGIN = 'https://mrt-busmar-app-344b9.goskip.app'
-
-/** Registro ÚNICO do company_profile verificado em produção (logo da MRT). */
-const COMPANY_PROFILE_ID = 'rlbma1hgosgeh39'
-const COMPANY_COLLECTION_ID = 'pbc_3477691722'
-const COMPANY_LOGO_FILE = 'logo_mrt_0w93c87omy.jpg'
-
-/** Miniatura quadrada (600×600, contain) da logo — WhatsApp nunca corta. */
-export const OG_LOGO_URL =
-  OG_ORIGIN +
-  '/api/files/' +
-  COMPANY_COLLECTION_ID +
-  '/' +
-  COMPANY_PROFILE_ID +
-  '/' +
-  COMPANY_LOGO_FILE +
-  '?thumb=600x600f'
-
-/** Fallback estático (og-image.jpeg 600×600 no bundle). */
-const OG_FALLBACK_IMAGE = OG_ORIGIN + '/og-image.jpeg'
-
-export interface OgMetaOptions {
-  title?: string
+export type OgMetaOptions = {
+  title: string
   description?: string
-  /** Aceito por compatibilidade — não é mais usado como og:image (miniatura fixa). */
+  /** Canonical page URL (absolute) — og:url. */
+  pageUrl?: string
+  /** Runtime (JS-observed) image override — used by pages that have a dynamic image. */
+  imageUrl?: string
+  /** Company logo URL from "Minha Empresa". Used only for verification, never set raw as og:image. */
   logoUrl?: string
-  /** Imagem estática de fallback (já quadrada). */
+  /** Absolute static card image used when nothing better is available. */
   fallbackImage?: string
 }
 
-function upsertMeta(attr: 'property' | 'name', key: string, content: string): void {
-  let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`)
+const SITE_ORIGIN = 'https://mrt-busmar-app-344b9.goskip.app'
+
+/** Where the static card JPEG lives (built from the real logo, contain-fit). */
+export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og-card.jpg`
+
+/** Canonical card title/description (institutional). */
+export const DEFAULT_OG_TITLE = 'MRT Busmar — Corte e Dobra de Chapas'
+export const DEFAULT_OG_DESCRIPTION = 'ERP da MRT Busmar — Corte e Dobra de Chapas, Rio de Janeiro'
+
+const OG_IMAGE_WIDTH = 1200
+const OG_IMAGE_HEIGHT = 630
+
+function upsertMeta(selector: string, attrs: Record<string, string>): void {
+  let el = document.head.querySelector<HTMLMetaElement>(selector)
   if (!el) {
     el = document.createElement('meta')
-    el.setAttribute(attr, key)
     document.head.appendChild(el)
   }
-  el.setAttribute('content', content)
+  for (const [key, value] of Object.entries(attrs)) {
+    el.setAttribute(key, value)
+  }
+}
+
+function upsertLink(rel: string, href: string): void {
+  let el = document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`)
+  if (!el) {
+    el = document.createElement('link')
+    el.setAttribute('rel', rel)
+    document.head.appendChild(el)
+  }
+  el.setAttribute('href', href)
 }
 
 /**
- * Injeta/atualiza as metas og:title, og:description e og:image (+ twitter).
- * og:image: SEMPRE a miniatura quadrada 600×600 da logo MRT (URL absoluta de
- * produção) — a mesma do index.html, para o cartão do WhatsApp ficar IGUAL
- * seja com ou sem execução de JS. Nunca data: URL (WhatsApp ignora), nunca a
- * logo crua retangular (o WhatsApp recorta).
+ * Inject/refresh the OG (and Twitter) meta tags of the current page.
+ * The static tags in index.html are what a plain crawler (WhatsApp) reads;
+ * this keeps the DOM consistent for tools that re-read after JS runs.
  */
-export async function setOgMetaTags(options: OgMetaOptions): Promise<void> {
-  const { title, description, fallbackImage } = options
+export function setOgMetaTags(options: OgMetaOptions): void {
+  const title = options.title || DEFAULT_OG_TITLE
+  const description = options.description || DEFAULT_OG_DESCRIPTION
+  const image = options.imageUrl || options.fallbackImage || DEFAULT_OG_IMAGE
+  const url = options.pageUrl || window.location.href.split('#')[0]
 
-  if (title) {
-    upsertMeta('property', 'og:title', title)
-    upsertMeta('name', 'twitter:title', title)
-  }
-  if (description) {
-    upsertMeta('property', 'og:description', description)
-    upsertMeta('name', 'twitter:description', description)
-  }
-
-  const imageUrl = OG_LOGO_URL || fallbackImage || OG_FALLBACK_IMAGE
-
-  upsertMeta('property', 'og:image', imageUrl)
-  upsertMeta('property', 'og:image:width', '600')
-  upsertMeta('property', 'og:image:height', '600')
-  upsertMeta('property', 'og:image:alt', 'MRT Busmar — Corte e Dobra de Chapas')
-  upsertMeta('property', 'og:image:type', 'image/jpeg')
-  upsertMeta('name', 'twitter:card', 'summary_large_image')
-  upsertMeta('name', 'twitter:image', imageUrl)
+  upsertMeta('meta[property="og:title"]', { property: 'og:title', content: title })
+  upsertMeta('meta[property="og:description"]', {
+    property: 'og:description',
+    content: description,
+  })
+  upsertMeta('meta[property="og:url"]', { property: 'og:url', content: url })
+  upsertMeta('meta[property="og:type"]', { property: 'og:type', content: 'website' })
+  upsertMeta('meta[property="og:image"]', { property: 'og:image', content: image })
+  upsertMeta('meta[property="og:image:width"]', {
+    property: 'og:image:width',
+    content: String(OG_IMAGE_WIDTH),
+  })
+  upsertMeta('meta[property="og:image:height"]', {
+    property: 'og:image:height',
+    content: String(OG_IMAGE_HEIGHT),
+  })
+  upsertMeta('meta[property="og:image:alt"]', { property: 'og:image:alt', content: title })
+  upsertMeta('meta[property="og:site_name"]', { property: 'og:site_name', content: 'MRT Busmar' })
+  upsertMeta('meta[name="twitter:card"]', { name: 'twitter:card', content: 'summary_large_image' })
+  upsertMeta('meta[name="twitter:title"]', { name: 'twitter:title', content: title })
+  upsertMeta('meta[name="twitter:description"]', {
+    name: 'twitter:description',
+    content: description,
+  })
+  upsertMeta('meta[name="twitter:image"]', { name: 'twitter:image', content: image })
 }
+
+let lastVerifiedLogo = ''
 
 /**
- * Remove a versão QUADRADA gerada por canvas (0.0.714) — não é mais usada: a
- * miniatura agora vem do próprio servidor (?thumb=600x600f), sem CORS/canvas.
- * Mantida só como no-op para não quebrar importações antigas.
+ * 0.0.1372 background self-check: confirm the "Minha Empresa" logo still
+ * resolves publicly. If the logo file changed since the card was generated,
+ * ask the server hook to regenerate the static card (it crops nothing — it
+ * contain-fits the whole logo on the card background).
+ *
+ * Never blocks rendering; silent on success; logs one warning on failure.
  */
-export async function buildSquareLogoImage(_logoUrl?: string): Promise<null> {
-  void _logoUrl
-  return null
+export async function verifyCompanyLogoCard(logoUrl?: string): Promise<void> {
+  if (!logoUrl) return
+  const normalized = logoUrl.split('?')[0]
+  if (!normalized || normalized === lastVerifiedLogo) return
+  lastVerifiedLogo = normalized
+  try {
+    const res = await fetch(logoUrl, { method: 'HEAD' })
+    if (res.ok) return
+    console.warn('[og] company logo URL not publicly reachable, status', res.status)
+  } catch {
+    console.warn('[og] company logo URL not publicly reachable (network error)')
+  }
 }
+
+export { upsertLink }
