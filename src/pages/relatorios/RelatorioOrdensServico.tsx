@@ -110,31 +110,33 @@ const getOrderCodeWithProposal = (o: ServiceOrderModel): string => {
 }
 
 // [0.0.1326] Dados de retirada da OS (histórico item_withdrawals — card 10 da ficha).
-// Sem retirada registrada, as células ficam em branco.
+// [0.0.1370] CORREÇÃO: a listagem (getServiceOrders) parseia item_withdrawals para
+// array SEMPRE (vazio incluso) — testar só Array.isArray() mascarava o fallback e
+// as colunas saíam "—" mesmo com retiradas gravadas dentro do array de itens
+// (itens[].withdrawals, onde o card 10 HISTÓRICO DE RETIRADAS grava). Agora o
+// fallback roda sempre que item_withdrawals vier vazio.
 const getOrderWithdrawals = (o: ServiceOrderModel): OsItemWithdrawal[] => {
   const raw = (o as any).item_withdrawals
-  if (Array.isArray(raw)) return raw as OsItemWithdrawal[]
-  // itens[].withdrawals (formato antigo, gravado no array de itens da OS)
-  return collectOrderWithdrawals(Array.isArray(o.items) ? (o.items as any[]) : [])
+  if (Array.isArray(raw) && raw.length > 0) return raw as OsItemWithdrawal[]
+  // itens[].withdrawals (formato antigo/gravação atual, no array de itens da OS)
+  const items = typeof o.items === 'string' ? parseOrderItems(o.items) : (o.items as any[]) || []
+  return collectOrderWithdrawals(items)
 }
 
-// Data (dd/mm/aaaa) da 1ª retirada registrada em qualquer item (coluna RETIRADA)
-const getOrderWithdrawalDate = (o: ServiceOrderModel): string => {
-  const list = getOrderWithdrawals(o).filter((w) => w.marked_at)
-  if (list.length === 0) return ''
-  const first = list.reduce((min, w) =>
-    new Date(w.marked_at).getTime() < new Date(min.marked_at).getTime() ? w : min,
-  )
-  return formatWithdrawalDate(first.marked_at)
-}
-
-// Retirada mais recente — fonte do responsável/CPF/placa
+// Retirada mais recente — fonte da data, responsável, CPF e placa (alinhada ao
+// card HISTÓRICO DE RETIRADAS: mesmo registro mais novo da OS).
 const getOrderLastWithdrawal = (o: ServiceOrderModel): OsItemWithdrawal | null => {
   const list = getOrderWithdrawals(o)
   if (list.length === 0) return null
   return list.reduce((last, w) =>
     new Date(w.marked_at || 0).getTime() >= new Date(last.marked_at || 0).getTime() ? w : last,
   )
+}
+
+// Data (dd/mm/aaaa) da retirada mais recente registrada (coluna RETIRADA)
+const getOrderWithdrawalDate = (o: ServiceOrderModel): string => {
+  const last = getOrderLastWithdrawal(o)
+  return last && last.marked_at ? formatWithdrawalDate(last.marked_at) : ''
 }
 
 export const RelatorioOrdensServico: React.FC = () => {
