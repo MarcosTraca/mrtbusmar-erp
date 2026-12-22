@@ -3472,6 +3472,12 @@ export interface BuildProposalMessageOptions {
   attachedFiles?: ProposalAttachmentItem[]
   hidePrices?: boolean
   predeterminedNotes?: string
+  // [0.0.1397] Assinatura textual do colaborador logado + dados da empresa
+  // (emailSignature.buildSignatureTextBlock) anexada ao fim do corpo
+  signatureText?: string
+  // [0.0.1397] Mensagem configurável do WhatsApp da proposta (sig_whatsapp_message
+  // de Minha Empresa) — no canal WhatsApp substitui o fechamento padrão
+  signatureWhatsAppMessage?: string
 }
 
 export function buildProposalMessageBody(
@@ -3486,6 +3492,8 @@ export function buildProposalMessageBody(
   let customCollaborator: string | undefined
   let hidePrices = false
   let predeterminedNotes: string | undefined
+  let signatureText: string | undefined
+  let signatureWhatsAppMessage: string | undefined
   if (customCollaboratorOrOptions && typeof customCollaboratorOrOptions === 'object') {
     customCollaborator = customCollaboratorOrOptions.customCollaborator
     customTemplate = customCollaboratorOrOptions.customTemplate ?? customTemplate
@@ -3493,6 +3501,8 @@ export function buildProposalMessageBody(
     attachedFiles = customCollaboratorOrOptions.attachedFiles ?? attachedFiles
     hidePrices = Boolean(customCollaboratorOrOptions.hidePrices)
     predeterminedNotes = customCollaboratorOrOptions.predeterminedNotes
+    signatureText = customCollaboratorOrOptions.signatureText
+    signatureWhatsAppMessage = customCollaboratorOrOptions.signatureWhatsAppMessage
   } else {
     customCollaborator = customCollaboratorOrOptions as string | undefined
   }
@@ -3614,6 +3624,20 @@ export function buildProposalMessageBody(
 
   const collaboratorName = customCollaborator || proposal.order_responsible || 'MRT Busmar'
 
+  // [0.0.1397] Mensagem configurável do WhatsApp da proposta (Minha Empresa →
+  // ASSINATURA DE E-MAIL): placeholders resolvidos com os dados da PS. Só entra
+  // no canal WhatsApp; e-mail mantém o fechamento padrão.
+  const resolvedSignatureWhatsAppMessage =
+    channel === 'whatsapp' && signatureWhatsAppMessage && signatureWhatsAppMessage.trim()
+      ? signatureWhatsAppMessage
+          .replace(/\{colaborador\}/gi, collaboratorName)
+          .replace(/\{cliente\}/gi, clientName)
+          .replace(/\{numero\}/gi, officialNum)
+          .replace(/\{total\}/gi, formattedTotal)
+          .replace(/\{empresa\}/gi, 'MRT Busmar')
+          .trim()
+      : ''
+
   const subject = hidePrices
     ? `Proposta de Serviço ${officialNum} (Sem Valores) - MRT Busmar`
     : `Proposta de Serviço ${officialNum} - MRT Busmar`
@@ -3690,12 +3714,22 @@ export function buildProposalMessageBody(
       .replace(/\{link_aprovado\}/gi, '')
       .replace(/\{link_rejeitado\}/gi, '')
       .replace(/Para confirmar seu pedido, clique em uma das opções abaixo:/gi, '')
+
+    // [0.0.1397] Mensagem configurável do WhatsApp acrescida ao fim do template
+    if (resolvedSignatureWhatsAppMessage) {
+      body += `\n\n${resolvedSignatureWhatsAppMessage}`
+    }
   } else {
     // 0.0.734: fechamento unificado — o e-mail usa o MESMO fechamento do WhatsApp,
     // sem "Departamento Financeiro" e sem bloco "Notas e Condições Gerais"
     void predeterminedNotes // mantido na assinatura por compatibilidade; não é mais injetado
     const fallbackClosing =
       `Atenciosamente,\n` + `*${collaboratorName}* · MRT Busmar\n` + `WhatsApp: (21) 97993-0116\n\n`
+    // [0.0.1397] Texto configurado em Minha Empresa substitui o fechamento padrão;
+    // sem configuração, mantém o texto atual (fallback)
+    const closing = resolvedSignatureWhatsAppMessage
+      ? `${resolvedSignatureWhatsAppMessage}\n\n`
+      : fallbackClosing
 
     body =
       `Olá, *${clientName}*!\n\n` +
@@ -3727,7 +3761,7 @@ export function buildProposalMessageBody(
       (installmentsFormattedText ? `${installmentsFormattedText}\n` : '') +
       `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
-      fallbackClosing
+      closing
   }
 
   // Se houver arquivos anexados para o envio, insere abaixo da proposta
@@ -3795,6 +3829,12 @@ export function buildProposalMessageBody(
       .trimEnd()
   }
 
+  // [0.0.1397] Assinatura textual (colaborador logado + empresa) no fim da
+  // mensagem, em AMBOS os canais (e-mail texto puro e WhatsApp)
+  if (signatureText && signatureText.trim()) {
+    body += `\n\n${signatureText.trim()}`
+  }
+
   return { subject, body }
 }
 
@@ -3809,6 +3849,9 @@ export interface BuildProposalWhatsAppOptions {
   overridePhone?: string
   hidePrices?: boolean
   predeterminedNotes?: string
+  // [0.0.1397] Assinatura textual + mensagem configurável do WhatsApp
+  signatureText?: string
+  signatureWhatsAppMessage?: string
 }
 
 export function buildProposalWhatsAppUrl(
@@ -3824,6 +3867,8 @@ export function buildProposalWhatsAppUrl(
   let overridePhone: string | undefined
   let hidePrices = false
   let predeterminedNotes: string | undefined
+  let signatureText: string | undefined
+  let signatureWhatsAppMessage: string | undefined
 
   if (customCollaboratorOrOptions && typeof customCollaboratorOrOptions === 'object') {
     customCollaborator = customCollaboratorOrOptions.customCollaborator
@@ -3832,6 +3877,8 @@ export function buildProposalWhatsAppUrl(
     overridePhone = customCollaboratorOrOptions.overridePhone
     hidePrices = Boolean(customCollaboratorOrOptions.hidePrices)
     predeterminedNotes = customCollaboratorOrOptions.predeterminedNotes
+    signatureText = customCollaboratorOrOptions.signatureText
+    signatureWhatsAppMessage = customCollaboratorOrOptions.signatureWhatsAppMessage
   } else {
     customCollaborator = customCollaboratorOrOptions as string | undefined
   }
@@ -3857,6 +3904,8 @@ export function buildProposalWhatsAppUrl(
     attachedFiles,
     hidePrices,
     predeterminedNotes,
+    signatureText,
+    signatureWhatsAppMessage,
   })
 
   // 0.0.714: nunca incluir a URL da logo como texto no corpo do WhatsApp
@@ -3877,6 +3926,8 @@ export interface BuildProposalMailtoOptions {
   overrideEmail?: string
   hidePrices?: boolean
   predeterminedNotes?: string
+  // [0.0.1397] Assinatura textual do colaborador logado no corpo do e-mail
+  signatureText?: string
 }
 
 export function buildProposalMailtoUrl(
@@ -3892,6 +3943,7 @@ export function buildProposalMailtoUrl(
   let overrideEmail: string | undefined
   let hidePrices = false
   let predeterminedNotes: string | undefined
+  let signatureText: string | undefined
 
   if (customCollaboratorOrOptions && typeof customCollaboratorOrOptions === 'object') {
     customCollaborator = customCollaboratorOrOptions.customCollaborator
@@ -3900,6 +3952,7 @@ export function buildProposalMailtoUrl(
     overrideEmail = customCollaboratorOrOptions.overrideEmail
     hidePrices = Boolean(customCollaboratorOrOptions.hidePrices)
     predeterminedNotes = customCollaboratorOrOptions.predeterminedNotes
+    signatureText = customCollaboratorOrOptions.signatureText
   } else {
     customCollaborator = customCollaboratorOrOptions as string | undefined
   }
@@ -3914,6 +3967,7 @@ export function buildProposalMailtoUrl(
     attachedFiles,
     hidePrices,
     predeterminedNotes,
+    signatureText,
   })
 
   // Para email, limpa asteriscos do WhatsApp se desejar ou mantém legível
