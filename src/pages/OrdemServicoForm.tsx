@@ -441,17 +441,153 @@ export function OrdemServicoForm() {
     // resolve permissões — nunca redirecionar com decisão pendente, senão a rota
     // pisca "Acesso Restrito" antes da decisão real. Só age com decisão FIRM de
     // falta de acesso (timeoutForceAllow do guard já protege o caminho oposto).
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+=======
+      navigate('/ordens-servico')
+    }
+  }, [canView, navigate])
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+        .catch(() => null)
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,
+=======
+    computeWhatsAppUrl().then((wa) => {
+      if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
+    })
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+=======
+    computeMailtoUrl().then((mail) => {
+      if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
+    })
+    return () => {
+=======
+    return () => {
+      cancelled = true
+    }
+  }, [
+    postSaveSendModalOpen,canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
+=======
     if (canView === false) {
       toast({
         title: 'Acesso Restrito',
         description: 'Você não tem permissão para acessar Ordens de Serviço.',
         variant: 'destructive',
       })
-    return () => {
-      cancelled = true
+      navigate('/ordens-servico')
     }
-  }, [
-    postSaveSendModalOpen,
+  }, [canView, navigate])
+
+  const [loading, setLoading] = useState(isEditing)
 =======
         .catch(() => null)
     computeWhatsAppUrl().then((wa) => {
