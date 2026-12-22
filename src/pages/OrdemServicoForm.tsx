@@ -239,6 +239,7 @@ import { extractCompanyOperatingHours } from '@/lib/sendingSchedule'
 import { getCompanyPickupHoursTextAsync, resolvePickupHoursText } from '@/lib/companyPickupHours'
 import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
 import { getDocumentTextByKey, getLoggedCollaboratorSignature } from '@/services/documentTexts'
+import { loadEmailSignatureData } from '@/lib/emailSignature'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { QuitacaoMultiSelect } from '@/components/QuitacaoMultiSelect'
 import {
@@ -556,6 +557,14 @@ export function OrdemServicoForm() {
   useEffect(() => {
     getLoggedCollaboratorSignature(user)
       .then(setCollaboratorSignature)
+      .catch(() => null)
+  }, [user])
+  // [0.0.1400] Assinatura textual COMPLETA (nome + ramal + celular + empresa) para
+  // os builders locais de notificação de finalização da OS — mesmo padrão da PS
+  const [emailSignatureText, setEmailSignatureText] = useState('')
+  useEffect(() => {
+    loadEmailSignatureData(user)
+      .then((sig) => setEmailSignatureText(sig.text))
       .catch(() => null)
   }, [user])
   const sendDefaultBankId = useMemo(
@@ -4677,6 +4686,8 @@ export function OrdemServicoForm() {
     sellerName: string,
     customTemplate?: string,
     overridePhone?: string,
+    // [0.0.1400] Assinatura textual do colaborador logado anexada ao fim do corpo
+    signatureText?: string,
   ): Promise<string | null> => {
     const rawPhone =
       overridePhone ||
@@ -4773,6 +4784,12 @@ export function OrdemServicoForm() {
         (publicLink ? `\n\n🔗 Acompanhe sua OS: ${publicLink}` : '')
     }
 
+    // [0.0.1400] Assinatura textual do colaborador logado (nome, ramal, celular,
+    // empresa) anexada ao FIM do corpo — mesmo padrão da PS
+    if (signatureText && signatureText.trim()) {
+      message += `\n\n${signatureText.trim()}`
+    }
+
     // [0.0.958] Corpo do WhatsApp da finalização da OS passa pelo sanitizador
     // (mesmo tratamento do envio de NF no Financeiro): remove URLs cruas de
     // imagem/backend, preserva /nota/…, /os/…, PDFs, mapas e wa.me.
@@ -4781,11 +4798,13 @@ export function OrdemServicoForm() {
   }
 
   const buildOrderFinishedMailtoUrl = async (
-    order: ServiceOrderModel,
+    order: ServiceModel | any,
     client: ClientModel | undefined,
     sellerName: string,
     customTemplate?: string,
     overrideEmail?: string,
+    // [0.0.1400] Assinatura textual do colaborador logado anexada ao fim do corpo
+    signatureText?: string,
   ): Promise<string | null> => {
     const email =
       overrideEmail ||
@@ -4866,7 +4885,11 @@ export function OrdemServicoForm() {
     body =
       body +
       (publicLink ? `\n\nAcompanhe sua OS pelo link: ${publicLink}` : '') +
-      `\n\nAtenciosamente,\n${sellerName}\nMRT Busmar Corte e Dobra RJ`
+      // [0.0.1400] Assinatura textual do colaborador logado (nome, ramal, celular,
+      // empresa); sem assinatura carregada mantém o encerramento fixo antigo
+      (signatureText && signatureText.trim()
+        ? `\n\n${signatureText.trim()}`
+        : `\n\nAtenciosamente,\n${sellerName}\nMRT Busmar Corte e Dobra RJ`)
 
     return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
   }
@@ -4946,6 +4969,8 @@ export function OrdemServicoForm() {
       client,
       sellerName,
       customNotificationTemplate,
+      undefined,
+      emailSignatureText || undefined,
     )
       .then((wa) => {
         if (!cancelled) setFinishWhatsAppUrl(wa ?? null)
@@ -4959,6 +4984,8 @@ export function OrdemServicoForm() {
       client,
       sellerName,
       customNotificationTemplate,
+      undefined,
+      emailSignatureText || undefined,
     )
       .then((mail) => {
         if (!cancelled) setFinishMailtoUrl(mail ?? null)
@@ -4975,6 +5002,7 @@ export function OrdemServicoForm() {
     notificationOrderRecord,
     selectedClient,
     customNotificationTemplate,
+    emailSignatureText,
     user?.name,
   ])
 
@@ -5016,7 +5044,14 @@ export function OrdemServicoForm() {
     const client = selectedClient || orderRecord?.expand?.client
     const currentOrder = buildPostSaveOrder()
     const sellerName = user?.name || 'Equipe MRT Busmar'
-    buildOrderFinishedWhatsAppUrl(currentOrder, client, sellerName, customNotificationTemplate)
+    buildOrderFinishedWhatsAppUrl(
+      currentOrder,
+      client,
+      sellerName,
+      customNotificationTemplate,
+      undefined,
+      emailSignatureText || undefined,
+    )
       .then((wa) => {
         if (!cancelled) setPostSaveWhatsAppUrl(wa ?? null)
       })
@@ -5024,7 +5059,14 @@ export function OrdemServicoForm() {
         console.error('Erro ao montar link do WhatsApp da OS (pós-salvar):', err)
         if (!cancelled) setPostSaveWhatsAppUrl(null)
       })
-    buildOrderFinishedMailtoUrl(currentOrder, client, sellerName, customNotificationTemplate)
+    buildOrderFinishedMailtoUrl(
+      currentOrder,
+      client,
+      sellerName,
+      customNotificationTemplate,
+      undefined,
+      emailSignatureText || undefined,
+    )
       .then((mail) => {
         if (!cancelled) setPostSaveMailtoUrl(mail ?? null)
       })
@@ -5052,6 +5094,7 @@ export function OrdemServicoForm() {
     notes,
     refProposalNumber,
     customNotificationTemplate,
+    emailSignatureText,
     user?.name,
   ])
 
@@ -5180,6 +5223,7 @@ export function OrdemServicoForm() {
           sellerName,
           customNotificationTemplate,
           recipient,
+          emailSignatureText || undefined,
         )
         const { message } = composeFinalMessage(
           withGreeting(base ? decodeURIComponent(base.split('text=')[1] || '') : ''),
@@ -5227,6 +5271,7 @@ export function OrdemServicoForm() {
         sellerName,
         customNotificationTemplate,
         recipient,
+        emailSignatureText || undefined,
       )
       const baseBody = baseMailto ? decodeURIComponent(baseMailto.split('body=')[1] || '') : ''
       const baseSubject = baseMailto
@@ -5278,6 +5323,7 @@ export function OrdemServicoForm() {
         sellerName,
         customNotificationTemplate,
         recipient,
+        emailSignatureText || undefined,
       )
       let url = base
       if (!includeProposal || hasExtras || greeting) {
@@ -5326,6 +5372,7 @@ export function OrdemServicoForm() {
       sellerName,
       customNotificationTemplate,
       recipient,
+      emailSignatureText || undefined,
     )
     let mailto = baseMailto
     if (!includeProposal || hasExtras || greeting) {
