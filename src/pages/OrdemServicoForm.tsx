@@ -229,6 +229,8 @@ import {
 } from '@/lib/sendPayloads'
 import { collectClientRecipients } from '@/lib/clientRecipients'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+// [0.0.1371] notificação opcional do cliente por WhatsApp na retirada da OS
+import { buildOrderWithdrawalMessage, getClientWhatsAppNumber } from '@/lib/orderWithdrawalNotify'
 import { normalizeWaNumber, isValidRecipientEmail } from '@/lib/recipientUtils'
 import { getActiveBanks, type BankModel } from '@/services/banks'
 import { extractCompanyOperatingHours } from '@/lib/sendingSchedule'
@@ -1373,6 +1375,17 @@ export function OrdemServicoForm() {
           ? `${qty} peça(s) de "${it.name || it.description || 'item'}" — responsável: ${who}.`
           : `${qty} peça(s) de "${it.name || it.description || 'item'}" — responsável: ${who}. Salve a OS para gravar no histórico permanente.`,
       })
+      // [0.0.1371] Oferta opcional de notificação do cliente por WhatsApp
+      setWithdrawalNotifyPending({
+        entries: [
+          {
+            name: (it.name || it.description || 'ITEM').trim(),
+            quantity: qty,
+          },
+        ],
+        pickedUpBy: who,
+        whenISO: record.marked_at,
+      })
       closeWithdrawalModal()
     } catch (err: any) {
       console.error('Erro ao persistir retirada:', err)
@@ -1484,6 +1497,15 @@ export function OrdemServicoForm() {
           ? `Retirada registrada em ${targets.length} item(ns) — responsável: ${who}.`
           : `Retirada registrada em ${targets.length} item(ns) — responsável: ${who}. Salve a OS para gravar no histórico permanente.`,
       })
+      // [0.0.1371] Oferta opcional de notificação do cliente por WhatsApp (lote)
+      setWithdrawalNotifyPending({
+        entries: targets.map(({ it }) => ({
+          name: (it.name || it.description || 'ITEM').trim(),
+          quantity: getRemainingQuantity(it),
+        })),
+        pickedUpBy: who,
+        whenISO: markedAt,
+      })
       closeWithdrawalModal()
     } catch (err: any) {
       console.error('Erro ao persistir retirada (todos os itens):', err)
@@ -1494,6 +1516,63 @@ export function OrdemServicoForm() {
       })
     } finally {
       setWithdrawing(false)
+    }
+  }
+
+  // [0.0.1371] NOTIFICAR CLIENTE POR WHATSAPP NA RETIRADA — oferta OPCIONAL logo
+  // após confirmar a retirada (individual ou em lote): mensagem já montada com os
+  // dados da retirada e aberta no WhatsApp do cliente do cadastro (padrão do app —
+  // sem envio automático). null = não oferecer (retirada concluída sem notificar).
+  const [withdrawalNotifyPending, setWithdrawalNotifyPending] = useState<{
+    entries: { name: string; quantity: number }[]
+    pickedUpBy: string
+    whenISO: string
+  } | null>(null)
+
+  const withdrawalNotifyContext = useMemo(() => {
+    if (!withdrawalNotifyPending) return null
+    // selectedClient é declarado mais abaixo no componente (fonte: clients.find);
+    // aqui o espelho do cliente vem do record carregado — mesma fonte dos envios de PS/OS.
+    const notifyClient = (officialNumber !== 'OS-NOVA' && orderRecord?.expand?.client) || null
+    const notifyPhone = getClientWhatsAppNumber(notifyClient)
+    const notifyMessage = buildOrderWithdrawalMessage({
+      orderNumber: officialNumber === 'OS-NOVA' ? '' : officialNumber,
+      client: notifyClient,
+      items,
+      entries: withdrawalNotifyPending.entries,
+      pickedUpBy: withdrawalNotifyPending.pickedUpBy,
+      whenISO: withdrawalNotifyPending.whenISO,
+      signature: user?.name || 'Equipe MRT Busmar',
+    })
+    return { notifyPhone, notifyMessage }
+  }, [withdrawalNotifyPending, orderRecord, officialNumber, items, user?.name])
+
+  // Abre o WhatsApp com a mensagem pronta e grava a notificação no histórico da OS
+  const handleSendWithdrawalWhatsApp = async () => {
+    const ctx = withdrawalNotifyContext
+    if (!ctx || !ctx.notifyPhone) return
+    window.open(
+      `https://wa.me/${ctx.notifyPhone}?text=${encodeURIComponent(ctx.notifyMessage)}`,
+      '_blank',
+      'noopener,noreferrer',
+    )
+    setWithdrawalNotifyPending(null)
+    toast({
+      title: 'WHATSAPP ABERTO',
+      description: `NOTIFICAÇÃO DE RETIRADA PREPARADA PARA ${ctx.notifyPhone}.`,
+    })
+    if (id) {
+      try {
+        await recordOrderHistory({
+          order_id: id,
+          usuario: user?.name || user?.email || 'SISTEMA',
+          acao: 'NOTIFICAÇÃO DE RETIRADA',
+          detalhe: `CLIENTE NOTIFICADO POR WHATSAPP SOBRE A RETIRADA — DESTINATÁRIO: ${ctx.notifyPhone}.`,
+        })
+        loadHistory(id)
+      } catch (hErr) {
+        console.warn('Erro ao gravar histórico da notificação de retirada:', hErr)
+      }
     }
   }
 
@@ -12129,6 +12208,70 @@ export function OrdemServicoForm() {
             >
               {withdrawing ? 'GRAVANDO...' : 'CONFIRMAR RETIRADA'}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* [0.0.1371] OFERTA OPCIONAL — NOTIFICAR CLIENTE POR WHATSAPP NA RETIRADA:
+          aberta após confirmar a retirada (individual ou em lote) com a mensagem
+          já montada; sem WhatsApp/telefone no cadastro, avisa de forma clara e
+          permite concluir a retirada sem notificar */}
+      <Dialog
+        open={withdrawalNotifyPending !== null}
+        onOpenChange={(o) => {
+          if (!o) setWithdrawalNotifyPending(null)
+        }}
+      >
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
+              <MessageCircle className="h-5 w-5 text-[#25D366]" />
+              NOTIFICAR CLIENTE POR WHATSAPP?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              A retirada foi registrada. Notificação opcional — a mensagem já sai pronta com os
+              dados da retirada.
+            </DialogDescription>
+          </DialogHeader>
+          {withdrawalNotifyContext && (
+            <div className="space-y-3">
+              {!withdrawalNotifyContext.notifyPhone && (
+                <div className="p-2.5 rounded-xl bg-[#FFF8F7] border border-[#F6C6C0] text-[11px] text-[#C76A5A] font-semibold flex items-start gap-1.5 uppercase">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>
+                    O CLIENTE NÃO TEM WHATSAPP/TELEFONE CADASTRADO. A RETIRADA JÁ FOI GRAVADA — VOCÊ
+                    PODE FECHAR SEM NOTIFICAR.
+                  </span>
+                </div>
+              )}
+              <div className="rounded-xl border border-[#DCE8D6] bg-[#F8FAF7] p-3 text-[11px] leading-relaxed whitespace-pre-wrap text-[#1B2A38] max-h-56 overflow-y-auto">
+                {withdrawalNotifyContext.notifyMessage}
+              </div>
+              {withdrawalNotifyContext.notifyPhone && (
+                <div className="text-[10px] font-bold uppercase text-[#6E7A68]">
+                  DESTINATÁRIO (CADASTRO): {withdrawalNotifyContext.notifyPhone}
+                </div>
+              )}
+            </div>
+          )}
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setWithdrawalNotifyPending(null)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Não notificar
+            </Button>
+            {withdrawalNotifyContext?.notifyPhone && (
+              <Button
+                type="button"
+                onClick={handleSendWithdrawalWhatsApp}
+                className="rounded-xl bg-[#25D366] hover:bg-[#1DA851] text-white font-semibold"
+              >
+                ABRIR WHATSAPP
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
