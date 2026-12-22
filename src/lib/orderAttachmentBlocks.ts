@@ -91,7 +91,7 @@ export interface OrderAttachmentBlockItem {
  * vez — e quando o mesmo nome existe no bloco Desenhos e em outro bloco, vence o
  * de Desenhos (a cópia da PS é sempre categoria 'drawings').
  */
-export function mapOrderAttachmentsToBlocks<T extends { category?: string | null }>(
+export function mapOrderAttachmentsToBlocks<T extends { category?: string | null; name?: string }>(
   attachments: T[],
 ): {
   drawings: T[]
