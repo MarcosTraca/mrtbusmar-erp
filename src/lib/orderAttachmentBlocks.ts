@@ -81,7 +81,16 @@ export interface OrderAttachmentBlockItem {
   [key: string]: any
 }
 
-/** Divide a lista única de anexos da OS nas 4 listas dos blocos. */
+/**
+ * Divide a lista única de anexos da OS nas 4 listas dos blocos.
+ *
+ * [0.0.1391] FIX da duplicação entre blocos ("Desenhos e Projetos" vazava para
+ * "Doc. Cliente e Img."): o espelho antigo PS→OS gravava o desenho também como
+ * 'others'/'client_docs' e cada regravação da cópia (source 'ps_drawings') criava
+ * uma entrada nova com URL nova. Agora cada NOME de arquivo é listado UMA única
+ * vez — e quando o mesmo nome existe no bloco Desenhos e em outro bloco, vence o
+ * de Desenhos (a cópia da PS é sempre categoria 'drawings').
+ */
 export function mapOrderAttachmentsToBlocks<T extends { category?: string | null }>(
   attachments: T[],
 ): {
@@ -110,8 +119,36 @@ export function mapOrderAttachmentsToBlocks<T extends { category?: string | null
     payment_receipts: 'receipts',
     client_docs: 'clientDocs',
   }
-  for (const a of Array.isArray(attachments) ? attachments : []) {
-    const bucketKey = BUCKET_BY_BLOCK[resolveOrderAttachmentBlock(a?.category)] || 'clientDocs'
+
+  const list = Array.isArray(attachments) ? attachments : []
+
+  // 1ª passada: nomes que pertencem ao bloco Desenhos (vitóriosos em caso de
+  // duplicação entre blocos — o desenho NUNCA vaza para Doc. Cliente e Img.)
+  const drawingsNames = new Set<string>()
+  for (const a of list) {
+    if (resolveOrderAttachmentBlock(a?.category) !== 'drawings') continue
+    const nm = String(a?.name || '')
+      .trim()
+      .toLowerCase()
+    if (nm) drawingsNames.add(nm)
+  }
+
+  // 2ª passada: distribui nos blocos, deduplicando por nome
+  const seenNameBlock = new Set<string>()
+  for (const a of list) {
+    const block = resolveOrderAttachmentBlock(a?.category)
+    const bucketKey = BUCKET_BY_BLOCK[block] || 'clientDocs'
+    const nm = String(a?.name || '')
+      .trim()
+      .toLowerCase()
+    // mesmo nome em outro bloco quando o desenho já está em Desenhos → ignora
+    if (nm && block !== 'drawings' && drawingsNames.has(nm)) continue
+    // mesmo nome no MESMO bloco (cópias repetidas pela regravação) → só a 1ª fica
+    const dedupeKey = nm ? `${nm}|${bucketKey}` : ''
+    if (dedupeKey) {
+      if (seenNameBlock.has(dedupeKey)) continue
+      seenNameBlock.add(dedupeKey)
+    }
     const bucket = out[bucketKey]
     if (Array.isArray(bucket)) bucket.push(a)
   }
