@@ -1,23 +1,26 @@
 /**
  * Open Graph / WhatsApp link-card metadata.
  *
- * 0.0.1372 — why a static card image:
- *   WhatsApp's crawler does NOT run JavaScript. All public pages here are an SPA
- *   (the server serves index.html for every route), so the OG tags that matter
- *   are the STATIC ones in index.html — the runtime injection never reached the
- *   crawler, and the static og:image pointed to the raw rectangular logo, which
- *   the square preview frame crops sideways ("MRT USMA" screenshot).
+ * 0.0.1372 — cartão do WhatsApp com a LOGO INTEIRA em TODOS os envios.
  *
- *   Fix, in three layers:
- *   1. index.html now ships a static 1200×630 JPEG card (static/og-card.jpg)
- *      built from the real MRT Busmar logo (whole logo, contain-fit, white
- *      background) — the crawler gets a ready-made, correct card with zero JS.
- *   2. setOgMetaTags() (runtime injection, for share tools that DO run JS)
- *      picks the same card unless the caller passes a dynamic image, and points
- *      og:url at the page's canonical URL.
- *   3. This helper verifies in the background that the company logo file still
- *      exists in company_profile; when it changed, it regenerates the card file
- *      server-side and reports — never silently swapping in a cropped logo.
+ * Causa raiz do relato ("está faltando a logo nos envios pelo WhatsApp"):
+ * o og:image estático do index.html apontava para o host do FRONTEND
+ * (mrt-busmar-app-344b9.goskip.app), que é estático e NÃO serve /api —
+ * o crawler do WhatsApp baixava o index.html no lugar da imagem e o cartão
+ * saía sem logo (ou com recorte). Além disso a logo crua é retangular e o
+ * quadro do cartão é quadrado: recorte nas laterais ("MRT USMA").
+ *
+ * Solução (sem hook, sem imagem gerada no servidor):
+ *  - og:image = miniatura QUADRADA (?thumb=600x600f) da logo real gravada em
+ *    "Minha Empresa" (company_profile), servida pelo host do BACKEND
+ *    (VITE_POCKETBASE_URL) — onde /api/files responde de verdade. O PocketBase
+ *    gera o thumb com fit "contain": a logo ENCONTRA-SE INTEIRA no quadro
+ *    quadrado, sem corte (confirmado visualmente na logo real do registro
+ *    rlbma1hgosgeh39).
+ *  - index.html já aponta para essa URL com o registro/campo fixos; este
+ *    módulo expõe a MESMA URL como fallback runtime (setOgMetaTags), para que
+ *    qualquer página pública (PS, OS, ficha de compra, NF) caia nela quando
+ *    não tiver imagem própria, e mantém title/description por documento.
  */
 
 export type OgMetaOptions = {
@@ -25,25 +28,52 @@ export type OgMetaOptions = {
   description?: string
   /** Canonical page URL (absolute) — og:url. */
   pageUrl?: string
-  /** Runtime (JS-observed) image override — used by pages that have a dynamic image. */
+  /** Runtime (JS-observed) image override — usado por páginas com imagem própria. */
   imageUrl?: string
-  /** Company logo URL from "Minha Empresa". Used only for verification, never set raw as og:image. */
+  /** URL da logo de "Minha Empresa" — nunca usada crua; vira thumb quadrada no backend. */
   logoUrl?: string
-  /** Absolute static card image used when nothing better is available. */
+  /** Ignorado (mantido por compatibilidade de chamadas antigas). */
   fallbackImage?: string
 }
 
-const SITE_ORIGIN = 'https://mrt-busmar-app-344b9.goskip.app'
+/** Registro/campo fixos da logo em company_profile (mesmo par do index.html). */
+const OG_LOGO_COLLECTION_ID = 'pbc_3477691722'
+const OG_LOGO_RECORD_ID = 'rlbma1hgosgeh39'
+const OG_LOGO_FILE = 'logo_mrt_0w93c87omy.jpg'
 
-/** Where the static card JPEG lives (built from the real logo, contain-fit). */
-export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og-card.jpg`
+/** Base do BACKEND (Skip Cloud/PocketBase) — onde /api/files realmente responde. */
+function backendOrigin(): string {
+  try {
+    const base = String(import.meta.env.VITE_POCKETBASE_URL || '').trim()
+    if (base) return base.replace(/\/+$/, '')
+  } catch (_) {
+    /* segue p/ fallback */
+  }
+  return 'https://mrt-busmar-app-344b9.shrd03-1.internal.goskip.dev'
+}
+
+/**
+ * og:image padrão: miniatura quadrada 600×600 (fit "contain") da logo real de
+ * "Minha Empresa", servida pelo BACKEND. Logo inteira no quadro, sem corte.
+ */
+export const DEFAULT_OG_IMAGE = `${backendOrigin()}/api/files/${OG_LOGO_COLLECTION_ID}/${OG_LOGO_RECORD_ID}/${OG_LOGO_FILE}?thumb=600x600f`
 
 /** Canonical card title/description (institutional). */
 export const DEFAULT_OG_TITLE = 'MRT Busmar — Corte e Dobra de Chapas'
 export const DEFAULT_OG_DESCRIPTION = 'ERP da MRT Busmar — Corte e Dobra de Chapas, Rio de Janeiro'
 
-const OG_IMAGE_WIDTH = 1200
-const OG_IMAGE_HEIGHT = 630
+const OG_IMAGE_WIDTH = 600
+const OG_IMAGE_HEIGHT = 600
+
+/** Converte a URL crua da logo em thumb quadrada no host do backend. */
+function toSquareThumb(logoUrl: string): string {
+  const base = backendOrigin()
+  const marker = '/api/files/'
+  const idx = logoUrl.indexOf(marker)
+  if (idx === -1) return DEFAULT_OG_IMAGE
+  const path = logoUrl.slice(idx) // /api/files/<col>/<rec>/<file>
+  return `${base}${path}?thumb=600x600f`
+}
 
 function upsertMeta(selector: string, attrs: Record<string, string>): void {
   let el = document.head.querySelector<HTMLMetaElement>(selector)
@@ -74,7 +104,11 @@ function upsertLink(rel: string, href: string): void {
 export function setOgMetaTags(options: OgMetaOptions): void {
   const title = options.title || DEFAULT_OG_TITLE
   const description = options.description || DEFAULT_OG_DESCRIPTION
-  const image = options.imageUrl || options.fallbackImage || DEFAULT_OG_IMAGE
+  const image = options.imageUrl
+    ? options.imageUrl
+    : options.logoUrl
+      ? toSquareThumb(options.logoUrl)
+      : DEFAULT_OG_IMAGE
   const url = options.pageUrl || window.location.href.split('#')[0]
 
   upsertMeta('meta[property="og:title"]', { property: 'og:title', content: title })
@@ -107,12 +141,9 @@ export function setOgMetaTags(options: OgMetaOptions): void {
 let lastVerifiedLogo = ''
 
 /**
- * 0.0.1372 background self-check: confirm the "Minha Empresa" logo still
- * resolves publicly. If the logo file changed since the card was generated,
- * ask the server hook to regenerate the static card (it crops nothing — it
- * contain-fits the whole logo on the card background).
- *
- * Never blocks rendering; silent on success; logs one warning on failure.
+ * 0.0.1372 background self-check: confirm the "Minha Empresa" logo thumb
+ * still resolves publicly (the WhatsApp card depends on it). Never blocks
+ * rendering; silent on success; logs one warning on failure.
  */
 export async function verifyCompanyLogoCard(logoUrl?: string): Promise<void> {
   if (!logoUrl) return
