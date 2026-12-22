@@ -1420,6 +1420,9 @@ export function buildOrderFinishedMessageBody(
   extraBodyLine?: string,
   // [0.0.1291] Link público (/os/<token>) injetado no rodapé quando presente
   publicLink?: string,
+  // [0.0.1398] Assinatura textual do colaborador logado (nome, ramal, celular,
+  // empresa) anexada ao fim do corpo, antes dos blocos de horários/extra/link
+  signatureText?: string,
 ): { subject: string; body: string } {
   const c = client || order.expand?.client
   const clientName = c?.trade_name || c?.name || 'Cliente'
@@ -1470,6 +1473,10 @@ export function buildOrderFinishedMessageBody(
     ? 'Seu material está disponível para ser retirado.'
     : 'As peças já estão disponíveis para retirada ou despacho conforme alinhamento com a nossa expedição.'
   const installmentsList = parseOrderInstallments(order.installments_data)
+
+  // [0.0.1398] Assinatura textual do colaborador logado (mesmo padrão da PS):
+  // anexada ao fim do corpo, antes dos blocos de horários/linha extra/link público
+  const signatureBlock = signatureText && signatureText.trim() ? `\n\n${signatureText.trim()}` : ''
 
   const installmentsFormattedText =
     installmentsList.length > 0
@@ -1570,6 +1577,12 @@ export function buildOrderFinishedMessageBody(
       `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Vendas/Comercial: (21) 97993-0116`
   }
 
+  // [0.0.1398] Assinatura textual do colaborador logado anexada ao fim do corpo
+  // (antes dos blocos de horários/linha extra/link público)
+  if (signatureBlock) {
+    body += signatureBlock
+  }
+
   // [0.0.1355] Bloco dos horários de Minha Empresa, interpolado no FINAL do corpo
   // (antes da linha extra/histórico e do link público) em qualquer canal — o
   // template em /dizeres não é alterado. pickup_hours = horário de entrega e
@@ -1622,6 +1635,8 @@ export interface BuildOrderFinishedWhatsAppOptions {
   extraBodyLine?: string
   // [0.0.1291] Link público (/os/<token>) injetado no rodapé da mensagem
   publicLink?: string
+  // [0.0.1398] Assinatura textual do colaborador logado anexada ao corpo
+  signatureText?: string
 }
 
 export function buildOrderFinishedWhatsAppUrl(
@@ -1648,6 +1663,7 @@ export function buildOrderFinishedWhatsAppUrl(
     overridePhone = collaboratorNameOrOptions.overridePhone
     extraBodyLine = collaboratorNameOrOptions.extraBodyLine
     publicLink = collaboratorNameOrOptions.publicLink ?? publicLink
+    signatureText = collaboratorNameOrOptions.signatureText
   } else {
     collaboratorName = collaboratorNameOrOptions as string | undefined
   }
@@ -1675,6 +1691,7 @@ export function buildOrderFinishedWhatsAppUrl(
     attachedFiles,
     extraBodyLine,
     publicLink,
+    signatureText,
   )
 
   // 0.0.714: nunca incluir a URL da logo como texto no corpo do WhatsApp
@@ -1698,6 +1715,8 @@ export function buildOrderFinishedMailtoUrl(
   extraBodyLine?: string,
   // [0.0.1291] Link público (/os/<token>) injetado no rodapé da mensagem
   publicLink?: string,
+  // [0.0.1398] Assinatura textual do colaborador logado anexada ao corpo
+  signatureText?: string,
 ): string | null {
   const c = client || order.expand?.client
   const targetEmail = c?.purchase_email || c?.finance_email || c?.invoice_email || c?.email || ''
@@ -1711,6 +1730,7 @@ export function buildOrderFinishedMailtoUrl(
     attachedFiles,
     extraBodyLine,
     publicLink,
+    signatureText,
   )
   const emailBody = body.replace(/\*/g, '')
 
