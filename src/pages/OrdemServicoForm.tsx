@@ -4879,6 +4879,33 @@ export function OrdemServicoForm() {
 
   // 0.0.805: builders de envio são async (link rastreável) — URLs da notificação de finalização
   // calculadas em effect (fora do render), pois o modal é um IIFE síncrono.
+  // [0.0.1389] Rascunho da OS do modal de notificação de finalização — usado no
+  // fallback do clique (mesmo padrão do buildPostSaveOrder do modal pós-salvar).
+  const buildFinishNotificationOrder = (): ServiceOrderModel => {
+    const client = selectedClient || notificationOrderRecord?.expand?.client
+    return {
+      ...(notificationOrderRecord || ({} as any)),
+      number: officialNumber,
+      order_seq: orderSeq,
+      order_year: orderYear,
+      client: clientId,
+      status: status || notificationOrderRecord?.status || '',
+      commercial_status: commercialStatus,
+      service_type: serviceType,
+      execution_deadline: executionDeadline,
+      total: totalAmount,
+      items,
+      notes,
+      ref_proposal_number:
+        refProposalNumber.trim() || notificationOrderRecord?.ref_proposal_number || '',
+      expand: { client },
+    } as any
+  }
+
+  // [0.0.1389] WhatsApp e e-mail em PROMISES SEPARADAS (mesmo remédio aplicado na
+  // 0.0.1388 ao modal pós-salvar): uma falha no cálculo do mailto — ou cliente sem
+  // e-mail — não derruba mais o link do WhatsApp (antes o Promise.all rejeitava
+  // inteiro e o botão ENVIAR POR WHATSAPP ficava sem reação).
   useEffect(() => {
     let cancelled = false
     if (!finishNotificationModalOpen || !notificationOrderRecord) {
@@ -4887,30 +4914,32 @@ export function OrdemServicoForm() {
       return
     }
     const client = selectedClient || notificationOrderRecord?.expand?.client
-    Promise.all([
-      buildOrderFinishedWhatsAppUrl(
-        notificationOrderRecord,
-        client,
-        user?.name || 'Equipe MRT Busmar',
-        customNotificationTemplate,
-      ),
-      buildOrderFinishedMailtoUrl(
-        notificationOrderRecord,
-        client,
-        user?.name || 'Equipe MRT Busmar',
-        customNotificationTemplate,
-      ),
-    ])
-      .then(([wa, mail]) => {
-        if (cancelled) return
-        setFinishWhatsAppUrl(wa ?? null)
-        setFinishMailtoUrl(mail ?? null)
+    const sellerName = user?.name || 'Equipe MRT Busmar'
+    buildOrderFinishedWhatsAppUrl(
+      notificationOrderRecord,
+      client,
+      sellerName,
+      customNotificationTemplate,
+    )
+      .then((wa) => {
+        if (!cancelled) setFinishWhatsAppUrl(wa ?? null)
       })
-      .catch(() => {
-        if (!cancelled) {
-          setFinishWhatsAppUrl(null)
-          setFinishMailtoUrl(null)
-        }
+      .catch((err) => {
+        console.error('Erro ao montar link do WhatsApp da OS (finalização):', err)
+        if (!cancelled) setFinishWhatsAppUrl(null)
+      })
+    buildOrderFinishedMailtoUrl(
+      notificationOrderRecord,
+      client,
+      sellerName,
+      customNotificationTemplate,
+    )
+      .then((mail) => {
+        if (!cancelled) setFinishMailtoUrl(mail ?? null)
+      })
+      .catch((err) => {
+        console.warn('Falha ao montar link de e-mail da OS (finalização):', err)
+        if (!cancelled) setFinishMailtoUrl(null)
       })
     return () => {
       cancelled = true
@@ -11604,49 +11633,85 @@ export function OrdemServicoForm() {
 
                 {/* Botões de Ação de Envio */}
                 <div className="flex flex-col sm:flex-row items-stretch gap-2 pt-2">
-                  {hasWhatsApp && whatsappUrl ? (
+                  {hasWhatsApp ? (
                     <Button
                       type="button"
                       onClick={() => {
-                        const orderForNotify = (notificationOrderRecord || {
-                          number: officialNumber,
-                          order_seq: orderSeq,
-                          order_year: orderYear,
-                          client: clientId,
-                          total: totalAmount,
-                          status,
-                          items,
-                          notes,
-                        }) as ServiceOrderModel
-
-                        const targetClientName = client?.name || 'Cliente'
-                        // [0.0.1152] Regra do criador: só o criador da OS recebe;
-                        // o ator do envio não recebe notificação da própria ação.
-                        resolveOrderCreatorUserId()
-                          .then((creatorUserId) => {
-                            if (creatorUserId && creatorUserId !== user?.id) {
-                              createNotification({
-                                title: `OS ${officialNumber} enviada por WhatsApp`,
-                                message: `Notificação de OS ${officialNumber} enviada via WhatsApp para ${targetClientName}.`,
-                                type: 'order_sent_whatsapp',
-                                service_order: id && id !== 'novo' ? id : undefined,
-                                link: id && id !== 'novo' ? `/ordens-servico/${id}` : undefined,
-                                target_user: creatorUserId,
-                                metadata: {
-                                  orderNumber: officialNumber,
-                                  clientName: targetClientName,
-                                },
-                              }).catch(() => null)
+                        // [0.0.1389] Mesmo remédio do modal pós-salvar (0.0.1388):
+                        // clique com fallback — se o link pré-calculado não
+                        // existir (falha pontual no effect), reconstrói na hora
+                        // via buildFinishNotificationOrder. O botão NUNCA fica
+                        // sem reação.
+                        const notifyCreator = () => {
+                          const targetClientName = client?.name || 'Cliente'
+                          // [0.0.1152] Regra do criador: só o criador da OS recebe;
+                          // o ator do envio não recebe notificação da própria ação.
+                          resolveOrderCreatorUserId()
+                            .then((creatorUserId) => {
+                              if (creatorUserId && creatorUserId !== user?.id) {
+                                createNotification({
+                                  title: `OS ${officialNumber} enviada por WhatsApp`,
+                                  message: `Notificação de OS ${officialNumber} enviada via WhatsApp para ${targetClientName}.`,
+                                  type: 'order_sent_whatsapp',
+                                  service_order: id && id !== 'novo' ? id : undefined,
+                                  link: id && id !== 'novo' ? `/ordens-servico/${id}` : undefined,
+                                  target_user: creatorUserId,
+                                  metadata: {
+                                    orderNumber: officialNumber,
+                                    clientName: targetClientName,
+                                  },
+                                }).catch(() => null)
+                              }
+                            })
+                            .catch(() => null)
+                        }
+                        const openWhatsApp = (url: string) => {
+                          notifyCreator()
+                          window.open(url, '_blank')
+                          setFinishNotificationModalOpen(false)
+                          toast({
+                            title: 'WHATSAPP ABERTO',
+                            description: 'MENSAGEM PRONTA PARA ENVIO COM DADOS DA OS.',
+                          })
+                        }
+                        if (whatsappUrl) {
+                          try {
+                            openWhatsApp(whatsappUrl)
+                          } catch (err) {
+                            console.error('Erro ao abrir WhatsApp da OS (finalização):', err)
+                          }
+                          return
+                        }
+                        const fallbackClient =
+                          selectedClient || notificationOrderRecord?.expand?.client
+                        buildOrderFinishedWhatsAppUrl(
+                          buildFinishNotificationOrder(),
+                          fallbackClient,
+                          user?.name || 'Equipe MRT Busmar',
+                          customNotificationTemplate,
+                        )
+                          .then((url) => {
+                            if (url) {
+                              openWhatsApp(url)
+                            } else {
+                              toast({
+                                title: 'WHATSAPP INDISPONÍVEL',
+                                description: 'NÃO FOI POSSÍVEL MONTAR A MENSAGEM. TENTE NOVAMENTE.',
+                                variant: 'destructive',
+                              })
                             }
                           })
-                          .catch(() => null)
-
-                        window.open(whatsappUrl, '_blank')
-                        setFinishNotificationModalOpen(false)
-                        toast({
-                          title: 'WHATSAPP ABERTO',
-                          description: 'MENSAGEM PRONTA PARA ENVIO COM DADOS DA OS.',
-                        })
+                          .catch((err) => {
+                            console.error(
+                              'Erro ao montar link do WhatsApp da OS (finalização):',
+                              err,
+                            )
+                            toast({
+                              title: 'ERRO NO WHATSAPP',
+                              description: 'NÃO FOI POSSÍVEL MONTAR A MENSAGEM DO WHATSAPP.',
+                              variant: 'destructive',
+                            })
+                          })
                       }}
                       className="flex-1 h-10 rounded-xl bg-[#25D366] hover:bg-[#20BA5A] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm uppercase"
                     >
