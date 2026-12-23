@@ -73,6 +73,7 @@ const PRESERVED_UPPER = new Set([
   'V',
   'X',
   'CHAPA',
+  'BUSMAR',
   'CNH',
   'CEP',
   'DDD',
@@ -112,20 +113,37 @@ const PRESERVED_CAPITALIZED = new Set([
 /** Uma "palavra" = sequência de letras (Unicode), ou token com dígito (preservado). */
 const WORD_RE = /[\p{L}\p{N}]+(?:[/.\-'][\p{L}\p{N}]+)*|[\p{L}\p{N}]+/gu
 
-function isAcronymOrNumbered(token: string): boolean {
+/**
+ * [0.0.1414] Uma linha "já em letras mistas" tem ao menos uma palavra apenas com
+ * minúsculas (ex.: "OLÁ, *{CLIENTE}*! Tudo bem?" — ou um nome próprio interpolado).
+ * Linhas sem nenhuma minúscula estão integralmente em MAIÚSCULAS (ou só de
+ * números/pontuação) e são convertidas de verdade.
+ */
+function lineIsAlreadyMixed(tokens: string[]): boolean {
+  return tokens.some((tok) => {
+    if (!tok || /^\s+$/.test(tok)) return false
+    if (/^(https?:\/\/|www\.)/i.test(tok)) return false
+    if (/\{[^}]*\}/.test(tok)) return false
+    return /[a-zà-ú]/.test(tok.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+  })
+}
+
+function isAcronymOrNumbered(token: string, lineMixed: boolean): boolean {
   // Contém dígito (números de OS/PS, datas, valores interpolados): preserva
   if (/\d/.test(token)) return true
-  // Sigla conhecida: preserva
+  // Sigla conhecida: preserva (mesmo em linha 100% maiúscula — ex.: "MRT BUSMAR")
   if (PRESERVED_UPPER.has(token)) return true
-  // Sigla pela forma: 2+ letras maiúsculas (ex: SIGLA, SIGLAS2, FGN)
-  if (/^[A-Z]{2,}$/.test(token)) return true
   // Iniciais pontilhadas (S/A, M.R.T)
   if (/^(?:[A-Z]\.){2,}$/.test(token)) return true
+  // [0.0.1414] Sigla pela forma (2+ letras maiúsculas): preserva APENAS em linha
+  // já mista — em linha integralmente maiúscula, tratar "FINALIZADA" como sigla
+  // congelava o texto em caixa alta (0.0.1412 não converteu a OS 1229/26 por isso)
+  if (lineMixed && /^[A-Z]{2,}$/.test(token)) return true
   return false
 }
 
-function convertWord(token: string): string {
-  if (isAcronymOrNumbered(token)) return token
+function convertWord(token: string, lineMixed: boolean): string {
+  if (isAcronymOrNumbered(token, lineMixed)) return token
   if (PRESERVED_CAPITALIZED.has(token)) return token
   // Palavra já minúscula ou com inicial maiúscula legítima: preserva
   if (/^[a-zà-ú]/.test(token)) return token
@@ -150,6 +168,9 @@ export function toSentenceCase(text: string): string {
     if (!/\p{L}/u.test(line)) return line
 
     const tokens = line.split(/(\s+)/)
+    // [0.0.1414] A preservação de sigla-pela-forma (2+ maiúsculas) depende de a
+    // linha já estar em letras mistas — decidido UMA vez por linha, antes do loop
+    const lineMixed = lineIsAlreadyMixed(tokens)
     let sentenceStarted = false
     const out = tokens.map((tok) => {
       // Preserva espaço em branco puro
@@ -164,7 +185,7 @@ export function toSentenceCase(text: string): string {
 
       const leading = tok.slice(0, tok.indexOf(word))
       const trailing = tok.slice(tok.indexOf(word) + word.length)
-      const converted = convertWord(word)
+      const converted = convertWord(word, lineMixed)
       const leadingOut = sentenceStarted ? leading : leading
 
       if (!sentenceStarted && converted && /\p{L}/u.test(converted)) {

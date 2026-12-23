@@ -1551,19 +1551,38 @@ export function buildOrderFinishedMessageBody(
     // gravado em MAIÚSCULAS — a mensagem sai em sentence case, com siglas (MRT,
     // OS, PS, CNPJ...) e placeholders {numero}, {numero_ps}, {itens} etc.
     // preservados. O texto do banco NÃO é alterado, só a saída.
-    body = toSentenceCaseTemplate(customTemplate)
-      .replace(/{cliente}/g, clientName)
-      // [0.0.1331] {numero_ps} ANTES de {numero}: devolve "PS nº X/YY" (ou vazio sem
-      // proposta vinculada — nunca o número da OS com rótulo trocado)
-      .replace(/{numero_ps}/g, proposalRefLabel)
-      .replace(/{numero}/g, officialNum)
-      .replace(/{prazo}/g, formattedDeadline)
-      .replace(/{itens}/g, itemsList)
-      .replace(/{total}/g, formattedTotal)
-      .replace(/{tipo_producao}/g, order.service_type || 'Corte e Dobra')
-      .replace(/{observacoes}/g, order.notes ? `Observações: ${order.notes}` : '')
-      .replace(/{colaborador}/g, collaboratorName)
-      .replace(/\{link\}/g, publicLink || '')
+    // [0.0.1414] OS 1229/26: o modelo real (chave 'os_finalizada_notificacao') usa
+    // os marcadores em MAIÚSCULAS ({CLIENTE}, {NUMERO_PS}, {NUMERO}, {COLABORADOR}) —
+    // a interpolação passa a ser case-insensitive (o template do banco nunca é
+    // alterado, a conversão é só aqui, na montagem).
+    const interpolateTemplate = (tpl: string): string => {
+      const pairs: Array<[RegExp, string]> = [
+        // [0.0.1331] {numero_ps} ANTES de {numero}: devolve "PS nº X/YY" (ou vazio sem
+        // proposta vinculada — nunca o número da OS com rótulo trocado)
+        [/{numero_ps}/gi, proposalRefLabel],
+        [/{numero}/gi, officialNum],
+        [/{cliente}/gi, clientName],
+        [/{colaborador}/gi, collaboratorName],
+        [/{prazo}/gi, formattedDeadline],
+        [/{itens}/gi, itemsList],
+        [/{total}/gi, formattedTotal],
+        [/{tipo_producao}/gi, order.service_type || 'Corte e Dobra'],
+        [/{observacoes}/gi, order.notes ? `Observações: ${order.notes}` : ''],
+        [/\{link\}/gi, publicLink || ''],
+      ]
+      let out = tpl
+      pairs.forEach(([re, value]) => {
+        out = out.replace(re, () => value)
+      })
+      return out
+    }
+    body = interpolateTemplate(toSentenceCaseTemplate(customTemplate))
+      // [0.0.1332] {numero_ps} vazio (OS sem proposta vinculada): a linha do marcador
+      // some em vez de sair "Proposta de serviço:" órfã — só a linha inteira, os
+      // parágrafos ao redor são preservados
+      .split('\n')
+      .filter((line) => !(proposalRefLabel === '' && /proposta de serviço:\s*$/i.test(line.trim())))
+      .join('\n')
   } else {
     body =
       `Olá, *${clientName}*! Tudo bem?\n\n` +

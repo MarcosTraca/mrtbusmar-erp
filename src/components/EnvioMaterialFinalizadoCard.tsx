@@ -221,22 +221,16 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
       } catch {
         /* sem assinatura: envio segue sem o bloco */
       }
-      const message = (template || '')
-        .replace(/{cliente}/g, client?.trade_name || client?.name || 'Cliente')
-        .replace(
-          /{numero}/g,
-          String(
-            (selectedOrder as any).order_official_number ||
-              (selectedOrder as any).number ||
-              selectedOrder.id,
-          ),
-        )
-        .replace(/{link}/g, publicLink)
-
+      // [0.0.1414] O template cru (dizeres de /dizeres, SEM interpolar nada aqui) vai
+      // inteiro para o builder: é buildOrderFinishedMessageBody que resolve TODOS os
+      // marcadores ({CLIENTE}, {NUMERO_PS}, {NUMERO}, {COLABORADOR}, {link} — case-
+      // insensitive), converte para letras mistas, injeta a assinatura e os horários.
+      // A pré-interpolação local antiga só fazia {cliente}/{numero}/{link} e deixava
+      // {NUMERO_PS}/{COLABORADOR} crus na mensagem (WhatsApp da OS 1229/26).
       if (channel === 'whatsapp') {
         const url = buildOrderFinishedWhatsAppUrl(selectedOrder, client, {
           collaboratorName,
-          customTemplate: message || undefined,
+          customTemplate: template || undefined,
           publicLink,
           overridePhone: effectiveRecipient,
           signatureText,
@@ -248,7 +242,7 @@ export function EnvioMaterialFinalizadoCard({ className }: EnvioMaterialFinaliza
           selectedOrder,
           client,
           collaboratorName,
-          message || undefined,
+          template || undefined,
           undefined,
           undefined,
           publicLink,
