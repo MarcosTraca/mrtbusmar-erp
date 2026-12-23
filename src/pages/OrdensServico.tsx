@@ -135,6 +135,7 @@ import {
 import {
   deliverWithdrawalHistoryWhatsApp,
   deliverWithdrawalHistoryEmail,
+  downloadWithdrawalHistoryPdfBytes,
 } from '@/lib/withdrawalHistorySend'
 import { exportFilteredListToPdf, printFilteredList, osListColumns } from '@/lib/listPdfExport'
 import { useAuth } from '@/hooks/use-auth'
@@ -988,6 +989,8 @@ export default function OrdensServico() {
             withdrawalHistoryLine,
             '', // recipient resolvido dentro de executeSendWhatsApp
           )
+          // [0.0.1418] download do PDF pode ter sido bloqueado — aviso honesto
+          const pdfDownloaded = result.pdfDownloaded !== false
           if (result.delivery === 'shared') {
             toast({
               title: 'HISTÓRICO DE RETIRADA ENVIADO',
@@ -1002,16 +1005,47 @@ export default function OrdensServico() {
           // executeSendWhatsApp abaixo) — nunca em silêncio.
           toast({
             title: 'ANEXO NÃO SUPORTADO NESTE NAVEGADOR',
-            description:
-              'O PDF DO HISTÓRICO FOI BAIXADO PARA ANEXO MANUAL. A MENSAGEM FOI ABERTA NO WHATSAPP SEM O ARQUIVO.',
+            description: pdfDownloaded
+              ? 'O PDF DO HISTÓRICO FOI BAIXADO PARA ANEXO MANUAL. A MENSAGEM FOI ABERTA NO WHATSAPP SEM O ARQUIVO.'
+              : 'O NAVEGADOR NÃO LIBEROU O DOWNLOAD DO PDF — USE O BOTÃO "BAIXAR PDF DO HISTÓRICO".',
             variant: 'destructive',
+            action: pdfDownloaded ? undefined : (
+              <ToastAction
+                altText="Baixar PDF do histórico"
+                onClick={() => {
+                  downloadWithdrawalHistoryPdfBytes(built.bytes, built.filename)
+                }}
+              >
+                Baixar PDF do histórico
+              </ToastAction>
+            ),
           })
         } else {
-          await deliverWithdrawalHistoryEmail(built.bytes, built.filename, '', '', '')
+          const emailResult = await deliverWithdrawalHistoryEmail(
+            built.bytes,
+            built.filename,
+            '',
+            '',
+            '',
+          )
           toast({
             title: 'ANEXO NÃO SUPORTADO EM E-MAIL',
-            description: 'O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O AO E-MAIL ABERTO.',
+            description:
+              emailResult.pdfDownloaded === false
+                ? 'O NAVEGADOR NÃO LIBEROU O DOWNLOAD DO PDF — USE O BOTÃO "BAIXAR PDF DO HISTÓRICO".'
+                : 'O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O AO E-MAIL ABERTO.',
             variant: 'destructive',
+            action:
+              emailResult.pdfDownloaded === false ? (
+                <ToastAction
+                  altText="Baixar PDF do histórico"
+                  onClick={() => {
+                    downloadWithdrawalHistoryPdfBytes(built.bytes, built.filename)
+                  }}
+                >
+                  Baixar PDF do histórico
+                </ToastAction>
+              ) : undefined,
           })
         }
       } catch (err: any) {

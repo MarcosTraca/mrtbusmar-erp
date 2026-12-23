@@ -20,6 +20,11 @@ export type WithdrawalHistorySendResult = {
    * o consumidor não deve abrir um segundo canal (envio duplicado).
    */
   channelOpened: boolean
+  /**
+   * [0.0.1418] true quando o download do PDF do histórico realmente ocorreu —
+   * o aviso na tela não deve afirmar "FOI BAIXADO" quando não foi.
+   */
+  pdfDownloaded?: boolean
 }
 
 /** Nome de arquivo do PDF do histórico: historico-retirada-OS-xxxx.pdf */
@@ -87,18 +92,38 @@ export async function deliverWithdrawalHistoryWhatsApp(
   // [0.0.1275] Sem destinatário (ex.: reenvio da listagem, que abre o canal com
   // o texto completo depois), baixa APENAS o PDF — nunca abre um wa.me vazio.
   if (!recipient) {
-    downloadWithdrawalHistoryPdfBytes(pdfBytes, filename)
-    return { delivery: 'downloaded', channelOpened: false }
+    let ok = true
+    try {
+      downloadWithdrawalHistoryPdfBytes(pdfBytes, filename)
+    } catch (err) {
+      console.error('Falha ao baixar o PDF do histórico:', err)
+      ok = false
+    }
+    return { delivery: 'downloaded', channelOpened: false, pdfDownloaded: ok }
   }
   const body = encodeURIComponent(message)
+  // [0.0.1418] download ANTES do window.open — mesma proteção do e-mail.
+  let pdfDownloaded = true
+  try {
+    downloadWithdrawalHistoryPdfBytes(pdfBytes, filename)
+  } catch (err) {
+    console.error('Falha ao baixar o PDF do histórico:', err)
+    pdfDownloaded = false
+  }
   window.open(`https://wa.me/${recipient}?text=${body}`, '_blank', 'noopener,noreferrer')
-  downloadWithdrawalHistoryPdfBytes(pdfBytes, filename)
-  return { delivery: 'downloaded', channelOpened: true }
+  return { delivery: 'downloaded', channelOpened: true, pdfDownloaded }
 }
 
 /**
  * Entrega e-mail do histórico: mailto com o texto (não suporta anexo) + PDF
  * baixado + aviso para anexar o arquivo na janela aberta.
+ *
+ * [0.0.1418] O download do PDF passa a acontecer SEMPRE — inclusive quando há
+ * destinatário. Antes, o ramo com destinatário navejava para o mailto e NUNCA
+ * chamava downloadWithdrawalHistoryPdfBytes: o toast dizia "O PDF FOI
+ * BAIXADO", mas nenhum arquivo saía na lista de downloads do navegador.
+ * Ordem: primeiro o download (clique do usuário, dentro do gesto) e DEPOIS o
+ * mailto — assim o mailto não rouba a "user activation" do download.
  */
 export async function deliverWithdrawalHistoryEmail(
   pdfBytes: Uint8Array,
@@ -107,13 +132,21 @@ export async function deliverWithdrawalHistoryEmail(
   message: string,
   recipient: string,
 ): Promise<WithdrawalHistorySendResult> {
+  // Baixa o PDF primeiro — enquanto a user activation do clique ainda vale.
+  // (Com o mailto antes, o navegador podia bloquear o download automático
+  // seguinte por "múltiplos downloads" e o PDF nunca saía.)
+  let downloaded = true
+  try {
+    downloadWithdrawalHistoryPdfBytes(pdfBytes, filename)
+  } catch (err) {
+    console.error('Falha ao baixar o PDF do histórico:', err)
+    downloaded = false
+  }
   // [0.0.1275] Sem destinatário (ex.: reenvio da listagem, que abre o mailto
-  // completo depois), baixa APENAS o PDF — nunca navega para um mailto vazio.
+  // completo depois), só o PDF — nunca navega para um mailto vazio.
   if (recipient) {
     const mailto = `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`
     window.location.href = mailto
-  } else {
-    downloadWithdrawalHistoryPdfBytes(pdfBytes, filename)
   }
-  return { delivery: 'downloaded', channelOpened: Boolean(recipient) }
+  return { delivery: 'downloaded', channelOpened: Boolean(recipient), pdfDownloaded: downloaded }
 }

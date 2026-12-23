@@ -174,6 +174,7 @@ import {
 import {
   deliverWithdrawalHistoryEmail,
   deliverWithdrawalHistoryWhatsApp,
+  downloadWithdrawalHistoryPdfBytes,
   withdrawalHistoryPdfFileName,
 } from '@/lib/withdrawalHistorySend'
 import { AttachmentBlock } from '@/components/AttachmentBlock'
@@ -5091,6 +5092,9 @@ export function OrdemServicoForm() {
             finalMessage,
             recipient,
           )
+          // [0.0.1418] download do PDF pode ter sido bloqueado — o aviso abaixo
+          // só diz "FOI BAIXADO" quando realmente foi
+          const histPdfDownloaded = result.pdfDownloaded !== false
           if (result.delivery === 'shared') {
             toast({
               title: 'HISTÓRICO DE RETIRADA ENVIADO',
@@ -5102,9 +5106,22 @@ export function OrdemServicoForm() {
             // Usuário cancelou a folha de compartilhamento — nada foi enviado
             return
           }
+          // [0.0.1418] Aviso honesto sobre o download do PDF (pode ter sido bloqueado)
           toast({
             title: 'WHATSAPP ABERTO',
-            description: `ENVIO DA OS COM EXTRAS PARA ${recipient}. O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O NA CONVERSA.`,
+            description: histPdfDownloaded
+              ? `ENVIO DA OS COM EXTRAS PARA ${recipient}. O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O NA CONVERSA.`
+              : `ENVIO DA OS COM EXTRAS PARA ${recipient}. O NAVEGADOR NÃO LIBEROU O DOWNLOAD — USE O BOTÃO "BAIXAR PDF DO HISTÓRICO".`,
+            action: histPdfDownloaded ? undefined : (
+              <ToastAction
+                altText="Baixar PDF do histórico"
+                onClick={() => {
+                  downloadWithdrawalHistoryPdfBytes(histPdfBytes, histPdfFilename)
+                }}
+              >
+                Baixar PDF do histórico
+              </ToastAction>
+            ),
           })
           return
         } catch {
@@ -5142,26 +5159,44 @@ export function OrdemServicoForm() {
       } catch {
         richCopied = false
       }
-      await deliverWithdrawalHistoryEmail(
+      const emailResult = await deliverWithdrawalHistoryEmail(
         histPdfBytes,
         histPdfFilename,
         baseSubject || 'ORDEM DE SERVIÇO MRT BUSMAR',
         message,
         recipient,
       )
+      // [0.0.1418] Aviso honesto: só diz "O PDF FOI BAIXADO" se o download
+      // realmente ocorreu. Sem download (ex.: bloqueio do navegador), oferece o
+      // botão BAIXAR PDF DO HISTÓRICO no próprio toast — o usuário baixa no
+      // gesto dele. O texto do e-mail (mailto) continua saindo preenchido.
+      const downloadedLine = emailResult.pdfDownloaded
+        ? 'O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O AO E-MAIL.'
+        : 'O NAVEGADOR NÃO LIBEROU O DOWNLOAD AUTOMÁTICO — USE O BOTÃO "BAIXAR PDF DO HISTÓRICO".'
       toast({
         title: 'E-mail preparado',
         description: richCopied
-          ? `Abrindo cliente de e-mail para ${recipient}... O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O AO E-MAIL. Se quiser a versão com LOGO e QR CODE, cole (Ctrl+V) no campo da mensagem.`
-          : `Abrindo cliente de e-mail para ${recipient}... O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O AO E-MAIL.`,
-        action: richCopied ? undefined : (
+          ? `Abrindo cliente de e-mail para ${recipient}... ${downloadedLine} Se quiser a versão com LOGO e QR CODE, cole (Ctrl+V) no campo da mensagem.`
+          : `Abrindo cliente de e-mail para ${recipient}... ${downloadedLine}`,
+        action: emailResult.pdfDownloaded ? (
+          richCopied ? undefined : (
+            <ToastAction
+              altText="Copiar versão com logo e QR Code"
+              onClick={() => {
+                void copySignatureEmailHtml(message, user)
+              }}
+            >
+              Copiar com logo
+            </ToastAction>
+          )
+        ) : (
           <ToastAction
-            altText="Copiar versão com logo e QR Code"
+            altText="Baixar PDF do histórico"
             onClick={() => {
-              void copySignatureEmailHtml(message, user)
+              downloadWithdrawalHistoryPdfBytes(histPdfBytes, histPdfFilename)
             }}
           >
-            Copiar com logo
+            Baixar PDF do histórico
           </ToastAction>
         ),
       })
@@ -5381,6 +5416,8 @@ export function OrdemServicoForm() {
           message,
           recipient,
         )
+        // [0.0.1418] download do PDF pode ter sido bloqueado — aviso honesto
+        const pdfDownloaded = result.pdfDownloaded !== false
         if (result.delivery === 'shared') {
           toast({
             title: 'HISTÓRICO DE RETIRADA ENVIADO',
@@ -5390,11 +5427,40 @@ export function OrdemServicoForm() {
         }
         if (!result.channelOpened) {
           // Usuário cancelou a folha de compartilhamento — nada foi enviado
+          // (mas o PDF pode ter sido baixado antes do cancelamento)
+          if (!pdfDownloaded) {
+            toast({
+              title: 'ENVIO CANCELADO',
+              description: 'O NAVEGADOR NÃO LIBEROU O DOWNLOAD — USE O BOTÃO ABAIXO.',
+              action: (
+                <ToastAction
+                  altText="Baixar PDF do histórico"
+                  onClick={() => {
+                    downloadWithdrawalHistoryPdfBytes(withdrawalPdfBytes!, withdrawalPdfFilename)
+                  }}
+                >
+                  Baixar PDF do histórico
+                </ToastAction>
+              ),
+            })
+          }
           return
         }
         toast({
           title: 'WHATSAPP ABERTO',
-          description: `ENVIO DO HISTÓRICO DE RETIRADA PREPARADO PARA ${recipient}. O PDF FOI BAIXADO — ANEXE-O NA CONVERSA.`,
+          description: pdfDownloaded
+            ? `ENVIO DO HISTÓRICO DE RETIRADA PREPARADO PARA ${recipient}. O PDF FOI BAIXADO — ANEXE-O NA CONVERSA.`
+            : `ENVIO DO HISTÓRICO DE RETIRADA PREPARADO PARA ${recipient}. O NAVEGADOR NÃO LIBEROU O DOWNLOAD — USE O BOTÃO "BAIXAR PDF DO HISTÓRICO".`,
+          action: pdfDownloaded ? undefined : (
+            <ToastAction
+              altText="Baixar PDF do histórico"
+              onClick={() => {
+                downloadWithdrawalHistoryPdfBytes(withdrawalPdfBytes!, withdrawalPdfFilename)
+              }}
+            >
+              Baixar PDF do histórico
+            </ToastAction>
+          ),
         })
         return
       } catch {
@@ -5413,26 +5479,44 @@ export function OrdemServicoForm() {
     } catch {
       richCopied = false
     }
-    await deliverWithdrawalHistoryEmail(
+    const emailResult = await deliverWithdrawalHistoryEmail(
       withdrawalPdfBytes!,
       withdrawalPdfFilename,
       subject,
       message,
       recipient,
     )
+    // [0.0.1418] Aviso honesto: só diz "O PDF FOI BAIXADO" se o download
+    // realmente ocorreu. Sem download (ex.: bloqueio do navegador), oferece o
+    // botão BAIXAR PDF DO HISTÓRICO no próprio toast — o usuário baixa no
+    // gesto dele. O texto do e-mail (mailto) continua saindo preenchido.
+    const downloadedLine = emailResult.pdfDownloaded
+      ? 'O PDF FOI BAIXADO — ANEXE-O AO E-MAIL.'
+      : 'O NAVEGADOR NÃO LIBEROU O DOWNLOAD AUTOMÁTICO — USE O BOTÃO "BAIXAR PDF DO HISTÓRICO".'
     toast({
       title: 'E-mail preparado',
       description: richCopied
-        ? `Abrindo cliente de e-mail para ${recipient}... O PDF FOI BAIXADO — ANEXE-O AO E-MAIL. Se quiser a versão com LOGO e QR CODE, cole (Ctrl+V) no campo da mensagem.`
-        : `Abrindo cliente de e-mail para ${recipient}... O PDF FOI BAIXADO — ANEXE-O AO E-MAIL.`,
-      action: richCopied ? undefined : (
+        ? `Abrindo cliente de e-mail para ${recipient}... ${downloadedLine} Se quiser a versão com LOGO e QR CODE, cole (Ctrl+V) no campo da mensagem.`
+        : `Abrindo cliente de e-mail para ${recipient}... ${downloadedLine}`,
+      action: emailResult.pdfDownloaded ? (
+        richCopied ? undefined : (
+          <ToastAction
+            altText="Copiar versão com logo e QR Code"
+            onClick={() => {
+              void copySignatureEmailHtml(message, user)
+            }}
+          >
+            Copiar com logo
+          </ToastAction>
+        )
+      ) : (
         <ToastAction
-          altText="Copiar versão com logo e QR Code"
+          altText="Baixar PDF do histórico"
           onClick={() => {
-            void copySignatureEmailHtml(message, user)
+            downloadWithdrawalHistoryPdfBytes(withdrawalPdfBytes!, withdrawalPdfFilename)
           }}
         >
-          Copiar com logo
+          Baixar PDF do histórico
         </ToastAction>
       ),
     })
