@@ -71,6 +71,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/hooks/use-toast'
+import { ToastAction } from '@/components/ui/toast'
 import { formatCpf } from '@/services/externalLookup'
 import { useAuth } from '@/hooks/use-auth'
 import { useModulePermission } from '@/hooks/use-module-permission'
@@ -5285,6 +5286,13 @@ export function OrdemServicoForm() {
         collaboratorSignature,
         selectedContactName,
       )
+      const { copySignatureEmailHtml } = await import('@/lib/emailSignature')
+      let richCopied = false
+      try {
+        richCopied = await copySignatureEmailHtml(message, user)
+      } catch {
+        richCopied = false
+      }
       await deliverWithdrawalHistoryEmail(
         histPdfBytes,
         histPdfFilename,
@@ -5294,7 +5302,19 @@ export function OrdemServicoForm() {
       )
       toast({
         title: 'E-mail preparado',
-        description: `Abrindo cliente de e-mail para ${recipient}... O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O AO E-MAIL.`,
+        description: richCopied
+          ? `Abrindo cliente de e-mail para ${recipient}... O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O AO E-MAIL. Se quiser a versão com LOGO e QR CODE, cole (Ctrl+V) no campo da mensagem.`
+          : `Abrindo cliente de e-mail para ${recipient}... O PDF DO HISTÓRICO FOI BAIXADO — ANEXE-O AO E-MAIL.`,
+        action: richCopied ? undefined : (
+          <ToastAction
+            altText="Copiar versão com logo e QR Code"
+            onClick={() => {
+              void copySignatureEmailHtml(message, user)
+            }}
+          >
+            Copiar com logo
+          </ToastAction>
+        ),
       })
       return
     }
@@ -5396,15 +5416,34 @@ export function OrdemServicoForm() {
         ? mailto.replace(/^mailto:([^?]*)/, (_m, addr) => `mailto:${addr},${ccList}`)
         : mailto
       // [0.0.1407] O mailto volta a abrir SEMPRE com o corpo completo (texto +
-      // link público + assinatura). A cópia automática do HTML rico foi removida:
-      // com o corpo já no mailto, o Ctrl+V não é mais necessário e a mensagem
-      // não duplica nem perde o link público.
+      // link público + assinatura). [0.0.1408] O HTML rico (logo + QR Code) volta
+      // como cópia OPCIONAL — gerado a partir do MESMO corpo completo do mailto
+      // (texto + link + assinatura), sem corpo vazio e sem perder o link. Quando a
+      // cópia não é permitida pelo navegador, o toast traz o botão "COPIAR COM
+      // LOGO" para o usuário escolher colar o HTML rico por cima (Ctrl+V).
+      const finalBody = decodeURIComponent(finalMailto.split('body=')[1] || '')
+      const { copySignatureEmailHtml } = await import('@/lib/emailSignature')
+      let richCopied = false
+      try {
+        richCopied = await copySignatureEmailHtml(finalBody, user)
+      } catch {
+        richCopied = false
+      }
       toast({
         title: 'E-mail preparado',
-        description:
-          copyTargets.length > 0
-            ? `Abrindo cliente de e-mail para ${recipient} + ${copyTargets.length} contato(s) em cópia...`
-            : `Abrindo cliente de e-mail para ${recipient}...`,
+        description: richCopied
+          ? 'Abrindo cliente de e-mail com o corpo completo. Se quiser a versão com LOGO e QR CODE, cole (Ctrl+V) no campo da mensagem.'
+          : 'Abrindo cliente de e-mail com o corpo completo (texto + link + assinatura).',
+        action: richCopied ? undefined : (
+          <ToastAction
+            altText="Copiar versão com logo e QR Code"
+            onClick={() => {
+              void copySignatureEmailHtml(finalBody, user)
+            }}
+          >
+            Copiar com logo
+          </ToastAction>
+        ),
       })
       window.location.href = finalMailto
     }
@@ -5516,6 +5555,15 @@ export function OrdemServicoForm() {
     }
 
     const subject = `HISTÓRICO DE RETIRADA${orderNumber ? ` — OS ${orderNumber}` : ''}`
+    // [0.0.1408] Mesma cópia opcional do HTML rico (logo + QR Code), derivada da
+    // mensagem completa do mailto (texto + link + assinatura).
+    const { copySignatureEmailHtml } = await import('@/lib/emailSignature')
+    let richCopied = false
+    try {
+      richCopied = await copySignatureEmailHtml(message, user)
+    } catch {
+      richCopied = false
+    }
     await deliverWithdrawalHistoryEmail(
       withdrawalPdfBytes!,
       withdrawalPdfFilename,
@@ -5525,7 +5573,19 @@ export function OrdemServicoForm() {
     )
     toast({
       title: 'E-mail preparado',
-      description: `Abrindo cliente de e-mail para ${recipient}... O PDF FOI BAIXADO — ANEXE-O AO E-MAIL.`,
+      description: richCopied
+        ? `Abrindo cliente de e-mail para ${recipient}... O PDF FOI BAIXADO — ANEXE-O AO E-MAIL. Se quiser a versão com LOGO e QR CODE, cole (Ctrl+V) no campo da mensagem.`
+        : `Abrindo cliente de e-mail para ${recipient}... O PDF FOI BAIXADO — ANEXE-O AO E-MAIL.`,
+      action: richCopied ? undefined : (
+        <ToastAction
+          altText="Copiar versão com logo e QR Code"
+          onClick={() => {
+            void copySignatureEmailHtml(message, user)
+          }}
+        >
+          Copiar com logo
+        </ToastAction>
+      ),
     })
   }
 

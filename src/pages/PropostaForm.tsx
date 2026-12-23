@@ -202,7 +202,8 @@ import {
 } from '@/services/creditAnalysis'
 import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
-import { useToast } from '@/hooks/use-toast'
+import { useToast, toast } from '@/hooks/use-toast'
+import { ToastAction } from '@/components/ui/toast'
 // [0.0.1229] Guard anti-toast durante a impressão (mesmo padrão da OS 0.0.879):
 // os toasts "WHATSAPP ABERTO" disparados logo antes do window.print() vazavam
 // para o papel e empurravam a folha para baixo (espaço gigante).
@@ -5496,9 +5497,34 @@ export default function PropostaForm() {
     }
 
     // [0.0.1407] O mailto volta a abrir SEMPRE com o corpo completo (texto +
-    // link público + assinatura). A cópia automática do HTML rico foi removida:
-    // com o corpo já no mailto, o Ctrl+V não é mais necessário e a mensagem
-    // não duplica nem perde o link público.
+    // link público + assinatura). [0.0.1408] O HTML rico (logo + QR Code) volta
+    // como cópia OPCIONAL — gerado a partir do MESMO corpo completo do mailto
+    // (texto + link + assinatura), sem corpo vazio e sem perder o link. Quando a
+    // cópia não é permitida pelo navegador, o toast traz o botão "COPIAR COM
+    // LOGO" para o usuário escolher colar o HTML rico por cima (Ctrl+V).
+    const { copySignatureEmailHtml } = await import('@/lib/emailSignature')
+    let richCopied = false
+    try {
+      richCopied = await copySignatureEmailHtml(emailBody, user)
+    } catch {
+      richCopied = false
+    }
+    toast({
+      title: 'E-mail preparado',
+      description: richCopied
+        ? 'Abrindo cliente de e-mail com o corpo completo. Se quiser a versão com LOGO e QR CODE, cole (Ctrl+V) no campo da mensagem.'
+        : 'Abrindo cliente de e-mail com o corpo completo (texto + link + assinatura).',
+      action: richCopied ? undefined : (
+        <ToastAction
+          altText="Copiar versão com logo e QR Code"
+          onClick={() => {
+            void copySignatureEmailHtml(emailBody, user)
+          }}
+        >
+          Copiar com logo
+        </ToastAction>
+      ),
+    })
     openEmailComposer(clientOption, targetEmail, subject, emailBody)
   }
 
