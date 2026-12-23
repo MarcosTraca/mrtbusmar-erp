@@ -1,3 +1,4 @@
+import pb from '@/lib/pocketbase/client'
 import {
   getCompanyProfile,
   getSignatureLogoUrl,
