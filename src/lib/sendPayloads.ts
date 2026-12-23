@@ -13,6 +13,7 @@ import pb from '@/lib/pocketbase/client'
 import type { BankModel } from '@/services/banks'
 import type { ProductionUnitModel } from '@/services/production'
 import type { ClientModel } from '@/services/clients'
+import { toSentenceCaseValue } from '@/lib/sentenceCase'
 
 export type SendWhat = 'proposta' | 'bancos' | 'localizacao'
 
@@ -69,7 +70,8 @@ export function getBankPixQrUrlSafe(bank: BankModel | null | undefined): string 
 /** Nome de exibição do destinatário em LETRAS MISTAS (como está no cadastro). */
 export function recipientDisplayName(client: ClientModel | null | undefined): string {
   const anyCli = client as any
-  return String(anyCli?.trade_name || anyCli?.name || '').trim() || 'Cliente'
+  // [0.0.1415] Nome vem do banco em MAIÚSCULAS — sai em letras mistas
+  return toSentenceCaseValue(String(anyCli?.trade_name || anyCli?.name || '').trim()) || 'Cliente'
 }
 
 /**
@@ -80,7 +82,8 @@ export function greetingName(
   client: ClientModel | null | undefined,
   contactName?: string | null,
 ): string {
-  const name = String(contactName || '').trim() || recipientDisplayName(client)
+  // [0.0.1415] Nome do contato (do banco, em MAIÚSCULAS) em letras mistas
+  const name = toSentenceCaseValue(String(contactName || '').trim()) || recipientDisplayName(client)
   return name && name.toLowerCase() !== 'cliente' ? name : ''
 }
 
@@ -191,7 +194,8 @@ export function buildLocationExtrasMessage(
   msg += `${buildGreeting(client, contactName)}\n\n`
   msg += `Seguem os links de localização da unidade ${unitName}:\n\n`
   if (String(unit.endereco || '').trim()) {
-    msg += `*Endereço:* ${buildUnitAddressQuery(unit)}\n\n`
+    // [0.0.1415] Endereço em letras mistas na EXIBIÇÃO (links Waze/Maps seguem crus)
+    msg += `*Endereço:* ${toSentenceCaseValue(buildUnitAddressQuery(unit))}\n\n`
   }
   if (waze) msg += `*Waze:* ${waze}\n`
   if (maps) msg += `*Google Maps:* ${maps}\n`

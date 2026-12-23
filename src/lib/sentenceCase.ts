@@ -213,3 +213,90 @@ function capitalizeFirst(word: string): string {
 export function toSentenceCaseTemplate(template: string): string {
   return toSentenceCase(template)
 }
+
+/** Siglas preservadas no fluxo de VALOR (nome/razão social/endereço).
+ *  Diferente de PRESERVED_UPPER (fluxo de TEXTO): LTDA e BUSMAR NÃO estão aqui —
+ *  "MRT BUSMAR IND. COM. E SERVICOS LTDA" → "MRT Busmar Ind. Com. e Servicos Ltda"
+ *  e "LTDA" → "Ltda" (pedido do usuário, 0.0.1415). */
+const VALUE_PRESERVED_UPPER = new Set(
+  [...PRESERVED_UPPER].filter((w) => w !== 'LTDA' && w !== 'BUSMAR'),
+)
+
+/** Conectivos em minúscula no meio do valor (exceto na primeira palavra). */
+const VALUE_SMALL_WORDS = new Set(['e', 'de', 'da', 'do', 'das', 'dos', 'com'])
+
+/**
+ * [0.0.1415] Conversão de UM VALOR interpolado (nome do cliente, razão social,
+ * endereço — dados do banco gravados em MAIÚSCULAS) para LETRAS MISTAS.
+ *
+ * Guard-rails:
+ *  - siglas conhecidas ficam como estão (MRT, OS, PS, CNPJ, RJ, UF...);
+ *  - tokens com dígito (números de OS/PS, CEP, "MABA, 381") não quebram;
+ *  - texto já em letras mistas/minúsculo (nome próprio capitalizado) não é
+ *    rebaixado;
+ *  - cada palavra 100% maiúscula não-sigla ganha inicial maiúscula (nome/razão
+ *    social/endereço são substantivos próprios): "PROSPECTA CONSTRUCAO REFORMAS"
+ *    → "Prospecta Construcao Reformas", "RUA MABA, 381" → "Rua Maba, 381";
+ *  - conectivos ("e", "de", "com"...) ficam minúsculos no meio do valor.
+ */
+export function toSentenceCaseValue(value: string | null | undefined): string {
+  const text = String(value ?? '')
+  if (!text) return text
+  // Trata o valor como uma linha só (sem quebras relevantes em nomes/endereços)
+  const single = text.replace(/\s*\n\s*/g, ' ').trim()
+  if (!/\p{L}/u.test(single)) return text
+
+  const tokens = single.split(/(\s+)/)
+  let firstConverted = false
+  const out = tokens
+    .map((tok) => {
+      if (!tok || /^\s+$/.test(tok)) return tok
+      const word = tok.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+      if (!word) return tok
+      const leading = tok.slice(0, tok.indexOf(word))
+      const trailing = tok.slice(tok.indexOf(word) + word.length)
+      let converted: string
+      if (/\d/.test(word)) {
+        // Números/CEP/datas: preserva
+        converted = word
+      } else if (VALUE_PRESERVED_UPPER.has(word) || /^(?:[A-Z]\.){2,}$/.test(word)) {
+        // Sigla conhecida ou iniciais pontilhadas: preserva
+        converted = word
+      } else if (/[a-zà-ú]/.test(word)) {
+        // Já em minúsculas ou letras mistas (nome próprio capitalizado): preserva
+        converted = word
+      } else if (/^[A-ZÀ-Ú][a-zà-ú]/.test(word)) {
+        // Capitalizada (nome próprio já em letras mistas): preserva
+        converted = word
+      } else {
+        // Palavra 100% maiúscula não-sigla: letras mistas
+        converted = word.toLowerCase()
+        const lower = converted.toLowerCase()
+        if (VALUE_SMALL_WORDS.has(lower) && firstConverted) {
+          converted = lower
+        } else {
+          converted = capitalizeFirst(converted)
+        }
+      }
+      if (/\p{L}/u.test(converted)) firstConverted = true
+      return `${leading}${converted}${trailing}`
+    })
+    .join('')
+  // "LTDA" → "Ltda" na razão social/nome do cliente (pedido do usuário)
+  return out.replace(/\bLTDA\b\.?/g, (m) => (m.endsWith('.') ? 'Ltda.' : 'Ltda'))
+}
+
+/**
+ * [0.0.1415] Conversão de um VALOR INTERPOLADO COM MÚLTIPLAS LINHAS (bloco de
+ * endereço gravado em MAIÚSCULAS: "RUA MABA, 381\nCENTRO\nRIO DE JANEIRO - RJ").
+ * Cada linha é convertida independentemente com toSentenceCaseValue (siglas
+ * preservadas: RJ fica, "381" fica) e as quebras de linha são mantidas.
+ */
+export function toSentenceCaseValueLines(value: string | null | undefined): string {
+  const text = String(value ?? '')
+  if (!text) return text
+  return text
+    .split('\n')
+    .map((line) => toSentenceCaseValue(line))
+    .join('\n')
+}

@@ -1,4 +1,5 @@
 import pb from '@/lib/pocketbase/client'
+import { toSentenceCaseValue } from '@/lib/sentenceCase'
 import {
   getCompanyProfile,
   getSignatureLogoUrl,
@@ -89,11 +90,16 @@ export function buildSignatureCompanyData(
     // normal da empresa quando sig_logo está vazio — fallback mantido)
     logoUrl: getSignatureLogoUrl(profile ?? null),
     qrUrl: getSignatureQrUrl(profile ?? null),
-    companyName: (profile?.trade_name || profile?.legal_name || 'MRT Busmar').trim(),
+    // [0.0.1415] Empresa e endereço saem em LETRAS MISTAS (Minha Empresa grava em
+    // MAIÚSCULAS: "MRT BUSMAR IND. COM. E SERVICOS LTDA" → "... Ltda",
+    // "RUA MABA, 381" → "Rua Maba, 381") — conversão só na montagem
+    companyName: toSentenceCaseValue(
+      (profile?.trade_name || profile?.legal_name || 'MRT Busmar').trim(),
+    ),
     phonesLine,
     email: (profile?.email || '').trim(),
     website: (profile?.website || '').trim(),
-    addressLines: addressParts,
+    addressLines: addressParts.map((l) => toSentenceCaseValue(l)),
     footerEnvironmental:
       (profile?.sig_footer_environmental || '').trim() ||
       EMAIL_SIGNATURE_DEFAULTS.footer_environmental,
@@ -147,8 +153,8 @@ export function buildSignatureTextBlock(
   lines.push(company.companyName)
 
   if (collab?.name) {
-    const who = collab.role ? `${collab.name} - ${collab.role}` : collab.name
-    lines.push(who)
+    // [0.0.1415] Sem CARGO na assinatura (era "Marcos Traça - Vendas")
+    lines.push(collab.name)
   }
   if (collab?.ramal) lines.push(`Ramal: ${collab.ramal}`)
   if (collab?.cell) lines.push(`Celular: ${formatPhoneDisplay(collab.cell)}`)
@@ -209,7 +215,6 @@ export function buildEmailSignatureHtml(
   collab: EmailSignatureCollaboratorData | null,
 ): string {
   const name = collab?.name || ''
-  const role = collab?.role || ''
   const email = collab?.email || company.email
 
   const logoCell = company.logoUrl
@@ -228,9 +233,8 @@ export function buildEmailSignatureHtml(
     : ''
 
   const whoHtml = name
-    ? `<div style="font-size:13px;font-weight:bold;color:#111;">${escapeHtml(name)}</div>${
-        role ? `<div style="font-size:11px;color:#555;">${escapeHtml(role)}</div>` : ''
-      }`
+    ? // [0.0.1415] Sem CARGO na assinatura (só o nome do colaborador)
+      `<div style="font-size:13px;font-weight:bold;color:#111;">${escapeHtml(name)}</div>`
     : ''
 
   const contactLines: string[] = []

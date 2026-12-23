@@ -17,7 +17,7 @@ import {
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import type { AttachmentRecordRef } from '@/lib/attachmentFileResolve'
 import { enrichAttachmentsWithResolvedFiles } from '@/lib/attachmentFileResolve'
-import { toSentenceCaseTemplate } from '@/lib/sentenceCase'
+import { toSentenceCaseTemplate, toSentenceCaseValue } from '@/lib/sentenceCase'
 
 // [0.0.771] Normaliza a lista de formas de quitação (payment_modalities):
 // aceita string JSON, array ou valor único legado e devolve sempre string[] limpa.
@@ -3508,7 +3508,8 @@ export function buildProposalMessageBody(
     customCollaborator = customCollaboratorOrOptions as string | undefined
   }
   const c = client || proposal.expand?.client
-  const clientName = c?.name || 'Cliente'
+  // [0.0.1415] Nome do cliente (vem do banco em MAIÚSCULAS) em LETRAS MISTAS
+  const clientName = toSentenceCaseValue(c?.name) || 'Cliente'
   const officialNum = formatProposalOfficialNumber(
     proposal.number,
     proposal.proposal_seq,
@@ -3623,7 +3624,10 @@ export function buildProposalMessageBody(
           .join('\n')
       : ''
 
-  const collaboratorName = customCollaborator || proposal.order_responsible || 'MRT Busmar'
+  // [0.0.1415] Nome do colaborador em letras mistas no placeholder {colaborador}
+  const collaboratorName =
+    toSentenceCaseValue(customCollaborator || proposal.order_responsible || 'MRT Busmar') ||
+    'MRT Busmar'
 
   // [0.0.1397] Mensagem configurável do WhatsApp da proposta (Minha Empresa →
   // ASSINATURA DE E-MAIL): placeholders resolvidos com os dados da PS. Só entra
@@ -3749,7 +3753,7 @@ export function buildProposalMessageBody(
         ? `📑 *Ordem de Compra nº:* ${proposal.purchase_order_number}\n`
         : '') +
       (proposal.order_responsible
-        ? `👤 *Responsável pelo Pedido:* ${proposal.order_responsible}\n`
+        ? `👤 *Responsável pelo Pedido:* ${toSentenceCaseValue(proposal.order_responsible)}\n`
         : '') +
       `🚚 *Frete:* ${
         proposal.frete === 'SEM FRETE'

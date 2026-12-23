@@ -10,7 +10,7 @@ import {
   parseProposalInstallments,
 } from './serviceProposals'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
-import { toSentenceCaseTemplate } from '@/lib/sentenceCase'
+import { toSentenceCaseTemplate, toSentenceCaseValue } from '@/lib/sentenceCase'
 import type { AttachmentRecordRef } from '@/lib/attachmentFileResolve'
 import { enrichAttachmentsWithResolvedFiles } from '@/lib/attachmentFileResolve'
 import type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
@@ -1426,7 +1426,8 @@ export function buildOrderFinishedMessageBody(
   signatureText?: string,
 ): { subject: string; body: string } {
   const c = client || order.expand?.client
-  const clientName = c?.trade_name || c?.name || 'Cliente'
+  // [0.0.1415] Nome do cliente (vem do banco em MAIÚSCULAS) em LETRAS MISTAS
+  const clientName = toSentenceCaseValue(c?.trade_name || c?.name) || 'Cliente'
   const officialNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
   const normalizedItems = parseOrderItems(order.items)
 
@@ -1562,7 +1563,8 @@ export function buildOrderFinishedMessageBody(
         [/{numero_ps}/gi, proposalRefLabel],
         [/{numero}/gi, officialNum],
         [/{cliente}/gi, clientName],
-        [/{colaborador}/gi, collaboratorName],
+        // [0.0.1415] Nome do colaborador em letras mistas
+        [/{colaborador}/gi, toSentenceCaseValue(collaboratorName)],
         [/{prazo}/gi, formattedDeadline],
         [/{itens}/gi, itemsList],
         [/{total}/gi, formattedTotal],
@@ -1598,7 +1600,7 @@ export function buildOrderFinishedMessageBody(
       (order.notes ? `📝 *Observações:* ${order.notes}\n\n` : '') +
       `${readinessLine}\n\n` +
       `Agradecemos pela parceria!\n\n` +
-      `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Vendas/Comercial: (21) 97993-0116`
+      `Atenciosamente,\n*${toSentenceCaseValue(collaboratorName)}* · MRT Busmar\nLinha Vendas/Comercial: (21) 97993-0116`
   }
 
   // [0.0.1398] Assinatura textual do colaborador logado anexada ao fim do corpo
