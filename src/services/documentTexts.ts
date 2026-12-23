@@ -1,5 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
+import { toSentenceCaseValue } from '@/lib/sentenceCase'
 
 export type DocumentTextCategory = 'proposta' | 'whatsapp' | 'email' | 'avaliacao'
 
@@ -199,15 +200,17 @@ export async function getLoggedCollaboratorSignature(user: any): Promise<string>
     })
 
     if (list.length > 0) {
-      // Assinatura apenas com o nome (sem cargo) — pedido do usuário
-      return (list[0].name || fallbackName).trim()
+      // Assinatura apenas com o nome (sem cargo) — pedido do usuário.
+      // [0.0.1416] sellers grava o nome em MAIÚSCULAS ("MARCOS TRAÇA") — a
+      // assinatura sai em LETRAS MISTAS; conversão só aqui, na montagem
+      return toSentenceCaseValue((list[0].name || fallbackName).trim())
     }
   } catch (err) {
     console.warn('Erro ao buscar dados do colaborador para assinatura:', err)
   }
 
   // Sem distinção de cargo na assinatura — sempre apenas o nome
-  return fallbackName
+  return toSentenceCaseValue(fallbackName.trim())
 }
 
 export async function updateDocumentText(

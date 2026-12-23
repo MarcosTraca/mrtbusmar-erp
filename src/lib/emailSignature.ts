@@ -129,7 +129,10 @@ export async function getLoggedCollaboratorSignatureData(
   try {
     const rec = await pb.collection('sellers').getFirstListItem<SellerModel>(filters.join(' || '))
     return {
-      name: (rec.name || '').trim(),
+      // [0.0.1416] sellers grava o nome em MAIÚSCULAS ("MARCOS TRAÇA") — a
+      // assinatura (texto, HTML e mensagem do WhatsApp) sai em LETRAS MISTAS.
+      // Conversão só aqui, na montagem: o cadastro não é alterado.
+      name: toSentenceCaseValue((rec.name || '').trim()),
       role: (rec.role || '').trim(),
       ramal: String(rec.extension || '').trim(),
       cell: String(rec.cellphone || '').trim(),

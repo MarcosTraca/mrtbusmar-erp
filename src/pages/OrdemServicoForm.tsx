@@ -87,6 +87,8 @@ import {
   getNextServiceOrderNumber,
   parseOrderInternalComments,
   getOrderPublicUrl,
+  buildOrderFinishedWhatsAppUrl as buildOrderFinishedWhatsAppUrlShared,
+  buildOrderFinishedMailtoUrl as buildOrderFinishedMailtoUrlShared,
 } from '@/services/serviceOrders'
 import {
   hasPendingAttachmentData,
@@ -4681,13 +4683,19 @@ export function OrdemServicoForm() {
     }
   }
 
+  // [0.0.1416] DELEGAÇÃO ao builder OFICIAL (buildOrderFinishedWhatsAppUrl em
+  // serviceOrders.ts): interpolação case-insensitive ({CLIENTE}, {NUMERO_PS},
+  // {NUMERO}, {COLABORADOR}), letras mistas no texto E nos valores interpolados,
+  // remoção da linha órfã da PS e sanitização do corpo. A cópia local antiga
+  // usava replace case-sensitive e deixava os placeholders CRUS na mensagem
+  // (WhatsApp da OS 1229/26, print às 18:07). Assinatura da função mantida para
+  // não tocar nos 14 call sites do formulário.
   const buildOrderFinishedWhatsAppUrl = async (
     order: ServiceOrderModel,
     client: ClientModel | undefined,
     sellerName: string,
     customTemplate?: string,
     overridePhone?: string,
-    // [0.0.1400] Assinatura textual do colaborador logado anexada ao fim do corpo
     signatureText?: string,
   ): Promise<string | null> => {
     const rawPhone =
@@ -4698,203 +4706,44 @@ export function OrdemServicoForm() {
       client?.purchase_phone ||
       client?.phone ||
       ''
-    const digits = rawPhone.replace(/\D/g, '')
-    if (!digits) return null
-
-    const phone = digits.startsWith('55') ? digits : `55${digits}`
-    const orderNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
-    const clientName = client?.trade_name || client?.name || 'Prezado(a) Cliente'
-    const totalFormatted = formatCurrencyBRL(Number(order.total) || 0)
-    const firstItem =
-      Array.isArray(order.items) && order.items.length > 0 ? order.items[0]?.name || '' : ''
-    const formattedDeadline = (order as any).execution_deadline
-      ? String((order as any).execution_deadline)
-      : (order as any).due_date
-        ? new Date((order as any).due_date).toLocaleDateString('pt-BR', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          })
-        : 'Disponível imediatamente'
-
+    if (!rawPhone.replace(/\D/g, '')) return null
     const publicLink = await resolveOrderPublicLink(order)
-
-    // [0.0.1358] {numero_ps}: nº da proposta vinculada já rotulado "PS nº X/YY"
-    // (mesma fonte/regra do builder compartilhado em serviceOrders.ts — campo
-    // ref_proposal_number com fallback no description do espelho PS→OS). Sem
-    // proposta, a linha/valor sai vazio em vez de marcador cru.
-    let refProposalRaw = String((order as any).ref_proposal_number || '').trim()
-    if (!refProposalRaw) {
-      const descMatch = String((order as any).description || '').match(
-        /Prop\.?\s*Serv\.?\s*n?[ºo°]?\s*(\d+\s*\/\s*\d{2,4})/i,
-      )
-      if (descMatch) refProposalRaw = descMatch[1].replace(/\s+/g, '')
-    }
-    const refProposalMatch = refProposalRaw.match(/(\d+)\s*\/\s*(\d{2,4})/)
-    const proposalRefLabel = refProposalMatch
-      ? `PS nº ${refProposalMatch[1]}/${refProposalMatch[2]}`
-      : refProposalRaw
-
-    // [0.0.1161] Mensagem de WhatsApp da OS concluída SEM a lista de itens:
-    // o cliente acompanha tudo pelo link público. Itens só entram quando o
-    // template personalizado usa explicitamente o placeholder {itens}.
-    const orderItems = Array.isArray((order as any).items) ? (order as any).items : []
-    const itemsText =
-      orderItems.length > 0
-        ? orderItems
-            .map((it: any, idx: number) => {
-              const num = String(idx + 1).padStart(2, '0')
-              const desc = String(it?.name || it?.description || 'Item').trim()
-              const qty = Number(it?.quantity) > 0 ? Number(it.quantity) : 1
-              const unit = Number(it?.unitPrice) || 0
-              const sub = Number(it?.subtotal) || qty * unit
-              let line = `  ${num}. *${desc}*\n     QTD: ${qty} · UNIT: ${formatCurrencyBRL(unit)} · TOTAL: *${formatCurrencyBRL(sub)}*`
-              if (Array.isArray(it?.serviceTypes) && it.serviceTypes.length > 0) {
-                line += `\n     └ ${it.serviceTypes.join(' · ')}`
-              }
-              return line
-            })
-            .join('\n')
-        : ''
-
-    let message = ''
-    if (customTemplate && customTemplate.trim()) {
-      message = customTemplate
-        // [0.0.1358] {numero_ps} ANTES de {numero} (mesma regra do builder
-        // compartilhado); {colaborador} e {prazo} também resolvidos — o dizeres
-        // do banco usa os três e saíam CRUS como "{numero_ps}"/"{colaborador}".
-        .replace(/\{numero_ps\}/g, proposalRefLabel)
-        .replace(/\{numero\}/g, orderNum)
-        .replace(/\{cliente\}/g, clientName)
-        .replace(/\{total\}/g, totalFormatted)
-        .replace(/\{vendedor\}/g, sellerName)
-        .replace(/\{colaborador\}/g, sellerName)
-        .replace(/\{prazo\}/g, formattedDeadline)
-        .replace(/\{item\}/g, firstItem)
-        .replace(/\{itens\}/g, itemsText.trim())
-        .replace(/\{link\}/g, publicLink)
-      // [0.0.1358] Link público no rodapé também com template personalizado —
-      // antes só o caminho padrão o anexava e a OS saía sem link.
-      if (publicLink && !message.includes(publicLink)) {
-        message += `\n\n🔗 Acompanhe sua OS: ${publicLink}`
-      }
-    } else {
-      const term = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
-      message =
-        `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Condição de Pagamento: *${term}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${sellerName}* · MRT Busmar Corte e Dobra` +
-        (publicLink ? `\n\n🔗 Acompanhe sua OS: ${publicLink}` : '')
-    }
-
-    // [0.0.1400] Assinatura textual do colaborador logado (nome, ramal, celular,
-    // empresa) anexada ao FIM do corpo — mesmo padrão da PS
-    if (signatureText && signatureText.trim()) {
-      message += `\n\n${signatureText.trim()}`
-    }
-
-    // [0.0.958] Corpo do WhatsApp da finalização da OS passa pelo sanitizador
-    // (mesmo tratamento do envio de NF no Financeiro): remove URLs cruas de
-    // imagem/backend, preserva /nota/…, /os/…, PDFs, mapas e wa.me.
-    const cleanMessage = sanitizeWhatsAppBody(message)
-    return `https://wa.me/${phone}?text=${encodeURIComponent(cleanMessage)}`
+    return buildOrderFinishedWhatsAppUrlShared(order, client, {
+      collaboratorName: sellerName,
+      customTemplate,
+      overridePhone,
+      signatureText,
+      publicLink: publicLink || undefined,
+    })
   }
 
+  // [0.0.1416] DELEGAÇÃO ao builder OFICIAL (buildOrderFinishedMailtoUrl em
+  // serviceOrders.ts) — mesmos motivos do WhatsApp acima (placeholders
+  // case-insensitive + letras mistas + linha órfã da PS). overrideEmail é
+  // injetado via cópia do cliente (purchase_email é a 1ª preferência do builder).
   const buildOrderFinishedMailtoUrl = async (
     order: ServiceOrderModel | any,
     client: ClientModel | undefined,
     sellerName: string,
     customTemplate?: string,
     overrideEmail?: string,
-    // [0.0.1400] Assinatura textual do colaborador logado anexada ao fim do corpo
     signatureText?: string,
   ): Promise<string | null> => {
-    const email =
-      overrideEmail ||
-      client?.purchase_email ||
-      client?.finance_email ||
-      client?.invoice_email ||
-      client?.email ||
-      ''
-    if (!email) return null
-
-    const orderNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
-    const clientName = client?.trade_name || client?.name || 'Prezado(a) Cliente'
-    const totalFormatted = formatCurrencyBRL(Number(order.total) || 0)
-    const formattedDeadline = (order as any).execution_deadline
-      ? String((order as any).execution_deadline)
-      : (order as any).due_date
-        ? new Date((order as any).due_date).toLocaleDateString('pt-BR', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          })
-        : 'Disponível imediatamente'
-
+    const clientForMail = overrideEmail
+      ? ({ ...(client || {}), purchase_email: overrideEmail } as ClientModel)
+      : client
     const publicLink = await resolveOrderPublicLink(order)
-
-    const subject = `OS ${orderNum} Pronta / Finalizada — MRT Busmar Corte e Dobra`
-    const term = displayPaymentTermLabel(order.payment_term || 'À VISTA INTEGRAL').toUpperCase()
-
-    // [0.0.1006] Mesmos itens (descrição/QTD/UNIT/TOTAL) no corpo do E-MAIL da OS
-    const mailItems = Array.isArray((order as any).items) ? (order as any).items : []
-    const mailItemsText =
-      mailItems.length > 0
-        ? '\nItens / Serviços:\n' +
-          mailItems
-            .map((it: any, idx: number) => {
-              const num = String(idx + 1).padStart(2, '0')
-              const desc = String(it?.name || it?.description || 'Item').trim()
-              const qty = Number(it?.quantity) > 0 ? Number(it.quantity) : 1
-              const unit = Number(it?.unitPrice) || 0
-              const sub = Number(it?.subtotal) || qty * unit
-              return `  ${num}. ${desc} — QTD: ${qty} · UNIT: ${formatCurrencyBRL(unit)} · TOTAL: ${formatCurrencyBRL(sub)}`
-            })
-            .join('\n') +
-          '\n'
-        : ''
-
-    // [0.0.1358] {numero_ps} no e-mail: mesma fonte/regra do builder compartilhado
-    // (serviceOrders.ts) e do builder do WhatsApp acima — ref_proposal_number com
-    // fallback no description do espelho PS→OS; sem proposta, sai vazio (a linha do
-    // template some) em vez de marcador cru.
-    let refProposalRaw = String((order as any).ref_proposal_number || '').trim()
-    if (!refProposalRaw) {
-      const descMatch = String((order as any).description || '').match(
-        /Prop\.?\s*Serv\.?\s*n?[ºo°]?\s*(\d+\s*\/\s*\d{2,4})/i,
-      )
-      if (descMatch) refProposalRaw = descMatch[1].replace(/\s+/g, '')
-    }
-    const refProposalMatch = refProposalRaw.match(/(\d+)\s*\/\s*(\d{2,4})/)
-    const proposalRefLabel = refProposalMatch
-      ? `PS nº ${refProposalMatch[1]}/${refProposalMatch[2]}`
-      : refProposalRaw
-
-    let body = `Olá, ${clientName},\n\nSua Ordem de Serviço ${orderNum} foi concluída com sucesso na MRT Busmar Corte e Dobra RJ.\n\nResumo da Ordem de Serviço:\n- Número: ${orderNum}\n- Valor Total: ${totalFormatted}\n- Condição de Pagamento: ${term}\n- Status: Pronta / Finalizada\n${mailItemsText}\nSeus materiais estão liberados para faturamento e expedição.`
-    if (customTemplate && customTemplate.trim()) {
-      body = customTemplate
-        // [0.0.1358] Mesmos marcadores do WhatsApp: {numero_ps} antes de
-        // {numero}, {colaborador} e {prazo} resolvidos (saiam crus no e-mail).
-        .replace(/\{numero_ps\}/g, proposalRefLabel)
-        .replace(/\{numero\}/g, orderNum)
-        .replace(/\{cliente\}/g, clientName)
-        .replace(/\{total\}/g, totalFormatted)
-        .replace(/\{vendedor\}/g, sellerName)
-        .replace(/\{colaborador\}/g, sellerName)
-        .replace(/\{prazo\}/g, formattedDeadline)
-        .replace(/\{itens\}/gi, mailItemsText.trim())
-        .replace(/\{link\}/g, publicLink)
-    }
-    body =
-      body +
-      (publicLink ? `\n\nAcompanhe sua OS pelo link: ${publicLink}` : '') +
-      // [0.0.1400] Assinatura textual do colaborador logado (nome, ramal, celular,
-      // empresa); sem assinatura carregada mantém o encerramento fixo antigo
-      (signatureText && signatureText.trim()
-        ? `\n\n${signatureText.trim()}`
-        : `\n\nAtenciosamente,\n${sellerName}\nMRT Busmar Corte e Dobra RJ`)
-
-    return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    return buildOrderFinishedMailtoUrlShared(
+      order,
+      clientForMail,
+      sellerName,
+      customTemplate,
+      undefined,
+      undefined,
+      publicLink || undefined,
+      signatureText,
+    )
   }
-
   // Monta a OS corrente (rascunho do formulário) para uso nos envios
   const buildCurrentOrderForSend = (): ServiceOrderModel => {
     const client = selectedClient || orderRecord?.expand?.client
