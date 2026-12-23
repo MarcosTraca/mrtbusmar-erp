@@ -1356,27 +1356,16 @@ export default function OrdensServico() {
     const urlObj = new URL(mailtoUrl)
     const subject = urlObj.searchParams.get('subject') || ''
     const body = (urlObj.searchParams.get('body') || '').replace(/\*/g, '')
-    // [0.0.1405] Corpo em HTML rico (logo + QR Code da assinatura) copiado para a
-    // área de transferência. Com o HTML na área, o mailto abre com o CORPO VAZIO
-    // (só assunto): o usuário cola UMA única vez com Ctrl+V e a mensagem não
-    // duplica no Outlook. Sem HTML copiado, mantém o comportamento antigo. [0.0.1406]
-    const { copySignatureEmailHtml } = await import('@/lib/emailSignature')
-    const htmlCopied = await copySignatureEmailHtml(body, user)
-    toast({
-      title: htmlCopied
-        ? 'Corpo do e-mail com logo e QR Code copiado'
-        : 'Corpo do e-mail copiado (sem imagens)',
-      description: htmlCopied
-        ? 'Abra o e-mail que abriu e dê Ctrl+V no corpo para colar a mensagem com a logo, o QR Code e a assinatura — uma única vez, sem duplicar.'
-        : 'Não foi possível copiar a versão com imagens — o cliente de e-mail abre com o corpo em texto.',
-      variant: htmlCopied ? 'default' : 'destructive',
-    })
+    // [0.0.1407] O mailto volta a abrir SEMPRE com o corpo completo (texto +
+    // link público + assinatura). A cópia automática do HTML rico foi removida:
+    // com o corpo já no mailto, o Ctrl+V não é mais necessário e a mensagem
+    // não duplica nem perde o link público.
     const targetEmail = (recipientOverride || '').trim() || urlObj.pathname
     const ccSuffix =
       ccList && ccList.length
         ? `,${ccList.filter((e) => e.toLowerCase() !== targetEmail.toLowerCase()).join(',')}`
         : ''
-    openEmailComposer(clientOption, `${targetEmail}${ccSuffix}`, subject, htmlCopied ? '' : body)
+    openEmailComposer(clientOption, `${targetEmail}${ccSuffix}`, subject, body)
   }
 
   const executeSendEmail = async (
