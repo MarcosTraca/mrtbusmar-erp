@@ -1,8 +1,7 @@
-import pb from '@/lib/pocketbase/client'
-import type { RecordModel } from 'pocketbase'
 import {
   getCompanyProfile,
-  getCompanyLogoUrl,
+  getSignatureLogoUrl,
+  getSignatureQrUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
 import type { SellerModel } from '@/services/sellers'
@@ -51,19 +50,6 @@ export const EMAIL_SIGNATURE_DEFAULTS = {
   qr_caption: 'Aponte a câmera e fale conosco pelo WhatsApp',
 }
 
-function fileUrl(
-  profile: CompanyProfileModel | null | undefined,
-  fieldName: string | undefined,
-): string | null {
-  if (!profile || !fieldName || !profile.id) return null
-  const rec = {
-    ...profile,
-    collectionName: profile.collectionName || 'company_profile',
-    collectionId: profile.collectionId || 'pbc_3477691722',
-  }
-  return pb.files.getURL(rec as RecordModel, fieldName)
-}
-
 function formatPhoneDisplay(value?: string | null): string {
   const digits = String(value || '').replace(/\D/g, '')
   if (!digits) return ''
@@ -98,11 +84,10 @@ export function buildSignatureCompanyData(
   if (hood || cityState) addressParts.push([hood, cityState].filter(Boolean).join(' - '))
 
   return {
-    logoUrl:
-      fileUrl(profile, profile?.sig_logo) ||
-      fileUrl(profile, profile?.logo) ||
-      getCompanyLogoUrl(profile ?? null),
-    qrUrl: fileUrl(profile, profile?.sig_qrcode),
+    // [0.0.1409] URLs absolutas no host do BACKEND (getSignature* já caem na logo
+    // normal da empresa quando sig_logo está vazio — fallback mantido)
+    logoUrl: getSignatureLogoUrl(profile ?? null),
+    qrUrl: getSignatureQrUrl(profile ?? null),
     companyName: (profile?.trade_name || profile?.legal_name || 'MRT Busmar').trim(),
     phonesLine,
     email: (profile?.email || '').trim(),
@@ -111,7 +96,10 @@ export function buildSignatureCompanyData(
     footerEnvironmental:
       (profile?.sig_footer_environmental || '').trim() ||
       EMAIL_SIGNATURE_DEFAULTS.footer_environmental,
+    // [0.0.1409] campo REAL do banco é sig_footer_confidentiality (Minha Empresa);
+    // sig_footer_confidential permanece como fallback/alias antigo
     footerConfidential:
+      (profile?.sig_footer_confidentiality || '').trim() ||
       (profile?.sig_footer_confidential || '').trim() ||
       EMAIL_SIGNATURE_DEFAULTS.footer_confidential,
     whatsappMessage: (profile?.sig_whatsapp_message || '').trim(),

@@ -103,9 +103,10 @@ export function MinhaEmpresa() {
           setPickupHours(p.pickup_hours || '')
           setGoogleReviewUrl(p.google_review_url || '')
 
-          // [0.0.1401] Assinatura de e-mail
+          // [0.0.1401/0.0.1409] Assinatura de e-mail — a coluna REAL do banco é
+          // sig_footer_confidentiality (sig_footer_confidential = alias legado)
           setSigFooterEnvironmental(p.sig_footer_environmental || '')
-          setSigFooterConfidential(p.sig_footer_confidential || '')
+          setSigFooterConfidential(p.sig_footer_confidentiality || p.sig_footer_confidential || '')
           setSigLogoPreview(getSignatureLogoUrl(p))
           setSigQrPreview(getSignatureQrUrl(p))
 
@@ -288,7 +289,8 @@ export function MinhaEmpresa() {
         // [0.0.1401] Assinatura de e-mail (sig_whatsapp_message saiu da tela em 0.0.1404 —
         // não é mais regravado aqui, preservando o valor atual do banco)
         sig_footer_environmental: sigFooterEnvironmental.trim(),
-        sig_footer_confidential: sigFooterConfidential.trim(),
+        // [0.0.1409] grava na coluna REAL do banco
+        sig_footer_confidentiality: sigFooterConfidential.trim(),
       }
 
       // Remoção de logo/QR da assinatura: PocketBase limpa o campo quando

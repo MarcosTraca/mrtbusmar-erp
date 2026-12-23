@@ -35,7 +35,32 @@ export interface CompanyProfileModel extends RecordModel {
   sig_qrcode?: string
   sig_whatsapp_message?: string
   sig_footer_environmental?: string
+  /** [0.0.1409] Campo real gravado pela tela Minha Empresa (o alias antigo fica como fallback) */
+  sig_footer_confidentiality?: string
   sig_footer_confidential?: string
+}
+
+/**
+ * [0.0.1409] Torna a URL de arquivo do PocketBase ABSOLUTA no host do BACKEND:
+ * pb.files.getURL pode devolver caminho relativo (/api/files/...) quando a
+ * baseUrl do cliente é relativa, e o Outlook não carrega imagem relativa em
+ * e-mail colado (Ctrl+V). O host correto é o do BACKEND (VITE_POCKETBASE_URL) —
+ * o frontend é estático e não serve /api (mesma lição do og:image 0.0.1372).
+ */
+export function toAbsolutePocketFileUrl(url: string | null): string | null {
+  if (!url) return null
+  if (/^(https?:)?\/\//i.test(url) || /^(data|blob):/i.test(url)) return url
+  let base = ''
+  try {
+    base = String(import.meta.env.VITE_POCKETBASE_URL || '')
+      .trim()
+      .replace(/\/+$/, '')
+  } catch (_) {
+    /* segue p/ fallback */
+  }
+  if (!base && typeof window !== 'undefined') base = window.location.origin
+  if (!base) return url
+  return url.startsWith('/') ? `${base}${url}` : `${base}/${url}`
 }
 
 /** Link fixo usado como fallback quando o campo da empresa está vazio (0.0.1086) */
@@ -107,34 +132,46 @@ export async function saveCompanyProfile(
   return saved
 }
 
+/**
+ * [0.0.1409] URL de arquivo do PocketBase ABSOLUTA no host do BACKEND, montada
+ * direto de record id + filename (mesma técnica do og:image 0.0.1372) — não
+ * depende da baseUrl do cliente PocketBase, que pode sair relativa ou apontar
+ * para o host estático do frontend (onde /api/files NÃO responde).
+ */
+function pocketFileUrl(
+  profile: CompanyProfileModel | null | undefined,
+  filename: string | undefined,
+): string | null {
+  if (!profile || !filename || !profile.id) return null
+  return absolutePocketFileUrl(profile.id, filename, profile.collectionId || 'pbc_3477691722')
+}
+
 /** URL da logo da assinatura (sig_logo; null quando não configurada — 0.0.1395) */
 export function getSignatureLogoUrl(profile?: CompanyProfileModel | null): string | null {
-  if (!profile || !profile.sig_logo || !profile.id) return null
-  const rec = {
-    ...profile,
-    collectionName: profile.collectionName || 'company_profile',
-    collectionId: profile.collectionId || 'pbc_3477691722',
-  }
-  return pb.files.getURL(rec as any, profile.sig_logo)
+  // [0.0.1409] fallback mantido: sem sig_logo usa a logo normal da empresa
+  return pocketFileUrl(profile, profile?.sig_logo) || pocketFileUrl(profile, profile?.logo)
 }
 
 /** URL do QR Code da assinatura (sig_qrcode; null quando não configurado — 0.0.1395) */
 export function getSignatureQrUrl(profile?: CompanyProfileModel | null): string | null {
-  if (!profile || !profile.sig_qrcode || !profile.id) return null
-  const rec = {
-    ...profile,
-    collectionName: profile.collectionName || 'company_profile',
-    collectionId: profile.collectionId || 'pbc_3477691722',
-  }
-  return pb.files.getURL(rec as any, profile.sig_qrcode)
+  return pocketFileUrl(profile, profile?.sig_qrcode)
 }
 
 export function getCompanyLogoUrl(profile?: CompanyProfileModel | null): string | null {
-  if (!profile || !profile.logo || !profile.id) return null
-  const rec = {
-    ...profile,
-    collectionName: profile.collectionName || 'company_profile',
-    collectionId: profile.collectionId || 'pbc_3477691722',
-  }
-  return pb.files.getURL(rec as any, profile.logo)
+  return pocketFileUrl(profile, profile?.logo)
+}
+
+/** [0.0.1409] URL absoluta no host do BACKEND a partir do record+filename do PocketBase */
+export function absolutePocketFileUrl(
+  recordId: string,
+  filename: string,
+  collectionId = 'pbc_3477691722',
+): string {
+  const base = (String(import.meta.env.VITE_POCKETBASE_URL || '').trim() || '').replace(/\/+$/, '')
+  const origin =
+    base ||
+    (typeof window !== 'undefined'
+      ? window.location.origin
+      : 'https://mrt-busmar-app-344b9.shrd03-1.internal.goskip.dev')
+  return `${origin}/api/files/${collectionId}/${recordId}/${filename}`
 }
