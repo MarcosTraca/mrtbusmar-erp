@@ -1603,6 +1603,33 @@ export function buildOrderFinishedMessageBody(
       `Atenciosamente,\n*${toSentenceCaseValue(collaboratorName)}* · MRT Busmar\nLinha Vendas/Comercial: (21) 97993-0116`
   }
 
+  // [0.0.1417] "Acompanhe sua OS" logo ABAIXO do bloco Proposta/Ordem de serviço
+  // (relato do usuário com print: a linha saía no FIM da mensagem, depois dos
+  // horários). Montagem na MONTAGEM — o template 'os_finalizada_notificacao' em
+  // /dizeres NÃO é alterado. A linha entra logo após a ÚLTIMA ocorrência de
+  // "Ordem de serviço" (no template é a linha "Ordem de serviço: OS nº X/YY";
+  // a menção no texto corrido anterior é ignorada por varrer de baixo para
+  // cima). Sem o bloco no corpo, cai no fim como antes (fallback). Não duplica
+  // quando o template já trouxe {link}.
+  const linkLine =
+    publicLink && publicLink.trim() ? `🔗 Acompanhe sua OS: ${publicLink.trim()}` : ''
+  if (linkLine && !body.includes(publicLink!.trim())) {
+    const lines = body.split('\n')
+    let insertAt = -1
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (/ordem de servi/i.test(lines[i])) {
+        insertAt = i + 1
+        break
+      }
+    }
+    if (insertAt === -1) {
+      body += `\n\n${linkLine}`
+    } else {
+      lines.splice(insertAt, 0, linkLine)
+      body = lines.join('\n')
+    }
+  }
+
   // [0.0.1398] Assinatura textual do colaborador logado anexada ao fim do corpo
   // (antes dos blocos de horários/linha extra/link público)
   if (signatureBlock) {
@@ -1624,11 +1651,8 @@ export function buildOrderFinishedMessageBody(
     body += `\n\n${extraBodyLine.trim()}`
   }
 
-  // [0.0.1291] Link público da OS no rodapé da mensagem (a listagem resolve a URL
-  // com getOrderPublicUrl antes de montar o corpo — o template do banco não tem {link})
-  if (publicLink && publicLink.trim()) {
-    body += `\n\n🔗 Acompanhe sua OS: ${publicLink.trim()}`
-  }
+  // [0.0.1291 → 0.0.1417] O link público NÃO é mais anexado ao rodapé: entra
+  // logo após o bloco Proposta/Ordem de serviço (montagem lá em cima).
 
   if (attachedFiles && attachedFiles.length > 0) {
     body += `\n\n📎 *Arquivos e Desenhos Anexados (${attachedFiles.length}):*`

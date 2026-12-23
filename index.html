@@ -35,7 +35,7 @@
     <!-- [0.0.858] Detector de build obsoleto: versão publicada exposta no HTML
          (estático — sempre fresco na rede). O bundle em execução compara com a
          própria versão (src/version.ts) e recarrega UMA vez se estiver velho. -->
-    <meta name="app-version" content="0.0.1416" />
+    <meta name="app-version" content="0.0.1417" />
     <!-- [0.0.859] version.txt estático (mesma versão) — é a fonte principal do
          detector de build obsoleto (src/lib/buildVersion.ts), lida com
          cache:'no-store' para sempre refletir o deploy publicado. -->
@@ -45,13 +45,18 @@
          o reload podia receber o PRÓPRIO index.html do cache de disco e o
          usuário ficava preso na versão velha para sempre (relato 0.0.877). -->
     <!-- Open Graph / Redes Sociais -->
-    <meta property="og:title" content="MRT Busmar ERP" />
+    <!-- [0.0.1417] Cartão do WhatsApp com os DADOS da MRT Busmar (não mais
+         "MRT Busmar ERP"): título/descrição institucionais e og:url no site
+         oficial. og:image segue a thumb 600x600 SEM `f` (contain, logo
+         inteira) no host do BACKEND — notas 0.0.1365–0.0.1373. -->
+    <meta property="og:title" content="MRT Busmar — Corte e Dobra de Chapas" />
     <meta
       property="og:description"
-      content="ERP da MRT Busmar — Corte e Dobra de Chapas, Rio de Janeiro"
+      content="MRT Busmar Ind. com. e Serviços Ltda — Corte e Dobra de Chapas · Rio de Janeiro · Tel. (21) 3452-8770 · mrtbusmar.com.br"
     />
+    <meta property="og:site_name" content="MRT Busmar" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://mrt-busmar-app-344b9.goskip.app/" />
+    <meta property="og:url" content="https://mrtbusmar.com.br/" />
     <!-- 0.0.1365: og:image = LOGO REAL da MRT (registro fixo do company_profile,
          rlbma1hgosgeh39) em miniatura gerada pelo próprio PocketBase — logo
          INTEIRA no quadro do cartão do WhatsApp. -->
@@ -73,6 +78,11 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:image"
+      content="https://mrt-busmar-app-344b9.shrd03-1.internal.goskip.dev/api/files/pbc_3477691722/rlbma1hgosgeh39/logo_mrt_0w93c87omy.jpg?thumb=600x600"
+    />
+    <!-- [0.0.1417] og:image:secure_url — alguns crawlers só aceitam a imagem por HTTPS explícito -->
+    <meta
+      property="og:image:secure_url"
       content="https://mrt-busmar-app-344b9.shrd03-1.internal.goskip.dev/api/files/pbc_3477691722/rlbma1hgosgeh39/logo_mrt_0w93c87omy.jpg?thumb=600x600"
     />
     <script>
