@@ -66,7 +66,6 @@ export interface ServiceOrderModel extends RecordModel {
   responsible?: string
   responsible_user?: string
   due_date?: string
->>>>>>>
   delivered_at?: string
   notes?: string
 
