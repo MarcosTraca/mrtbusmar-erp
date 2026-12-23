@@ -5763,8 +5763,10 @@ export default function PropostaForm() {
       </div>
 
       {/* CABEÇALHO DA PÁGINA — Gradiente Azul Oficial MRT Busmar #2070A0 (padrão das demais telas) */}
+      {/* [0.0.1413] Cabeçalho FIXO: acompanha a rolagem da página (sticky) com sombra
+          reforçada enquanto colado — só o conteúdo abaixo dele rola. */}
       <div
-        className="rounded-2xl p-4 sm:p-5 shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40 print:hidden"
+        className="sticky top-2 z-30 rounded-2xl p-4 sm:p-5 shadow-[0_6px_24px_rgba(32,112,160,0.2)] border border-[#2070A0]/40 print:hidden"
         style={{
           background: 'linear-gradient(135deg, #2070A0 0%, #1B5E86 55%, #154C6D 100%)',
           color: '#FFFFFF',
