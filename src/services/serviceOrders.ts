@@ -10,6 +10,7 @@ import {
   parseProposalInstallments,
 } from './serviceProposals'
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
+import { toSentenceCaseTemplate } from '@/lib/sentenceCase'
 import type { AttachmentRecordRef } from '@/lib/attachmentFileResolve'
 import { enrichAttachmentsWithResolvedFiles } from '@/lib/attachmentFileResolve'
 import type { OsItemWithdrawal } from '@/lib/osItemWithdrawal'
@@ -65,6 +66,7 @@ export interface ServiceOrderModel extends RecordModel {
   responsible?: string
   responsible_user?: string
   due_date?: string
+>>>>>>>
   delivered_at?: string
   notes?: string
 
@@ -1546,7 +1548,11 @@ export function buildOrderFinishedMessageBody(
 
   let body = ''
   if (customTemplate && customTemplate.trim()) {
-    body = customTemplate
+    // [0.0.1411] Letras mistas na MONTAGEM: o modelo (Notas do Sistema) pode estar
+    // gravado em MAIÚSCULAS — a mensagem sai em sentence case, com siglas (MRT,
+    // OS, PS, CNPJ...) e placeholders {numero}, {numero_ps}, {itens} etc.
+    // preservados. O texto do banco NÃO é alterado, só a saída.
+    body = toSentenceCaseTemplate(customTemplate)
       .replace(/{cliente}/g, clientName)
       // [0.0.1331] {numero_ps} ANTES de {numero}: devolve "PS nº X/YY" (ou vazio sem
       // proposta vinculada — nunca o número da OS com rótulo trocado)

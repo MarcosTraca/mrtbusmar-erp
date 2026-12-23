@@ -17,6 +17,7 @@ import {
 import { sanitizeWhatsAppBody } from '@/lib/whatsappMessageSanitizer'
 import type { AttachmentRecordRef } from '@/lib/attachmentFileResolve'
 import { enrichAttachmentsWithResolvedFiles } from '@/lib/attachmentFileResolve'
+import { toSentenceCaseTemplate } from '@/lib/sentenceCase'
 
 // [0.0.771] Normaliza a lista de formas de quitação (payment_modalities):
 // aceita string JSON, array ou valor único legado e devolve sempre string[] limpa.
@@ -3658,7 +3659,11 @@ export function buildProposalMessageBody(
     proposalTemplate = ''
   }
   if (proposalTemplate) {
-    let tpl = proposalTemplate
+    // [0.0.1411] Letras mistas na MONTAGEM: o modelo (Notas do Sistema) pode estar
+    // gravado em MAIÚSCULAS — a mensagem sai em sentence case, com siglas (MRT,
+    // OS, PS, CNPJ...) e placeholders {numero}, {total} etc. preservados.
+    // O texto do banco NÃO é alterado, só a saída.
+    let tpl = toSentenceCaseTemplate(proposalTemplate)
       .replace(/valor do material/gi, '')
       .replace(/material fornecido com certificado de qualidade de usina\.?/gi, '')
       .replace(/material fornecido com certificado de qualidade\.?/gi, '')
