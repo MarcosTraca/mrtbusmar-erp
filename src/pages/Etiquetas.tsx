@@ -2932,8 +2932,10 @@ export default function Etiquetas() {
                       onValueChange={(val: 'landscape' | 'portrait') =>
                         setConfig({
                           ...config,
-                          // 0.0.702: orientação é só seleção persistida — não
-                          // gira mais a imagem (LabelPrintSheet rotate90:false)
+                          // 0.0.702 → 0.0.1427: orientação é só seleção
+                          // persistida — não gira a imagem nem troca as
+                          // dimensões da folha (LabelPrintSheet rotate90:
+                          // false; quem gira no papel é o driver da térmica)
                           orientation: val,
                           rotation: 0,
                         })

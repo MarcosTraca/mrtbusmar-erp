@@ -89,13 +89,12 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const [measuredOffsetYInput, setMeasuredOffsetYInput] = useState<string>('14')
   const [isPrintingCalibration, setIsPrintingCalibration] = useState<boolean>(false)
   const [isCalibratingSheetActive, setIsCalibratingSheetActive] = useState<boolean>(false)
-  // 0.0.701 — Rotação 90° do conteúdo na imagem impressa (Elgin L42 Pro, papel
-  // 2×4" retrato): a etiqueta sai girada (legível girando a peça), ÚNICA rotação
-  // da cadeia — feita no RASTERIZADOR (rotateCanvas90 sobre o canvas final),
-  // nunca em CSS sobre a imagem. Sem toggle dedicado: a Orientação de Impressão
-  // (Horizontal/Vertical) é a FONTE ÚNICA — Horizontal = rotação 90° ligada,
-  // Vertical = sem rotação; o LabelPrintSheet casa @page/folha com a imagem
-  // lendo a MESMA orientação (config.orientation).
+  // 0.0.701 → 0.0.1427 — a Orientação de Impressão (Horizontal/Vertical) é
+  // seleção PERSISTIDA no modelo e não gira mais o conteúdo: na 0.0.1426 a
+  // pré-rotação do rasterizador casou com o giro automático do driver da
+  // L42 Pro Full e o texto saía DE LADO no papel (dupla rotação). Agora a
+  // imagem sai RETO (LabelPrintSheet rotate90:false) e quem gira, se
+  // necessário, é só o driver.
   const handleSetOrientation = (next: 'landscape' | 'portrait') => {
     setOrientation(next)
     setOrientationTouched(true)
@@ -304,9 +303,11 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
 
   // Configuração para impressão: se for OS com lista expandida, copies é 1 (já que a lista expandida já contém a contagem exata por item)
   // v0.0.675: Etiqueta térmica padrão MRT de 100 x 50 mm (paisagem), largura TOTAL da etiqueta com margens zeradas
-  // 0.0.702 — Para OS a orientação é estritamente landscape. A orientação NÃO
-  // gira mais a imagem nem troca a folha (LabelPrintSheet imprime a etiqueta
-  // como desenhada); é só a seleção H/V persistida no modelo.
+  // 0.0.702 → 0.0.1427 — Para OS a orientação é estritamente landscape. A
+  // orientação NÃO gira a imagem nem troca a folha (LabelPrintSheet imprime a
+  // etiqueta como desenhada, conteúdo RETO — a dupla rotação app+driver da
+  // 0.0.1426 deixava o texto de lado na L42 Pro Full); é só a seleção H/V
+  // persistida no modelo.
   const effectiveOrientation = targetType === 'os' ? 'landscape' : orientation
   // 0.0.1422 — Tamanho SEMPRE do modelo configurado em /etiquetas (fim do
   // 100×50 fixo para OS): o que sai no papel é o mesmo retângulo desenhado no
@@ -909,10 +910,15 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                     </div>
                   )}
 
-                  {/* Orientação de Impressão: Vertical / Horizontal */}
+                  {/* Orientação de Impressão: Vertical / Horizontal
+                      0.0.1427 — a seleção agora reflete o comportamento real:
+                      NÃO gira o conteúdo (LabelPrintSheet rotate90:false) nem
+                      troca as dimensões da folha — quem gira no papel é só o
+                      driver da térmica. Fica como preferência persistida no
+                      modelo, sem efeito sobre o desenho impresso. */}
                   <div>
                     <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
-                      Orientação de Impressão
+                      Orientação de Impressão (não gira o conteúdo)
                     </Label>
                     <div className="grid grid-cols-2 gap-1.5">
                       <button

@@ -18,13 +18,14 @@ import type { LabelCalibrationData } from '@/services/labelCalibration'
  * 5. Enquanto há pedido de impressão ativo injeta @page { size: ...; margin: 0 }
  *    para o navegador abrir no papel térmico correto.
  *
- * 0.0.702 — FOLHA = ETIQUETA COMO DESENHADA: a folha térmica usa as MESMAS
- * dimensões da etiqueta configurada (sheetW = width_mm, sheetH = height_mm) e
- * a imagem sai do rasterizador SEM giro (rotate90: false). Com a etiqueta
- * 100×50, o @page sai paisagem "100mm 50mm" e a prévia da caixa de impressão
- * do Chrome abre DEITADA, preenchendo a folha — igual à tela. A Orientação
- * H/V não troca mais as dimensões da folha nem gira a imagem (resolveRotate90
- * aposentada: sempre false).
+ * 0.0.702 → 0.0.1427 — FOLHA = ETIQUETA COMO DESENHADA: a folha térmica usa as
+ * MESMAS dimensões da etiqueta configurada (sheetW = width_mm, sheetH =
+ * height_mm) e a imagem sai do rasterizador SEM giro (rotate90: false — a
+ * pré-rotação da 0.0.1426 causava DUPLA rotação com o driver da L42 Pro Full,
+ * que gira o que recebe deitado; o texto saía DE LADO no papel). Com a
+ * etiqueta 100×50, o @page sai paisagem "100mm 50mm" e a prévia da caixa de
+ * impressão do Chrome abre DEITADA, preenchendo a folha — igual à tela. A
+ * Orientação H/V não troca as dimensões da folha nem gira a imagem.
  *
  * 0.0.1424 — A PÁGINA PEDIDA AO DRIVER É A ETIQUETA, NUNCA A4 NEM O PAPEL DO
  * DRIVER: o relato (print da caixa de impressão do Edge) mostrava a etiqueta
@@ -47,6 +48,18 @@ import type { LabelCalibrationData } from '@/services/labelCalibration'
  * etiqueta física de 100×50 colada, o texto fica DE PÉ correndo no sentido do
  * comprimento. A pré-visualização da TELA continua intocada (o giro só existe
  * dentro da sessão de impressão — rasterização do print + @page).
+ *
+ * 0.0.1427 — FIM DA DUPLA ROTAÇÃO + MARGEM DE SEGURANÇA (relato com fotos da
+ * L42 Pro Full): a etiqueta saía DE LADO no papel — o driver da L42 gira
+ * NOVAMENTE o que recebe girado (dupla rotação) — e as linhas cortavam na
+ * borda direita ("MRT BUSMAR IP", "MACLEIXO SOLUC"): a área imprimível da
+ * L42 é MENOR que a etiqueta física (~2–3 mm por borda). Agora:
+ * 1. o app NÃO pré-gira mais nada (rotate90 sempre false): a folha volta a
+ *    ter as dimensões da etiqueta como desenhada e o conteúdo sai RETO —
+ *    quem gira é só o driver, na orientação dele;
+ * 2. o rasterizador (options.safeMarginMm) encolhe o desenho para dentro da
+ *    área imprimível com margem de segurança nas 4 bordas — nada mais corta
+ *    na borda direita.
  *
  * v0.0.685 — CORREÇÃO DO TRAVAMENTO ("preparando a impressão" e nunca abre):
  * o efeito de disparo chamava setPrintRequested(false) ANTES do window.print().
@@ -86,10 +99,23 @@ const IMAGE_LOAD_TIMEOUT_MS = 8000
 /** Se o afterprint não vier (bug/extensão/impressão silenciosa), libera o botão */
 const AFTER_PRINT_FALLBACK_MS = 60000
 
-/** 0.0.702 — APOSENTADA: a rotação 90° da imagem impressa não existe mais; a
- *  folha térmica segue a etiqueta COMO DESENHADA (100×50 deitado). Mantida
- *  apenas por compatibilidade de imports (nunca quebrar o tsc) — SEMPRE false.
- *  Ignora qualquer config.orientation: nada gira a imagem nem troca a folha. */
+/**
+ * 0.0.1427 — MARGEM DE SEGURANÇA da área imprimível (Elgin L42 Pro Full):
+ * a área imprimível da L42 é MENOR que a etiqueta física — as linhas cortavam
+ * ~2–3 mm na borda direita ("MRT BUSMAR IP" em vez de "... LTDA"). O
+ * rasterizador encosta o desenho nas bordas lógicas da etiqueta; aqui ele
+ * passa a encolher tudo 3 mm por borda para dentro (clamp garantido no
+ * rasterizador), SEM depender da calibração (que está neutra e continua
+ * aplicada por cima, para compensação real da impressora).
+ */
+const THERMAL_SAFE_MARGIN_MM = 3
+
+/** 0.0.702 → 0.0.1427 — APOSENTADA em definitivo: a rotação 90° da imagem
+ *  impressa NÃO EXISTE mais (a dupla rotação do driver da L42 Pro Full deixava
+ *  o texto de lado no papel). A folha térmica segue a etiqueta COMO DESENHADA
+ *  e quem gira no fim é só o driver, na orientação dele. Mantida apenas por
+ *  compatibilidade de imports (nunca quebrar o tsc) — SEMPRE false. Ignora
+ *  qualquer config.orientation: nada gira a imagem nem troca a folha. */
 export function resolveRotate90(
   _config?: { orientation?: string; [key: string]: any } | null,
 ): boolean {
@@ -108,10 +134,11 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   printRequestSeq,
   onAfterPrint,
 }) => {
-  // 0.0.1426 — SESSÃO DE IMPRESSÃO: o pai pede impressão direta (printRequestSeq)
-  // e o rasterizador devolve as imagens JÁ giradas 90° (retrato 50×100 mm),
-  // casadas com a @page em retrato deste componente. A rasterização SEM giro
-  // continua existindo para miniatura/prévia da tela — nunca para o papel.
+  // 0.0.1426 → 0.0.1427 — SESSÃO DE IMPRESSÃO: o pai pede impressão direta
+  // (printRequestSeq) e o rasterizador devolve as imagens SEM GIRO (a dupla
+  // rotação do driver da L42 deixava o texto de lado). A folha térmica tem as
+  // MESMAS dimensões da etiqueta desenhada e o conteúdo sai RETO — quem gira,
+  // se precisar, é só o driver.
   const [imageUrls, setImageUrls] = useState<string[]>([])
   const [ready, setReady] = useState(false)
   const [imagesLoaded, setImagesLoaded] = useState(0)
@@ -129,16 +156,13 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     rasterizingRef.current = onRasterizing
   }, [onRasterizing])
 
-  // 0.0.702 → 0.0.1426 — a folha segue a etiqueta, mas a PÁGINA de impressão
-  // térmica sai em RETRATO: para etiqueta deitada (width > height, ex. 100×50)
-  // as dimensões da @page são TROCADAS (50 largura × 100 altura) e o conteúdo
-  // vai girado 90° (rasterizador), para o driver não girar nada. Etiqueta
-  // já-em-retrato (height >= width) passa direto, sem troca nem giro.
-  const wMm = Number(config?.width_mm) || 100
-  const hMm = Number(config?.height_mm) || 50
-  const needsRotatedPrint = wMm > hMm
-  const sheetW = needsRotatedPrint ? hMm : wMm
-  const sheetH = needsRotatedPrint ? wMm : hMm
+  // 0.0.702 → 0.0.1427 — a folha segue a etiqueta COMO DESENHADA, sem trocar
+  // dimensões e sem giro (a dupla rotação — app + driver — deixava o texto de
+  // lado na L42 Pro Full). O driver recebe o conteúdo reto e aplica a
+  // orientação dele por cima; a margem de segurança do rasterizador protege a
+  // área imprimível.
+  const sheetW = Number(config?.width_mm) || 100
+  const sheetH = Number(config?.height_mm) || 50
 
   const doRasterize = useCallback(async () => {
     const mySeq = ++seqRef.current
@@ -153,10 +177,14 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
         calibration: calibration || undefined,
         skipCalibration: !!skipCalibration,
         companyLogoUrl: companyLogoUrl || undefined,
-        // 0.0.1426: conteúdo entregue JÁ girado 90° anti-horário — casado com a
-        // @page em RETRATO do efeito de impressão (dimensões trocadas). O driver
-        // da térmica recebe a orientação que espera e não gira nada.
-        rotate90: needsRotatedPrint,
+        // 0.0.1427: conteúdo entregue RETO (fim da dupla rotação com o driver
+        // da L42 Pro Full) e DENTRO da área imprimível: margem de segurança de
+        // 3 mm nas 4 bordas encolhe o desenho sem depender da calibração.
+        rotate90: false,
+        // 0.0.1427: margem de segurança — o desenho sai encolhido 3 mm por
+        // borda para dentro da área imprimível da térmica (nada corta na
+        // borda direita). Aplicada SÓ nesta sessão de impressão.
+        safeMarginMm: THERMAL_SAFE_MARGIN_MM,
       })
 
       if (seqRef.current !== mySeq) return
@@ -202,9 +230,9 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     setPrintRequested(true)
   }, [printRequestSeq])
 
-  // 0.0.1426 — RE-RASTERIZA NO PEDIDO: o rasterizador roda só 1× (montagem do
-  // pai/preview); se o papel mudar depois (rotação entra/sai), um printRequestSeq
-  // novo re-rasteriza com o rotate90 atual antes de disparar o print.
+  // 0.0.1426 → 0.0.1427 — RE-RASTERIZA NO PEDIDO: o rasterizador roda só 1×
+  // (montagem do pai/preview); um printRequestSeq novo re-rasteriza antes de
+  // disparar o print (sem rotate90 — o giro do app foi aposentado).
   useEffect(() => {
     if (!printRequestSeq) return
     doRasterize()
@@ -241,9 +269,8 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   // Redes de segurança: 8s força o disparo com o que estiver montado (nunca
   useEffect(() => {
     if (!printRequested) return
-    // 0.0.1426 — PÁGINA EM RETRATO: dimensões TROCADAS da etiqueta deitada
-    // (50 largura × 100 altura na 100×50) — o driver térmico recebe a folha na
-    // orientação da mídia e o conteúdo já vem girado do rasterizador.
+    // 0.0.1427 — PÁGINA = ETIQUETA COMO DESENHADA (fim do retrato trocado):
+    // o conteúdo sai RETO (sem giro do app) — quem gira é só o driver.
     const pageW = sheetW
     const pageH = sheetH
     const style = document.createElement('style')
@@ -298,12 +325,13 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     return null
   }
 
-  // 0.0.702 → 0.0.1426 — FOLHA TÉRMICA = ETIQUETA, PÁGINA EM RETRATO: o <img>
-  // NÃO aplica rotação CSS (o giro veio do rasterizador) e é renderizado nas
-  // dimensões da FOLHA — TROCADAS para etiqueta deitada (retrato 50×100 mm na
-  // 100×50), uma página por etiqueta (page-break após cada uma) — em resolução
-  // máxima (max-width/height none; NUNCA object-fit: cover, que reescala/corta).
-  // A pré-visualização da TELA NÃO PASSA POR AQUI.
+  // 0.0.702 → 0.0.1427 — FOLHA TÉRMICA = ETIQUETA COMO DESENHADA (sem trocar
+  // dimensões, sem giro CSS e sem giro no rasterizador): o <img> é renderizado
+  // no tamanho exato da etiqueta, uma página por etiqueta (page-break após
+  // cada uma) — em resolução máxima (max-width/height none; NUNCA
+  // object-fit: cover, que reescala/corta). O conteúdo sai RETO no papel;
+  // a margem de segurança do rasterizador mantém tudo dentro da área
+  // imprimível da L42. A pré-visualização da TELA NÃO PASSA POR AQUI.
   return createPortal(
     <div className="label-print-root" aria-hidden="true">
       {imageUrls.map((url, i) => (
@@ -312,14 +340,14 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           src={url}
           alt={`Etiqueta ${i + 1}`}
           style={{
-            // 0.0.1426 — FÍSICO EM MM (tamanho exato no papel): a folha sai em
-            // RETRATO com as dimensões trocadas (50×100 na etiqueta 100×50) e a
-            // imagem do rasterizador JÁ VEIO girada 90° anti-horário — casadas.
-            // A imagem de ~300 DPI é reduzida pelo driver com suavização — sem
-            // 'pixelated' e sem object-fit: cover (que cortaria/reescalada).
-            // O CSS injetado durante a sessão de impressão (efeito acima) fixa
-            // o MESMO tamanho com !important — aqui é o valor base, igual, para
-            // a prévia do layout antes do disparo.
+            // 0.0.1427 — FÍSICO EM MM (tamanho exato da etiqueta no papel): a
+            // imagem do rasterizador vem SEM GIRO (conteúdo reto, 0.0.1427) e
+            // com a margem de segurança já embutida. A imagem de ~300 DPI é
+            // reduzida pelo driver com suavização — sem 'pixelated' e sem
+            // object-fit: cover (que cortaria/reescalada). O CSS injetado
+            // durante a sessão de impressão (efeito acima) fixa o MESMO
+            // tamanho com !important — aqui é o valor base, igual, para a
+            // prévia do layout antes do disparo.
             width: `${sheetW}mm`,
             height: `${sheetH}mm`,
             maxWidth: 'none',

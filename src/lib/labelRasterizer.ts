@@ -22,6 +22,11 @@ import { rotateCanvas90 } from './labelRotation'
  *   com a escala salva pela régua) — texto vazava da caixa e se sobrepunha,
  *   mesmo com o clamp de 0.0.1420. Agora medir = renderizar, e o clamp mantém
  *   tudo dentro da etiqueta (a escala nunca amplia o conteúdo para fora).
+ * - 0.0.1427: MARGEM DE SEGURANÇA da área imprimível (option safeMarginMm) —
+ *   encolhe TODO o desenho (fonte acompanha) para dentro da etiqueta, com
+ *   margem em mm nas 4 bordas, para a área imprimível da térmica (Elgin L42
+ *   Pro Full) que é MENOR que a etiqueta física. Somente no caminho de
+ *   impressão (LabelPrintSheet); a miniatura/preview continua sem margem.
  * - Aguarda document.fonts.ready antes de desenhar (evita folha em branco).
  * - Auto-ajusta o tamanho da fonte para o texto caber COMPLETO na caixa
  *   (reduz gradualmente, sem truncar).
@@ -175,6 +180,36 @@ function getCalibrationGeometry(
   const oy = clampRange(Number(cal.offset_y_mm) || 0, -10, 10)
   if (sx === 1 && sy === 1 && !ox && !oy) return null
   return { sx, sy, ox, oy }
+}
+
+/**
+ * 0.0.1427 — MARGEM DE SEGURANÇA DA ÁREA IMPRIMÍVEL (Elgin L42 Pro Full):
+ * a área imprimível da térmica é MENOR que a etiqueta física (linhas cortavam
+ * ~2–3 mm na borda direita). Encolhe TODO o desenho por um fator uniforme
+ * s = (dimensão − 2·margem)/dimensão e empurra a origem para dentro: a caixa
+ * (0,0)-(W,H) da etiqueta passa a ocupar exatamente (margem, margem)-
+ * (W−margem, H−margem). A fonte acompanha (mesma proporção), então nada
+ * corta — em nenhuma borda. Independente da calibração (aplicada antes, e o
+ * padrão dela é neutro). Coordenadas em mm, mesma linguagem da calibração.
+ */
+export const LABEL_THERMAL_SAFE_MARGIN_MM = 3
+
+function applySafeMarginGeometry(
+  el: RasterizerLabelElement,
+  s: { x: number; y: number },
+  marginMm: number,
+): RasterizerLabelElement {
+  const out: RasterizerLabelElement = {
+    ...el,
+    x_mm: (Number(el.x_mm) || 0) * s.x + marginMm,
+    y_mm: (Number(el.y_mm) || 0) * s.y + marginMm,
+    width_mm: (Number(el.width_mm) || 0) * s.x,
+    height_mm: (Number(el.height_mm) || 0) * s.y,
+  }
+  if (el.type === 'text' || el.type === 'barcode') {
+    if (el.fontSize !== undefined) out.fontSize = (Number(el.fontSize) || 0) * s.y
+  }
+  return out
 }
 
 function applyCalibrationGeometry(
@@ -622,11 +657,24 @@ export async function rasterizeLabelToCanvas(
      * 0.0.1426 — Rotaciona o conteúdo 90° ANTI-HORÁRIO na própria imagem
      * (Elgin L42 Pro Full). A etiqueta continua sendo desenhada em paisagem
      * 100×50 (800×400 dots de base); o canvas DEVOLVIDO sai em retrato
-     * (1480×2960 px = 50×100 mm no papel, já com o supersampling). usado
-     * SOMENTE na sessão de impressão térmica — pré-visualização da tela NUNCA
-     * passa aqui.
+     * (1480×2960 px = 50×100 mm no papel, já com o supersampling).
+     *
+     * 0.0.1427 — APOSENTADA: o driver da L42 gira NOVAMENTE o que recebe
+     * girado (dupla rotação) e o texto saía DE LADO no papel. Nenhum chamador
+     * passa mais true aqui (LabelPrintSheet fixa false) — quem gira no fim é
+     * só o driver. A pré-visualização da tela NUNCA passou por aqui.
      */
     rotate90?: boolean
+    /**
+     * 0.0.1427 — MARGEM DE SEGURANÇA da área imprimível (Elgin L42 Pro Full):
+     * encolhe TODO o desenho para dentro da etiqueta, deixando esta margem em
+     * mm nas 4 bordas (a área imprimível da L42 é menor que a etiqueta física
+     * e as linhas cortavam ~2–3 mm na borda direita). Encolhe o TAMANHO
+     * (fonte acompanha) — nunca desloca o conteúdo para fora. SEM dependência
+     * da calibração (que continua aplicada por cima para compensação real).
+     * Pré-visualização da tela passa SEM margem (o layout permanece fiel).
+     */
+    safeMarginMm?: number
   },
 ): Promise<HTMLCanvasElement> {
   const widthMm = Number(config?.width_mm) || 100
@@ -651,6 +699,8 @@ export async function rasterizeLabelToCanvas(
   // 0.0.700: rastro do objeto de variables que chega ao rasterizador da
   // miniatura (LabelPreviewCanvas) — prova de que a miniatura usa o MESMO
   // objeto de dados do painel "DADOS QUE SERÃO IMPRESSOS".
+  // 0.0.1427: a MINIATURA continua SEM margem de segurança (safeMarginMm só
+  // entra na sessão de impressão térmica via LabelPrintSheet).
   console.log('[LABEL-OS] rasterizeLabelToCanvas (miniatura) — variables', {
     os_numero: normVars.os_numero,
     cliente: normVars.cliente,
@@ -684,11 +734,33 @@ export async function rasterizeLabelToCanvas(
 
   const calGeo = getCalibrationGeometry(options?.calibration, options?.skipCalibration)
 
-  // Ordena por zIndex (texto por cima das caixas) e aplica a geometria da
-  // calibração em CADA elemento antes de qualquer medição/desenho.
+  // 0.0.1427 — MARGEM DE SEGURANÇA: geometria aplicada ANTES da calibração,
+  // encolhendo todo o desenho para dentro da área imprimível (independente da
+  // régua, que continua aplicada por cima). Encolhe o TAMANHO DO DESENHO
+  // (uniforme, fonte acompanha) — nunca desloca o conteúdo para fora.
+  const safeMarginMm = Math.min(
+    Math.max(Number(options?.safeMarginMm) || 0, 0),
+    LABEL_THERMAL_SAFE_MARGIN_MM + 5,
+    widthMm / 4,
+    heightMm / 4,
+  )
+  const safeScale = {
+    x: widthMm > 2 * safeMarginMm ? (widthMm - 2 * safeMarginMm) / widthMm : 1,
+    y: heightMm > 2 * safeMarginMm ? (heightMm - 2 * safeMarginMm) / heightMm : 1,
+  }
+
+  // Ordena por zIndex (texto por cima das caixas) e aplica as geometrias em
+  // CADA elemento antes de qualquer medição/desenho: 1ª margem de segurança
+  // (0.0.1427), depois calibração (comportamento anterior preservado).
   const sorted = [...(elements || [])]
     .sort((a, b) => (Number(a?.zIndex) || 0) - (Number(b?.zIndex) || 0))
-    .map((el) => (calGeo ? applyCalibrationGeometry(el, calGeo) : el))
+    .map((el) => {
+      if (!el) return el
+      let out = el
+      if (safeMarginMm > 0) out = applySafeMarginGeometry(out, safeScale, safeMarginMm)
+      if (calGeo) out = applyCalibrationGeometry(out, calGeo)
+      return out
+    })
 
   // 0.0.1420 — LIMITE DE COLISÃO POR ELEMENTO: para cada elemento de texto,
   // calcula a altura efetiva até o topo do próximo elemento que se sobrepõe
@@ -789,9 +861,10 @@ export async function rasterizeLabelToCanvas(
     }
   }
 
-  // 0.0.690/0.0.697: rotação 90° para a impressão térmica — SEMPRE a ÚLTIMA
-  // etapa, girando o canvas FINAL (com o supersampling já aplicado); o <img>
-  // da folha sai em retrato 50×100 mm e a posição no papel não muda.
+  // 0.0.690/0.0.697 → 0.0.1427 — rotação 90° APOSENTADA: o driver da L42 Pro
+  // Full gira o que recebe deitado e a pré-rotação do app causava DUPLA
+  // rotação (texto de lado no papel). Nenhum caminho gira mais aqui; o guard
+  // permanece para compatibilidade de tipos (nenhum chamador passa true).
   if (options?.rotate90) {
     canvas = rotateCanvas90(canvas)
   }
@@ -812,8 +885,10 @@ export async function rasterizeLabelBatch(
     skipCalibration?: boolean
     signal?: { cancelled?: boolean }
     companyLogoUrl?: string
-    /** 0.0.690 — rotação 90° do conteúdo na imagem impressa (Elgin L42 Pro) */
+    /** 0.0.690 → 0.0.1427 — giro aposentado (dupla rotação com o driver L42) */
     rotate90?: boolean
+    /** 0.0.1427 — margem de segurança da área imprimível (mm nas 4 bordas) */
+    safeMarginMm?: number
   },
 ): Promise<string[]> {
   // Uma única espera de fontes para todo o lote
@@ -841,6 +916,8 @@ export async function rasterizeLabelBatch(
     // 0.0.700: rastro do lote de IMPRESSÃO — cada etiqueta do papel usa estas
     // variables (mesma fonte do painel do modal).
     console.log('[LABEL-OS] rasterizeLabelBatch (impressão) — variables', {
+      // 0.0.1427: rastro da margem de segurança aplicada nesta sessão
+      safe_margin_mm: (options as any)?.safeMarginMm ?? 0,
       os_numero: normVars.os_numero,
       cliente: normVars.cliente,
       proposta: normVars.proposta,

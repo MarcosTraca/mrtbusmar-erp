@@ -25,6 +25,14 @@
  * da esquerda para a direita quando a etiqueta 100×50 estiver colada na
  * horizontal (como uma etiqueta comum). A pré-visualização da TELA nunca
  * passa por aqui.
+ *
+ * 0.0.1427 — ROTATION APOSENTADA EM DEFINITIVO: o resultado no papel da L42
+ * Pro Full foi texto DE LADO (foto do usuário) — o driver da L42 gira NOVAMENTE
+ * o que recebe girado (dupla rotação: app + driver). A partir da 0.0.1427 o
+ * app entrega o conteúdo RETO na folha com as dimensões da etiqueta como
+ * desenhada (paisagem 100×50) e a orientação fica 100% por conta do driver.
+ * Nenhum caminho chama rotateCanvas90 (guard mantido em labelRasterizer por
+ * compatibilidade de tipos).
  */
 
 // ---------------------------------------------------------------------------
