@@ -286,8 +286,22 @@
     }
   }
 
+  /* [0.0.1424] PAPEL DO DRIVER NUNCA VENCE A ETIQUETA: quando a folha térmica
+    está ativa o body/página é do tamanho da ETIQUETA (o @page da etiqueta
+    vem injetado por src/components/LabelPrintSheet.tsx). O driver da
+    Elgin L42 Pro Full anuncia papel "USER" ~101×150mm e o Chrome acabava
+    entregando uma folha desse tamanho (conteúdo no canto, girado e
+    encolhido pelo driver). Fixar a GEOMETRIA da página na etiqueta garante
+    que o tamanho da página pedido ao driver = tamanho da etiqueta. */
+  body:has(.label-print-root) {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
   /* Preserva configuração de etiquetas térmicas.
-     0.0.700 — CORREÇÃO DA ESCALA (captura 2): este bloco ANTES fixava o body em
+   0.0.700 — CORREÇÃO DA ESCALA (captura 2): este bloco ANTES fixava o body em
      100mm × 50mm (paisagem) mesmo quando a rotação 90° estava ligada e o @page
      era RETRATO 50mm × 100mm. Com o body 2× mais largo que a página, o Chrome
      aplicava shrink-to-fit e ENCOLHIA toda a folha (etiqueta minúscula no topo).

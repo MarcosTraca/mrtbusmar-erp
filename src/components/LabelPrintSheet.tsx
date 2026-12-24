@@ -26,6 +26,17 @@ import type { LabelCalibrationData } from '@/services/labelCalibration'
  * H/V não troca mais as dimensões da folha nem gira a imagem (resolveRotate90
  * aposentada: sempre false).
  *
+ * 0.0.1424 — A PÁGINA PEDIDA AO DRIVER É A ETIQUETA, NUNCA A4 NEM O PAPEL DO
+ * DRIVER: o relato (print da caixa de impressão do Edge) mostrava a etiqueta
+ * desenhada num canto de uma folha ~101×150mm "USER" e o driver da Elgin
+ * girava/encolhia a folha inteira para caber no térmico ("início cortado,
+ * texto menor, girado 90°"). A regra @page da etiqueta é injetada DUAS VEZES
+ * (fora e dentro de @media print) para a ÚLTIMA regra @page do documento ser
+ * sempre a da etiqueta — o @page A4 global do main.css NUNCA vence. A
+ * geometria do body também é fixada na etiqueta (main.css) e o <img> é
+ * dimensionado em mm exatos com object-fit: fill — nada escala, nada gira,
+ * nada corta.
+ *
  * v0.0.685 — CORREÇÃO DO TRAVAMENTO ("preparando a impressão" e nunca abre):
  * o efeito de disparo chamava setPrintRequested(false) ANTES do window.print().
  * Esse setState re-renderizava o componente e o cleanup do PRÓPRIO efeito
@@ -197,19 +208,25 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
 
   // Sessão de impressão (enquanto printRequested): @page térmico no papel.
   // Redes de segurança: 8s força o disparo com o que estiver montado (nunca
-  // preso esperando imagem) e 60s libera o botão caso o afterprint não venha.
-  // 0.0.702 — @page segue a ETIQUETA como desenhada: etiqueta 100×50 →
-  // @page "100mm 50mm" (paisagem), a prévia do Chrome abre DEITADA preenchendo
-  // a folha e a imagem sai SEM giro (rotate90: false no rasterizador).
-  // Sem downscale: a imagem é fixada no tamanho físico exato em mm, e a
-  // resolução alta (~3.7×) apenas dá nitidez ao driver da térmica.
   useEffect(() => {
     if (!printRequested) return
     const pageW = sheetW
     const pageH = sheetH
     const style = document.createElement('style')
     style.setAttribute('data-label-print-page', 'true')
-    style.textContent = `@media print { @page { size: ${pageW}mm ${pageH}mm; margin: 0; } .label-print-root, .label-print-root img { display: block; box-sizing: border-box; max-width: none !important; max-height: none !important; min-width: ${pageW}mm !important; min-height: ${pageH}mm !important; width: ${pageW}mm !important; height: ${pageH}mm !important; object-fit: fill !important; image-rendering: auto !important; zoom: 1 !important; } }`
+    // 0.0.1424 — A PÁGINA DE IMPRESSÃO É A ETIQUETA, NUNCA A4 NEM O PAPEL DO
+    // DRIVER (Elgin L42 Pro Full, papel "USER" ~101×150mm): o relato mostrava a
+    // etiqueta desenhada num canto de uma folha grande e o driver girava/
+    // encolhia a folha inteira para caber no térmico ("início cortado, texto
+    // menor, girado 90°"). A regra @page da etiqueta é injetada DUAS VEZES
+    // (fora e dentro de @media print) para garantir que a ÚLTIMA regra @page
+    // do documento seja sempre a da etiqueta — o @page A4 global do main.css
+    // NUNCA vence. margin 0 + print-color-adjust: exact = sem margem morta e
+    // sem o driver descartar o logo/preenchimento da imagem.
+    style.textContent = [
+      `@page { size: ${pageW}mm ${pageH}mm; margin: 0 !important; }`,
+      `@media print { @page { size: ${pageW}mm ${pageH}mm; margin: 0 !important; } .label-print-root, .label-print-root img { display: block; box-sizing: border-box; max-width: none !important; max-height: none !important; min-width: ${pageW}mm !important; min-height: ${pageH}mm !important; width: ${pageW}mm !important; height: ${pageH}mm !important; object-fit: fill !important; image-rendering: auto !important; zoom: 1 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } }`,
+    ].join('\n')
     document.head.appendChild(style)
 
     const handleAfterPrint = () => {
