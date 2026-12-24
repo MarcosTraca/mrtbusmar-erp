@@ -619,10 +619,12 @@ export async function rasterizeLabelToCanvas(
     /** Uso interno do lote: logo pré-carregada uma única vez para todo o lote */
     _companyLogoImg?: HTMLImageElement | null
     /**
-     * 0.0.690 — Rotaciona o conteúdo 90° na própria imagem (Elgin L42 Pro).
-     * A etiqueta continua sendo desenhada em paisagem 100×50 (800×400 dots de
-     * base); o canvas DEVOLVIDO sai em retrato (1480×2960 px = 50×100 mm no
-     * papel, já com o supersampling). Pré-visualização da tela NUNCA passa aqui.
+     * 0.0.1426 — Rotaciona o conteúdo 90° ANTI-HORÁRIO na própria imagem
+     * (Elgin L42 Pro Full). A etiqueta continua sendo desenhada em paisagem
+     * 100×50 (800×400 dots de base); o canvas DEVOLVIDO sai em retrato
+     * (1480×2960 px = 50×100 mm no papel, já com o supersampling). usado
+     * SOMENTE na sessão de impressão térmica — pré-visualização da tela NUNCA
+     * passa aqui.
      */
     rotate90?: boolean
   },

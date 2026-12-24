@@ -13,14 +13,18 @@
  * altura (retrato, 50×100 mm). Ao sair da Elgin, o usuário gira a etiqueta e
  * lê correto.
  *
- * 0.0.702 — ROTAÇÃO APOSENTADA DE VEZ: a folha térmica agora acompanha a
- * etiqueta COMO DESENHADA (sheetW = width_mm, sheetH = height_mm) e a imagem
- * sai do rasterizador SEM giro (rotate90: false no LabelPrintSheet). Com a
- * etiqueta 100×50, o @page sai paisagem "100mm 50mm" — a prévia da caixa de
- * impressão do Chrome abre DEITADA, preenchendo a folha. resolveRotate90
- * continua exportada só por compatibilidade e SEMPRE retorna false; não há
- * chave em localStorage (`mrt_label_rotate90` foi aposentada junto com o botão
- * "Rotação 90°"). A pré-visualização da TELA nunca passou por aqui.
+ * 0.0.702 — a rotação foi aposentada em favor da @page deitada 100×50 mm.
+ *
+ * 0.0.1426 — ROTAÇÃO DE VOLTA, AGORA COMO FERRAMENTA DO CAMINHO DE IMPRESSÃO:
+ * com a @page deitada o driver da Elgin L42 Pro Full girava o conteúdo 90° no
+ * papel ("tamanho certo mas imprimi na vertical"). A página volta a sair em
+ * RETRATO (50 largura × 100 altura, dimensões trocadas no LabelPrintSheet) e
+ * esta rotação entrega a imagem JÁ na orientação que o driver espera — ele não
+ * tem mais nada para girar. SENTIDO ESCOLHIDO: ANTI-HORÁRIO — o topo da
+ * etiqueta (paisagem) fica na ESQUERDA da folha retrato, então o texto lê-se
+ * da esquerda para a direita quando a etiqueta 100×50 estiver colada na
+ * horizontal (como uma etiqueta comum). A pré-visualização da TELA nunca
+ * passa por aqui.
  */
 
 // ---------------------------------------------------------------------------
@@ -34,10 +38,10 @@ export function rotateCanvas90(source: HTMLCanvasElement): HTMLCanvasElement {
   if (!ctx) return source
   ctx.fillStyle = '#FFFFFF'
   ctx.fillRect(0, 0, out.width, out.height)
-  // Sentido horário: topo da etiqueta (paisagem) fica na DIREITA da folha
-  // em retrato — conteúdo legível girando a etiqueta no sentido anti-horário.
-  ctx.translate(out.width, 0)
-  ctx.rotate(Math.PI / 2)
+  // Sentido ANTI-HORÁRIO (0.0.1426): topo da etiqueta (paisagem) fica na
+  // ESQUERDA da folha em retrato — texto de pé na etiqueta 100×50 colada.
+  ctx.translate(0, out.height)
+  ctx.rotate(-Math.PI / 2)
   ctx.drawImage(source, 0, 0)
   return out
 }
