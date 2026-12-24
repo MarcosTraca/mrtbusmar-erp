@@ -15,6 +15,13 @@ import { rotateCanvas90 } from './labelRotation'
  * - v0.0.692: o PISO DE FONTE DO CABEÇALHO vale nos DOIS caminhos (impressão e
  *   pré-visualização/miniatura): no preview da tela o cabeçalho não descia
  *   abaixo de 7pt, porque o piso geral de 5.5pt só chegava ao modo impressão.
+ * - 0.0.1422: a CALIBRAÇÃO da impressora deixou de ser ctx.filter (translate +
+ *   scale sobre o conteúdo JÁ desenhado) e passou a ser GEOMETRIA: x/y/w/h e
+ *   fonte são transformados ANTES do clamp e do auto-fit. Com ctx.filter, o
+ *   measureText media o texto sem o stretch e o render saía ampliado (~1,4×
+ *   com a escala salva pela régua) — texto vazava da caixa e se sobrepunha,
+ *   mesmo com o clamp de 0.0.1420. Agora medir = renderizar, e o clamp mantém
+ *   tudo dentro da etiqueta (a escala nunca amplia o conteúdo para fora).
  * - Aguarda document.fonts.ready antes de desenhar (evita folha em branco).
  * - Auto-ajusta o tamanho da fonte para o texto caber COMPLETO na caixa
  *   (reduz gradualmente, sem truncar).
@@ -132,6 +139,51 @@ export interface RasterizerConfig {
 
 function mmToDots(mm: number): number {
   return Math.round(mm * LABEL_DOTS_PER_MM)
+}
+
+/**
+ * 0.0.1422 — Calibração como GEOMETRIA (não ctx.filter).
+ * Fator da régua aplicado às coordenadas em mm de cada elemento ANTES do
+ * desenho: x' = x*sx + offset, w' = w*sx (idem Y) e fontSize' = fonte*sy —
+ * mesma proporção que o stretch do filter produzia, mas agora o auto-fit
+ * MEDE o texto já no espaço transformado (medir = renderizar) e o clamp
+ * garante que nada saia da área útil.
+ */
+interface CalibrationGeometry {
+  sx: number
+  sy: number
+  ox: number
+  oy: number
+}
+
+function getCalibrationGeometry(
+  cal?: LabelCalibrationData,
+  skip?: boolean,
+): CalibrationGeometry | null {
+  if (!cal || !cal.is_active || skip) return null
+  const sx = Number(cal.scale_x) || 1
+  const sy = Number(cal.scale_y) || 1
+  const ox = Number(cal.offset_x_mm) || 0
+  const oy = Number(cal.offset_y_mm) || 0
+  if (sx === 1 && sy === 1 && !ox && !oy) return null
+  return { sx, sy, ox, oy }
+}
+
+function applyCalibrationGeometry(
+  el: RasterizerLabelElement,
+  g: CalibrationGeometry,
+): RasterizerLabelElement {
+  const out: RasterizerLabelElement = {
+    ...el,
+    x_mm: (Number(el.x_mm) || 0) * g.sx + g.ox,
+    y_mm: (Number(el.y_mm) || 0) * g.sy + g.oy,
+    width_mm: (Number(el.width_mm) || 0) * g.sx,
+    height_mm: (Number(el.height_mm) || 0) * g.sy,
+  }
+  if (el.type === 'text' || el.type === 'barcode') {
+    if (el.fontSize !== undefined) out.fontSize = (Number(el.fontSize) || 0) * g.sy
+  }
+  return out
 }
 
 /**
@@ -614,28 +666,19 @@ export async function rasterizeLabelToCanvas(
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
 
-  // Filtro de calibração: quando inativa ou ignorada, escala neutra 1:1
-  let calFilter = 'none'
-  const cal = options?.calibration
-  const useCal = cal && cal.is_active && !options?.skipCalibration
-  if (useCal) {
-    const sx = Number(cal.scale_x) || 1
-    const sy = Number(cal.scale_y) || 1
-    const ox = Number(cal.offset_x_mm) || 0
-    const oy = Number(cal.offset_y_mm) || 0
-    calFilter = `translate(${(ox * scale).toFixed(4)}px, ${(oy * scale).toFixed(4)}px) scale(${sx}, ${sy})`
-  }
-
-  // Preenche o fundo ANTES do filtro (o filtro é aplicado só ao conteúdo)
+  // 0.0.1422 — SEM ctx.filter: a calibração entra como GEOMETRIA por elemento
+  // (applyCalibrationGeometry) ANTES do clamp e do auto-fit; medir = renderizar.
   ctx.fillStyle = '#FFFFFF'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.filter = calFilter
   ctx.scale(scale, scale)
 
-  // Ordena por zIndex (texto por cima das caixas)
-  const sorted = [...(elements || [])].sort(
-    (a, b) => (Number(a?.zIndex) || 0) - (Number(b?.zIndex) || 0),
-  )
+  const calGeo = getCalibrationGeometry(options?.calibration, options?.skipCalibration)
+
+  // Ordena por zIndex (texto por cima das caixas) e aplica a geometria da
+  // calibração em CADA elemento antes de qualquer medição/desenho.
+  const sorted = [...(elements || [])]
+    .sort((a, b) => (Number(a?.zIndex) || 0) - (Number(b?.zIndex) || 0))
+    .map((el) => (calGeo ? applyCalibrationGeometry(el, calGeo) : el))
 
   // 0.0.1420 — LIMITE DE COLISÃO POR ELEMENTO: para cada elemento de texto,
   // calcula a altura efetiva até o topo do próximo elemento que se sobrepõe

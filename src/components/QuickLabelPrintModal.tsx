@@ -308,9 +308,12 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   // gira mais a imagem nem troca a folha (LabelPrintSheet imprime a etiqueta
   // como desenhada); é só a seleção H/V persistida no modelo.
   const effectiveOrientation = targetType === 'os' ? 'landscape' : orientation
+  // 0.0.1422 — Tamanho SEMPRE do modelo configurado em /etiquetas (fim do
+  // 100×50 fixo para OS): o que sai no papel é o mesmo retângulo desenhado no
+  // editor — as linhas de dados da OS e o clamp/auto-fit usam esta geometria.
   const activeConfig: LabelConfig = {
-    width_mm: targetType === 'os' ? 100 : activeTemplate?.width_mm || 100,
-    height_mm: targetType === 'os' ? 50 : activeTemplate?.height_mm || 50,
+    width_mm: activeTemplate?.width_mm || 100,
+    height_mm: activeTemplate?.height_mm || 50,
     marginTop_mm: 0,
     marginBottom_mm: 0,
     marginLeft_mm: 0,
