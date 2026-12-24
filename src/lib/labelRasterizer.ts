@@ -654,15 +654,15 @@ export async function rasterizeLabelToCanvas(
     /** Uso interno do lote: logo pré-carregada uma única vez para todo o lote */
     _companyLogoImg?: HTMLImageElement | null
     /**
-     * 0.0.1426 — Rotaciona o conteúdo 90° ANTI-HORÁRIO na própria imagem
-     * (Elgin L42 Pro Full). A etiqueta continua sendo desenhada em paisagem
-     * 100×50 (800×400 dots de base); o canvas DEVOLVIDO sai em retrato
-     * (1480×2960 px = 50×100 mm no papel, já com o supersampling).
+     * 0.0.1426/0.0.1428 — Rotaciona o conteúdo 90° ANTI-HORÁRIO na própria
+     * imagem (Elgin L42 Pro Full). A etiqueta continua sendo desenhada em
+     * paisagem 100×50 (800×400 dots de base); o canvas DEVOLVIDO sai em
+     * retrato (1480×2960 px = 50×100 mm no papel, já com o supersampling).
      *
-     * 0.0.1427 — APOSENTADA: o driver da L42 gira NOVAMENTE o que recebe
-     * girado (dupla rotação) e o texto saía DE LADO no papel. Nenhum chamador
-     * passa mais true aqui (LabelPrintSheet fixa false) — quem gira no fim é
-     * só o driver. A pré-visualização da tela NUNCA passou por aqui.
+     * 0.0.1428 — DE VOLTA (o LabelPrintSheet passa true): a mídia real da L42
+     * é "2 x 4" EM PÉ (50×100 mm) e a folha sai retrato com a imagem já
+     * girada — o driver não tem nada para girar. A pré-visualização da tela
+     * NUNCA passa por aqui.
      */
     rotate90?: boolean
     /**

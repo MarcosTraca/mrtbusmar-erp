@@ -26,13 +26,17 @@
  * horizontal (como uma etiqueta comum). A pré-visualização da TELA nunca
  * passa por aqui.
  *
- * 0.0.1427 — ROTATION APOSENTADA EM DEFINITIVO: o resultado no papel da L42
- * Pro Full foi texto DE LADO (foto do usuário) — o driver da L42 gira NOVAMENTE
- * o que recebe girado (dupla rotação: app + driver). A partir da 0.0.1427 o
- * app entrega o conteúdo RETO na folha com as dimensões da etiqueta como
- * desenhada (paisagem 100×50) e a orientação fica 100% por conta do driver.
- * Nenhum caminho chama rotateCanvas90 (guard mantido em labelRasterizer por
- * compatibilidade de tipos).
+ * 0.0.1427 — tentativa de conteúdo RETO com folha paisagem 100×50: o Chrome
+ * espremia a folha de 100 mm de largura dentro do papel "2 x 4" EM PÉ da
+ * mídia real (50×100 mm) — escrita pequena e cortada na borda direita.
+ *
+ * 0.0.1428 — ROTAÇÃO DE VOLTA COM A FOLHA EM RETRATO 2×4: a mídia real da L42
+ * Pro Full é 2×4 em pé (50 mm × 100 mm). O LabelPrintSheet emite a folha em
+ * retrato com as dimensões trocadas e o rasterizador entrega a imagem JÁ
+ * girada 90° anti-horário — o desenho deitado 100×50 preenche a folha em pé
+ * e o driver não tem NADA para girar. O texto sai de pé na etiqueta de
+ * 50 mm de largura (consequência aceita pelo usuário). Nenhum caminho de
+ * preview da tela passa por aqui.
  */
 
 // ---------------------------------------------------------------------------
