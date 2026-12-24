@@ -276,6 +276,8 @@ function drawTextElement(
   el: RasterizerLabelElement,
   vars: Record<string, string>,
   isPreview: boolean,
+  /** 0.0.1420: altura efetiva até o próximo elemento (anti-sobreposição) */
+  collisionLimitMm?: number,
 ): void {
   const raw = resolveLabelContent(String(el.content || ''), vars, isPreview)
   if (!raw) return
@@ -283,10 +285,41 @@ function drawTextElement(
   const text = raw.trim()
   if (!text) return
 
-  const xD = mmToDots(Number(el.x_mm) || 0)
-  const yD = mmToDots(Number(el.y_mm) || 0)
-  const wD = mmToDots(Number(el.width_mm) || 20)
-  const hD = mmToDots(Number(el.height_mm) || 6)
+  // 0.0.1420 — CLAMP À ÁREA ÚTIL DA ETIQUETA: elementos de modelos salvos podem
+  // ter x/y/largura/altura que passam dos limites físicos da etiqueta (modelo
+  // desenhado em outro tamanho, edições manuais, valores colados na borda).
+  // Antes, o texto era desenhado na posição absoluta e transbordava/colidia
+  // (relato: linhas da OS saindo fora da etiqueta e sobrepostas). Agora:
+  // 1. a caixa do elemento é recalculada para terminar DENTRO do canvas —
+  //    se o elemento começa fora da área útil, não é desenhado;
+  // 2. a fonte acompanha a compressão da caixa (mesma proporção), então o
+  //    texto nunca é maior do que o espaço que restou para ele;
+  // 3. o bloco de linhas ainda é re-medido contra a altura disponível até o
+  //    fim da etiqueta — se mesmo assim não couber, a fonte desce até caber.
+  const tr = ctx.getTransform()
+  const drawScale = tr.a || 1
+  const canvasWd = ctx.canvas.width / drawScale
+  const canvasHd = ctx.canvas.height / drawScale
+
+  const rawX = mmToDots(Number(el.x_mm) || 0)
+  const rawY = mmToDots(Number(el.y_mm) || 0)
+  const rawW = mmToDots(Number(el.width_mm) || 20)
+  // 0.0.1420: altura efetiva = mín(altura da caixa, limite até o próximo
+  // elemento que se sobrepõe abaixo) — o texto nunca invade a linha seguinte.
+  const rawH = mmToDots(
+    Math.max(2, Math.min(Number(el.height_mm) || 6, collisionLimitMm ?? Infinity)),
+  )
+
+  if (rawX >= canvasWd || rawY >= canvasHd) return
+
+  const fitW = rawW > 0 ? (canvasWd - rawX) / rawW : 1
+  const fitH = rawH > 0 ? (canvasHd - rawY) / rawH : 1
+  const fit = Math.min(1, fitW, fitH)
+
+  const xD = rawX
+  const yD = rawY
+  const wD = rawW * fit
+  const hD = rawH * fit
 
   const fontFamily = el.fontFamily || 'Arial'
   const weight = parseWeight(el.fontWeight)
@@ -308,13 +341,18 @@ function drawTextElement(
   const color = isHeader ? '#000000' : resolveColor(el.color, '#000000')
   const align = el.textAlign || 'left'
 
+  // 0.0.1420 — ALTURA EFETIVA: o wrap respeita a altura da caixa já limitada
+  // pelo clamp da etiqueta E pelo limite de colisão (hD) — o bloco de linhas
+  // nunca cresce para baixo a ponto invadir o elemento seguinte ou vazar.
+  const belowPx = hD
+
   const maxW = wD * 0.94
   const maxLines = Math.max(1, Math.floor(hD / (baseFontPx * 1.18)) || 1)
   const { lines, fontSizePx } = wrapTextToLines(
     ctx,
     text,
     maxW,
-    hD * 0.96,
+    belowPx * 0.96,
     baseFontPx,
     fontFamily,
     weight,
@@ -559,6 +597,32 @@ export async function rasterizeLabelToCanvas(
     (a, b) => (Number(a?.zIndex) || 0) - (Number(b?.zIndex) || 0),
   )
 
+  // 0.0.1420 — LIMITE DE COLISÃO POR ELEMENTO: para cada elemento de texto,
+  // calcula a altura efetiva até o topo do próximo elemento que se sobrepõe
+  // na horizontal (mesma faixa x). Modelos salvos com caixas de altura maior
+  // que o espaçamento entre linhas faziam o texto de uma linha invadir o da
+  // linha seguinte (relato: linhas sobrepostas na etiqueta da OS). Com o
+  // limite, o auto-fit encolhe/quebra o texto DENTRO do espaço livre.
+  const collisionHeight = new Map<RasterizerLabelElement, number>()
+  for (const a of sorted) {
+    if (!a || a.type !== 'text') continue
+    const ay = Number(a.y_mm) || 0
+    const ax0 = Number(a.x_mm) || 0
+    const ax1 = ax0 + (Number(a.width_mm) || 0)
+    let limit = Number(a.height_mm) || 6
+    for (const b of sorted) {
+      if (!b || b === a) continue
+      const by = Number(b.y_mm) || 0
+      if (by <= ay + 0.2) continue
+      const bx0 = Number(b.x_mm) || 0
+      const bx1 = bx0 + (Number(b.width_mm) || 0)
+      if (bx0 < ax1 - 0.3 && bx1 > ax0 + 0.3) {
+        limit = Math.min(limit, by - ay)
+      }
+    }
+    collisionHeight.set(a, Math.max(2, limit))
+  }
+
   // PRÉ-CARREGA IMAGENS antes de desenhar.
   // v0.0.685: a fonte da imagem é SEMPRE o imageData (data URL do upload do
   // editor). O `content` era o NOME do arquivo ("Logo") — nunca uma URL — e por
@@ -585,7 +649,7 @@ export async function rasterizeLabelToCanvas(
     try {
       switch (el.type) {
         case 'text':
-          drawTextElement(ctx, el, normVars, !!options?.isPreview)
+          drawTextElement(ctx, el, normVars, !!options?.isPreview, collisionHeight.get(el))
           break
         case 'rectangle':
         case 'square':

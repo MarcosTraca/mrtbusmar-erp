@@ -322,11 +322,18 @@ export function hasDynamicLabelTokens(elements: any[]): boolean {
  * nada do que o usuário salvou. Se o modelo já usa qualquer campo dinâmico,
  * volta intocado.
  */
-export function appendOSDataRowsToTemplate(elements: any[]): any[] {
+export function appendOSDataRowsToTemplate(
+  elements: any[],
+  widthMm: number = 100,
+  heightMm: number = 50,
+): any[] {
   const base = Array.isArray(elements) ? elements : []
   if (hasDynamicLabelTokens(base)) return base
 
-  const dataRows = buildStructuredOSElements([], 100, 50).filter(
+  const w = Math.max(20, Number(widthMm) || 100)
+  const h = Math.max(20, Number(heightMm) || 50)
+
+  const dataRows = buildStructuredOSElements([], w, h).filter(
     (el) => el.type === 'text' && String(el.id || '').startsWith('os_info_'),
   )
   if (dataRows.length === 0) return base
@@ -337,24 +344,38 @@ export function appendOSDataRowsToTemplate(elements: any[]): any[] {
   // COMPRIME o espaçamento entre as linhas (as fontes seguem legíveis — o
   // rasterizador faz auto-fit por linha) em vez de deixar a última linha
   // vazar para fora da etiqueta de 50mm.
-  const bottomLimit = 49.2
-  const naturalTop = 8.5
-  const naturalBottom = 38.7
+  // 0.0.1420: geometria relativa ao TAMANHO CONFIGURADO da etiqueta (w x h) —
+  // o bloco de dados era desenhado para 100x50 e, em etiquetas de outro
+  // tamanho (ex.: 50x100, 98x49), as linhas caíam fora da área útil.
+  const bottomLimit = h - 0.8
+  const yRatio = h / 50
+  const naturalTop = 8.5 * yRatio
+  const naturalBottom = 38.7 * yRatio
   const naturalSpan = naturalBottom - naturalTop
 
   const maxY = base.reduce(
     (acc, el) => Math.max(acc, (Number(el?.y_mm) || 0) + (Number(el?.height_mm) || 0)),
     0,
   )
-  const top = Math.min(Math.max(maxY + 1.2, naturalTop), bottomLimit - 12)
-  const available = Math.max(bottomLimit - top, 12)
+  const top = Math.min(Math.max(maxY + 1.2, naturalTop), bottomLimit - 12 * yRatio)
+  const available = Math.max(bottomLimit - top, 12 * yRatio)
   const factor = available < naturalSpan ? available / naturalSpan : 1
 
   return [
     ...base,
     ...dataRows.map((el) => ({
       ...el,
+      // Largura acompanha a etiqueta configurada; x/x+largura sempre dentro
+      // da área útil (com margem de 1.5mm de cada lado).
+      x_mm: 1.5,
+      width_mm: Math.max(10, w - 3),
       y_mm: +(top + ((Number(el.y_mm) || naturalTop) - naturalTop) * factor).toFixed(2),
+      // 0.0.1420: quando o bloco é comprimido, ALTURA e FONTE das caixas
+      // acompanham o mesmo fator — sem isso as caixas de 4.8mm se sobrepõem
+      // (espaçamento menor que a altura) e o texto de uma linha invade o da
+      // seguinte. O rasterizador continua com auto-fit dentro de cada caixa.
+      height_mm: +((Number(el.height_mm) || 4.8) * factor).toFixed(2),
+      fontSize: +((Number(el.fontSize) || 10) * Math.max(factor, 0.8)).toFixed(2),
     })),
   ]
 }

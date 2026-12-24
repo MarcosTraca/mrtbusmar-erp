@@ -1690,10 +1690,13 @@ export default function Etiquetas() {
   // mostra o modelo exatamente como desenhado; com OS carregada, as linhas
   // (OS Nº, CLIENTE, VENDEDOR…) aparecem abaixo do cabeçalho. Idempotente:
   // appendOSDataRowsToTemplate não duplica quando o modelo já tem tokens.
+  // 0.0.1420: geometria das linhas anexadas respeita o TAMANHO configurado da
+  // etiqueta (config), não mais 100x50 fixo — o bloco de dados nunca desenha
+  // além da largura nem além da altura configuradas.
   const elementsWithOsData = useMemo(() => {
     if (!variables.os_numero || !String(variables.os_numero).trim()) return elements
-    return appendOSDataRowsToTemplate(elements)
-  }, [elements, variables.os_numero])
+    return appendOSDataRowsToTemplate(elements, config.width_mm, config.height_mm)
+  }, [elements, variables.os_numero, config.width_mm, config.height_mm])
 
   const selectedElement = elements.find((el) => el.id === selectedElementId)
 

@@ -334,13 +334,19 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
         // "DADOS QUE SERÃO IMPRESSOS" mostrava tudo, mas o modelo não tinha os
         // campos dinâmicos ({os_numero}, {cliente}…). Anexa as linhas de dados
         // ABAIXO do cabeçalho salvo, preservando tudo que o usuário desenhou.
-        const withData = appendOSDataRowsToTemplate(rawElements)
+        // 0.0.1420: geometria das linhas anexadas respeita o TAMANHO configurado
+        // da etiqueta (modelo), não mais 100x50 fixo.
+        const withData = appendOSDataRowsToTemplate(
+          rawElements,
+          activeConfig.width_mm,
+          activeConfig.height_mm,
+        )
         return withData
       }
-      return buildStructuredOSElements([], 98, 49)
+      return buildStructuredOSElements([], activeConfig.width_mm, activeConfig.height_mm)
     }
     return rawElements
-  }, [targetType, rawElements])
+  }, [targetType, rawElements, activeConfig.width_mm, activeConfig.height_mm])
 
   // Lista de variáveis expandida por etiqueta a ser impressa, respeitando a quantidade individual de cada item
   // e injetando as variáveis sequenciais {sequencial} e {sequencial_total}
