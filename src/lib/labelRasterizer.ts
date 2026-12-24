@@ -135,6 +135,34 @@ function mmToDots(mm: number): number {
 }
 
 /**
+ * 0.0.1420 — CLAMP DE CAIXA À ÁREA ÚTIL DA ETIQUETA (em dots, espaço de usuário
+ * do canvas já com ctx.scale aplicado). Devolve a caixa recortada aos limites
+ * físicos da etiqueta ou null quando o elemento fica 100% fora (nada a desenhar).
+ * Usado por texto, retângulos/elipses/linhas e imagens — nenhum elemento sai
+ * mais da área útil nem desenha meio-fora com coordenadas negativas.
+ */
+function clampBoxToCanvas(
+  ctx: CanvasRenderingContext2D,
+  xD: number,
+  yD: number,
+  wD: number,
+  hD: number,
+): { x: number; y: number; w: number; h: number } | null {
+  const tr = ctx.getTransform()
+  const drawScale = tr.a || 1
+  const canvasWd = ctx.canvas.width / drawScale
+  const canvasHd = ctx.canvas.height / drawScale
+  const x2 = Math.min(xD + wD, canvasWd)
+  const y2 = Math.min(yD + hD, canvasHd)
+  const cx = Math.max(xD, 0)
+  const cy = Math.max(yD, 0)
+  const w = Math.max(0, x2 - cx)
+  const h = Math.max(0, y2 - cy)
+  if (w <= 0 || h <= 0) return null
+  return { x: cx, y: cy, w, h }
+}
+
+/**
  * Resolve a FONTE de um elemento de imagem (v0.0.685):
  * 1. imageData (data URL do upload) — a fonte real do editor;
  * 2. content resolvido pelas variáveis, SÓ se parecer uma URL/dataURL
@@ -296,11 +324,6 @@ function drawTextElement(
   //    texto nunca é maior do que o espaço que restou para ele;
   // 3. o bloco de linhas ainda é re-medido contra a altura disponível até o
   //    fim da etiqueta — se mesmo assim não couber, a fonte desce até caber.
-  const tr = ctx.getTransform()
-  const drawScale = tr.a || 1
-  const canvasWd = ctx.canvas.width / drawScale
-  const canvasHd = ctx.canvas.height / drawScale
-
   const rawX = mmToDots(Number(el.x_mm) || 0)
   const rawY = mmToDots(Number(el.y_mm) || 0)
   const rawW = mmToDots(Number(el.width_mm) || 20)
@@ -310,16 +333,27 @@ function drawTextElement(
     Math.max(2, Math.min(Number(el.height_mm) || 6, collisionLimitMm ?? Infinity)),
   )
 
+  const tr = ctx.getTransform()
+  const drawScale = tr.a || 1
+  const canvasWd = ctx.canvas.width / drawScale
+  const canvasHd = ctx.canvas.height / drawScale
+
   if (rawX >= canvasWd || rawY >= canvasHd) return
 
   const fitW = rawW > 0 ? (canvasWd - rawX) / rawW : 1
   const fitH = rawH > 0 ? (canvasHd - rawY) / rawH : 1
   const fit = Math.min(1, fitW, fitH)
 
-  const xD = rawX
-  const yD = rawY
-  const wD = rawW * fit
-  const hD = rawH * fit
+  // 0.0.1420: elemento que COMEÇA à esquerda/acima da área útil (x/y negativo)
+  // entra no canvas — a caixa perde exatamente a parte que estava fora e a
+  // fonte acompanha pelo auto-fit de wrapTextToLines (caixa real = wD/hD).
+  const xOff = Math.max(0, -rawX)
+  const yOff = Math.max(0, -rawY)
+
+  const xD = rawX + xOff
+  const yD = rawY + yOff
+  const wD = Math.max(4, rawW * fit - xOff)
+  const hD = Math.max(2, rawH * fit - yOff)
 
   const fontFamily = el.fontFamily || 'Arial'
   const weight = parseWeight(el.fontWeight)
@@ -391,10 +425,16 @@ function drawTextElement(
 // Elementos gráficos
 // ---------------------------------------------------------------------------
 function drawRectOrEllipse(ctx: CanvasRenderingContext2D, el: RasterizerLabelElement): void {
-  const x = mmToDots(Number(el.x_mm) || 0)
-  const y = mmToDots(Number(el.y_mm) || 0)
-  const w = mmToDots(Number(el.width_mm) || 0)
-  const h = mmToDots(Number(el.height_mm) || 0)
+  // 0.0.1420: divisórias/molduras também respeitam a área útil da etiqueta
+  const box = clampBoxToCanvas(
+    ctx,
+    mmToDots(Number(el.x_mm) || 0),
+    mmToDots(Number(el.y_mm) || 0),
+    mmToDots(Number(el.width_mm) || 0),
+    mmToDots(Number(el.height_mm) || 0),
+  )
+  if (!box) return
+  const { x, y, w, h } = box
   const fill = el.fillColor && el.fillColor !== 'transparent' ? el.fillColor : null
   const borderW = Number(el.borderWidth_mm ?? el.borderWidth ?? 0) * LABEL_DOTS_PER_MM
   const stroke = el.borderColor && el.borderColor !== 'transparent' ? el.borderColor : '#000000'
@@ -670,10 +710,16 @@ export async function rasterizeLabelToCanvas(
           const src = resolveImageElementSrc(el, normVars, !!options?.isPreview)
           const img = (src ? imageMap.get(el.id || src) : null) || companyImg
           if (img) {
-            const x = mmToDots(Number(el.x_mm) || 0)
-            const y = mmToDots(Number(el.y_mm) || 0)
-            const w = mmToDots(Number(el.width_mm) || 10)
-            const h = mmToDots(Number(el.height_mm) || 10)
+            // 0.0.1420: a logo/imagem também é clampada à área útil da etiqueta
+            const box = clampBoxToCanvas(
+              ctx,
+              mmToDots(Number(el.x_mm) || 0),
+              mmToDots(Number(el.y_mm) || 0),
+              mmToDots(Number(el.width_mm) || 10),
+              mmToDots(Number(el.height_mm) || 10),
+            )
+            if (!box) break
+            const { x, y, w, h } = box
             // Preserve logo aspect ratio within the box
             const ratio = Math.min(w / img.width, h / img.height)
             const dw = img.width * ratio
