@@ -161,10 +161,18 @@ function getCalibrationGeometry(
   skip?: boolean,
 ): CalibrationGeometry | null {
   if (!cal || !cal.is_active || skip) return null
-  const sx = Number(cal.scale_x) || 1
-  const sy = Number(cal.scale_y) || 1
-  const ox = Number(cal.offset_x_mm) || 0
-  const oy = Number(cal.offset_y_mm) || 0
+  // 0.0.1423 — A calibração NUNCA AMPLIA além da etiqueta: a régua antiga foi
+  // ajustada para compensar um bug do rasterizador já corrigido e salvava
+  // escala ~1,43x (conteúdo de 23mm saindo como 33mm — relato do transbordo
+  // persistente na Elgin L42 Pro Full). Qualquer fator > 1 amplifica o desenho
+  // e é errado por construção: a escala é limitada a reduzir (máx. 1,0) e os
+  // deslocamentos a ±10mm. O usuário recalibra; se medir ampliação real, o
+  // ajuste correto é no tamanho do modelo/tamanho da etiqueta, não na escala.
+  const clampRange = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+  const sx = clampRange(Number(cal.scale_x) || 1, 0.5, 1)
+  const sy = clampRange(Number(cal.scale_y) || 1, 0.5, 1)
+  const ox = clampRange(Number(cal.offset_x_mm) || 0, -10, 10)
+  const oy = clampRange(Number(cal.offset_y_mm) || 0, -10, 10)
   if (sx === 1 && sy === 1 && !ox && !oy) return null
   return { sx, sy, ox, oy }
 }

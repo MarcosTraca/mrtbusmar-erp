@@ -1590,10 +1590,17 @@ export default function Etiquetas() {
       return
     }
 
-    const factorX = Number((33 / measuredW).toFixed(4))
-    const factorY = Number((33 / measuredH).toFixed(4))
-    const compOffsetX = -Math.abs(measuredOffX)
-    const compOffsetY = -Math.abs(measuredOffY)
+    // 0.0.1423 — A calibração NUNCA AMPLIA: fator limitado a reduzir (máx. 1,0).
+    // A régua antiga salvava ~1,43x para compensar um bug do rasterizador já
+    // corrigido — hoje qualquer escala > 1 estica o conteúdo para fora da
+    // etiqueta (transbordo persistente na Elgin L42 Pro Full). Se a medição
+    // indicar ampliação real, o ajuste correto é no TAMANHO da etiqueta/modelo
+    // (aba Tamanho & Papel), não na escala.
+    const factorX = Math.min(1, Number((33 / measuredW).toFixed(4)))
+    const factorY = Math.min(1, Number((33 / measuredH).toFixed(4)))
+    const clampedToRange = (v: number) => Math.min(10, Math.max(-10, v))
+    const compOffsetX = clampedToRange(-Math.abs(measuredOffX))
+    const compOffsetY = clampedToRange(-Math.abs(measuredOffY))
 
     const updated: LabelCalibrationData = {
       printer_name: 'Elgin L42 Pro',
@@ -1615,7 +1622,7 @@ export default function Etiquetas() {
 
     toast({
       title: 'Calibração salva com sucesso!',
-      description: `Escala X: ${factorX.toFixed(4)} | Y: ${factorY.toFixed(4)} | Offsets: X ${compOffsetX}mm, Y ${compOffsetY}mm aplicados em toda impressão.`,
+      description: `Escala X: ${factorX.toFixed(4)} | Y: ${factorY.toFixed(4)} | Offsets: X ${compOffsetX}mm, Y ${compOffsetY}mm aplicados em toda impressão. A escala nunca amplifica — máximo 1,00x.`,
     })
   }
 
