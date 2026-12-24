@@ -223,7 +223,15 @@ const VALUE_PRESERVED_UPPER = new Set(
 )
 
 /** Conectivos em minúscula no meio do valor (exceto na primeira palavra). */
-const VALUE_SMALL_WORDS = new Set(['e', 'de', 'da', 'do', 'das', 'dos', 'com'])
+const VALUE_SMALL_WORDS = new Set(['e', 'de', 'da', 'do', 'das', 'dos'])
+
+/**
+ * [0.0.1419] Abreviações que mantêm a INICIAL MAIÚSCULA mesmo no meio do valor —
+ * diferente de uma palavra comum rebaixada ("SERVICOS" → "Servicos" ok, mas
+ * "COM." de Comercial rebaixado para "com." não). Só vale para o token PONTUADO
+ * no dado original ("COM." — abreviação); a preposição "com" sem ponto continua
+ * minúscula como conectivo. */
+const VALUE_PRESERVED_CAPITALIZED = new Set(['com'])
 
 /**
  * [0.0.1415] Conversão de UM VALOR interpolado (nome do cliente, razão social,
@@ -275,6 +283,14 @@ export function toSentenceCaseValue(value: string | null | undefined): string {
         if (VALUE_SMALL_WORDS.has(lower) && firstConverted) {
           converted = lower
         } else {
+          converted = capitalizeFirst(converted)
+        }
+        // [0.0.1419] Abreviações legítimas que ficam com a inicial MAIÚSCULA no
+        // meio do valor (empresa: "IND. COM. E SERVICOS LTDA" → "Ind. Com. e
+        // Servicos Ltda" — "Com." é abreviação de Comercial, saía "com.").
+        // Só no token PONTUADO ("COM."); a preposição "com" sem ponto continua
+        // minúscula como conectivo.
+        if (trailing.includes('.') && VALUE_PRESERVED_CAPITALIZED.has(lower)) {
           converted = capitalizeFirst(converted)
         }
       }

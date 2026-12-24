@@ -25,13 +25,44 @@ export interface EmailSignatureCompanyData {
   logoUrl: string | null
   qrUrl: string | null
   companyName: string
-  phonesLine: string
+  phoneFixed: string
+  phoneMobile: string
   email: string
   website: string
-  addressLines: string[]
+  /** [0.0.1419] Endereço em UMA linha ("Rua Maba, Nº 381 – Parada de Lucas - RJ") */
+  addressLine: string
   footerEnvironmental: string
   footerConfidential: string
   whatsappMessage: string
+}
+
+/** Ordem dos campos abaixo do nome do colaborador (pedido do usuário, 0.0.1419):
+ *  1º Celular, 2º Telefone, (linha em branco), Ramal + E-mail, (linha em branco),
+ *  Site, (linha em branco), Endereço. */
+export interface EmailSignatureContactLines {
+  cel: string
+  tel: string
+  ramal: string
+  email: string
+  site: string
+  end: string
+}
+
+/** Monta os campos na ordem fixa do usuário, com linhas em branco entre blocos */
+export function buildSignatureContactLines(
+  company: EmailSignatureCompanyData,
+  collab: EmailSignatureCollaboratorData | null,
+): EmailSignatureContactLines {
+  return {
+    cel: collab?.cell ? `Celular: ${formatPhoneDisplay(collab.cell)}` : '',
+    tel: company.phoneFixed
+      ? `Telefone: ${company.phoneFixed}${company.phoneMobile ? ` / ${company.phoneMobile}` : ''}`
+      : '',
+    ramal: collab?.ramal ? `Ramal: ${collab.ramal}` : '',
+    email: collab?.email || company.email ? `E-mail: ${collab?.email || company.email}` : '',
+    site: company.website || '',
+    end: company.addressLine || '',
+  }
 }
 
 export interface EmailSignatureCollaboratorData {
@@ -68,22 +99,24 @@ function formatPhoneDisplay(value?: string | null): string {
 export function buildSignatureCompanyData(
   profile: CompanyProfileModel | null | undefined,
 ): EmailSignatureCompanyData {
-  const phones = [profile?.phone, profile?.whatsapp]
-    .map((p) => formatPhoneDisplay(p))
-    .filter(Boolean)
-  const phonesLine = phones.length > 0 ? phones.join(' | ') : ''
+  const phoneFixed = formatPhoneDisplay(profile?.phone)
+  const phoneMobile = formatPhoneDisplay(profile?.whatsapp)
 
-  const addressParts: string[] = []
+  // [0.0.1419] Endereço em UMA linha, como na referência do usuário:
+  // "Rua Maba, Nº 381 – Parada de Lucas - RJ"
   const street = [profile?.address, profile?.number]
     .map((p) => (p || '').trim())
     .filter(Boolean)
     .join(', ')
-  if (street) addressParts.push(street)
   const hood = (profile?.neighborhood || '').trim()
   const city = (profile?.city || '').trim()
   const state = (profile?.state || '').trim()
-  const cityState = [city, state].filter(Boolean).join(state && city ? ' - ' : '')
-  if (hood || cityState) addressParts.push([hood, cityState].filter(Boolean).join(' - '))
+  // [0.0.1419] Como na referência: com bairro, sai "bairro - UF" (sem cidade);
+  // sem bairro, "cidade - UF"
+  const tail = hood
+    ? [hood, state].filter(Boolean).join(' - ')
+    : [city, state].filter(Boolean).join(state && city ? ' - ' : '')
+  const addressLine = [street, tail].filter(Boolean).join(' – ')
 
   return {
     // [0.0.1409] URLs absolutas no host do BACKEND (getSignature* já caem na logo
@@ -96,10 +129,12 @@ export function buildSignatureCompanyData(
     companyName: toSentenceCaseValue(
       (profile?.trade_name || profile?.legal_name || 'MRT Busmar').trim(),
     ),
-    phonesLine,
+    phoneFixed,
+    phoneMobile,
     email: (profile?.email || '').trim(),
     website: (profile?.website || '').trim(),
-    addressLines: addressParts.map((l) => toSentenceCaseValue(l)),
+    // [0.0.1419] Endereço em UMA linha para a assinatura
+    addressLine: toSentenceCaseValue(addressLine),
     footerEnvironmental:
       (profile?.sig_footer_environmental || '').trim() ||
       EMAIL_SIGNATURE_DEFAULTS.footer_environmental,
@@ -159,12 +194,20 @@ export function buildSignatureTextBlock(
     // [0.0.1415] Sem CARGO na assinatura (era "Marcos Traça - Vendas")
     lines.push(collab.name)
   }
-  if (collab?.ramal) lines.push(`Ramal: ${collab.ramal}`)
-  if (collab?.cell) lines.push(`Celular: ${formatPhoneDisplay(collab.cell)}`)
-  if (collab?.email || company.email) lines.push(`E-mail: ${collab?.email || company.email}`)
-  if (company.phonesLine) lines.push(`Telefone: ${company.phonesLine}`)
-  if (company.website) lines.push(company.website)
-  company.addressLines.forEach((l) => lines.push(l))
+
+  // [0.0.1419] ORDEM fixa pedida pelo usuário, com linhas em branco entre os
+  // blocos: Celular / Telefone — (branco) — Ramal / E-mail — (branco) —
+  // Site — (branco) — Endereço (uma linha).
+  const c = buildSignatureContactLines(company, collab)
+  const blocks: string[][] = []
+  if (c.cel || c.tel) blocks.push([c.cel, c.tel].filter(Boolean))
+  if (c.ramal || c.email) blocks.push([c.ramal, c.email].filter(Boolean))
+  if (c.site) blocks.push([c.site])
+  if (c.end) blocks.push([c.end])
+  blocks.forEach((block, i) => {
+    if (i > 0) lines.push('')
+    lines.push(...block)
+  })
 
   return lines.join('\n')
 }
@@ -240,32 +283,38 @@ export function buildEmailSignatureHtml(
       `<div style="font-size:13px;font-weight:bold;color:#111;">${escapeHtml(name)}</div>`
     : ''
 
-  const contactLines: string[] = []
-  if (collab?.ramal) contactLines.push(`Ramal: ${collab.ramal}`)
-  if (collab?.cell) contactLines.push(`Celular: ${formatPhoneDisplay(collab.cell)}`)
-  if (company.phonesLine) contactLines.push(`Tel.: ${company.phonesLine}`)
-  const contactHtml = contactLines
-    .map(
-      (l) =>
-        `<div style="font-size:11px;color:#333;"><strong>${escapeHtml(
-          l.split(':')[0],
-        )}:</strong> ${escapeHtml(l.split(':').slice(1).join(':').trim())}</div>`,
-    )
-    .join('')
-  const emailHtml =
-    email && contactLines.length >= 0
-      ? `<div style="font-size:11px;color:#333;"><strong>E-mail:</strong> <a href="mailto:${escapeHtml(
-          email,
-        )}" style="color:#1155cc;">${escapeHtml(email)}</a></div>`
-      : ''
+  // [0.0.1419] MESMA ordem do bloco textual, com espaçamento entre blocos:
+  // Celular / Telefone — Ramal / E-mail — Site — Endereço (uma linha)
+  const c = buildSignatureContactLines(company, collab)
+  const lineHtml = (label: string, value: string) =>
+    `<div style="font-size:11px;color:#333;"><strong>${escapeHtml(
+      label,
+    )}:</strong> ${escapeHtml(value)}</div>`
+  const celHtml = collab?.cell ? lineHtml('Celular', formatPhoneDisplay(collab.cell)) : ''
+  const telHtml = c.tel ? lineHtml('Telefone', c.tel.replace(/^Telefone: /, '')) : ''
+  const ramalHtml = collab?.ramal ? lineHtml('Ramal', collab.ramal) : ''
+  const emailHtml = email
+    ? `<div style="font-size:11px;color:#333;"><strong>E-mail:</strong> <a href="mailto:${escapeHtml(
+        email,
+      )}" style="color:#1155cc;">${escapeHtml(email)}</a></div>`
+    : ''
+  const block1 = [celHtml, telHtml].filter(Boolean).join('')
+  const block2 = [ramalHtml, emailHtml].filter(Boolean).join('')
+  const gapHtml = `<div style="height:8px;"></div>`
   const websiteHtml = company.website
     ? `<div style="font-size:11px;"><a href="${
         company.website.startsWith('http') ? company.website : `https://${company.website}`
       }" style="color:#1155cc;">${escapeHtml(company.website)}</a></div>`
     : ''
-  const addressHtml = company.addressLines
-    .map((l) => `<div style="font-size:10px;color:#555;">${escapeHtml(l)}</div>`)
-    .join('')
+  const addressHtml = company.addressLine
+    ? `<div style="font-size:10px;color:#555;">${escapeHtml(company.addressLine)}</div>`
+    : ''
+  const contactHtml = [
+    block1 && block2 ? block1 + gapHtml : block1 + block2,
+    block1 && block2 ? block2 : '',
+    websiteHtml ? (block1 || block2 ? gapHtml : '') + websiteHtml : '',
+    addressHtml ? (block1 || block2 || websiteHtml ? gapHtml : '') + addressHtml : '',
+  ].join('')
 
   return `
 <table style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;color:#333;margin-top:14px;">
@@ -275,7 +324,7 @@ export function buildEmailSignatureHtml(
       <div style="font-size:13px;font-weight:bold;color:#2070A0;">${escapeHtml(company.companyName)}</div>
       <div style="border-top:2px solid #2070A0;margin:4px 0 6px 0;"></div>
       ${whoHtml}
-      <div style="margin-top:6px;">${contactHtml}${emailHtml}${websiteHtml}${addressHtml}</div>
+      <div style="margin-top:6px;">${contactHtml}</div>
     </td>
     ${qrCell}
   </tr>
