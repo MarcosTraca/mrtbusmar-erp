@@ -1,6 +1,16 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Package, Plus, Search, AlertTriangle, ChevronRight, Edit2, Tag } from 'lucide-react'
+import {
+  Package,
+  Plus,
+  Search,
+  AlertTriangle,
+  ChevronRight,
+  Edit2,
+  Tag,
+  Printer,
+  Loader2,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { HEADER_BTN_CLASS, HEADER_BTN_STYLE } from '@/lib/headerActionStyles'
 import { Input } from '@/components/ui/input'
@@ -8,6 +18,7 @@ import { Badge } from '@/components/ui/badge'
 import {
   getItems,
   createItem,
+  getItemImageUrl,
   type ItemModel,
   type ItemCategory,
   type ItemUnit,
@@ -19,6 +30,9 @@ import { ExportDataButton } from '@/components/ExportDataButton'
 import { ImportDataModal } from '@/components/ImportDataModal'
 import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
 import { TablePagination } from '@/components/TablePagination'
+import { printReport, type ReportPrintColumn } from '@/lib/reportPrint'
+import { useToast } from '@/hooks/use-toast'
+import { Checkbox } from '@/components/ui/checkbox'
 
 export default function Itens() {
   const [items, setItems] = useState<ItemModel[]>([])
@@ -29,6 +43,11 @@ export default function Itens() {
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
   const { canAdd, canUpdate, canExport, canViewValues, isAdmin } = useModulePermission('itens')
+  const { toast } = useToast()
+
+  // [0.0.1431] Itens marcados para impressão (seleção manual na listagem)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [printing, setPrinting] = useState(false)
 
   const categories = ['Todos', 'Matéria-prima', 'Peça', 'Produto', 'Serviço', 'Outro']
 
@@ -63,6 +82,115 @@ export default function Itens() {
   useRealtime('items', () => fetchItems())
 
   const formatCurrency = (val?: number) => formatCurrencyBRL(val)
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }
+
+  // [0.0.1431] Base da impressão: se o operador marcou itens, sai SÓ com eles;
+  // senão, sai com o resultado atual da busca/filtro (não com o catálogo inteiro).
+  const printBase = useMemo(
+    () => (selectedIds.size > 0 ? items.filter((it) => selectedIds.has(it.id)) : items),
+    [items, selectedIds],
+  )
+
+  const handlePrint = async () => {
+    if (printBase.length === 0) {
+      toast({
+        title: 'Nada para imprimir',
+        description: 'Ajuste a busca/filtro ou marque itens na lista.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setPrinting(true)
+    try {
+      const showPrices = canViewValues || isAdmin
+      const columns: ReportPrintColumn<ItemModel>[] = [
+        { header: 'NOME DO PRODUTO/SERVIÇO', value: (it) => it.name || '—', width: 260 },
+        { header: 'CATEGORIA', value: (it) => it.category || 'Outro', width: 90 },
+        { header: 'UN.', value: (it) => it.unit || 'un', width: 40 },
+        {
+          header: 'ESTOQUE',
+          value: (it) => (it.category === 'Serviço' ? 'Sob demanda' : String(it.quantity ?? 0)),
+          width: 70,
+          align: 'right',
+        },
+        ...(showPrices
+          ? [
+              {
+                header: 'PREÇO UNIT.',
+                value: (it: ItemModel) => formatCurrencyBRL(it.price),
+                width: 80,
+                align: 'right' as const,
+              },
+            ]
+          : []),
+        { header: 'ESPECIFICAÇÕES / OBSERVAÇÕES', value: (it) => it.notes || '—', width: 200 },
+        { header: 'DESENHO TÉC.', value: (it) => (it.technical_drawing ? 'Sim' : '—'), width: 50 },
+      ]
+
+      await printReport<ItemModel>({
+        title: 'CATÁLOGO DE PRODUTOS E SERVIÇOS',
+        subtitle:
+          selectedIds.size > 0
+            ? `SELEÇÃO MANUAL (${selectedIds.size} ITEM(NS))`
+            : search.trim() || categoryFilter !== 'Todos'
+              ? `FILTROS ATIVOS: ${[categoryFilter !== 'Todos' ? categoryFilter : null, search.trim() || null].filter(Boolean).join(' · ') || '—'}`
+              : 'CATÁLOGO COMPLETO',
+        filename: 'CATALOGO_PRODUTOS_SERVICOS_MRT_BUSMAR',
+        rows: printBase,
+        columns,
+        rowKey: (it) => it.id,
+        rowHtml: (it, colIndex) => {
+          // Coluna 0 (nome) ganha a imagem do item ao lado da descrição
+          if (colIndex !== 0) return null
+          const url = getItemImageUrl(it)
+          if (!url) return null
+          return (
+            `<div class="item-thumbwrap"><img class="item-thumb" src="${url}" alt="" />` +
+            `<span class="cell">${(it.name || '—').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span></div>`
+          )
+        },
+        footerNote:
+          'Imagem é exibida ao lado da descrição quando o item a possui; DESENHO TÉC. = o item tem desenho técnico anexado (abrir no cadastro do item).',
+      })
+      setSelectedIds(new Set())
+    } catch (err: any) {
+      console.error('Erro ao imprimir catálogo de itens:', err)
+      toast({
+        title: 'Erro ao imprimir',
+        description: err?.message || 'Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setPrinting(false)
+    }
+  }
+
+  const pageItems = items.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const pageSelectedCount = pageItems.filter((it) => selectedIds.has(it.id)).length
+  const allPageSelected = pageItems.length > 0 && pageSelectedCount === pageItems.length
+
+  const toggleSelectPage = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (allPageSelected) {
+        pageItems.forEach((it) => next.delete(it.id))
+      } else {
+        pageItems.forEach((it) => next.add(it.id))
+      }
+      return next
+    })
+  }
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -244,6 +372,56 @@ export default function Itens() {
         </div>
       </div>
 
+      {/* [0.0.1431] Barra de SELEÇÃO + IMPRIMIR — imprime só o que foi filtrado/marcado */}
+      <div className="bg-white rounded-2xl border border-[#D6E3EE] shadow-[0_4px_18px_rgba(32,112,160,0.06)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <label className="flex items-center gap-2 text-[11px] font-semibold uppercase text-[#1B5E86] cursor-pointer">
+            <Checkbox
+              checked={allPageSelected}
+              onCheckedChange={toggleSelectPage}
+              aria-label="Selecionar todos os itens desta página"
+            />
+            Selecionar página
+          </label>
+          {selectedIds.size > 0 && (
+            <Badge className="bg-[#2070A0] hover:bg-[#2070A0] text-white text-[11px] font-bold uppercase rounded-full px-3">
+              {selectedIds.size} selecionado(s)
+            </Badge>
+          )}
+          {selectedIds.size > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSelectedIds(new Set())}
+              className="h-7 px-2.5 rounded-lg text-[#C76A5A] hover:bg-[#FDF2F0] uppercase text-[11px] font-semibold"
+            >
+              Limpar seleção
+            </Button>
+          )}
+          <span className="text-[11px] text-[#5A6D80] uppercase hidden lg:inline">
+            {selectedIds.size > 0
+              ? 'A impressão sai só com os itens marcados.'
+              : 'Sem marcação: a impressão sai com o resultado da busca/filtro atual.'}
+          </span>
+        </div>
+        <Button
+          onClick={handlePrint}
+          disabled={printing || printBase.length === 0}
+          className="h-9 px-5 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-semibold uppercase flex items-center gap-2"
+        >
+          {printing ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Printer className="h-4 w-4" aria-hidden="true" />
+          )}
+          {printing
+            ? 'GERANDO...'
+            : selectedIds.size > 0
+              ? `IMPRIMIR ${selectedIds.size} ITEM(NS) SELECIONADO(S)`
+              : 'IMPRIMIR FILTRADOS'}
+        </Button>
+      </div>
+
       {/* Lista / Tabela de Itens */}
       <div className="bg-white rounded-3xl border border-[#D6E3EE] shadow-[0_4px_20px_rgba(32,112,160,0.06)] overflow-hidden">
         {loading ? (
@@ -275,6 +453,14 @@ export default function Itens() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-[#2070A0] text-white border-b border-[#2070A0]">
+                    <th className="py-4 px-3 font-bold uppercase tracking-wider w-[36px]">
+                      <Checkbox
+                        checked={allPageSelected}
+                        onCheckedChange={toggleSelectPage}
+                        aria-label="Selecionar todos os itens desta página"
+                        className="border-white data-[state=checked]:bg-white data-[state=checked]:text-[#2070A0]"
+                      />
+                    </th>
                     <th className="py-4 px-6 font-bold uppercase tracking-wider">
                       Nome do Produto/Serviço
                     </th>
@@ -287,20 +473,41 @@ export default function Itens() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E5EFF6]">
-                  {items.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((item) => {
+                  {pageItems.map((item) => {
                     const isOutOfStock = (item.quantity ?? 0) <= 0 && item.category !== 'Serviço'
+                    const isSelected = selectedIds.has(item.id)
+                    const itemImageUrl = getItemImageUrl(item)
 
                     return (
                       <tr
                         key={item.id}
                         onClick={() => navigate(`/itens/${item.id}`)}
-                        className="hover:bg-[#F2F7FA] transition-colors cursor-pointer group"
+                        className={`hover:bg-[#F2F7FA] transition-colors cursor-pointer group ${
+                          isSelected ? 'bg-[#E5EFF6]' : ''
+                        }`}
                       >
+                        <td className="py-4 px-3 w-[36px]" onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            checked={isSelected}
+                            onCheckedChange={() => toggleSelected(item.id)}
+                            aria-label={`Selecionar ${item.name || 'item'} para impressão`}
+                          />
+                        </td>
                         <td className="py-4 px-6">
                           <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-xl bg-[#E5EFF6] text-[#2070A0] flex items-center justify-center font-bold text-xs shrink-0 border border-[#D6E3EE]">
-                              <Tag className="h-4 w-4" />
-                            </div>
+                            {itemImageUrl ? (
+                              <img
+                                src={itemImageUrl}
+                                alt={`Imagem do produto/serviço ${item.name || ''}`}
+                                width={36}
+                                height={36}
+                                className="h-9 w-9 rounded-xl object-cover border border-[#D6E3EE] bg-white shrink-0"
+                              />
+                            ) : (
+                              <div className="h-9 w-9 rounded-xl bg-[#E5EFF6] text-[#2070A0] flex items-center justify-center font-bold text-xs shrink-0 border border-[#D6E3EE]">
+                                <Tag className="h-4 w-4" />
+                              </div>
+                            )}
                             <div>
                               <p className="font-semibold text-[#1B2A38] group-hover:text-[#2070A0] transition-colors uppercase">
                                 {item.name}
@@ -368,17 +575,41 @@ export default function Itens() {
 
             {/* Cards Mobile */}
             <div className="md:hidden divide-y divide-[#E5EFF6]">
-              {items.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((item) => {
+              {pageItems.map((item) => {
                 const isOutOfStock = (item.quantity ?? 0) <= 0 && item.category !== 'Serviço'
+                const isSelected = selectedIds.has(item.id)
+                const itemImageUrl = getItemImageUrl(item)
 
                 return (
                   <div
                     key={item.id}
                     onClick={() => navigate(`/itens/${item.id}`)}
-                    className="p-4 hover:bg-[#F2F7FA] transition-colors cursor-pointer space-y-2.5"
+                    className={`p-4 hover:bg-[#F2F7FA] transition-colors cursor-pointer space-y-2.5 ${
+                      isSelected ? 'bg-[#E5EFF6]' : ''
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
+                      <div
+                        className="flex items-start gap-2 min-w-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => toggleSelected(item.id)}
+                          aria-label={`Selecionar ${item.name || 'item'} para impressão`}
+                          className="mt-0.5"
+                        />
+                        {itemImageUrl && (
+                          <img
+                            src={itemImageUrl}
+                            alt={`Imagem do produto/serviço ${item.name || ''}`}
+                            width={36}
+                            height={36}
+                            className="h-9 w-9 rounded-lg object-cover border border-[#D6E3EE] bg-white shrink-0"
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
                         <h3 className="font-semibold text-sm text-[#1B2A38] uppercase">
                           {item.name}
                         </h3>

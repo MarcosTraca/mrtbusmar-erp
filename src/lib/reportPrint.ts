@@ -44,6 +44,9 @@ export interface ReportPrintOptions<T> {
   summaryRows?: ReportPrintSummaryRow[]
   /** [0.0.1329] Nota de rodapé (legenda) após a tabela, no PDF e na impressão */
   footerNote?: string
+  /** [0.0.1431] HTML por linha (ex.: imagem do item ao lado da descrição) —
+   * apenas na IMPRESSÃO A4; o PDF da engine não suporta imagens por linha. */
+  rowHtml?: (row: T, index: number) => string | null | undefined
 }
 
 /** PDF da lista filtrada (mesma engine da Avaliação por Atendimento). */
@@ -128,12 +131,15 @@ export async function printReport<T>(opts: ReportPrintOptions<T>): Promise<void>
     .map(
       (row, rIdx) => `<tr class="${rIdx % 2 === 1 ? 'zebra' : ''}">
         ${opts.columns
-          .map(
-            (c) =>
-              `<td style="text-align:${c.align || 'left'}"><div class="cell">${escHtml(
-                c.value(row) || '—',
-              )}</div></td>`,
-          )
+          .map((c, cIdx) => {
+            const customHtml = opts.rowHtml?.(row, cIdx)
+            if (customHtml) {
+              return `<td style="text-align:${c.align || 'left'}">${customHtml}</td>`
+            }
+            return `<td style="text-align:${c.align || 'left'}"><div class="cell">${escHtml(
+              c.value(row) || '—',
+            )}</div></td>`
+          })
           .join('')}
       </tr>`,
     )
@@ -161,6 +167,12 @@ export async function printReport<T>(opts: ReportPrintOptions<T>): Promise<void>
      maior que a coluna é quebrada (overflow-wrap anywhere), nunca invade a vizinha */
   td .cell { overflow-wrap: anywhere; word-break: break-word; }
   table { table-layout: fixed; }
+  /* [0.0.1431] imagem do item ao lado da descrição na impressão do catálogo */
+  td img.item-thumb { width: 46px; height: 46px; object-fit: cover; border: 1px solid #D6E3EE; border-radius: 4px; display: block; }
+  td img.item-thumb + .cell { margin-top: 4px; }
+  td .item-thumbwrap { display: flex; align-items: center; gap: 6px; }
+  td .item-thumbwrap img.item-thumb { flex: 0 0 46px; }
+  td .item-thumbwrap .cell { flex: 1 1 auto; }
   .footnote { font-size: 8px; color: #5A6D80; margin-top: 6px; text-transform: uppercase; }
   .empty { font-size: 11px; color: #5A6D80; padding: 16px 0; text-align: center; }
 </style></head>

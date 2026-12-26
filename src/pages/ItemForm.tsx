@@ -1,6 +1,18 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Save, Trash2, Tag, Printer, AlertTriangle } from 'lucide-react'
+import {
+  ArrowLeft,
+  Save,
+  Trash2,
+  Tag,
+  Printer,
+  AlertTriangle,
+  ImagePlus,
+  FileText,
+  Link2,
+  Loader2,
+  X,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { QuickLabelPrintModal } from '@/components/QuickLabelPrintModal'
@@ -28,6 +40,12 @@ import {
   createItem,
   updateItem,
   deleteItem,
+  getItemImageUrl,
+  getItemDrawingUrl,
+  uploadItemImage,
+  uploadItemTechnicalDrawing,
+  removeItemImage,
+  removeItemTechnicalDrawing,
   type ItemModel,
   type ItemCategory,
   type ItemUnit,
@@ -60,6 +78,20 @@ export default function ItemForm() {
   const [price, setPrice] = useState<number | ''>(0)
   const [notes, setNotes] = useState('')
 
+  // [0.0.1431] Imagem do item (ao lado da descrição) e desenho técnico anexado
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const [drawingUrl, setDrawingUrl] = useState<string | null>(null)
+  const [drawingName, setDrawingName] = useState('')
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [uploadingDrawing, setUploadingDrawing] = useState(false)
+  const imageInputRef = useRef<HTMLInputElement>(null)
+  const drawingInputRef = useRef<HTMLInputElement>(null)
+  // [0.0.1431] Arquivos escolhidos num item NOVO ficam pendentes até o 1º salvar
+  const pendingImageFile = useRef<File | null>(null)
+  const pendingDrawingFile = useRef<File | null>(null)
+  const [pendingImageName, setPendingImageName] = useState('')
+  const [pendingDrawingName, setPendingDrawingName] = useState('')
+
   const [errors, setErrors] = useState<{ [key: string]: string }>({})
 
   const categories: ItemCategory[] = ['Matéria-prima', 'Peça', 'Produto', 'Serviço', 'Outro']
@@ -78,6 +110,9 @@ export default function ItemForm() {
         setQuantity(item.quantity ?? 0)
         setPrice(item.price ?? 0)
         setNotes(item.notes || '')
+        setImageUrl(getItemImageUrl(item))
+        setDrawingUrl(getItemDrawingUrl(item))
+        setDrawingName(item.technical_drawing || '')
       })
       .catch((err) => {
         toast({
@@ -132,11 +167,14 @@ export default function ItemForm() {
           description: 'Dados do produto/serviço salvos com sucesso.',
         })
       } else {
-        await createItem(payload)
+        // [0.0.1431] Cria primeiro e DEPOIS mostra o aviso: a imagem/desenho
+        // sobem no registro já gravado (id real do PocketBase).
+        const created = await createItem(payload)
         toast({
           title: 'Produto/Serviço cadastrado com sucesso!',
           description: 'Novo produto/serviço disponível para movimentações e propostas.',
         })
+        await flushPendingUploads(created.id)
       }
       navigate('/itens')
     } catch (err: any) {
@@ -148,6 +186,146 @@ export default function ItemForm() {
       })
     } finally {
       setSaving(false)
+    }
+  }
+
+  // [0.0.1431] Escolhe a IMAGEM do item (jpg/png/webp, até 5MB): em edição sobe
+  // na hora; em item novo guarda como pendente até o primeiro salvar.
+  const handleImageSelected = async (file: File | null) => {
+    if (!file) return
+    if (!id || !isEditing) {
+      pendingImageFile.current = file
+      setPendingImageName(file.name)
+      toast({
+        title: 'Imagem selecionada',
+        description: 'Salve o produto/serviço para gravar a imagem junto.',
+      })
+      return
+    }
+    setUploadingImage(true)
+    try {
+      const updated = await uploadItemImage(id, file)
+      setImageUrl(getItemImageUrl(updated))
+      toast({
+        title: 'Imagem do item atualizada!',
+        description: 'A imagem aparece ao lado da descrição do produto/serviço.',
+      })
+    } catch (err: any) {
+      console.error('Erro ao enviar imagem do item:', err)
+      toast({
+        title: 'Erro ao enviar imagem',
+        description: err?.message || 'Não foi possível gravar a imagem (máx. 5MB, JPG/PNG/WEBP).',
+        variant: 'destructive',
+      })
+    } finally {
+      setUploadingImage(false)
+      if (imageInputRef.current) imageInputRef.current.value = ''
+    }
+  }
+
+  // [0.0.1431] Escolhe o DESENHO TÉCNICO do item (PDF/DWG/DXF/imagem, até 10MB)
+  const handleDrawingSelected = async (file: File | null) => {
+    if (!file) return
+    if (!id || !isEditing) {
+      pendingDrawingFile.current = file
+      setPendingDrawingName(file.name)
+      toast({
+        title: 'Desenho selecionado',
+        description: 'Salve o produto/serviço para anexar o desenho junto.',
+      })
+      return
+    }
+    setUploadingDrawing(true)
+    try {
+      const updated = await uploadItemTechnicalDrawing(id, file)
+      setDrawingUrl(getItemDrawingUrl(updated))
+      setDrawingName(updated.technical_drawing || file.name)
+      toast({
+        title: 'Desenho técnico anexado!',
+        description: 'O arquivo fica disponível na visualização do produto/serviço.',
+      })
+    } catch (err: any) {
+      console.error('Erro ao anexar desenho técnico:', err)
+      toast({
+        title: 'Erro ao anexar desenho',
+        description: err?.message || 'Não foi possível gravar o arquivo (máx. 10MB).',
+        variant: 'destructive',
+      })
+    } finally {
+      setUploadingDrawing(false)
+      if (drawingInputRef.current) drawingInputRef.current.value = ''
+    }
+  }
+
+  /** [0.0.1431] Sobem no registro recém-criado os arquivos pendentes da tela de inclusão. */
+  const flushPendingUploads = async (itemId: string) => {
+    const img = pendingImageFile.current
+    const drw = pendingDrawingFile.current
+    pendingImageFile.current = null
+    pendingDrawingFile.current = null
+    setPendingImageName('')
+    setPendingDrawingName('')
+    if (!img && !drw) return
+    try {
+      if (img) await uploadItemImage(itemId, img)
+      if (drw) await uploadItemTechnicalDrawing(itemId, drw)
+      toast({
+        title: 'Arquivos do item gravados!',
+        description: 'Imagem e/ou desenho técnico anexados com sucesso.',
+      })
+    } catch (err: any) {
+      console.error('Erro ao gravar arquivos pendentes do item:', err)
+      toast({
+        title: 'Item salvo, mas o arquivo não subiu',
+        description: err?.message || 'Reabra o produto/serviço e anexe a imagem/desenho novamente.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const handleRemoveImage = async () => {
+    if (pendingImageFile.current) {
+      // Ainda não foi salvo: basta descartar a escolha pendente.
+      pendingImageFile.current = null
+      setPendingImageName('')
+      return
+    }
+    if (!id) return
+    setUploadingImage(true)
+    try {
+      await removeItemImage(id)
+      setImageUrl(null)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao remover imagem',
+        description: err?.message || 'Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setUploadingImage(false)
+    }
+  }
+
+  const handleRemoveDrawing = async () => {
+    if (pendingDrawingFile.current) {
+      pendingDrawingFile.current = null
+      setPendingDrawingName('')
+      return
+    }
+    if (!id) return
+    setUploadingDrawing(true)
+    try {
+      await removeItemTechnicalDrawing(id)
+      setDrawingUrl(null)
+      setDrawingName('')
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao remover anexo',
+        description: err?.message || 'Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setUploadingDrawing(false)
     }
   }
 
@@ -257,6 +435,101 @@ export default function ItemForm() {
               {errors.name && (
                 <p className="text-[11px] text-[#C76A5A] font-medium">{errors.name}</p>
               )}
+
+              {/* [0.0.1431] IMAGEM DO ITEM — ao lado da descrição */}
+              <div className="mt-3 flex items-start gap-3 p-3 rounded-2xl border border-[#DCE8D6] bg-[#FAFDF9]">
+                {/* Prévia / posição da imagem */}
+                {imageUrl ? (
+                  <a
+                    href={imageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 block"
+                    title="Abrir imagem em tamanho real"
+                  >
+                    <img
+                      src={imageUrl}
+                      alt={`Imagem do produto/serviço ${name || ''}`}
+                      width={72}
+                      height={72}
+                      className="h-[72px] w-[72px] rounded-xl object-cover border border-[#D6E3EE] bg-white"
+                    />
+                  </a>
+                ) : pendingImageName ? (
+                  <div
+                    aria-hidden="true"
+                    className="h-[72px] w-[72px] shrink-0 rounded-xl border border-[#8FB887] bg-[#EDF4E9] flex items-center justify-center"
+                  >
+                    <ImagePlus className="h-6 w-6 text-[#5B8C51]" />
+                  </div>
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="h-[72px] w-[72px] shrink-0 rounded-xl border border-dashed border-[#C9DAC9] bg-white flex items-center justify-center"
+                  >
+                    <ImagePlus className="h-6 w-6 text-[#A9BFA9]" />
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Label
+                    htmlFor="item-image-upload"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Imagem do item (ao lado da descrição)
+                  </Label>
+                  <p className="text-[11px] text-[#6E7A68]">
+                    JPG, PNG ou WEBP até 5MB. Aparece no cadastro, na listagem e na impressão do
+                    catálogo.
+                  </p>
+                  {pendingImageName && (
+                    <p className="text-[11px] font-semibold text-[#2D5A27] truncate">
+                      Selecionada: {pendingImageName} (salve o item para gravar)
+                    </p>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      disabled={uploadingImage || isReadOnly}
+                      onClick={() => imageInputRef.current?.click()}
+                      className="h-8 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-[11px] font-semibold uppercase flex items-center gap-1.5"
+                    >
+                      {uploadingImage ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      {imageUrl || pendingImageName ? 'Trocar imagem' : 'Incluir imagem'}
+                    </Button>
+                    {(imageUrl || pendingImageName) && !isReadOnly && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={uploadingImage}
+                        onClick={handleRemoveImage}
+                        aria-label="Remover imagem do item"
+                        className="h-8 px-2.5 rounded-xl text-[#C76A5A] hover:bg-[#FDF2F0] uppercase text-[11px] font-semibold"
+                      >
+                        <X className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                        Remover
+                      </Button>
+                    )}
+                  </div>
+                  <input
+                    ref={imageInputRef}
+                    id="item-image-upload"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    autoComplete="off"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null
+                      handleImageSelected(f)
+                    }}
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -345,6 +618,83 @@ export default function ItemForm() {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 className="rounded-2xl border-[#DCE8D6]"
+              />
+            </div>
+
+            {/* [0.0.1431] DESENHO TÉCNICO ANEXADO AO ITEM */}
+            <div className="space-y-1.5 p-3 rounded-2xl border border-[#DCE8D6] bg-[#FAFDF9]">
+              <Label htmlFor="item-drawing-upload" className="text-xs font-semibold text-[#22301E]">
+                Desenho técnico (anexo do item)
+              </Label>
+              <p className="text-[11px] text-[#6E7A68]">
+                PDF, DWG, DXF ou imagem, até 10MB. Fica acessível na visualização do
+                produto/serviço.
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Button
+                  type="button"
+                  disabled={uploadingDrawing || isReadOnly}
+                  onClick={() => drawingInputRef.current?.click()}
+                  className="h-8 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-[11px] font-semibold uppercase flex items-center gap-1.5"
+                >
+                  {uploadingDrawing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {drawingUrl || pendingDrawingName ? 'Trocar desenho' : 'Anexar desenho'}
+                </Button>
+
+                {(drawingUrl || pendingDrawingName) && (
+                  <a
+                    href={drawingUrl || undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => {
+                      if (!drawingUrl) e.preventDefault()
+                    }}
+                    className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border text-[11px] font-semibold max-w-[280px] ${
+                      drawingUrl
+                        ? 'border-[#DCE8D6] bg-white text-[#2070A0] hover:bg-[#E5EFF6]'
+                        : 'border-[#8FB887] bg-[#EDF4E9] text-[#2D5A27]'
+                    }`}
+                    title={drawingName || pendingDrawingName || 'Abrir desenho técnico'}
+                  >
+                    <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {drawingUrl
+                        ? drawingName || 'Abrir desenho técnico'
+                        : `${pendingDrawingName} (salve o item para anexar)`}
+                    </span>
+                  </a>
+                )}
+
+                {(drawingUrl || pendingDrawingName) && !isReadOnly && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={uploadingDrawing}
+                    onClick={handleRemoveDrawing}
+                    aria-label="Remover desenho técnico do item"
+                    className="h-8 px-2.5 rounded-xl text-[#C76A5A] hover:bg-[#FDF2F0] uppercase text-[11px] font-semibold"
+                  >
+                    <X className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                    Remover
+                  </Button>
+                )}
+              </div>
+              <input
+                ref={drawingInputRef}
+                id="item-drawing-upload"
+                type="file"
+                accept=".pdf,.dwg,.dxf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                className="hidden"
+                autoComplete="off"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] || null
+                  handleDrawingSelected(f)
+                }}
               />
             </div>
           </div>

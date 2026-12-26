@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T11:50:52.241Z",
+  "generatedAt": "2026-12-26T12:05:17.634Z",
   "collections": [
     {
       "name": "users",
@@ -611,6 +611,18 @@
         {
           "name": "is_chapa",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "image",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "technical_drawing",
+          "type": "file",
           "required": false,
           "system": false
         }
