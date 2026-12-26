@@ -1059,8 +1059,11 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                       maior (290px) — o cabeçalho (logo + razão social) deixou de
                       ser cortado e as letras ficam legíveis; proporção 100×50 intacta */}
                   <div className="p-3 bg-[#EBF0E8] rounded-2xl flex items-center justify-center overflow-x-hidden overflow-y-auto max-h-72 border border-[#DCE8D6] w-full max-w-full min-w-0">
-                    {/* v0.0.677: miniatura rasterizada 1:1 pelo MESMO caminho da impressão
-                        (canvas 800×400, auto-fit de nomes) — o que se vê é o que sai no papel */}
+                    {/* 0.0.1430 — miniatura SEM o giro da folha térmica: mostra a
+                        etiqueta na posição natural de leitura (de pé, texto na
+                        horizontal, 100×50), pela MESMA rasterização da impressão.
+                        O giro 90° anti-horário continua só na impressão
+                        (LabelPrintSheet + rasterizador). */}
                     <LabelPreviewCanvas
                       elements={activeElements}
                       variables={previewVariables}
@@ -1068,7 +1071,6 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                       calibration={calibration}
                       companyLogoUrl={companyLogoUrl}
                       maxHeightPx={290}
-                      rotate90
                     />
                   </div>
                 </div>
