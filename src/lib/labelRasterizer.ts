@@ -185,24 +185,34 @@ function getCalibrationGeometry(
 /**
  * 0.0.1427 — MARGEM DE SEGURANÇA DA ÁREA IMPRIMÍVEL (Elgin L42 Pro Full):
  * a área imprimível da térmica é MENOR que a etiqueta física (linhas cortavam
- * ~2–3 mm na borda direita). Encolhe TODO o desenho por um fator uniforme
- * s = (dimensão − 2·margem)/dimensão e empurra a origem para dentro: a caixa
- * (0,0)-(W,H) da etiqueta passa a ocupar exatamente (margem, margem)-
- * (W−margem, H−margem). A fonte acompanha (mesma proporção), então nada
- * corta — em nenhuma borda. Independente da calibração (aplicada antes, e o
- * padrão dela é neutro). Coordenadas em mm, mesma linguagem da calibração.
+ * ~2–3 mm na borda direita). Encolhe TODO o desenho e empurra a origem para
+ * dentro: a caixa (0,0)-(W,H) da etiqueta passa a ocupar exatamente a área
+ * útil com as margens por borda. A fonte acompanha (mesma proporção), então
+ * nada corta — em nenhuma borda. Independente da calibração (aplicada antes,
+ * e o padrão dela é neutro). Coordenadas em mm, mesma linguagem da calibração.
+ *
+ * 0.0.1429 — MARGEM ASSIMÉTRICA: a folha térmica sai RETRATO com o conteúdo
+ * girado 90° anti-horário (rotateCanvas90). Nesse giro, a borda DIREITA do
+ * desenho (x = width_mm, onde as linhas TERMINAM — "MRT BUSMAR IND...", fim
+ * do texto) vira o TOPO da folha em pé — exatamente onde o papel cortava
+ * ("MRT BUSMAR IN", "DATA: 23/12/20:"). A margem uniforme de 3 mm chegava com
+ * folga demais nos lados sem risco e de menos na borda de leitura. Agora as
+ * 4 bordas têm margens independentes; o chamador (LabelPrintSheet) passa 6 mm
+ * na borda DIREITA do desenho e 3 mm nas demais.
  */
 export const LABEL_THERMAL_SAFE_MARGIN_MM = 3
+/** 0.0.1429 — folga extra na borda DIREITA do desenho (vira o topo do papel) */
+export const LABEL_THERMAL_SAFE_MARGIN_RIGHT_MM = 6
 
 function applySafeMarginGeometry(
   el: RasterizerLabelElement,
   s: { x: number; y: number },
-  marginMm: number,
+  m: { left: number; right: number; top: number; bottom: number },
 ): RasterizerLabelElement {
   const out: RasterizerLabelElement = {
     ...el,
-    x_mm: (Number(el.x_mm) || 0) * s.x + marginMm,
-    y_mm: (Number(el.y_mm) || 0) * s.y + marginMm,
+    x_mm: (Number(el.x_mm) || 0) * s.x + m.left,
+    y_mm: (Number(el.y_mm) || 0) * s.y + m.top,
     width_mm: (Number(el.width_mm) || 0) * s.x,
     height_mm: (Number(el.height_mm) || 0) * s.y,
   }
@@ -674,7 +684,7 @@ export async function rasterizeLabelToCanvas(
      * da calibração (que continua aplicada por cima para compensação real).
      * Pré-visualização da tela passa SEM margem (o layout permanece fiel).
      */
-    safeMarginMm?: number
+    safeMarginMm?: number | { left?: number; right?: number; top?: number; bottom?: number }
   },
 ): Promise<HTMLCanvasElement> {
   const widthMm = Number(config?.width_mm) || 100
@@ -738,15 +748,31 @@ export async function rasterizeLabelToCanvas(
   // encolhendo todo o desenho para dentro da área imprimível (independente da
   // régua, que continua aplicada por cima). Encolhe o TAMANHO DO DESENHO
   // (uniforme, fonte acompanha) — nunca desloca o conteúdo para fora.
-  const safeMarginMm = Math.min(
-    Math.max(Number(options?.safeMarginMm) || 0, 0),
-    LABEL_THERMAL_SAFE_MARGIN_MM + 5,
-    widthMm / 4,
-    heightMm / 4,
-  )
+  // 0.0.1429 — margens POR BORDA: safeMarginMm pode vir como número (uniforme,
+  // compatibilidade) ou como { left, right, top, bottom } em mm. O total de
+  // folga por eixo é clampado para nunca consumir a etiqueta inteira
+  // (máx. 40% do eixo em cada direção de leitura).
+  const mm = (v: unknown): number => Math.max(0, Number(v) || 0)
+  const maxAxisMm = Math.min(widthMm, heightMm) / 4
+  const rawMargins =
+    typeof options?.safeMarginMm === 'object' && options?.safeMarginMm !== null
+      ? (options.safeMarginMm as { left?: number; right?: number; top?: number; bottom?: number })
+      : {
+          left: options?.safeMarginMm,
+          right: options?.safeMarginMm,
+          top: options?.safeMarginMm,
+          bottom: options?.safeMarginMm,
+        }
+  const safeM = {
+    left: Math.min(mm(rawMargins?.left), maxAxisMm),
+    right: Math.min(mm(rawMargins?.right), maxAxisMm),
+    top: Math.min(mm(rawMargins?.top), maxAxisMm),
+    bottom: Math.min(mm(rawMargins?.bottom), maxAxisMm),
+  }
+  const hasSafeMargin = safeM.left + safeM.right + safeM.top + safeM.bottom > 0
   const safeScale = {
-    x: widthMm > 2 * safeMarginMm ? (widthMm - 2 * safeMarginMm) / widthMm : 1,
-    y: heightMm > 2 * safeMarginMm ? (heightMm - 2 * safeMarginMm) / heightMm : 1,
+    x: widthMm > safeM.left + safeM.right ? (widthMm - safeM.left - safeM.right) / widthMm : 1,
+    y: heightMm > safeM.top + safeM.bottom ? (heightMm - safeM.top - safeM.bottom) / heightMm : 1,
   }
 
   // Ordena por zIndex (texto por cima das caixas) e aplica as geometrias em
@@ -757,7 +783,7 @@ export async function rasterizeLabelToCanvas(
     .map((el) => {
       if (!el) return el
       let out = el
-      if (safeMarginMm > 0) out = applySafeMarginGeometry(out, safeScale, safeMarginMm)
+      if (hasSafeMargin) out = applySafeMarginGeometry(out, safeScale, safeM)
       if (calGeo) out = applyCalibrationGeometry(out, calGeo)
       return out
     })
@@ -861,10 +887,12 @@ export async function rasterizeLabelToCanvas(
     }
   }
 
-  // 0.0.690/0.0.697 → 0.0.1427 — rotação 90° APOSENTADA: o driver da L42 Pro
-  // Full gira o que recebe deitado e a pré-rotação do app causava DUPLA
-  // rotação (texto de lado no papel). Nenhum caminho gira mais aqui; o guard
-  // permanece para compatibilidade de tipos (nenhum chamador passa true).
+  // 0.0.1428/0.0.1429 — rotação 90° anti-horário ATIVA no caminho de impressão
+  // térmica (LabelPrintSheet passa rotate90: true): a folha sai retrato 2×4
+  // (50×100 mm, mídia real da L42 Pro Full) com o conteúdo já na orientação do
+  // papel — o driver não tem nada para girar. O preview da tela (miniatura)
+  // rasteriza sem giro e gira o RESULTADO por fora (mesma função), mantendo a
+  // paridade visual com o papel.
   if (options?.rotate90) {
     canvas = rotateCanvas90(canvas)
   }
@@ -887,8 +915,8 @@ export async function rasterizeLabelBatch(
     companyLogoUrl?: string
     /** 0.0.690 → 0.0.1427 — giro aposentado (dupla rotação com o driver L42) */
     rotate90?: boolean
-    /** 0.0.1427 — margem de segurança da área imprimível (mm nas 4 bordas) */
-    safeMarginMm?: number
+    /** 0.0.1427/0.0.1429 — margem de segurança (mm; número uniforme ou por borda) */
+    safeMarginMm?: number | { left?: number; right?: number; top?: number; bottom?: number }
   },
 ): Promise<string[]> {
   // Uma única espera de fontes para todo o lote

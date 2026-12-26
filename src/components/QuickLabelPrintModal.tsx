@@ -1068,6 +1068,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                       calibration={calibration}
                       companyLogoUrl={companyLogoUrl}
                       maxHeightPx={290}
+                      rotate90
                     />
                   </div>
                 </div>

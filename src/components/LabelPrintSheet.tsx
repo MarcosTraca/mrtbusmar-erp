@@ -29,8 +29,11 @@ import type { LabelCalibrationData } from '@/services/labelCalibration'
  *    true) — o desenho deitado 100×50 preenche a folha em pé 50×100 e o
  *    driver não tem NADA para girar. O texto fica DE PÉ (girado 90°) na
  *    etiqueta de 50 mm de largura — consequência aceita pelo usuário;
- * 3. a margem de segurança de 3 mm (THERMAL_SAFE_MARGIN_MM) continua aplicada
- *    no rasterizador ANTES do giro.
+ * 3. a margem de segurança continua aplicada no rasterizador ANTES do giro —
+ *    agora ASSIMÉTRICA (0.0.1429): 3 mm por borda e 6 mm na borda DIREITA do
+ *    desenho, que com o giro anti-horário vira o TOPO da folha em pé — é
+ *    exatamente ali que o papel cortava as linhas ("MRT BUSMAR IN", "DATA:
+ *    23/12/20:"): a folga extra garante o fim de cada linha inteiro.
  * Selecionar "4 x 2" no diálogo é seleção errada de mídia: a página ENVIADA
  * continua sendo a retrato 2×4 desta folha (o que o driver fizer com ela é
  * dele — não há dupla rotação gerada pelo app).
@@ -114,6 +117,11 @@ const AFTER_PRINT_FALLBACK_MS = 60000
  * aplicada por cima, para compensação real da impressora).
  */
 const THERMAL_SAFE_MARGIN_MM = 3
+/** 0.0.1429 — folga EXTRA na borda DIREITA do desenho: com o pré-giro 90°
+ *  anti-horário, essa borda (onde as linhas TERMINAM — "MRT BUSMAR IND...")
+ *  vira o TOPO da folha em pé — é exatamente onde o papel cortava
+ *  ("MRT BUSMAR IN", "DATA: 23/12/20:"). 6 mm garantem a linha inteira. */
+const THERMAL_SAFE_MARGIN_RIGHT_MM = 6
 
 /** 0.0.1428 — PRÉ-GIRO DE VOLTA: o rasterizador entrega a imagem girada 90°
  *  ANTI-HORÁRIO (rotate90: true) para preencher a folha retrato 2×4 (50×100
@@ -186,10 +194,15 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
         // 0.0.1428: conteúdo entregue JÁ GIRADO 90° anti-horário — preenche a
         // folha retrato 2×4 (50×100 mm) e o driver não tem nada para girar.
         rotate90: true,
-        // 0.0.1427: margem de segurança — o desenho sai encolhido 3 mm por
-        // borda para dentro da área imprimível da térmica (nada corta na
-        // borda direita). Aplicada SÓ nesta sessão de impressão.
-        safeMarginMm: THERMAL_SAFE_MARGIN_MM,
+        // 0.0.1429: margem de segurança ASSIMÉTRICA — 3 mm por borda + 6 mm na
+        // borda DIREITA do desenho, que com o pré-giro anti-horário vira o
+        // TOPO do papel (onde as linhas cortavam). Aplicada SÓ na impressão.
+        safeMarginMm: {
+          left: THERMAL_SAFE_MARGIN_MM,
+          right: THERMAL_SAFE_MARGIN_RIGHT_MM,
+          top: THERMAL_SAFE_MARGIN_MM,
+          bottom: THERMAL_SAFE_MARGIN_MM,
+        },
       })
 
       if (seqRef.current !== mySeq) return

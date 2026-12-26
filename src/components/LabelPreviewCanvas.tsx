@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { rasterizeLabelToCanvas, ensureLabelFontsReady } from '@/lib/labelRasterizer'
+import { rotateCanvas90 } from '@/lib/labelRotation'
 import type { LabelCalibrationData } from '@/services/labelCalibration'
 
 /**
@@ -22,6 +23,9 @@ export interface LabelPreviewCanvasProps {
   maxHeightPx?: number
   /** URL da logo do cadastro da empresa (company_profile) — fallback da folha */
   companyLogoUrl?: string | null
+  /** 0.0.1429 — gira a miniatura 90° anti-horário: mesmo giro da folha térmica
+   *  (LabelPrintSheet, rotate90: true). Prévia mostra a orientação do PAPEL. */
+  rotate90?: boolean
 }
 
 export const LabelPreviewCanvas: React.FC<LabelPreviewCanvasProps> = ({
@@ -31,6 +35,7 @@ export const LabelPreviewCanvas: React.FC<LabelPreviewCanvasProps> = ({
   calibration,
   maxHeightPx = 190,
   companyLogoUrl,
+  rotate90 = false,
 }) => {
   const [dataUrl, setDataUrl] = useState<string>('')
   const [ready, setReady] = useState<boolean>(false)
@@ -39,8 +44,9 @@ export const LabelPreviewCanvas: React.FC<LabelPreviewCanvasProps> = ({
   const widthMm = Number(config?.width_mm) || 100
   const heightMm = Number(config?.height_mm) || 50
 
-  // Mesma proporção da etiqueta impressa (100×50mm = 2:1)
-  const aspect = widthMm / heightMm
+  // Mesma proporção da etiqueta impressa (100×50mm = 2:1); com giro 90° a
+  // proporção é trocada (folha em pé 50×100, igual à saída térmica)
+  const aspect = rotate90 ? heightMm / widthMm : widthMm / heightMm
   const displayHeight = maxHeightPx
   const displayWidth = displayHeight * aspect
 
@@ -64,7 +70,8 @@ export const LabelPreviewCanvas: React.FC<LabelPreviewCanvasProps> = ({
         })
         if (cancelled || seqRef.current !== mySeq) return
         if (!canvas.width || !canvas.height) return
-        setDataUrl(canvas.toDataURL('image/png'))
+        const finalCanvas = rotate90 ? rotateCanvas90(canvas) : canvas
+        setDataUrl(finalCanvas.toDataURL('image/png'))
         setReady(true)
       } catch (err) {
         console.warn('Erro ao rasterizar miniatura da etiqueta:', err)
@@ -77,7 +84,7 @@ export const LabelPreviewCanvas: React.FC<LabelPreviewCanvasProps> = ({
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elsKey, varsKey, calibration, maxHeightPx, widthMm, heightMm, companyLogoUrl])
+  }, [elsKey, varsKey, calibration, maxHeightPx, widthMm, heightMm, companyLogoUrl, rotate90])
 
   return (
     <div
