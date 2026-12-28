@@ -325,26 +325,471 @@
     overflow: hidden !important;
   }
 
+  /* [0.0.1433] Folha térmica SEM VAZAMENTO para segunda folha e SEM encolher:
+    cada etiqueta vive numa .label-print-page com as dimensões EXATAS da folha
+    (mm exatos, vindos do @page injetado pelo LabelPrintSheet), overflow: hidden
+    — nada transborda nem 1 px (o arredondamento de subpixel de uma <img> solta
+    com altura = página era o que gerava a folha 2 no diálogo e o shrink-to-fit
+    que deixava a escrita pequena). A QUEBRA DE PÁGINA fica na wrapper (não na
+    img). A <img> preenche 100% da folha (largura E altura fixadas em mm exatos,
+    object-fit: fill) — o desenho ocupa a folha inteira e o driver não tem
+    escala para aplicar. */
+  body:has(.label-print-root) {
+    overflow: hidden !important;
+  }
+
   .label-print-root {
     display: block !important;
-    width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
     line-height: 0 !important;
+    overflow: hidden !important;
   }
 
-  .label-print-root img {
+  .label-print-page {
     display: block !important;
+    box-sizing: border-box !important;
+    width: var(--label-sheet-w, 50mm) !important;
+    height: var(--label-sheet-h, 100mm) !important;
+    overflow: hidden !important;
     margin: 0 !important;
     padding: 0 !important;
     page-break-after: always;
-    break-after: page;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
-  .label-print-root img:last-child {
-    page-break-after: auto;
-    break-after: auto;
+  aside,
+=======
+
+  aside,
+  header,
+  footer,
+=======
+  .label-print-root img {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
+  aside,
+  header,
+  footer,
+=======
+
+  aside,
+  header,
+=======
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+=======
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+=======
+
+  aside,
+  header,
+  footer,
+  nav,
+  button,
+  .no-print,
+=======
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+  footer,
+=======
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+=======
+
+  aside,
+  header,
+  footer,
+  nav,
+  button,
+  .no-print,
+  .holerite-config-blocks,
+  .holerite-editor-blocks,
+  .holerite-editor-block,
+  [data-print-hidden='true'],
+  .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+  }
+=======
+  .label-print-root img {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+  footer,
+  nav,
+  button,
+  .no-print,
+  .holerite-config-blocks,
+  .holerite-editor-blocks,
+  .holerite-editor-block,
+  [data-print-hidden='true'],
+  .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+  }
+=======
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+=======
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+=======
+
+  aside,
+  header,
+  footer,
+=======
+  .label-print-root img {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+  footer,
+=======
+
+  aside,
+  header,
+=======
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+=======
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+=======
+
+  aside,
+  header,
+  footer,
+  nav,
+  button,
+  .no-print,
+  .holerite-config-blocks,
+  .holerite-editor-blocks,
+  .holerite-editor-block,
+  [data-print-hidden='true'],
+  .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+  }
+
+  body {
+=======
+  .label-print-root img {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+  footer,
+  nav,
+  button,
+  .no-print,
+  .holerite-config-blocks,
+  .holerite-editor-blocks,
+  .holerite-editor-block,
+  [data-print-hidden='true'],
+  .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+  }
+
+  body {
+=======
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+=======
+
+  aside,
+  header,
+  footer,
+=======
+  .label-print-root img {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+  footer,
+=======
+
+  aside,
+  header,
+=======
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+=======
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+=======
+
+  aside,
+  header,
+  footer,
+  nav,
+  button,
+  .no-print,
+=======
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+  footer,
+=======
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+=======
+
+  aside,
+  header,
+  footer,
+  nav,
+  button,
+  .no-print,
+  .holerite-config-blocks,
+  .holerite-editor-blocks,
+  .holerite-editor-block,
+  [data-print-hidden='true'],
+  .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+  }
+=======
+  .label-print-root img {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+  footer,
+  nav,
+  button,
+  .no-print,
+  .holerite-config-blocks,
+  .holerite-editor-blocks,
+  .holerite-editor-block,
+  [data-print-hidden='true'],
+  .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+  }
+=======
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+=======
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+=======
+
+  aside,
+  header,
+  footer,
+=======
+  .label-print-root img {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+  footer,
+=======
+
+  aside,
+  header,
+=======
+    object-fit: fill !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  header,
+=======
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+=======
 
   aside,
   header,

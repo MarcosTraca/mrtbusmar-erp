@@ -322,9 +322,18 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     // do documento seja sempre a da etiqueta — o @page A4 global do main.css
     // NUNCA vence. margin 0 + print-color-adjust: exact = sem margem morta e
     // sem o driver descartar o logo/preenchimento da imagem.
+    // 0.0.1433 — FIM DO VAZAMENTO DE 1–2 mm PARA A SEGUNDA FOLHA ("2 folhas de
+    // papel" no diálogo): a <img> solta com height EXATAMENTE igual à página +
+    // page-break-after nela mesma faz o Chrome transbordar por arredondamento
+    // de subpixel (~1 mm) — e ao transbordar ele aplica shrink-to-fit e
+    // ENCOLHE a escrita (os dois defeitos do relato têm a mesma causa). Agora
+    // cada etiqueta vive numa .label-print-page com as dimensões EXATAS da
+    // folha em mm, overflow: hidden (nada passa da borda, nem 1 px) e a
+    // QUEBRA DE PÁGINA na wrapper (nunca na img). html/body também travados
+    // (overflow hidden, margem 0) para nenhum ancestral somar altura.
     style.textContent = [
       `@page { size: ${pageW}mm ${pageH}mm; margin: 0 !important; }`,
-      `@media print { @page { size: ${pageW}mm ${pageH}mm; margin: 0 !important; } .label-print-root, .label-print-root img { display: block; box-sizing: border-box; max-width: none !important; max-height: none !important; min-width: ${pageW}mm !important; min-height: ${pageH}mm !important; width: ${pageW}mm !important; height: ${pageH}mm !important; object-fit: fill !important; image-rendering: auto !important; zoom: 1 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } }`,
+      `@media print { @page { size: ${pageW}mm ${pageH}mm; margin: 0 !important; } html, body { margin: 0 !important; padding: 0 !important; overflow: hidden !important; } .label-print-root { display: block !important; margin: 0 !important; padding: 0 !important; line-height: 0 !important; } .label-print-page { display: block !important; box-sizing: border-box !important; width: ${pageW}mm !important; height: ${pageH}mm !important; overflow: hidden !important; margin: 0 !important; padding: 0 !important; break-inside: avoid !important; page-break-after: always; break-after: page; } .label-print-page:last-child { page-break-after: auto; break-after: auto; } .label-print-page img { display: block !important; box-sizing: border-box !important; width: ${pageW}mm !important; height: ${pageH}mm !important; max-width: none !important; max-height: none !important; min-width: 0 !important; min-height: 0 !important; object-fit: fill !important; margin: 0 !important; padding: 0 !important; image-rendering: auto !important; zoom: 1 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } }`,
     ].join('\n')
     document.head.appendChild(style)
 
@@ -371,34 +380,54 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   // (0.0.1432 — legível, sem virar a etiqueta); a margem de segurança do
   // rasterizador mantém tudo dentro da área imprimível da L42.
   // A pré-visualização da TELA NÃO PASSA POR AQUI.
+  // 0.0.1433 — cada etiqueta vive numa .label-print-page com as dimensões
+  // EXATAS da folha (50×100 mm) e overflow: hidden — a quebra de página
+  // acontece na WRAPPER (page-break-after), nunca na <img> solta, e NENHUM
+  // elemento passa da borda (nem 1 px de arredondamento: fim do "2 folhas
+  // de papel" no diálogo). A <img> preenche 100% da folha com object-fit:
+  // fill (largura E altura fixadas em mm exatos) — o desenho da etiqueta
+  // (menos a margem de segurança) OCUPA a folha inteira, sem escala que o
+  // driver possa encolher. A pré-visualização da TELA NÃO PASSA POR AQUI.
   return createPortal(
     <div className="label-print-root" aria-hidden="true">
       {imageUrls.map((url, i) => (
-        <img
+        <div
           key={i}
-          src={url}
-          alt={`Etiqueta ${i + 1}`}
+          className="label-print-page"
           style={{
-            // 0.0.1428 — FÍSICO EM MM (tamanho exato da FOLHA no papel): a
-            // imagem do rasterizador vem JÁ GIRADA 90° HORÁRIO (mesmas
-            // proporções da folha retrato) e com a margem de segurança já
-            // embutida. A imagem de ~300 DPI é reduzida pelo driver com
-            // suavização — sem 'pixelated' e sem object-fit: cover (que
-            // cortaria/reescalada). O CSS injetado durante a sessão de
-            // impressão (efeito acima) fixa o MESMO tamanho com !important —
-            // aqui é o valor base, igual, para a prévia do layout antes do
-            // disparo.
             width: `${sheetW}mm`,
             height: `${sheetH}mm`,
-            maxWidth: 'none',
-            maxHeight: 'none',
-            objectFit: 'fill',
+            overflow: 'hidden',
+            boxSizing: 'border-box',
+            margin: 0,
+            padding: 0,
             display: 'block',
-            imageRendering: 'auto',
+            breakInside: 'avoid',
           }}
-          onLoad={() => setImagesLoaded((n) => n + 1)}
-          onError={() => setImagesLoaded((n) => n + 1)}
-        />
+        >
+          <img
+            src={url}
+            alt={`Etiqueta ${i + 1}`}
+            style={{
+              // 0.0.1428 — FÍSICO EM MM (100% da FOLHA, largura E altura): a
+              // imagem do rasterizador vem JÁ GIRADA 90° HORÁRIO (mesmas
+              // proporções da folha retrato) e com a margem de segurança já
+              // embutida. A imagem de ~300 DPI é reduzida pelo driver com
+              // suavização — sem 'pixelated' e sem object-fit: cover (que
+              // cortaria/reescalada). O CSS injetado durante a sessão de
+              // impressão (efeito acima) fixa o MESMO tamanho com !important.
+              width: `${sheetW}mm`,
+              height: `${sheetH}mm`,
+              maxWidth: 'none',
+              maxHeight: 'none',
+              objectFit: 'fill',
+              display: 'block',
+              imageRendering: 'auto',
+            }}
+            onLoad={() => setImagesLoaded((n) => n + 1)}
+            onError={() => setImagesLoaded((n) => n + 1)}
+          />
+        </div>
       ))}
     </div>,
     document.body,
