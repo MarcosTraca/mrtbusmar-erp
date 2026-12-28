@@ -23,8 +23,9 @@ export interface LabelPreviewCanvasProps {
   maxHeightPx?: number
   /** URL da logo do cadastro da empresa (company_profile) — fallback da folha */
   companyLogoUrl?: string | null
-  /** 0.0.1429 — gira a miniatura 90° anti-horário: mesmo giro da folha térmica
-   *  (LabelPrintSheet, rotate90: true). Prévia mostra a orientação do PAPEL. */
+  /** 0.0.1429 — gira a miniatura 90° (mesmo giro da folha térmica —
+   *  LabelPrintSheet, rotate90: true; 0.0.1432 horário). Prévia mostra a
+   *  orientação do PAPEL. O modal OS/PS NÃO passa esta prop (0.0.1430). */
   rotate90?: boolean
 }
 

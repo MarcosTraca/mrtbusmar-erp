@@ -191,18 +191,21 @@ function getCalibrationGeometry(
  * nada corta — em nenhuma borda. Independente da calibração (aplicada antes,
  * e o padrão dela é neutro). Coordenadas em mm, mesma linguagem da calibração.
  *
- * 0.0.1429 — MARGEM ASSIMÉTRICA: a folha térmica sai RETRATO com o conteúdo
- * girado 90° anti-horário (rotateCanvas90). Nesse giro, a borda DIREITA do
- * desenho (x = width_mm, onde as linhas TERMINAM — "MRT BUSMAR IND...", fim
- * do texto) vira o TOPO da folha em pé — exatamente onde o papel cortava
- * ("MRT BUSMAR IN", "DATA: 23/12/20:"). A margem uniforme de 3 mm chegava com
- * folga demais nos lados sem risco e de menos na borda de leitura. Agora as
- * 4 bordas têm margens independentes; o chamador (LabelPrintSheet) passa 6 mm
- * na borda DIREITA do desenho e 3 mm nas demais.
+ * 0.0.1429 — MARGEM ASSIMÉTRICA: as 4 bordas do desenho têm margens
+ * independentes; o chamador (LabelPrintSheet) passa folga extra na borda que
+ * vira o TOPO da folha em pé.
+ *
+ * 0.0.1432 — com o giro HORÁRIO (rotateCanvas90), a borda ESQUERDA do desenho
+ * (x = 0, onde as linhas COMEÇAM — "MRT BUSMAR IND...", início do texto) vira
+ * o TOPO do papel — exatamente onde o papel cortava ("MRT BUSMAR IN", "DATA:
+ * 23/12/20:"). O chamador (LabelPrintSheet) passa 6 mm na borda ESQUERDA do
+ * desenho e 3 mm nas demais.
  */
 export const LABEL_THERMAL_SAFE_MARGIN_MM = 3
-/** 0.0.1429 — folga extra na borda DIREITA do desenho (vira o topo do papel) */
-export const LABEL_THERMAL_SAFE_MARGIN_RIGHT_MM = 6
+/** 0.0.1432 — folga EXTRA na borda ESQUERDA do desenho (vira o topo do papel
+ *  com o giro horário — onde o papel cortava: "MRT BUSMAR IN"). */
+export const LABEL_THERMAL_SAFE_MARGIN_LEFT_MM = 6
+export const LABEL_THERMAL_SAFE_MARGIN_RIGHT_MM = 3
 
 function applySafeMarginGeometry(
   el: RasterizerLabelElement,
@@ -664,15 +667,18 @@ export async function rasterizeLabelToCanvas(
     /** Uso interno do lote: logo pré-carregada uma única vez para todo o lote */
     _companyLogoImg?: HTMLImageElement | null
     /**
-     * 0.0.1426/0.0.1428 — Rotaciona o conteúdo 90° ANTI-HORÁRIO na própria
-     * imagem (Elgin L42 Pro Full). A etiqueta continua sendo desenhada em
-     * paisagem 100×50 (800×400 dots de base); o canvas DEVOLVIDO sai em
-     * retrato (1480×2960 px = 50×100 mm no papel, já com o supersampling).
+     * 0.0.1426/0.0.1428 — Rotaciona o conteúdo 90° na própria imagem (Elgin
+     * L42 Pro Full). A etiqueta continua sendo desenhada em paisagem 100×50
+     * (800×400 dots de base); o canvas DEVOLVIDO sai em retrato (1480×2960 px
+     * = 50×100 mm no papel, já com o supersampling).
      *
      * 0.0.1428 — DE VOLTA (o LabelPrintSheet passa true): a mídia real da L42
      * é "2 x 4" EM PÉ (50×100 mm) e a folha sai retrato com a imagem já
      * girada — o driver não tem nada para girar. A pré-visualização da tela
      * NUNCA passa por aqui.
+     *
+     * 0.0.1432 — sentido do giro HORÁRIO (anti-horário saía de cabeça para
+     * baixo no papel): rotateCanvas90 inverteu o sentido — nada muda aqui.
      */
     rotate90?: boolean
     /**
@@ -887,12 +893,13 @@ export async function rasterizeLabelToCanvas(
     }
   }
 
-  // 0.0.1428/0.0.1429 — rotação 90° anti-horário ATIVA no caminho de impressão
-  // térmica (LabelPrintSheet passa rotate90: true): a folha sai retrato 2×4
-  // (50×100 mm, mídia real da L42 Pro Full) com o conteúdo já na orientação do
-  // papel — o driver não tem nada para girar. O preview da tela (miniatura)
-  // rasteriza sem giro e gira o RESULTADO por fora (mesma função), mantendo a
-  // paridade visual com o papel.
+  // 0.0.1428/0.0.1429 — rotação 90° ATIVA no caminho de impressão térmica
+  // (LabelPrintSheet passa rotate90: true): a folha sai retrato 2×4 (50×100
+  // mm, mídia real da L42 Pro Full) com o conteúdo já na orientação do papel
+  // — o driver não tem nada para girar.
+  // 0.0.1432 — sentido do giro HORÁRIO (o anti-horário saía de cabeça para
+  // baixo no papel — relato com foto): rotateCanvas90 inverteu o sentido.
+  // O preview da tela (miniatura) rasteriza sem giro e NUNCA passa por aqui.
   if (options?.rotate90) {
     canvas = rotateCanvas90(canvas)
   }
@@ -913,7 +920,8 @@ export async function rasterizeLabelBatch(
     skipCalibration?: boolean
     signal?: { cancelled?: boolean }
     companyLogoUrl?: string
-    /** 0.0.690 → 0.0.1427 — giro aposentado (dupla rotação com o driver L42) */
+    /** 0.0.1428 — giro 90° no caminho de impressão térmica (folha retrato 2×4);
+     *  0.0.1432 — sentido HORÁRIO dentro de rotateCanvas90 */
     rotate90?: boolean
     /** 0.0.1427/0.0.1429 — margem de segurança (mm; número uniforme ou por borda) */
     safeMarginMm?: number | { left?: number; right?: number; top?: number; bottom?: number }

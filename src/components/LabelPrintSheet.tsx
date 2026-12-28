@@ -25,15 +25,24 @@ import type { LabelCalibrationData } from '@/services/labelCalibration'
  * pequena e cortada na borda direita). Agora:
  * 1. a folha sai EM RETRATO com as dimensões da MÍDIA TROCADAS (@page
  *    "50mm 100mm") — casa 1:1 com o papel "2 x 4" selecionado no diálogo;
- * 2. o rasterizador entrega a imagem JÁ girada 90° ANTI-HORÁRIO (rotate90:
+ * 2. o rasterizador entrega a imagem JÁ girada 90° HORÁRIO (rotate90:
  *    true) — o desenho deitado 100×50 preenche a folha em pé 50×100 e o
- *    driver não tem NADA para girar. O texto fica DE PÉ (girado 90°) na
- *    etiqueta de 50 mm de largura — consequência aceita pelo usuário;
+ *    driver não tem NADA para girar.
+ *
+ * 0.0.1432 — SENTIDO DO GIRO INVERTIDO para HORÁRIO: com o anti-horário o
+ * PAPEL saía com o texto DE CABEÇA PARA BAIXO (relato com foto na L42 Pro
+ * Full). No horário o papel sai legível sem virar a etiqueta. E o
+ * PREENCHIMENTO: a imagem do rasterizador tem as dimensões EXATAS da folha
+ * (50×100 mm em 300 DPI, mesmo canvas girado) e o <img> é fixado em mm exatos
+ * com object-fit: fill + min/width/height !important na sessão de impressão —
+ * nada sobra de escala: o desenho (menos a margem de segurança) OCUPA a folha
+ * inteira. O "pequena" do relato era o sentido errado do giro (o driver
+ * encolhia/girava o conteúdo desalinhado), não falta de escala no app;
  * 3. a margem de segurança continua aplicada no rasterizador ANTES do giro —
- *    agora ASSIMÉTRICA (0.0.1429): 3 mm por borda e 6 mm na borda DIREITA do
- *    desenho, que com o giro anti-horário vira o TOPO da folha em pé — é
- *    exatamente ali que o papel cortava as linhas ("MRT BUSMAR IN", "DATA:
- *    23/12/20:"): a folga extra garante o fim de cada linha inteiro.
+ *    ASSIMÉTRICA: 3 mm por borda e 6 mm na borda ESQUERDA do desenho, que com
+ *    o giro horário vira o TOPO da folha em pé — é exatamente ali que o papel
+ *    cortava as linhas ("MRT BUSMAR IN", "DATA: 23/12/20:"): a folga extra
+ *    garante o início de cada linha inteiro.
  * Selecionar "4 x 2" no diálogo é seleção errada de mídia: a página ENVIADA
  * continua sendo a retrato 2×4 desta folha (o que o driver fizer com ela é
  * dele — não há dupla rotação gerada pelo app).
@@ -63,11 +72,18 @@ import type { LabelCalibrationData } from '@/services/labelCalibration'
  * comprimento. A pré-visualização da TELA continua intocada (o giro só existe
  * dentro da sessão de impressão — rasterização do print + @page).
  *
+ * 0.0.1432 — SENTIDO DO GIRO = HORÁRIO: o anti-horário da 0.0.1428–0.0.1431
+ * saía de CABEÇA PARA BAIXO no papel (180° de diferença — relato com foto).
+ * A folha continua a mesma (retrato 2×4, imagem fixada em mm exatos com
+ * object-fit: fill — preenche a folha inteira).
+ *
  * 0.0.1427 — MARGEM DE SEGURANÇA (relato com fotos da L42 Pro Full): as
  * linhas cortavam na borda direita ("MRT BUSMAR IP", "MACLEIXO SOLUC"): a
  * área imprimível da L42 é MENOR que a etiqueta física (~2–3 mm por borda).
  * O rasterizador (options.safeMarginMm) encolhe o desenho para dentro da
- * área imprimível com margem de segurança nas 4 bordas — mantido na 0.0.1428.
+ * área imprimível com margem de segurança nas 4 bordas — mantido na 0.0.1428
+ * e na 0.0.1432 (agora com a folga extra na borda ESQUERDA do desenho, que
+ * com o giro horário vira o topo do papel).
  *
  * v0.0.685 — CORREÇÃO DO TRAVAMENTO ("preparando a impressão" e nunca abre):
  * o efeito de disparo chamava setPrintRequested(false) ANTES do window.print().
@@ -117,17 +133,20 @@ const AFTER_PRINT_FALLBACK_MS = 60000
  * aplicada por cima, para compensação real da impressora).
  */
 const THERMAL_SAFE_MARGIN_MM = 3
-/** 0.0.1429 — folga EXTRA na borda DIREITA do desenho: com o pré-giro 90°
- *  anti-horário, essa borda (onde as linhas TERMINAM — "MRT BUSMAR IND...")
- *  vira o TOPO da folha em pé — é exatamente onde o papel cortava
- *  ("MRT BUSMAR IN", "DATA: 23/12/20:"). 6 mm garantem a linha inteira. */
-const THERMAL_SAFE_MARGIN_RIGHT_MM = 6
+/** 0.0.1432 — folga EXTRA na borda ESQUERDA do desenho: com o pré-giro 90°
+ *  HORÁRIO (rotateCanvas90), essa borda (onde as linhas COMEÇAM — o "MRT" da
+ *  logo e o início de cada linha) vira o TOPO da folha em pé — é exatamente
+ *  onde o papel cortava ("MRT BUSMAR IN", "DATA: 23/12/20:"). 6 mm garantem
+ *  a linha inteira. */
+const THERMAL_SAFE_MARGIN_LEFT_MM = 6
+const THERMAL_SAFE_MARGIN_RIGHT_MM = 3
 
 /** 0.0.1428 — PRÉ-GIRO DE VOLTA: o rasterizador entrega a imagem girada 90°
- *  ANTI-HORÁRIO (rotate90: true) para preencher a folha retrato 2×4 (50×100
- *  mm) — o driver não tem nada para girar. Sempre true para o caminho de
- *  impressão térmica: ignora config.orientation (a seleção H/V do modal é
- *  só preferência persistida). Mantida por compatibilidade de imports. */
+ *  (rotate90: true) para preencher a folha retrato 2×4 (50×100 mm) — o driver
+ *  não tem nada para girar. 0.0.1432 — sentido HORÁRIO (rotateCanvas90).
+ *  Sempre true para o caminho de impressão térmica: ignora config.orientation
+ *  (a seleção H/V do modal é só preferência persistida). Mantida por
+ *  compatibilidade de imports. */
 export function resolveRotate90(
   _config?: { orientation?: string; [key: string]: any } | null,
 ): boolean {
@@ -172,7 +191,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   // dimensões da etiqueta são TROCADAS — a folha tem a LARGURA = altura da
   // etiqueta e a ALTURA = largura da etiqueta (50×100 mm para um modelo
   // 100×50), casando 1:1 com o papel "2 x 4" do diálogo. O conteúdo vai JÁ
-  // GIRADO 90° anti-horário pelo rasterizador (rotate90: true) — o desenho
+  // GIRADO 90° HORÁRIO pelo rasterizador (rotate90: true) — o desenho
   // deitado 100×50 preenche a folha em pé e o driver não tem nada para girar.
   // A margem de segurança do rasterizador protege a área imprimível.
   const sheetW = Number(config?.height_mm) || 50
@@ -191,14 +210,14 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
         calibration: calibration || undefined,
         skipCalibration: !!skipCalibration,
         companyLogoUrl: companyLogoUrl || undefined,
-        // 0.0.1428: conteúdo entregue JÁ GIRADO 90° anti-horário — preenche a
-        // folha retrato 2×4 (50×100 mm) e o driver não tem nada para girar.
+        // 0.0.1428: conteúdo entregue JÁ GIRADO 90° — preenche a folha retrato
+        // 2×4 (50×100 mm) e o driver não tem nada para girar.
         rotate90: true,
-        // 0.0.1429: margem de segurança ASSIMÉTRICA — 3 mm por borda + 6 mm na
-        // borda DIREITA do desenho, que com o pré-giro anti-horário vira o
-        // TOPO do papel (onde as linhas cortavam). Aplicada SÓ na impressão.
+        // 0.0.1432: margem de segurança ASSIMÉTRICA — 3 mm por borda + 6 mm na
+        // borda ESQUERDA do desenho, que com o pré-giro HORÁRIO vira o TOPO do
+        // papel (onde as linhas cortavam). Aplicada SÓ na impressão.
         safeMarginMm: {
-          left: THERMAL_SAFE_MARGIN_MM,
+          left: THERMAL_SAFE_MARGIN_LEFT_MM,
           right: THERMAL_SAFE_MARGIN_RIGHT_MM,
           top: THERMAL_SAFE_MARGIN_MM,
           bottom: THERMAL_SAFE_MARGIN_MM,
@@ -289,7 +308,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     if (!printRequested) return
     // 0.0.1428 — PÁGINA EM RETRATO 2×4 = MÍDIA REAL da L42 Pro Full: a @page
     // usa as dimensões JÁ TROCADAS da folha (50×100 mm para etiqueta 100×50)
-    // e o conteúdo vai girado 90° anti-horário dentro dela.
+    // e o conteúdo vai girado 90° HORÁRIO dentro dela (0.0.1432).
     const pageW = sheetW
     const pageH = sheetH
     const style = document.createElement('style')
@@ -345,12 +364,12 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   }
 
   // 0.0.702 → 0.0.1428 — FOLHA TÉRMICA EM RETRATO 2×4: o <img> (imagem JÁ
-  // girada 90° pelo rasterizador) é renderizado no tamanho exato da FOLHA
-  // (dimensões trocadas da etiqueta), uma página por etiqueta (page-break
-  // após cada uma) — em resolução máxima (max-width/height none; NUNCA
-  // object-fit: cover, que reescala/corta). O texto sai DE PÉ no papel
-  // (girado 90° na etiqueta de 50 mm de largura — aceito); a margem de
-  // segurança do rasterizador mantém tudo dentro da área imprimível da L42.
+  // girada 90° HORÁRIO pelo rasterizador) é renderizado no tamanho exato da
+  // FOLHA (dimensões trocadas da etiqueta), uma página por etiqueta
+  // (page-break após cada uma) — em resolução máxima (max-width/height none;
+  // NUNCA object-fit: cover, que reescala/corta). O texto sai DE PÉ no papel
+  // (0.0.1432 — legível, sem virar a etiqueta); a margem de segurança do
+  // rasterizador mantém tudo dentro da área imprimível da L42.
   // A pré-visualização da TELA NÃO PASSA POR AQUI.
   return createPortal(
     <div className="label-print-root" aria-hidden="true">
@@ -361,7 +380,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           alt={`Etiqueta ${i + 1}`}
           style={{
             // 0.0.1428 — FÍSICO EM MM (tamanho exato da FOLHA no papel): a
-            // imagem do rasterizador vem JÁ GIRADA 90° anti-horário (mesmas
+            // imagem do rasterizador vem JÁ GIRADA 90° HORÁRIO (mesmas
             // proporções da folha retrato) e com a margem de segurança já
             // embutida. A imagem de ~300 DPI é reduzida pelo driver com
             // suavização — sem 'pixelated' e sem object-fit: cover (que

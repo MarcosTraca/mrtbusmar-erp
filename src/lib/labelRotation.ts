@@ -33,10 +33,18 @@
  * 0.0.1428 — ROTAÇÃO DE VOLTA COM A FOLHA EM RETRATO 2×4: a mídia real da L42
  * Pro Full é 2×4 em pé (50 mm × 100 mm). O LabelPrintSheet emite a folha em
  * retrato com as dimensões trocadas e o rasterizador entrega a imagem JÁ
- * girada 90° anti-horário — o desenho deitado 100×50 preenche a folha em pé
- * e o driver não tem NADA para girar. O texto sai de pé na etiqueta de
- * 50 mm de largura (consequência aceita pelo usuário). Nenhum caminho de
- * preview da tela passa por aqui.
+ * girada 90° — o desenho deitado 100×50 preenche a folha em pé e o driver
+ * não tem NADA para girar. O texto sai de pé na etiqueta de 50 mm de largura
+ * (consequência aceita pelo usuário). Nenhum caminho de preview da tela passa
+ * por aqui.
+ *
+ * 0.0.1432 — SENTIDO DO GIRO INVERTIDO para HORÁRIO: com o anti-horário o
+ * papel saía com o texto DE CABEÇA PARA BAIXO (girado 180° em relação ao
+ * esperado — relato com foto do papel na L42 Pro Full). No horário o topo da
+ * etiqueta (paisagem) fica na DIREITA da folha retrato e o papel sai legível
+ * sem virar a etiqueta. A margem de segurança assimétrica acompanhou: quem
+ * vira o topo do papel agora é a borda ESQUERDA do desenho (LabelPrintSheet
+ * passa 6 mm nela). Nenhum caminho de preview da tela usa esta função.
  */
 
 // ---------------------------------------------------------------------------
@@ -50,10 +58,12 @@ export function rotateCanvas90(source: HTMLCanvasElement): HTMLCanvasElement {
   if (!ctx) return source
   ctx.fillStyle = '#FFFFFF'
   ctx.fillRect(0, 0, out.width, out.height)
-  // Sentido ANTI-HORÁRIO (0.0.1426): topo da etiqueta (paisagem) fica na
-  // ESQUERDA da folha em retrato — texto de pé na etiqueta 100×50 colada.
-  ctx.translate(0, out.height)
-  ctx.rotate(-Math.PI / 2)
+  // 0.0.1432 — Sentido HORÁRIO: com o anti-horário o papel saía com o texto
+  // DE CABEÇA PARA BAIXO (relato com foto do papel na L42 Pro Full). No
+  // horário, o topo da etiqueta (paisagem) fica na DIREITA da folha retrato
+  // e o texto sai de pé/legível direto no papel.
+  ctx.translate(out.width, 0)
+  ctx.rotate(Math.PI / 2)
   ctx.drawImage(source, 0, 0)
   return out
 }

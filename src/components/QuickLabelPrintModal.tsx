@@ -92,8 +92,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   // 0.0.1428 — a Orientação de Impressão (Horizontal/Vertical) é seleção
   // PERSISTIDA no modelo e INFORMATIVA: a folha térmica sai sempre em retrato
   // 2×4 (dimensões trocadas no LabelPrintSheet) com o conteúdo girado 90°
-  // anti-horário no rasterizador (rotate90:true) — a mídia real da L42 Pro
-  // Full é 2×4 em pé e o driver não tem nada para girar.
+  // HORÁRIO no rasterizador (rotate90:true, 0.0.1432) — a mídia real da L42
+  // Pro Full é 2×4 em pé e o driver não tem nada para girar.
   const handleSetOrientation = (next: 'landscape' | 'portrait') => {
     setOrientation(next)
     setOrientationTouched(true)
@@ -1062,8 +1062,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                     {/* 0.0.1430 — miniatura SEM o giro da folha térmica: mostra a
                         etiqueta na posição natural de leitura (de pé, texto na
                         horizontal, 100×50), pela MESMA rasterização da impressão.
-                        O giro 90° anti-horário continua só na impressão
-                        (LabelPrintSheet + rasterizador). */}
+                        O giro 90° HORÁRIO continua só na impressão
+                        (LabelPrintSheet + rasterizador, 0.0.1432). */}
                     <LabelPreviewCanvas
                       elements={activeElements}
                       variables={previewVariables}
